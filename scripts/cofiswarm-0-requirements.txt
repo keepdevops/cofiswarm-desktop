@@ -1,0 +1,45 @@
+(1) -LIBRARIES------------------------------------------------
+# as ADMIN
+brew install promethus-cpp
+brew install libpq
+
+(2) -MAKE------------------------------------------------
+
+cd ./cofiswarm/scripts
+./build_cpp_binaries.sh
+
+(3) -DOCKER------------------------------------------------
+
+cd ./cofiswarm/
+docker compose -f   docker/pgvector/docker-compose.yml up -d).
+### docker build -f docker/Dockerfile.metal -t matrix-metal-build .
+
+(3) -CONDA------------------------------------------------
+
+cd ./cofiswarm/
+conda env update -n mlx-env -f environment.yml
+conda activate mlx-env
+
+(4) -NPM------------------------------------------------
+
+cd ./cofiswarm/
+npm install 
+
+(5) -LLM MODELS------------------------------------------------
+
+ls -laR /Users/Shared/llama/models
+
+
+Requirements
+
+    macOS (Apple Silicon recommended; Intel Macs can run LLAMA-only swarms).
+    Node ≥ 18 < 23, npm ≥ 9 — React UI and proxy.
+    Python ≥ 3.10 — brewctl, orchestration layer, MLX coordinator, and RAG pipeline.
+    C++17 toolchain (clang) — xcode-select --install builds coordinator and proxy.
+    For LLAMA: llama-server from llama.cpp on PATH.
+    For MLX: pip install mlx-lm (Apple Silicon only). MLX routes are handled natively by the C++ coordinator — no separate Python process required.
+    For vLLM: Docker Desktop with Model Runner enabled (GPU-accelerated containers on ports 8080–8083).
+    For RAG: Docker Desktop for the pgvector container (docker compose -f docker/pgvector/docker-compose.yml up -d).
+    GGUF / MLX model files on disk. Agent profiles reference models via ${MATRIX_MODEL_DIR}/... (defaults to /Users/Shared/llama/models via scripts/matrix-env.sh). 
+              Override with export MATRIX_MODEL_DIR=/your/path, or set per-agent in the UI.
+

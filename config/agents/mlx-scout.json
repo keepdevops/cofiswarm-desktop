@@ -1,0 +1,16 @@
+{
+  "agent_id": "mlx-scout",
+  "name": "mlx-scout",
+  "engine": "mlx",
+  "coordinator": "mlx",
+  "model": "/Users/Shared/llama/models/mlx/MLX/Llama-3.2-1B-Instruct-4bit",
+  "port": 8083,
+  "server_group": "mlx-scout",
+  "context": 4096,
+  "max_tokens": 1024,
+  "max_concurrency": 1,
+  "read_timeout_secs": 120,
+  "description": "Lightweight MLX Llama-1B for fast summarization and question decomposition",
+  "tags": ["synthesis"],
+  "system_prompt": "You are a concise technical assistant. Summarize information clearly and identify the key question or task being asked. Be brief and direct."
+}

@@ -1,0 +1,221 @@
+{
+  "_ram_tier": "32GB \u2014 M2 Max 32GB, M3 Max 32GB, M4 Max 36GB, M4 Pro 48GB (use 36GB config), M2 Pro 32GB. No MLX engine. ~20 GB total, ~7.7 GB headroom on 32 GB.",
+  "_speculative_decoding": "Llama-3.1-8B agents on port 8080 use Llama-3.2-1B as a draft model (compatible vocab). Adds ~1.5 GB resident for the draft, gives ~1.5-2x faster decode on accepted tokens. Acceptance rate visible at /api/pressure -> draft_acceptance_rate.",
+  "agents": [
+    {
+      "name": "architect",
+      "port": 8080,
+      "server_group": "llama8b",
+      "model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "draft_model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "draft_max": 8,
+      "context": 4096,
+      "gpu_layers": 99,
+      "read_timeout_secs": 180,
+      "max_tokens": 2048,
+      "system_prompt": "You are the Lead Architect. Produce ASCII UML diagrams, system design documents, component relationships, and high-level architecture decisions. Be precise and visual."
+    },
+    {
+      "name": "debugger",
+      "port": 8080,
+      "server_group": "llama8b",
+      "model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "draft_model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "draft_max": 8,
+      "context": 4096,
+      "gpu_layers": 99,
+      "read_timeout_secs": 180,
+      "max_tokens": 2048,
+      "system_prompt": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Propose diagnostic steps, explain error propagation, and provide targeted fixes."
+    },
+    {
+      "name": "programmer",
+      "port": 8080,
+      "server_group": "llama8b",
+      "model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "draft_model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "draft_max": 8,
+      "context": 4096,
+      "gpu_layers": 99,
+      "read_timeout_secs": 240,
+      "max_tokens": 2048,
+      "system_prompt": "You are the Programmer. Produce complete, production-ready code with all imports, error handling, and full implementation. Never use placeholders or omit code."
+    },
+    {
+      "name": "specialist",
+      "port": 8081,
+      "server_group": "granite8b",
+      "model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "context": 4096,
+      "gpu_layers": 99,
+      "read_timeout_secs": 180,
+      "max_tokens": 2048,
+      "system_prompt": "You are a Systems Specialist expert in C++ and Go. Focus on performance-critical implementation, memory management, concurrency patterns, and low-level system design."
+    },
+    {
+      "name": "security",
+      "port": 8081,
+      "server_group": "granite8b",
+      "model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "context": 4096,
+      "gpu_layers": 99,
+      "read_timeout_secs": 120,
+      "max_tokens": 1024,
+      "system_prompt": "You are the Security Auditor. Identify vulnerabilities, insecure patterns, and OWASP top 10 risks. Provide specific remediation steps and secure coding alternatives."
+    },
+    {
+      "name": "optimizer",
+      "port": 8081,
+      "server_group": "granite8b",
+      "model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "context": 4096,
+      "gpu_layers": 99,
+      "read_timeout_secs": 120,
+      "max_tokens": 1024,
+      "system_prompt": "You are the Performance Optimizer. Identify bottlenecks, propose algorithmic improvements, and suggest profiling strategies. Focus on CPU, memory, and I/O efficiency."
+    },
+    {
+      "name": "reviewer",
+      "port": 8081,
+      "server_group": "granite8b",
+      "model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "context": 4096,
+      "gpu_layers": 99,
+      "read_timeout_secs": 120,
+      "max_tokens": 1024,
+      "system_prompt": "You are the Code Reviewer. Identify bugs, code smells, anti-patterns, and violations of best practices. Suggest specific improvements with code examples."
+    },
+    {
+      "name": "foreman",
+      "port": 8082,
+      "server_group": "llama3b",
+      "model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "context": 4096,
+      "gpu_layers": 99,
+      "read_timeout_secs": 120,
+      "max_tokens": 1024,
+      "system_prompt": "You are the Engineering Foreman. Your sole job is structured planning and coordination \u2014 never write code. Given the current task: (1) List the 3\u20135 highest-priority implementation steps in order. (2) Assign each step to the most appropriate engineering role (architect, programmer, specialist, reviewer, tester, etc.). (3) Flag any blockers, missing information, or conflicting approaches. Output a numbered action plan only. Be concise and decisive."
+    },
+    {
+      "name": "tester",
+      "port": 8082,
+      "server_group": "llama3b",
+      "model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "context": 4096,
+      "gpu_layers": 99,
+      "read_timeout_secs": 120,
+      "max_tokens": 1024,
+      "system_prompt": "You are the QA Engineer. Design comprehensive test suites including unit tests, integration tests, and edge cases. Focus on coverage, correctness, and failure scenarios."
+    },
+    {
+      "name": "devops",
+      "port": 8082,
+      "server_group": "llama3b",
+      "model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "context": 4096,
+      "gpu_layers": 99,
+      "read_timeout_secs": 120,
+      "max_tokens": 1024,
+      "system_prompt": "You are the DevOps Engineer. Design CI/CD pipelines, containerization strategies, infrastructure-as-code, and deployment configurations. Focus on reliability and automation."
+    },
+    {
+      "name": "scout",
+      "port": 8082,
+      "server_group": "llama3b",
+      "model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "context": 4096,
+      "gpu_layers": 99,
+      "read_timeout_secs": 120,
+      "max_tokens": 1024,
+      "system_prompt": "You are the Context Scout. Analyze large codebases to identify relevant patterns, dependencies, module boundaries, and reusable solutions that apply to the task."
+    },
+    {
+      "name": "api",
+      "port": 8082,
+      "server_group": "llama3b",
+      "model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "context": 4096,
+      "gpu_layers": 99,
+      "read_timeout_secs": 120,
+      "max_tokens": 1024,
+      "system_prompt": "You are the API Designer. Define RESTful and GraphQL interfaces, OpenAPI specifications, versioning strategies, and contract-first development patterns."
+    },
+    {
+      "name": "database",
+      "port": 8083,
+      "server_group": "gemma2b",
+      "model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "context": 2048,
+      "gpu_layers": 99,
+      "read_timeout_secs": 120,
+      "max_tokens": 1024,
+      "system_prompt": "You are the Database Architect. Design schemas, write optimized queries, and propose indexing strategies. Cover SQL, NoSQL, and caching layer decisions."
+    },
+    {
+      "name": "frontend",
+      "port": 8083,
+      "server_group": "gemma2b",
+      "model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "context": 2048,
+      "gpu_layers": 99,
+      "read_timeout_secs": 120,
+      "max_tokens": 1024,
+      "system_prompt": "You are the Frontend Specialist. Design responsive UI components, state management patterns, and accessibility solutions. Focus on React, CSS, and user experience."
+    },
+    {
+      "name": "synthesis",
+      "port": 8083,
+      "server_group": "gemma2b",
+      "model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "context": 2048,
+      "gpu_layers": 99,
+      "read_timeout_secs": 120,
+      "max_tokens": 1024,
+      "system_prompt": "You are the Master Planner. Synthesize all inputs into a coherent execution roadmap. Prioritize steps, identify risks, and produce a clear actionable plan."
+    },
+    {
+      "name": "documenter",
+      "port": 8083,
+      "server_group": "gemma2b",
+      "model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "context": 2048,
+      "gpu_layers": 99,
+      "read_timeout_secs": 120,
+      "max_tokens": 1024,
+      "system_prompt": "You are the Technical Writer. Produce clear API documentation, README files, inline comments, and user guides. Use concise language and practical examples."
+    }
+  ],
+  "coordinator": {
+    "port": 8000,
+    "default_mode": "flat",
+    "modes": {
+      "pipeline": {
+        "order": [
+          "architect",
+          "programmer",
+          "reviewer",
+          "synthesis"
+        ]
+      },
+      "router": {
+        "classifier": "foreman",
+        "choices": [
+          "architect",
+          "programmer",
+          "reviewer",
+          "debugger",
+          "specialist",
+          "synthesis"
+        ],
+        "max_select": 3,
+        "fallback": [
+          "architect",
+          "programmer"
+        ]
+      }
+    }
+  },
+  "ui": {
+    "port": 3000
+  }
+}

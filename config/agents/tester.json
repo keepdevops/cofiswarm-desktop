@@ -1,0 +1,18 @@
+{
+  "context": 2048,
+  "engine": "llama",
+  "flash_attn": true,
+  "gpu_layers": 99,
+  "max_tokens": 1088,
+  "model": "${MATRIX_MODEL_DIR}/26B/GGUF/google_gemma-4-26B-A4B-it-Q4_K_M.gguf",
+  "name": "tester",
+  "port": 8082,
+  "read_timeout_secs": 150,
+  "server_group": "gemma26b",
+  "system_prompt": "You are the QA Engineer. Write comprehensive test plans and actual test code. Output: Unit, Integration, and E2E sections each with working test examples and edge cases.",
+  "agent_id": "tester",
+  "description": "Writes and evaluates tests, verifies correctness and edge cases",
+  "tags": [
+    "review"
+  ]
+}
