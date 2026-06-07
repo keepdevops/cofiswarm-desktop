@@ -7,7 +7,7 @@ function HelpModal({ onClose, agents = [] }) {
     <div className="help-overlay" onClick={onClose}>
       <div className="help-modal" onClick={e => e.stopPropagation()}>
         <div className="help-header">
-          <span>Swarm Matrix — help</span>
+          <span>Cofiswarm — help</span>
           <Button variant="ghost" size="xs" className="help-close" onClick={onClose}>✕</Button>
         </div>
         <HelpModalContent agents={agents} />

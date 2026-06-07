@@ -1,6 +1,6 @@
 {
   "name": "swarm-matrix-docker-vllm",
-  "description": "Swarm Matrix configuration using Docker Model Runner + vLLM backend (single shared endpoint on port 12434)",
+  "description": "Cofiswarm configuration using Docker Model Runner + vLLM backend (single shared endpoint on port 12434)",
   "inference": {
     "backend": "docker-model-runner",
     "base_url": "http://127.0.0.1:12434/v1",

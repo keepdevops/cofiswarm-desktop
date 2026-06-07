@@ -12,7 +12,7 @@ export function useTerminalInput({
   const [cmdHistory, setCmdHistory] = useState([]);
   const [histIdx, setHistIdx] = useState(-1);
   const [lines, setLines] = useState([
-    { kind: 'system', time: ts(), text: 'Swarm Matrix terminal. Type :help for commands.' },
+    { kind: 'system', time: ts(), text: 'Cofiswarm terminal. Type :help for commands.' },
   ]);
   const bottomRef = useRef(null);
   const inputRef = useRef(null);

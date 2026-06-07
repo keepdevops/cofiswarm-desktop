@@ -26,7 +26,7 @@ export default function AppHeader({
 
   return (
     <header>
-      <h1>Swarm Matrix v{process.env.REACT_APP_VERSION || 'dev'}</h1>
+      <h1>Cofiswarm v{process.env.REACT_APP_VERSION || 'dev'}</h1>
       <div className="header-controls">
         <span role="status" aria-live="polite"
               className={`status-indicator btn--keep-mobile ${online ? 'status-online' : 'status-offline'}`}

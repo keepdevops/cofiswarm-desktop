@@ -1,6 +1,6 @@
 # Production deployment (UI)
 
-Swarm Matrix keeps **inference on the host** (Metal / GPU): `llama-server`, `coordinator`, and the **C++ `proxy`** on port **3002**. Only the **React UI** is a good fit for a container.
+Cofiswarm keeps **inference on the host** (Metal / GPU): `llama-server`, `coordinator`, and the **C++ `proxy`** on port **3002**. Only the **React UI** is a good fit for a container.
 
 ## Quick install (production)
 
