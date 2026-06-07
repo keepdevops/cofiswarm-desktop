@@ -94,8 +94,9 @@ it with Matrix Swarm for parallel planning + deep execution.
   - **MLX** — `mlx_lm.server` (Apple Silicon / Metal); loads model directories;
     typically faster per-token on M-series. Handled natively by the C++ coordinator
     on `:3002` (`/api/mlx/*`); per-port serialisation and session management in C++.
-  - **vLLM** — 4 servers via Docker Model Runner on ports 8080–8083
-    (Qwen2.5-14B, Llama-3.2-3B, DeepSeek-Coder-V2, Phi-4-mini).
+  - **vLLM** — a single shared Docker Model Runner / OpenAI-compatible endpoint
+    at `http://127.0.0.1:12434/v1` (port 12434), configured in
+    `docker/docker-vllm-config.json`.
 - **Per-agent model override** — point any agent at any model file/dir from the
   CONFIGURE panel.
 - **Multi-turn conversation threads** — sessions auto-continue after the first
@@ -175,7 +176,7 @@ it with Matrix Swarm for parallel planning + deep execution.
 - **C++17 toolchain (clang)** — `xcode-select --install` builds `coordinator` and `proxy`.
 - **For LLAMA**: `llama-server` from llama.cpp on `PATH`.
 - **For MLX**: `pip install mlx-lm` (Apple Silicon only). MLX routes are handled natively by the C++ coordinator — no separate Python process required.
-- **For vLLM**: Docker Desktop with Model Runner enabled (GPU-accelerated containers on ports 8080–8083).
+- **For vLLM**: Docker Desktop with Model Runner enabled (shared OpenAI-compatible endpoint on port 12434).
 - **For RAG**: Docker Desktop for the pgvector container (`docker compose -f docker/pgvector/docker-compose.yml up -d`).
 - **GGUF / MLX model files on disk.** Agent profiles reference models via `${MATRIX_MODEL_DIR}/...` (defaults to `/Users/Shared/llama/models` via `scripts/matrix-env.sh`). Override with `export MATRIX_MODEL_DIR=/your/path`, or set per-agent in the UI.
 
