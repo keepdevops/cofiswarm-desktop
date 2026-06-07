@@ -5,32 +5,32 @@ brew install libpq
 
 (2) -MAKE------------------------------------------------
 
-cd ./cofiswarm/scripts
+cd ./cofiswarm<env>/scripts
 ./build_cpp_binaries.sh
 
 (3) -DOCKER------------------------------------------------
 
-cd ./cofiswarm/
+cd ./cofiswarm<env>/
 docker compose -f   docker/pgvector/docker-compose.yml up -d).
 ### docker build -f docker/Dockerfile.metal -t matrix-metal-build .
 
 (3) -CONDA------------------------------------------------
 
-cd ./cofiswarm/
+cd ./cofiswarm<env>/
 conda env update -n mlx-env -f environment.yml
 conda activate mlx-env
 
 (4) -NPM------------------------------------------------
 
-cd ./cofiswarm/
-npm install 
+cd ./cofiswarm<env>/
+MATRIX_SKIP_POSTINSTALL=1 npm install 
+#npm install 
 
 (5) -LLM MODELS------------------------------------------------
 
 ls -laR /Users/Shared/llama/models
 
-
-Requirements
+(6) -Requirements------------------------------------------
 
     macOS (Apple Silicon recommended; Intel Macs can run LLAMA-only swarms).
     Node ≥ 18 < 23, npm ≥ 9 — React UI and proxy.
