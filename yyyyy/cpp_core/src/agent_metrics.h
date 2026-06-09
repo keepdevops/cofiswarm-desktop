@@ -18,8 +18,12 @@
 namespace agent_metrics {
 
 void reset();
+// cached_tokens = prompt tokens reused from the KV prompt-cache (>= 0 when the
+// backend reports it; -1 when unknown). prompt_tokens is the TOTAL prompt size
+// (cached + evaluated), so kv_reuse = cached_tokens / prompt_tokens.
 void record(const std::string& agent_name, double duration_ms,
-            long completion_tokens, long prompt_tokens = -1);
+            long completion_tokens, long prompt_tokens = -1,
+            long cached_tokens = -1);
 nlohmann::json snapshot();
 
 } // namespace agent_metrics

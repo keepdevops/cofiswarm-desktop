@@ -79,8 +79,10 @@ class MlxBackend(InferenceBackend):
 
     async def generate_stream(self, req: GenerateRequest) -> AsyncIterator[TokenChunk]:
         messages = self._build_messages(req.prompt)
+        # Omit the OpenAI "model" field: mlx_lm.server serves the single model it
+        # was launched with and returns 404 for an unknown id like "default". The
+        # C++ MLX path (agent_stream_llama.h stream_mlx) omits it for the same reason.
         payload = {
-            "model": "default",
             "messages": messages,
             "max_tokens": req.max_tokens or self.max_tokens,
             "temperature": req.temperature or self.temperature,

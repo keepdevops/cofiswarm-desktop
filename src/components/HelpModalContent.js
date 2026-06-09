@@ -36,7 +36,7 @@ export default function HelpModalContent({ agents = [] }) {
           <div className="help-step"><span className="help-step-n">2</span><span>Open <strong>CONFIGURE</strong> → choose inference engine (LLAMA / MLX / vLLM) — panel shows <strong>Using: &lt;engine&gt;</strong> and SERVER LAYOUT lists the engine — select agents and models → click <strong>LAUNCH SWARM</strong></span></div>
           <div className="help-step"><span className="help-step-n">3</span><span>Wait for the status indicator to turn <span className="status-online" style={{display:'inline',border:'none',padding:0}}>● ONLINE</span> (header may show the engine in use, e.g. MLX)</span></div>
           <div className="help-step"><span className="help-step-n">4</span><span>Pick an orchestration <strong>MODE</strong> (flat / pipeline / cascade / router) from the header dropdown</span></div>
-          <div className="help-step"><span className="help-step-n">5</span><span>Type a prompt and press <strong>BREW</strong> (Brewlate) or <strong>BROADCAST</strong> (classic) — or <code>Cmd+Enter</code></span></div>
+          <div className="help-step"><span className="help-step-n">5</span><span>Type a prompt and press <strong>BREW</strong> — or <code>Cmd+Enter</code></span></div>
           <div className="help-step"><span className="help-step-n">6</span><span>Read agent cards — code from the <em>programmer</em> agent appears in <strong>CODE OUTPUT</strong> below; click <strong>⤢</strong> on any card for a full-screen CodeMirror editor</span></div>
         </div>
       </div>
@@ -57,7 +57,7 @@ export default function HelpModalContent({ agents = [] }) {
           <dt>CLEAR KV</dt>
           <dd>Clears state on all agents: erases the KV cache on llama-server agents, restarts MLX servers, and resets conversation session state. Use before every new major prompt and whenever agents seem stuck or produce repetitive output.</dd>
           <dt>HISTORY (N)</dt>
-          <dd>Shows your last 10 broadcasts (terminal mode shows the 5 most recent via <code>:history</code>). Click any entry to reload the prompt and all agent responses exactly as they were. N shows the total number of entries stored.</dd>
+          <dd>Shows your last 10 broadcasts. Click any entry to reload the prompt and all agent responses exactly as they were. N shows the total number of entries stored.</dd>
           <dt>?</dt>
           <dd>This help modal. Click outside or press ✕ to close.</dd>
         </dl>
@@ -70,7 +70,7 @@ export default function HelpModalContent({ agents = [] }) {
           <dd>The prompt is dispatched according to the active <strong>MODE</strong>. In <em>flat</em> every <strong>deployed</strong> agent receives the same prompt in parallel and responses are independent. In <em>pipeline</em> the prompt flows through the agents in order, each consuming the previous output. In <em>router</em> a classifier agent first selects which agents to engage.</dd>
           <dt>Temperature</dt>
           <dd>Default is <code>0.20</code>. For engineering swarms stay in the <code>0.10–0.25</code> range — higher values cause agents to hallucinate roles, invent classes, or contradict each other across 10+ parallel responses. Use <code>0.40–0.70</code> only for architecture brainstorming or open-ended exploration.</dd>
-          <dt>BREW / BROADCAST / Cmd+Enter</dt>
+          <dt>BREW / Cmd+Enter</dt>
           <dd>Sends one broadcast to the coordinator; all active agents run at once and return when done.</dd>
         </dl>
       </div>

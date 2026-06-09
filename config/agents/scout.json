@@ -1,17 +1,18 @@
 {
+  "agent_id": "scout",
   "context": 2048,
+  "description": "Researches options, gathers context, and summarises findings",
   "engine": "llama",
+  "extra_args": [],
   "flash_attn": true,
   "gpu_layers": 99,
   "max_tokens": 1024,
-  "model": "${MATRIX_MODEL_DIR}/22B/GGUF/Codestral-22B-v0.1-Q4_K_M.gguf",
+  "model": "/Users/Shared/llama/models/22B/GGUF/Codestral-22B-v0.1-Q4_K_M.gguf",
   "name": "scout",
-  "port": 8080,
+  "port": 8082,
   "read_timeout_secs": 120,
   "server_group": "llama8b",
   "system_prompt": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.",
-  "agent_id": "scout",
-  "description": "Researches options, gathers context, and summarises findings",
   "tags": [
     "synthesis"
   ]

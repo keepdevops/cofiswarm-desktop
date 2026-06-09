@@ -13,7 +13,7 @@ A multi-agent local-LLM workbench. Dispatches prompts to 16 specialised agents
 (architect, programmer, security, reviewer, …) across four orchestration modes
 (flat, pipeline, cascade, router) against local inference servers (llama.cpp,
 MLX, vLLM). Supports multi-turn conversation threads, pgvector RAG context
-injection, five UI layouts, per-agent circuit breakers, and a live metrics
+injection, per-agent circuit breakers, and a live metrics
 dashboard — all in a React UI with no cloud dependency.
 
 ## How it compares
@@ -102,8 +102,7 @@ it with Matrix Swarm for parallel planning + deep execution.
 - **Multi-turn conversation threads** — sessions auto-continue after the first
   BROADCAST. The `ConversationThread` panel shows the full turn history.
   Session state is persisted in `sessions.json` and reset by CLEAR KV.
-- **UI layouts** — **Brewlate** is the default (`?layout=brewlate` or omit layout).
-  Alternates: classic (legacy Matrix grid), dashboard, terminal, minimal, sidebar.
+- **UI layout** — **Brewlate** (`?layout=brewlate` or omit layout);
   `?layout=default` also resolves to Brewlate.
 - **Visual layout editor** — flow, freeform, and grid editing modes with
   localStorage persistence for custom dashboard arrangements.
@@ -185,8 +184,10 @@ See **[docs/SETUP.md](docs/SETUP.md)** for a full prerequisites walkthrough and 
 ## Quick start
 
 ```bash
-# 1. Build the C++ binaries (coordinator + proxy; modes → build/libmatrix_modes.a; matrix_config_service optional)
+# 1. Build the C++ production binaries (coordinator + proxy; modes → build/libmatrix_modes.a; matrix_config_service)
 bash scripts/build_cpp_binaries.sh
+#    (C++ unit-test binaries are built separately — and only when you need them — via:)
+#    bash scripts/build_cpp_tests.sh
 
 # 2. (optional) load env defaults
 source scripts/matrix-env.sh
@@ -207,8 +208,11 @@ python3 scripts/brewctl shutdown
 
 The coordinator listens on `:8000` once **LAUNCH SWARM** has been clicked in
 the UI. The proxy on `:3002` fronts both the coordinator API and the
-inference servers. MLX agents are served natively by the C++ coordinator
-at `:3002/api/mlx` — no separate Python process required.
+inference servers. MLX agents are served by an `mlx_lm server` process (one
+per MLX model, spawned by the proxy on the agent's port) and reached over HTTP,
+the same way llama.cpp and vLLM agents are. (A native in-process MLX path
+exists behind the opt-in `MATRIX_MLX_INPROC` build for the `/api/mlx/*` routes,
+but the normal swarm dispatch uses the external server.)
 
 ## Standalone swarm-config editor
 
@@ -281,8 +285,7 @@ Lifecycle (check / launch / shutdown) is handled by `python3 scripts/brewctl` �
   `Shift+Enter` inserts a newline.
 - **ConversationThread** — collapsible panel showing the multi-turn session
   history. Sessions auto-continue after the first BROADCAST.
-- **Layout switcher** — Brewlate (default), classic, dashboard, terminal, minimal,
-  sidebar — or append `?layout=<name>` to the URL.
+- **Layout** — Brewlate is the only layout (`?layout=brewlate`).
 - **RUN METRICS** — per-agent ms + token bars below FINAL ANSWER after every
   dispatch.
 - **🔴 circuit breaker open** banner appears in PER-MODE ROSTER when any
@@ -316,7 +319,7 @@ Lifecycle (check / launch / shutdown) is handled by `python3 scripts/brewctl` �
 ```
 src/                React UI (App, components, hooks, api)
   ├─ components/    Agent cards, modals, metrics, roster, RAG admin, …
-  ├─ layouts/       Layout variants: brewlate (default)/classic/dashboard/terminal/minimal/sidebar
+  ├─ layouts/       Brewlate layout (Cofiswarm)
   └─ editor/        Visual layout editor (flow/freeform/grid) with persistence
 cpp_core/src/       C++ coordinator + proxy + modes (flat/pipeline/cascade/router)
 backends/           Python InferenceBackend ABC + per-engine adapters
@@ -335,7 +338,8 @@ config/
 docker/pgvector/    docker-compose for Postgres+pgvector (RAG)
 scripts/
   ├─ brewctl              Unified Python CLI (check/launch/shutdown/rag)
-  ├─ build_cpp_binaries.sh  C++ build (targets cpp_core/src)
+  ├─ build_cpp_binaries.sh  C++ production build — coordinator/proxy/config_service
+  ├─ build_cpp_tests.sh     C++ unit-test binaries (built separately from production)
   ├─ build_swarm_config.py  Merge config/agents/*.json → swarm-config.json
   ├─ migrate_swarm_config.py  Split legacy swarm-config.json → config/agents/
   └─ rag-docker-compose.sh  pgvector stack wrapper (up/down/psql/nuke/…)

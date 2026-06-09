@@ -57,8 +57,8 @@ describe('BrewSessionTab — wiring', () => {
     expect(sessionSrc).toMatch(/onExpandProgrammer=\{onExpandProgrammer\}/);
   });
 
-  it('uses BREW / BREWING… / REFINE labels on PromptInput', () => {
-    expect(sessionSrc).toMatch(/submitLabel="BREW"/);
+  it('uses SUBMIT PROMPT / BREWING… / REFINE labels on PromptInput', () => {
+    expect(sessionSrc).toMatch(/submitLabel="SUBMIT PROMPT"/);
     expect(sessionSrc).toMatch(/submitLoadingLabel="BREWING…"/);
     expect(sessionSrc).toMatch(/qualityPassLabel="REFINE"/);
   });
@@ -162,6 +162,23 @@ describe('MetricsStrip — rendering logic', () => {
     }}}} />);
     expect(screen.getByText('architect')).toBeInTheDocument();
     expect(screen.getByText('programmer')).toBeInTheDocument();
+  });
+
+  it('shows KV reuse per agent and an aggregate when kv_reuse is present', () => {
+    render(<MetricsStrip envelope={{ meta: { timings: {
+      architect: { total_ms: 1000, completion_tokens: 20,
+                   prompt_tokens: 131, prompt_cached: 130, prompt_evaluated: 1, kv_reuse: 0.992 },
+    }}}} />);
+    expect(screen.getByText(/♻ 99%/)).toBeInTheDocument();          // per-agent chip
+    expect(screen.getByText(/KV reuse 99%/)).toBeInTheDocument();   // header aggregate
+  });
+
+  it('omits KV reuse when an agent does not report it (e.g. MLX)', () => {
+    const { container } = render(<MetricsStrip envelope={{ meta: { timings: {
+      'mlx-scout': { total_ms: 300, completion_tokens: 10 },
+    }}}} />);
+    expect(container.querySelector('.metrics-strip-kvreuse')).toBeNull();
+    expect(container.textContent).not.toMatch(/KV reuse/);
   });
 
   it('sorts rows by total_ms descending', () => {

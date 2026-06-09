@@ -22,6 +22,13 @@ export default function MetricsStrip({ envelope }) {
   const totalAgentMs = rows.reduce((s, r) => s + (r.total_ms || 0), 0);
   const totalTokens  = rows.reduce((s, r) => s + (r.completion_tokens || 0), 0);
 
+  // KV prompt-cache reuse (llama agents report it; MLX omits). Aggregate ratio =
+  // total cached prompt tokens / total prompt tokens across reporting agents.
+  const reuseRows = rows.filter(r => typeof r.kv_reuse === 'number' && (r.prompt_tokens || 0) > 0);
+  const aggCached = reuseRows.reduce((s, r) => s + (r.prompt_cached || 0), 0);
+  const aggTotal  = reuseRows.reduce((s, r) => s + (r.prompt_tokens || 0), 0);
+  const aggReuse  = aggTotal > 0 ? aggCached / aggTotal : null;
+
   return (
     <div className="metrics-strip">
       <div className="metrics-strip-header">
@@ -29,6 +36,14 @@ export default function MetricsStrip({ envelope }) {
         <span className="metrics-strip-totals">
           {wallMs != null && `wall ${(wallMs / 1000).toFixed(2)}s · `}
           agent ms {(totalAgentMs / 1000).toFixed(2)}s · {totalTokens} tok
+          {aggReuse != null && (
+            <span
+              className="metrics-strip-kvreuse-total"
+              title={`KV prompt-cache reuse — ${aggCached} of ${aggTotal} prompt tokens reused across agents`}
+            >
+              {' · ♻ KV reuse '}{Math.round(aggReuse * 100)}%
+            </span>
+          )}
           <MetricsStripBadges meta={meta} excluded={excluded} tes={tes} />
           <TruncationBadge truncation={meta.truncation} />
         </span>
@@ -63,6 +78,14 @@ export default function MetricsStrip({ envelope }) {
               <span className="metrics-strip-name">{r.name}</span>
               <span className="metrics-strip-ms">{((r.total_ms || 0) / 1000).toFixed(2)}s</span>
               <span className="metrics-strip-tokens">{r.completion_tokens || 0} tok</span>
+              {typeof r.kv_reuse === 'number' && (
+                <span
+                  className={`metrics-strip-kvreuse${r.kv_reuse >= 0.5 ? ' metrics-strip-kvreuse--high' : ''}`}
+                  title={`KV prompt-cache reuse — ${r.prompt_cached ?? 0} of ${r.prompt_tokens ?? 0} prompt tokens reused (${r.prompt_evaluated ?? 0} recomputed)`}
+                >
+                  ♻ {Math.round(r.kv_reuse * 100)}%
+                </span>
+              )}
               {route && (
                 <span className="metrics-strip-route" title={route.reason || ''}>
                   {route.backend}

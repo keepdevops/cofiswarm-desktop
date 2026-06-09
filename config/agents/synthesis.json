@@ -1,17 +1,24 @@
 {
-  "context": 4096,
+  "agent_id": "synthesis",
+  "context": 1024,
+  "ctx_cap": 6144,
+  "description": "Merges multiple agent outputs into a single coherent response",
   "engine": "llama",
+  "extra_args": [
+    "--cache-type-k",
+    "q4_0",
+    "--cache-type-v",
+    "q8_0"
+  ],
   "flash_attn": true,
   "gpu_layers": 99,
   "max_tokens": 2048,
-  "model": "${MATRIX_MODEL_DIR}/26B/GGUF/google_gemma-4-26B-A4B-it-Q4_K_M.gguf",
+  "model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
   "name": "synthesis",
-  "port": 8082,
+  "port": 8081,
   "read_timeout_secs": 720,
   "server_group": "gemma26b",
   "system_prompt": "You are the Master Synthesizer. Reconcile all agent outputs into one production-ready deliverable. Resolve conflicts, fill gaps. Output: summary, architecture overview, complete code, deployment notes, production readiness checklist.",
-  "agent_id": "synthesis",
-  "description": "Merges multiple agent outputs into a single coherent response",
   "tags": [
     "synthesis"
   ]

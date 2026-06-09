@@ -26,12 +26,10 @@ jest.mock('./layouts/registry', () => ({
     'cvd-light-amber':       { label: '⬡ CVD Light: Achromatopsia' },
   },
   LAYOUTS: {
-    brewlate:  { label: 'Brewlatte',  component: () => null },
-    classic:   { label: 'Classic',   component: () => null },
-    sidebar:   { label: 'Sidebar',   component: () => null },
-    minimal:   { label: 'Minimal',   component: () => null },
-    terminal:  { label: 'Terminal',  component: () => null },
-    dashboard: { label: 'Dashboard', component: () => null },
+    brewlate:  { label: 'Cofiswarm', component: () => null },
+    // synthetic second layout — keeps the "valid layout in URL is honoured"
+    // test meaningful even though Cofiswarm is the only real layout.
+    alt:       { label: 'Alt',       component: () => null },
   },
 }));
 
@@ -235,10 +233,10 @@ describe('useLayoutPreference — chaos', () => {
   });
 
   it('valid theme + layout in URL params are honoured', () => {
-    window.history.replaceState(null, '', '/?theme=cobalt&layout=sidebar');
+    window.history.replaceState(null, '', '/?theme=cobalt&layout=alt');
     const { result } = renderHook(() => useLayoutPreference());
     expect(result.current.theme).toBe('cobalt');
-    expect(result.current.layout).toBe('sidebar');
+    expect(result.current.layout).toBe('alt');
   });
 
   it('persists last theme to localStorage after switching', () => {

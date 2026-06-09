@@ -5,6 +5,7 @@ down:  run_shutdown → kill sidecar :8001 → optionally rag-docker-compose dow
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import subprocess
@@ -22,6 +23,34 @@ REPO = Path(__file__).resolve().parents[2]
 SIDECAR_PORT = 8001
 RAG_WRAPPER = REPO / "scripts" / "rag-docker-compose.sh"
 SIDECAR_SCRIPT = REPO / "scripts" / "rag-ingest-server.py"
+COORD_CONFIG = REPO / "config" / "coordinator.json"
+VALID_EMBEDDERS = {"hash", "mlx"}
+
+
+def rag_embedder() -> str:
+    """Single source of truth for the RAG embedder.
+
+    The ingest sidecar (which also serves /embed for query-time embedding), the
+    background auto-index, and the coordinator's query path must all use the same
+    embedder — otherwise ingested documents and queries land in different 768-d
+    vector spaces and retrieval silently returns irrelevant chunks (no dimension
+    error is raised). Resolution order:
+        RAG_INGEST_EMBEDDER env → config/coordinator.json rag.embedder → 'mlx'.
+    """
+    env = os.environ.get("RAG_INGEST_EMBEDDER")
+    if env in VALID_EMBEDDERS:
+        return env
+    try:
+        cfg = json.loads(COORD_CONFIG.read_text())
+        emb = (cfg.get("rag") or {}).get("embedder")
+        if emb in VALID_EMBEDDERS:
+            return emb
+        logger.error("rag: %s rag.embedder=%r invalid; falling back to 'mlx'",
+                     COORD_CONFIG, emb)
+    except Exception as exc:
+        logger.error("rag: could not read embedder from %s: %s; using 'mlx'",
+                     COORD_CONFIG, exc)
+    return "mlx"
 
 
 def _run(cmd: list[str], **kw) -> int:
@@ -68,13 +97,19 @@ def _sidecar_up() -> int:
     if lsof_pids_on_port(SIDECAR_PORT):
         print(f"Sidecar already running on :{SIDECAR_PORT}, skipping spawn")
         return 0
-    print(f"Starting RAG ingest sidecar on :{SIDECAR_PORT} ...")
+    embedder = rag_embedder()
+    print(f"Starting RAG ingest sidecar on :{SIDECAR_PORT} (embedder={embedder}) ...")
     logs = REPO / "logs"
     logs.mkdir(parents=True, exist_ok=True)
     log_fp = open(logs / "rag-sidecar.log", "ab")
+    # Pin the embedder explicitly (flag is authoritative; env is belt-and-suspenders
+    # for any child that reads RAG_INGEST_EMBEDDER) so the sidecar's /embed matches
+    # the embedder used to index documents.
+    env = os.environ.copy()
+    env["RAG_INGEST_EMBEDDER"] = embedder
     proc = subprocess.Popen(
-        [sys.executable, str(SIDECAR_SCRIPT)],
-        cwd=REPO, env=os.environ.copy(),
+        [sys.executable, str(SIDECAR_SCRIPT), "--embedder", embedder],
+        cwd=REPO, env=env,
         stdout=log_fp, stderr=subprocess.STDOUT,
         start_new_session=True,
     )
@@ -88,12 +123,17 @@ def _sidecar_up() -> int:
 
 
 def _auto_index(index_path: Path) -> None:
-    """Kick off background re-index of index_path using the mlx embedder."""
+    """Kick off background re-index of index_path using the configured embedder.
+
+    Uses the same embedder as the sidecar/coordinator (rag_embedder()) so indexed
+    documents and query embeddings share one vector space.
+    """
     brewctl = REPO / "scripts" / "brewctl"
     logs = REPO / "logs"
     logs.mkdir(parents=True, exist_ok=True)
     log_fp = open(logs / "rag-autoindex.log", "ab")
-    cmd = [sys.executable, str(brewctl), "rag", "index", str(index_path), "--embedder", "mlx"]
+    cmd = [sys.executable, str(brewctl), "rag", "index", str(index_path),
+           "--embedder", rag_embedder()]
     proc = subprocess.Popen(
         cmd, cwd=REPO, env=os.environ.copy(),
         stdout=log_fp, stderr=subprocess.STDOUT,

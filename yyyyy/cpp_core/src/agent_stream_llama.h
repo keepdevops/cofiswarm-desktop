@@ -47,6 +47,9 @@ inline std::string stream_llama(const Agent& agent,
         {"max_tokens", agent.max_tokens},
         {"stream", true},
         {"cache_prompt", true},
+        // Ask llama.cpp to emit the final usage/timings frame in streaming mode so
+        // we can read prompt_tokens + cached prefix tokens (KV reuse) for meta.
+        {"stream_options", {{"include_usage", true}}},
         {"stop", {"<|im_end|>", "<|im_start|>",
                   "<|eot_id|>", "<|start_header_id|>",
                   "<|endoftext|>"}}
@@ -90,27 +93,39 @@ inline std::string stream_llama(const Agent& agent,
     if (!accumulated.empty()) {
         kv_router::note_prefix(agent.name, system_prompt + "\n" + prompt);
         double ms = std::chrono::duration<double, std::milli>(t_end - t_start).count();
-        long words = 1;
-        for (char c : accumulated) if (c == ' ') ++words;
-        agent_metrics::record(agent.name, ms, words, -1);
-        // MS-72: prefer real token counts from server timings/usage over char estimates
-        long ptoks = static_cast<long>((system_prompt.size() + prompt.size()) / 4 + 1);
+        // MS-72: real token counts from the final timings/usage frame. Also capture
+        // KV prompt-cache reuse (cached prefix tokens) so meta.timings can report the
+        // reused-vs-recomputed ratio. total_ptoks = cached + evaluated.
+        long total_ptoks = -1, cached_ptoks = -1;
         long ctoks = static_cast<long>(accumulated.size() / 4 + 1);
         if (!last_data.empty()) {
             try {
                 auto j = json::parse(last_data);
+                if (j.contains("usage")) {
+                    const auto& u = j["usage"];
+                    if (u.contains("prompt_tokens"))     total_ptoks = u["prompt_tokens"].get<long>();
+                    if (u.contains("completion_tokens")) ctoks       = u["completion_tokens"].get<long>();
+                    if (u.contains("prompt_tokens_details")
+                        && u["prompt_tokens_details"].contains("cached_tokens"))
+                        cached_ptoks = u["prompt_tokens_details"]["cached_tokens"].get<long>();
+                }
                 if (j.contains("timings")) {
-                    auto& t = j["timings"];
-                    if (t.contains("tokens_evaluated")) ptoks = t["tokens_evaluated"].get<long>();
-                    if (t.contains("tokens_predicted")) ctoks = t["tokens_predicted"].get<long>();
-                } else if (j.contains("usage")) {
-                    auto& u = j["usage"];
-                    if (u.contains("prompt_tokens"))     ptoks = u["prompt_tokens"].get<long>();
-                    if (u.contains("completion_tokens")) ctoks = u["completion_tokens"].get<long>();
+                    const auto& t = j["timings"];
+                    if (t.contains("cache_n"))          cached_ptoks = t["cache_n"].get<long>();  // authoritative
+                    if (t.contains("predicted_n"))      ctoks        = t["predicted_n"].get<long>();
+                    // legacy llama.cpp field names (pre-b87xx builds)
+                    if (t.contains("tokens_predicted")) ctoks        = t["tokens_predicted"].get<long>();
+                    if (t.contains("tokens_evaluated") && total_ptoks < 0)
+                        total_ptoks = t["tokens_evaluated"].get<long>()
+                                      + (cached_ptoks > 0 ? cached_ptoks : 0);
                 }
             } catch (...) {}
         }
-        token_ledger::add(session_context::current(), ptoks, ctoks);
+        if (total_ptoks < 0)
+            total_ptoks = static_cast<long>((system_prompt.size() + prompt.size()) / 4 + 1);
+        if (ctoks <= 0) { ctoks = 1; for (char c : accumulated) if (c == ' ') ++ctoks; }
+        agent_metrics::record(agent.name, ms, ctoks, total_ptoks, cached_ptoks);
+        token_ledger::add(session_context::current(), total_ptoks, ctoks);
     }
     return accumulated;
 }
