@@ -1,0 +1,60 @@
+#!/bin/bash
+# Compile a complete, runnable distribution into dist/:
+#   web UI  +  native C++ binaries  +  Python sidecars  +  config  +  INSTALL.md
+# One command; the result runs via `node bin/matrix.mjs` (see dist/INSTALL.md).
+#
+# Usage:
+#   bash scripts/build-dist.sh                 # build dist/
+#   bash scripts/build-dist.sh --release-tarball  # also emit dist/matrix-<plat>.tar.gz (+ .sha256)
+set -euo pipefail
+
+# Repo root — robust to where this script is invoked from.
+ROOT="$(cd "$(dirname "$0")" && while [ ! -f package.json ] && [ "$PWD" != / ]; do cd ..; done && pwd)"
+cd "$ROOT"
+
+VERSION="$(node -p "require('./package.json').version" 2>/dev/null || echo dev)"
+echo "[build-dist] Cofiswarm/Matrix v${VERSION} — compiling distribution into dist/"
+
+# ── 1/4  Web UI ──────────────────────────────────────────────────────────────
+echo "[build-dist] 1/4  building web UI (react-scripts build)…"
+REACT_APP_VERSION="$VERSION" npx --no-install react-scripts build
+
+# ── 2/4  Native C++ binaries ─────────────────────────────────────────────────
+# build_cpp_binaries.sh derives ROOT from its own dir/.. — run it from a temp
+# subdir of the yyyyy tree so ROOT lands on yyyyy and the outputs go there
+# (leaving the repo-root binaries untouched).
+echo "[build-dist] 2/4  building C++ binaries (MATRIX_MLX_NATIVE_COORD=1)…"
+CPP_TREE="$ROOT/yyyyy"
+BUILD_TMP="$CPP_TREE/_distbuild"
+mkdir -p "$BUILD_TMP"
+cp "$ROOT/scripts/yyyyy/build_cpp_binaries.sh" "$BUILD_TMP/"
+( cd "$BUILD_TMP" && MATRIX_MLX_NATIVE_COORD=1 bash build_cpp_binaries.sh )
+rm -rf "$BUILD_TMP"
+
+# ── 3/4  Stage web + config + python + INSTALL.md ────────────────────────────
+echo "[build-dist] 3/4  staging web + config + python…"
+bash "$ROOT/scripts/xxxxx/stage-dist.sh"
+
+# ── 4/4  Place the native binaries into dist/bin/ ────────────────────────────
+echo "[build-dist] 4/4  placing binaries into dist/bin/…"
+mkdir -p "$ROOT/dist/bin"
+for b in coordinator proxy matrix_config_service; do
+  [ -f "$CPP_TREE/$b" ] && cp "$CPP_TREE/$b" "$ROOT/dist/bin/$b"
+done
+chmod +x "$ROOT/dist/bin/"* 2>/dev/null || true
+
+# Optional: emit the binary tarball that scripts/postinstall.mjs expects (for a
+# GitHub release). Extracted with --strip-components=1, so wrap in a top dir.
+if [ "${1:-}" = "--release-tarball" ]; then
+  PLAT="$(node -p 'process.platform + "-" + process.arch')"
+  TAR="$ROOT/dist/matrix-${PLAT}.tar.gz"
+  TMP="$(mktemp -d)"; mkdir -p "$TMP/matrix-${PLAT}/bin"
+  cp "$ROOT/dist/bin/"* "$TMP/matrix-${PLAT}/bin/"
+  tar -czf "$TAR" -C "$TMP" "matrix-${PLAT}"
+  ( cd "$(dirname "$TAR")" && shasum -a 256 "$(basename "$TAR")" > "$(basename "$TAR").sha256" )
+  rm -rf "$TMP"
+  echo "[build-dist] release tarball: $TAR (+ .sha256)"
+fi
+
+echo "[build-dist] done — dist/ is ready.  Run:  node bin/matrix.mjs"
+echo "[build-dist] Python sidecars (optional): cd dist/python && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt"
