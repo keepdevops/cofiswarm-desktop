@@ -90,12 +90,13 @@ describe('useBrewRoleHandlers — state transitions', () => {
   });
 
   it('applyProfile(PROFILE_CUSTOM) is a no-op on selection — early return', () => {
-    expect(roleHandlersSrc).toMatch(/if \(profileId === PROFILE_CUSTOM\) \{ setActiveProfile\(PROFILE_CUSTOM\); return; \}/);
+    expect(roleHandlersSrc).toMatch(/if \(profileId === PROFILE_CUSTOM\) \{ setActiveProfile\(PROFILE_CUSTOM\);.*return; \}/);
   });
 
-  it('applyProfile non-custom calls setSelected + setRoleModels + setActiveProfile', () => {
-    expect(roleHandlersSrc).toMatch(/setSelected\(new Set\(picked\)\)/);
-    expect(roleHandlersSrc).toMatch(/setRoleModels\(nextModels\)/);
+  it('applyProfile non-custom fits the roster to RAM then applies it', () => {
+    expect(roleHandlersSrc).toMatch(/fitProfileRoster\(/);
+    expect(roleHandlersSrc).toMatch(/setSelected\(fit\.selected\)/);
+    expect(roleHandlersSrc).toMatch(/setRoleModels\(fit\.roleModels\)/);
     expect(roleHandlersSrc).toMatch(/setActiveProfile\(profileId\)/);
   });
 

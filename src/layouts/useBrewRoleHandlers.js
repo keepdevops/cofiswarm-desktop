@@ -1,9 +1,11 @@
 import { useCallback } from 'react';
 import { PROFILE_CUSTOM } from '../components/SwarmConfig.helpers';
 import { getProfileRoles, chooseModelForRole } from '../components/SwarmConfig.layoutHelpers';
+import { fitProfileRoster, profileTargetRatio } from '../components/SwarmConfig.profileFit';
 
 export function useBrewRoleHandlers({
   roles, models, engine, engineModels, profileThresholds,
+  hostMemory, activeMode, onProfileFit,
   setEngine, setSelected, setRoleModels, setActiveProfile,
 }) {
   const pickModelForRole = useCallback((roleName) => {
@@ -66,7 +68,7 @@ export function useBrewRoleHandlers({
 
   // reset is the useDeploy reset — passed by caller to sync deploy state on profile change.
   const applyProfile = useCallback((profileId, reset) => {
-    if (profileId === PROFILE_CUSTOM) { setActiveProfile(PROFILE_CUSTOM); return; }
+    if (profileId === PROFILE_CUSTOM) { setActiveProfile(PROFILE_CUSTOM); onProfileFit?.(null); return; }
     const roleMap   = new Map(roles.map(r => [r.name, r]));
     const ctxMap    = Object.fromEntries(roles.map(r => [r.name, r.context ?? 0]));
     const roleNames = getProfileRoles(profileId, roles.map(r => r.name), ctxMap, profileThresholds);
@@ -81,11 +83,25 @@ export function useBrewRoleHandlers({
       const path = chooseModelForRole(rn, cands);
       if (path) nextModels[rn] = path;
     }
-    setSelected(new Set(picked));
-    setRoleModels(nextModels);
+    // Make the roster fit host RAM (downsize models, then trim) so deploy won't OOM.
+    const fit = fitProfileRoster({
+      picked, roleModels: nextModels, roles, models, hostMemory, activeMode,
+      targetRatio: profileTargetRatio(profileId),
+    });
+    setSelected(fit.selected);
+    setRoleModels(fit.roleModels);
     setActiveProfile(profileId);
+    onProfileFit?.({
+      profileId,
+      agents: fit.selected.size,
+      downsized: fit.downsized,
+      trimmed: fit.trimmed,
+      projectedGb: fit.projectedGb,
+      ramTotalGb: fit.ramTotalGb,
+    });
     reset?.();
-  }, [roles, models, engine, profileThresholds, setSelected, setRoleModels, setActiveProfile]);
+  }, [roles, models, engine, profileThresholds, hostMemory, activeMode, onProfileFit,
+      setSelected, setRoleModels, setActiveProfile]);
 
   return {
     pickModelForRole, handleEngineChange, toggleRole,
