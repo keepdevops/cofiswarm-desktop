@@ -5,7 +5,7 @@ import { fitProfileRoster, profileTargetRatio } from '../components/SwarmConfig.
 
 export function useBrewRoleHandlers({
   roles, models, engine, engineModels, profileThresholds,
-  hostMemory, activeMode, onProfileFit,
+  hostMemory, activeMode, activeAgents, onProfileFit,
   setEngine, setSelected, setRoleModels, setActiveProfile,
 }) {
   const pickModelForRole = useCallback((roleName) => {
@@ -86,7 +86,7 @@ export function useBrewRoleHandlers({
     // Make the roster fit host RAM (downsize models, then trim) so deploy won't OOM.
     const fit = fitProfileRoster({
       picked, roleModels: nextModels, roles, models, hostMemory, activeMode,
-      targetRatio: profileTargetRatio(profileId),
+      deployedAgents: activeAgents, targetRatio: profileTargetRatio(profileId),
     });
     setSelected(fit.selected);
     setRoleModels(fit.roleModels);
@@ -100,7 +100,7 @@ export function useBrewRoleHandlers({
       ramTotalGb: fit.ramTotalGb,
     });
     reset?.();
-  }, [roles, models, engine, profileThresholds, hostMemory, activeMode, onProfileFit,
+  }, [roles, models, engine, profileThresholds, hostMemory, activeMode, activeAgents, onProfileFit,
       setSelected, setRoleModels, setActiveProfile]);
 
   return {

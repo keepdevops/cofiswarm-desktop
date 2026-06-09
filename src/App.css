@@ -1790,6 +1790,23 @@ h1 {
   line-height: 1.6;
 }
 
+.help-badge {
+  margin-left: 0.45em;
+  font-size: 0.65em;
+  opacity: 0.7;
+  text-transform: lowercase;
+  letter-spacing: 0.04em;
+  color: var(--color-primary);
+  vertical-align: middle;
+}
+
+.help-note {
+  font-size: 0.78rem;
+  opacity: 0.75;
+  border-left: 2px solid var(--color-border-subtle);
+  padding-left: 0.6em;
+}
+
 .help-section dl {
   margin: 0;
   display: grid;
