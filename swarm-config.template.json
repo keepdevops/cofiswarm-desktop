@@ -21,7 +21,6 @@
     {
       "name": "mlx-scout",
       "engine": "mlx",
-      "coordinator": "mlx",
       "model": "/Users/Shared/llama/models/mlx/MLX/Llama-3.2-1B-Instruct-4bit",
       "port": 8083,
       "server_group": "mlx-scout",
@@ -62,13 +61,13 @@
         "max_context": 3072
       }
     },
-    "_memory_note": "Capped from null — 36 GB M3 Max, llama np=1. null was killing server via OOM.",
+    "_memory_note": "Capped from null \u2014 36 GB M3 Max, llama np=1. null was killing server via OOM.",
     "rss": {
-      "enabled": false,
+      "enabled": true,
       "max_items": 50
     },
     "prompt_cache": {
-      "_note": "MS-68 2c′-B: per-session KV reuse for MATRIX_MLX_INPROC builds. Idle sessions evicted after idle_secs; quantized uses QuantizedKVCache(kv_bits=4).",
+      "_note": "MS-68 2c\u2032-B: per-session KV reuse for MATRIX_MLX_INPROC builds. Idle sessions evicted after idle_secs; quantized uses QuantizedKVCache(kv_bits=4).",
       "enabled": false,
       "min_ctx_tokens": 1024,
       "quantized": false,
@@ -87,7 +86,7 @@
   "rag": {
     "enabled": true,
     "top_k": 3,
-    "min_score": 0.0,
+    "min_score": 1.0,
     "embedder": "mlx"
   }
 }

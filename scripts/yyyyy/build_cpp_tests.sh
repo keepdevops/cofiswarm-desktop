@@ -1,0 +1,166 @@
+#!/bin/bash
+set -e
+
+# Builds the C++ unit-test binaries. Split out of build_cpp_binaries.sh (which now
+# builds only the production coordinator/proxy/config_service) so rebuilding those
+# no longer recompiles the tests. Self-contained: invoke from inside the yyyyy tree
+# so ROOT resolves to the cpp_core parent, e.g. scripts/yyyyy/build_cpp_tests.sh.
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+echo "ROOT=${ROOT}"
+
+CPP_SRC="$ROOT/cpp_core/src"
+mkdir -p "$ROOT/build"
+
+# Opt-in AddressSanitizer (mirrors build_cpp_binaries.sh). Set MATRIX_SANITIZE=address.
+SANITIZE_FLAGS=()
+if [ "${MATRIX_SANITIZE:-}" = "address" ]; then
+  SANITIZE_FLAGS+=("-fsanitize=address" "-fno-omit-frame-pointer" "-g")
+  echo "AddressSanitizer ENABLED (MATRIX_SANITIZE=address)"
+fi
+
+# libpq (keg-only Homebrew) for rag_embed_test.
+LIBPQ_PREFIX="/opt/homebrew/opt/libpq"
+LIBPQ_INC="$LIBPQ_PREFIX/include"
+LIBPQ_LIB="$LIBPQ_PREFIX/lib"
+
+# Vendored BLAKE2b (built as C) — rag_embed_test links it. Self-contained build.
+cc -std=c99 -O2 -c -o "$ROOT/build/blake2b.o" "$CPP_SRC/blake2b.c"
+
+echo "Building swarm_config_store_test..."
+c++ -std=c++17 -O0 -g -o "$ROOT/swarm_config_store_test" \
+  "$ROOT/tests/cpp/swarm_config_store_test.cpp" \
+  "$CPP_SRC/swarm_config_store.cpp" \
+  "$CPP_SRC/swarm_config_roster.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/swarm_config_store_test"
+
+echo "Building code_fence_normalize_test..."
+c++ -std=c++17 -O0 -g -o "$ROOT/code_fence_normalize_test" \
+  "$ROOT/tests/cpp/code_fence_normalize_test.cpp" \
+  "$CPP_SRC/code_fence_normalize.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/code_fence_normalize_test"
+
+echo "Building test_kv_token_semaphore..."
+c++ -std=c++17 -O0 -g "${SANITIZE_FLAGS[@]}" -o "$ROOT/test_kv_token_semaphore" \
+  "$ROOT/tests/cpp/test_kv_token_semaphore.cpp" \
+  "$CPP_SRC/agent_client_pool.cpp" \
+  -I"$CPP_SRC" -pthread
+ls -lart "$ROOT/test_kv_token_semaphore"
+
+BACKEND_TEST_SRCS=(
+  "$CPP_SRC/inference_backend.cpp"
+  "$CPP_SRC/backend_router.cpp"
+)
+
+echo "Building test_backend_registry..."
+c++ -std=c++17 -O0 -g "${SANITIZE_FLAGS[@]}" -o "$ROOT/test_backend_registry" \
+  "$ROOT/tests/cpp/test_backend_registry.cpp" \
+  "${BACKEND_TEST_SRCS[@]}" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_backend_registry"
+
+echo "Building test_backend_selection..."
+c++ -std=c++17 -O0 -g "${SANITIZE_FLAGS[@]}" -o "$ROOT/test_backend_selection" \
+  "$ROOT/tests/cpp/test_backend_selection.cpp" \
+  "${BACKEND_TEST_SRCS[@]}" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_backend_selection"
+
+echo "Building test_backend_router..."
+c++ -std=c++17 -O0 -g "${SANITIZE_FLAGS[@]}" -o "$ROOT/test_backend_router" \
+  "$ROOT/tests/cpp/test_backend_router.cpp" \
+  "${BACKEND_TEST_SRCS[@]}" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_backend_router"
+
+echo "Building test_routing_decision_log..."
+c++ -std=c++17 -O0 -g "${SANITIZE_FLAGS[@]}" -o "$ROOT/test_routing_decision_log" \
+  "$ROOT/tests/cpp/test_routing_decision_log.cpp" \
+  "${BACKEND_TEST_SRCS[@]}" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_routing_decision_log"
+
+echo "Building test_rss_generator..."
+c++ -std=c++17 -O0 -g -o "$ROOT/test_rss_generator" \
+  "$ROOT/tests/cpp/test_rss_generator.cpp" \
+  "$CPP_SRC/rss_generator.cpp" \
+  -I"$CPP_SRC" -pthread
+ls -lart "$ROOT/test_rss_generator"
+
+echo "Building test_model_registry..."
+c++ -std=c++17 -O0 -g -o "$ROOT/test_model_registry" \
+  "$ROOT/tests/cpp/test_model_registry.cpp" \
+  "$CPP_SRC/model_registry.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_model_registry"
+
+echo "Building test_prompt_cache_lcp..."
+c++ -std=c++17 -O0 -g -o "$ROOT/test_prompt_cache_lcp" \
+  "$ROOT/tests/cpp/test_prompt_cache_lcp.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_prompt_cache_lcp"
+
+echo "Building test_prompt_cache_codegen..."  # #291: kv_bits codegen guard (pure)
+c++ -std=c++17 -O0 -g -o "$ROOT/test_prompt_cache_codegen" \
+  "$ROOT/tests/cpp/test_prompt_cache_codegen.cpp" \
+  "$CPP_SRC/model_registry_prompt_cache_codegen.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_prompt_cache_codegen"
+
+echo "Building test_mlx_mem_guard..."  # MS-171B: pressure_exceeds_at decision (pure)
+c++ -std=c++17 -O0 -g -o "$ROOT/test_mlx_mem_guard" \
+  "$ROOT/tests/cpp/test_mlx_mem_guard.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_mlx_mem_guard"
+
+echo "Building test_tes_compute..."  # MS-70/72: Token Efficiency Score math (pure)
+c++ -std=c++17 -O0 -g -o "$ROOT/test_tes_compute" \
+  "$ROOT/tests/cpp/test_tes_compute.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_tes_compute"
+
+echo "Building test_token_ledger..."  # MS-71/73: token accounting + overrun gate
+c++ -std=c++17 -O0 -g -o "$ROOT/test_token_ledger" \
+  "$ROOT/tests/cpp/test_token_ledger.cpp" \
+  "$CPP_SRC/token_ledger.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_token_ledger"
+
+echo "Building test_token_budget_hierarchy..."  # MS-84: agent>mode>global resolve (pure)
+c++ -std=c++17 -O0 -g -o "$ROOT/test_token_budget_hierarchy" \
+  "$ROOT/tests/cpp/test_token_budget_hierarchy.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_token_budget_hierarchy"
+
+echo "Building test_kv_layer_entropy..."  # MS-91: rank_for_eviction contract (pure)
+c++ -std=c++17 -O0 -g -o "$ROOT/test_kv_layer_entropy" \
+  "$ROOT/tests/cpp/test_kv_layer_entropy.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_kv_layer_entropy"
+
+echo "Building test_port_assign..."
+c++ -std=c++17 -O0 -g -o "$ROOT/test_port_assign" \
+  "$ROOT/tests/cpp/test_port_assign.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_port_assign"
+
+echo "Building test_sse_usage_capture..."
+c++ -std=c++17 -O0 -g -o "$ROOT/test_sse_usage_capture" \
+  "$ROOT/tests/cpp/test_sse_usage_capture.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_sse_usage_capture"
+
+echo "Building rag_embed_test..."
+c++ -std=c++17 -O0 -g -o "$ROOT/rag_embed_test" \
+  "$ROOT/tests/cpp/rag_embed_test.cpp" \
+  "$CPP_SRC/rag_embed.cpp" \
+  "$CPP_SRC/rag_client.cpp" \
+  "$CPP_SRC/rag_client_http.cpp" \
+  "$ROOT/build/blake2b.o" \
+  -I"$CPP_SRC" \
+  -I"$LIBPQ_INC" -L"$LIBPQ_LIB" -lpq
+ls -lart "$ROOT/rag_embed_test"
+
+echo "Tests build complete."
+# EOF

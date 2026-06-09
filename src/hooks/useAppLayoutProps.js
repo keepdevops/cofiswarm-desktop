@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-/** Builds the prop bag passed to the active layout shell (Brewlate / Classic). */
+/** Builds the prop bag passed to the active layout shell (Brewlate). */
 export function useAppLayoutProps(props) {
   const {
     online, activeAgents, modes, activeMode, kvReadings, kvFetchFailed, hostMemory,

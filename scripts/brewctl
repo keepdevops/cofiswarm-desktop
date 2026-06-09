@@ -31,7 +31,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 from orchestration.lifecycle import (  # noqa: E402
-    run_check, run_down, run_launch, run_shutdown, run_up,
+    rag_embedder, run_check, run_down, run_launch, run_shutdown, run_up,
 )
 from orchestration.rag import chunk_text, retrieve  # noqa: E402
 from orchestration.rag.embed import HashEmbedder, MLXEmbedder  # noqa: E402
@@ -168,12 +168,12 @@ def main() -> int:
 
     idx = rag_sub.add_parser("index", help="Index a directory")
     idx.add_argument("path", type=Path)
-    idx.add_argument("--embedder", choices=["hash", "mlx"], default="hash")
+    idx.add_argument("--embedder", choices=["hash", "mlx"], default=rag_embedder())
 
     qry = rag_sub.add_parser("query", help="Top-k retrieval")
     qry.add_argument("text")
     qry.add_argument("-k", type=int, default=3)
-    qry.add_argument("--embedder", choices=["hash", "mlx"], default="hash")
+    qry.add_argument("--embedder", choices=["hash", "mlx"], default=rag_embedder())
 
     rag_sub.add_parser("sources", help="List ingested sources")
 

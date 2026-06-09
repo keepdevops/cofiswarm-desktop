@@ -34,14 +34,14 @@ export default function HelpModalReferenceDocs() {
         <h3>UI Layouts</h3>
         <dl>
           <dt>Layout switcher</dt>
-          <dd>Select a layout from the header switcher or append <code>?layout=&lt;name&gt;</code> to the URL. Primary layout: <strong>brewlatte</strong> (rose-gold configure + runtime). Alternates: <strong>classic</strong> (legacy Matrix grid), <strong>dashboard</strong>, <strong>terminal</strong>, <strong>minimal</strong>, <strong>sidebar</strong>. <code>?layout=default</code> resolves to Brewlatte. The layout persists in the URL across reloads.</dd>
+          <dd>Select a layout from the header switcher or append <code>?layout=&lt;name&gt;</code> to the URL. The layout is <strong>Cofiswarm</strong> (rose-gold configure + runtime, <code>?layout=brewlate</code>); <code>?layout=default</code> also resolves to Cofiswarm. The layout persists in the URL across reloads.</dd>
         </dl>
       </div>
 
       <div className="help-section">
         <h3>Launch</h3>
         <code className="help-code">python3 scripts/brewctl check && python3 scripts/brewctl launch</code>
-        <p>Check verifies ports, binaries, and models. Launch starts the C++ proxy (:3002), React UI (:3000), and orchestrate sidecar (:3003). MLX chat is served natively by the C++ coordinator — no Python process required. Use <code>python3 scripts/brewctl shutdown</code> to stop. Build the C++ binaries once with <code>bash scripts/build_cpp_binaries.sh</code>.</p>
+        <p>Check verifies ports, binaries, and models. Launch starts the C++ proxy (:3002), React UI (:3000), and orchestrate sidecar (:3003). MLX agents are served by an <code>mlx_lm server</code> process (spawned by the proxy, one per MLX model) and reached over HTTP, like llama.cpp and vLLM agents. Use <code>python3 scripts/brewctl shutdown</code> to stop. Build the C++ binaries once with <code>bash scripts/build_cpp_binaries.sh</code>.</p>
       </div>
 
       <div className="help-section">
