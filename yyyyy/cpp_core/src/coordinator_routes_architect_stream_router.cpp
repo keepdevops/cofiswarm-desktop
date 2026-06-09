@@ -23,6 +23,19 @@ void run_stream_router_mode(const std::vector<Agent>& agents,
     for (const auto& a : agents) {
         if (a.name != classifier_name) choices.push_back(a.name);
     }
+    // Degenerate swarm: nothing to route to besides the classifier — stream that
+    // lone agent directly instead of classifying (which would yield empty output).
+    if (choices.empty()) {
+        write_event("selected", nlohmann::json({
+            {"classifier", classifier_name},
+            {"agents", std::vector<std::string>{classifier_name}},
+            {"degenerate_single_agent", true}
+        }).dump());
+        std::vector<const Agent*> only;
+        if (by_name.count(classifier_name)) only.push_back(by_name[classifier_name]);
+        stream_parallel_agents(only, prompt, cancel, write_event, outputs, session_id);
+        return;
+    }
     std::string choices_csv;
     for (size_t i = 0; i < choices.size(); ++i) {
         if (i) choices_csv += ", ";

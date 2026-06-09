@@ -1,14 +1,26 @@
-import { applyModeManifest, getModeManifestEntry } from './modeManifest';
+import { applyModeManifest, getModeManifestEntry, PYTHON_ORCHESTRATE_MODES } from './modeManifest';
 
 describe('modeManifest', () => {
-  it('keeps C++ production modes in UI list', () => {
+  it('keeps C++ production modes first in the UI list', () => {
     const api = [
       { name: 'flat', description: 'a', active: true },
       { name: 'pipeline', description: 'b', active: false },
     ];
     const out = applyModeManifest(api);
-    expect(out.map(m => m.name)).toEqual(['flat', 'pipeline']);
+    expect(out.slice(0, 2).map(m => m.name)).toEqual(['flat', 'pipeline']);
     expect(out[0].backend).toBe('cpp');
+  });
+
+  it('appends Python orchestrate modes even when /api/modes omits them (MS-143 fix)', () => {
+    const api = [
+      { name: 'flat', active: true },
+      { name: 'router', active: false },
+    ];
+    const out = applyModeManifest(api);
+    const py = out.filter(m => m.backend === 'python').map(m => m.name).sort();
+    expect(py).toEqual(['critic_debate', 'map_reduce', 'speculative', 'tree_of_thought']);
+    expect(py).toEqual([...PYTHON_ORCHESTRATE_MODES].sort());
+    expect(out.find(m => m.name === 'map_reduce').active).toBe(false);
   });
 
   it('includes all Python orchestrate modes in UI list (MS-25-2/3 + MS-26-1 enabled)', () => {

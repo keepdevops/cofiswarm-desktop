@@ -27,6 +27,7 @@
     "bin/",
     "dist/web/",
     "dist/config/",
+    "dist/python/",
     "scripts/postinstall.mjs",
     "README.md",
     "LICENSE",

@@ -37,9 +37,13 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
   const [editingAgent, setEditingAgent] = useState(null);
   const [loadError, setLoadError]       = useState('');
   const [loadRetries, setLoadRetries]   = useState(0);
+  const [profileFit, setProfileFit]     = useState(null);
 
   const hostMemoryRef = useRef(hostMemory);
   useEffect(() => { hostMemoryRef.current = hostMemory; }, [hostMemory]);
+
+  // A manual edit reverts to the custom profile — drop any auto-fit note.
+  useEffect(() => { if (activeProfile === PROFILE_CUSTOM) setProfileFit(null); }, [activeProfile]);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,6 +78,7 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
 
   const handlers = useBrewRoleHandlers({
     roles, models, engine, engineModels, profileThresholds,
+    hostMemory, activeMode, onProfileFit: setProfileFit,
     setEngine, setSelected, setRoleModels, setActiveProfile,
   });
 
@@ -101,7 +106,7 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
     roles, setRoles, models, selected, setSelected, roleModels, setRoleModels,
     engine, activeProfile, profileThresholds, editingAgent, setEditingAgent,
     loadError, setLoadError, loadRetries, setLoadRetries, invalidateModelsCache,
-    engineModels, riskEstimate, serverLayout,
+    engineModels, riskEstimate, serverLayout, profileFit,
     canDeploy, agentCount, rosterPct, configLines,
     ...handlers,
   };

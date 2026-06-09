@@ -124,10 +124,12 @@ describe('useCoordinatorState — initial load', () => {
     cleanup();
   });
 
-  it('modes populated when online', async () => {
+  it('modes populated when online (C++ from /api/modes + Python appended)', async () => {
     const { stateRef, cleanup } = mountHook(true);
     await flush();
-    expect(stateRef.current.modes.length).toBe(3);
+    // 3 C++ modes from the mocked /api/modes + 4 Python orchestrate modes appended
+    expect(stateRef.current.modes.length).toBe(7);
+    expect(stateRef.current.modes.map(m => m.name)).toContain('map_reduce');
     cleanup();
   });
 
@@ -221,6 +223,17 @@ describe('useCoordinatorState — mode changes', () => {
 
     await act(async () => { await stateRef.current.handleModeChange('pipeline'); });
     expect(stateRef.current.activeMode).toBe('pipeline');
+    cleanup();
+  });
+
+  it('handleModeChange for a Python mode skips the coordinator (no setActiveMode POST)', async () => {
+    const { stateRef, cleanup } = mountHook(true);
+    await flush();
+    setActiveMode.mockClear();
+
+    await act(async () => { await stateRef.current.handleModeChange('map_reduce'); });
+    expect(stateRef.current.activeMode).toBe('map_reduce');
+    expect(setActiveMode).not.toHaveBeenCalled();
     cleanup();
   });
 

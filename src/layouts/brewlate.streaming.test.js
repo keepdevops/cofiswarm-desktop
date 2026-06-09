@@ -245,8 +245,10 @@ describe('Orchestration modes — reachability', () => {
 
   it('PYTHON_ORCHESTRATE_MODES are all present in manifest with python backend', () => {
     const pythonModes = ['map_reduce', 'speculative', 'critic_debate', 'tree_of_thought'];
+    // useSubmitHandlers now imports the shared PYTHON_ORCHESTRATE_MODES set
+    // (derived from MODE_MANIFEST) instead of re-declaring the literals.
+    expect(submitSrc).toMatch(/PYTHON_ORCHESTRATE_MODES/);
     for (const m of pythonModes) {
-      expect(submitSrc).toMatch(new RegExp(`'${m}'`));
       expect(MODE_MANIFEST[m]).toBeDefined();
       expect(MODE_MANIFEST[m].backend).toBe('python');
     }

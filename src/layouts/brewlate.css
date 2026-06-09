@@ -518,6 +518,13 @@ body[data-layout="brewlate"] {
   color: var(--brew-text-dim);
 }
 
+.brew-profile-fit {
+  margin: 0.35rem 0 0;
+  font-size: 0.68rem;
+  line-height: 1.4;
+  color: var(--color-success);
+}
+
 .brew-agent-card-name-row {
   display: flex;
   align-items: center;

@@ -46,7 +46,7 @@ export function getProfileRoles(profileId, allRoles, roleContextMap = {}, profil
   return filtered.length > 0 ? filtered : allRoles;
 }
 
-const HEAVY_ROLES = new Set([
+export const HEAVY_ROLES = new Set([
   'architect', 'programmer', 'debugger', 'optimizer', 'security', 'reviewer',
 ]);
 

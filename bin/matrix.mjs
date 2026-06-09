@@ -23,6 +23,9 @@ const binDir = join(dist, 'bin');
 const proxyBin = join(binDir, 'proxy');
 const coordBin = join(binDir, 'coordinator');
 const webDir = join(dist, 'web');
+const pythonDir = join(dist, 'python');
+const venvPy = join(pythonDir, '.venv', 'bin', 'python');
+const pyAvailable = existsSync(venvPy);
 
 for (const p of [proxyBin, coordBin]) {
   if (!existsSync(p)) {
@@ -42,6 +45,9 @@ const coordPort = Number(
   args['coordinator-port'] ?? process.env.MATRIX_COORDINATOR_PORT ?? 8000
 );
 const uiPort = Number(args['ui-port'] ?? process.env.MATRIX_UI_PORT ?? 3000);
+const orchPort = Number(args['orchestrate-port'] ?? process.env.ORCH_SIDECAR_PORT ?? 3003);
+const ragPort = Number(args['rag-port'] ?? process.env.RAG_INGEST_PORT ?? 8001);
+const ragEmbedder = String(args['rag-embedder'] ?? process.env.RAG_INGEST_EMBEDDER ?? 'mlx');
 
 const configPath = resolveConfig(args, pkgRoot);
 console.log(`[matrix] config:      ${configPath}`);
@@ -60,6 +66,12 @@ const env = {
   MATRIX_COORDINATOR_PORT: String(coordPort),
   MATRIX_ACTIVE_CONFIG: join(runDir, 'matrix-active-config.json'),
   MATRIX_SLOTS_DIR: slotsDir,
+  // Glue so the C++ services reach the Python sidecars:
+  MLX_COORD_PORT: String(orchPort),          // proxy → orchestrate sidecar (/api/orchestrate*)
+  ORCH_SIDECAR_PORT: String(orchPort),       // orchestrate sidecar's own port
+  RAG_INGEST_PORT: String(ragPort),
+  RAG_INGEST_EMBEDDER: ragEmbedder,
+  RAG_EMBED_URL: `http://127.0.0.1:${ragPort}/embed`, // coordinator query embedding
 };
 
 console.log(`[matrix] coordinator: http://127.0.0.1:${coordPort}`);
@@ -70,22 +82,53 @@ const coordinator = spawn(coordBin, ['--config', join(runDir, 'swarm-config.json
 console.log(`[matrix] proxy:       http://127.0.0.1:${proxyPort}`);
 const proxy = spawn(proxyBin, [], { cwd: runDir, env, stdio: 'inherit' });
 
+// Optional Python sidecars: orchestrate modes (:3003) + RAG embed/index (:8001).
+// Launched only when the bundled venv is present; otherwise the app runs C++-only.
+const pyChildren = [];
+if (pyAvailable) {
+  console.log(`[matrix] orchestrate: http://127.0.0.1:${orchPort} (python)`);
+  const orchestrate = spawn(
+    venvPy, ['-m', 'orchestration.mlx_coordinator.sidecar', '--port', String(orchPort)],
+    { cwd: pythonDir, env, stdio: 'inherit' },
+  );
+  console.log(`[matrix] rag-ingest:  http://127.0.0.1:${ragPort} (python, embedder=${ragEmbedder})`);
+  const ragIngest = spawn(
+    venvPy, ['scripts/rag-ingest-server.py', '--embedder', ragEmbedder],
+    { cwd: pythonDir, env, stdio: 'inherit' },
+  );
+  pyChildren.push(['orchestrate', orchestrate], ['rag-ingest', ragIngest]);
+} else {
+  console.warn(
+    '[matrix] Python venv not found (dist/python/.venv) — orchestrate modes + RAG disabled.\n' +
+    '         Enable: cd dist/python && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt',
+  );
+}
+
 const ui = startUiServer(webDir, uiPort);
 console.log(`[matrix] UI:          http://localhost:${uiPort}`);
 
 const shutdown = (sig) => {
   console.log(`\n[matrix] received ${sig}, shutting down`);
-  for (const c of [coordinator, proxy]) { try { c.kill('SIGTERM'); } catch {} }
+  for (const c of [coordinator, proxy, ...pyChildren.map(([, c]) => c)]) {
+    try { c.kill('SIGTERM'); } catch {}
+  }
   try { ui.close(); } catch {}
   setTimeout(() => process.exit(0), 500);
 };
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 
+// C++ services are critical — their exit shuts the app down.
 for (const [name, child] of [['coordinator', coordinator], ['proxy', proxy]]) {
   child.on('exit', (code) => {
     console.error(`[matrix] ${name} exited with code ${code}`);
     shutdown(`${name}-exit`);
+  });
+}
+// Python sidecars are optional — log their exit but keep the app running.
+for (const [name, child] of pyChildren) {
+  child.on('exit', (code) => {
+    console.warn(`[matrix] ${name} (python) exited with code ${code} — that feature is now disabled`);
   });
 }
 

@@ -4,7 +4,9 @@
 # matching GitHub Release. This script only stages the web build + configs.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# Resolve the repo root by walking up to the package.json — robust to where this
+# script is located (works from scripts/ or scripts/<subdir>/).
+ROOT="$(cd "$(dirname "$0")" && while [ ! -f package.json ] && [ "$PWD" != / ]; do cd ..; done && pwd)"
 DIST="$ROOT/dist"
 
 if [[ ! -d "$ROOT/build" ]]; then
@@ -28,4 +30,22 @@ cp "$ROOT/swarm-config-16gb.json"               "$DIST/config/16gb.json"
 cp "$ROOT/swarm-config-32gb.json"               "$DIST/config/32gb.json"
 cp "$ROOT/swarm-config-8agents-text-image.json" "$DIST/config/8agents.json"
 
-echo "[stage-dist] staged web + configs into $DIST"
+# ── Python sidecars: orchestrate (:3003) + rag-ingest (:8001) ─────────────────
+# Mirror the repo's relative layout (orchestration/ + scripts/rag-ingest-server.py)
+# so rag-ingest-server.py's ROOT = __file__.parent.parent still resolves the
+# orchestration package with no source edits. Production only — tests and
+# __pycache__ are pruned so dist/python mirrors the test-free dist/bin.
+rm -rf "$DIST/python"
+mkdir -p "$DIST/python/scripts"
+cp -R "$ROOT/orchestration"               "$DIST/python/orchestration"
+cp -R "$ROOT/backends"                    "$DIST/python/backends"
+# config/agents/*.json + coordinator.json — SwarmFactory loads these relative to
+# the package root (dist/python/config) at sidecar startup.
+cp -R "$ROOT/config"                      "$DIST/python/config"
+cp "$ROOT/scripts/rag-ingest-server.py"   "$DIST/python/scripts/"
+cp "$ROOT/orchestration/requirements.txt" "$DIST/python/requirements.txt"
+find "$DIST/python" -type d -name '__pycache__' -prune -exec rm -rf {} +
+find "$DIST/python" -type d -name 'tests'        -prune -exec rm -rf {} +
+find "$DIST/python" -type f \( -name 'test_*.py' -o -name '*_test.py' \) -delete
+
+echo "[stage-dist] staged web + configs + python into $DIST"

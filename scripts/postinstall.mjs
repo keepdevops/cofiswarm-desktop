@@ -40,7 +40,8 @@ const proxyPath = join(distBin, 'proxy');
 const coordPath = join(distBin, 'coordinator');
 
 if (existsSync(proxyPath) && existsSync(coordPath)) {
-  console.log('[matrix postinstall] binaries already present, skipping');
+  console.log('[matrix postinstall] binaries already present, skipping download');
+  setupPythonVenv(pkgRoot);
   process.exit(0);
 }
 
@@ -95,6 +96,7 @@ try {
   }
 
   console.log(`[matrix postinstall] installed binaries for ${target}`);
+  setupPythonVenv(pkgRoot);
 } catch (err) {
   cleanup();
   console.error(`[matrix postinstall] failed: ${err.message}`);
@@ -109,6 +111,34 @@ try {
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
+
+// Set up the bundled Python sidecars' venv (orchestrate :3003 + rag-ingest :8001).
+// Idempotent (skips when .venv already exists) and graceful — never fails the
+// install; the CLI runs C++-only if the venv is absent.
+function setupPythonVenv(root) {
+  const pyDir = join(root, 'dist', 'python');
+  const reqs = join(pyDir, 'requirements.txt');
+  if (!existsSync(reqs)) return; // no Python bundle staged — nothing to do
+  const venv = join(pyDir, '.venv');
+  const venvPy = join(venv, 'bin', 'python');
+  try {
+    if (!existsSync(venvPy)) {
+      console.log('[matrix postinstall] creating Python venv for sidecars…');
+      const v = spawnSync('python3', ['-m', 'venv', venv], { stdio: 'inherit' });
+      if (v.status !== 0) throw new Error('python3 -m venv failed (is Python 3 installed?)');
+    }
+    console.log('[matrix postinstall] installing Python sidecar deps (mlx, aiohttp, …)…');
+    const pip = spawnSync(venvPy, ['-m', 'pip', 'install', '-q', '-r', reqs], { stdio: 'inherit' });
+    if (pip.status !== 0) throw new Error('pip install failed');
+    console.log('[matrix postinstall] Python sidecars ready');
+  } catch (err) {
+    console.warn(
+      `[matrix postinstall] Python sidecar setup skipped: ${err.message}\n` +
+      `  Orchestrate modes + RAG will be disabled (they need macOS/arm64 + Python 3).\n` +
+      `  Retry: cd dist/python && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`
+    );
+  }
+}
 
 async function downloadWithRetry(url, dest, attempts = 3) {
   for (let i = 1; i <= attempts; i++) {
