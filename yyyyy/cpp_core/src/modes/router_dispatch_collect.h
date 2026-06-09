@@ -49,6 +49,11 @@ inline void apply_fallback_selection(
             if ((int)st.selected.size() >= max_select) break;
         }
     }
+    // Last-resort backstop: a degenerate swarm with only the classifier reachable
+    // would otherwise leave selection empty → "no agents selected" error. Answer
+    // with the classifier agent itself rather than failing.
+    if (st.selected.empty() && by_name.count(classifier_name))
+        st.selected.push_back(classifier_name);
     launch_agents(st, by_name, ctx);
 }
 
