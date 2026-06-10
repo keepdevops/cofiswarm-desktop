@@ -8,6 +8,11 @@
 #include <spawn.h>
 #if defined(__APPLE__)
 #include <crt_externs.h>
+#else
+// POSIX global, defined by libc. Declared at global scope (not inside the
+// namespace, where `extern char** environ;` would bind to spawn_detach::environ
+// and fail to link) so it resolves to ::environ.
+extern char** environ;
 #endif
 
 namespace spawn_detach {
@@ -16,7 +21,6 @@ inline char** environ_ptr() {
 #if defined(__APPLE__)
     return *_NSGetEnviron();
 #else
-    extern char** environ;
     return environ;
 #endif
 }
