@@ -67,8 +67,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release view "$TAG" >/dev/null 2>&1 \
-            || gh release create "$TAG" --title "$TAG" --notes "Automated release build." --latest
+          # Idempotent + race-safe: all platform jobs run in parallel, so the
+          # release may be created by another job between check and create.
+          gh release create "$TAG" --title "$TAG" --notes "Automated release build." --latest 2>/dev/null \
+            || gh release view "$TAG" >/dev/null 2>&1 \
+            || { echo "::error::could not create or find release $TAG"; exit 1; }
           gh release upload "$TAG" \
             dist/matrix-darwin-arm64.tar.gz \
             dist/matrix-darwin-arm64.tar.gz.sha256 \
@@ -123,8 +126,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release view "$TAG" >/dev/null 2>&1 \
-            || gh release create "$TAG" --title "$TAG" --notes "Automated release build." --latest
+          # Idempotent + race-safe: all platform jobs run in parallel, so the
+          # release may be created by another job between check and create.
+          gh release create "$TAG" --title "$TAG" --notes "Automated release build." --latest 2>/dev/null \
+            || gh release view "$TAG" >/dev/null 2>&1 \
+            || { echo "::error::could not create or find release $TAG"; exit 1; }
           gh release upload "$TAG" \
             dist/matrix-linux-x64.tar.gz \
             dist/matrix-linux-x64.tar.gz.sha256 \
@@ -179,8 +185,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release view "$TAG" >/dev/null 2>&1 \
-            || gh release create "$TAG" --title "$TAG" --notes "Automated release build." --latest
+          # Idempotent + race-safe: all platform jobs run in parallel, so the
+          # release may be created by another job between check and create.
+          gh release create "$TAG" --title "$TAG" --notes "Automated release build." --latest 2>/dev/null \
+            || gh release view "$TAG" >/dev/null 2>&1 \
+            || { echo "::error::could not create or find release $TAG"; exit 1; }
           gh release upload "$TAG" \
             dist/matrix-linux-arm64.tar.gz \
             dist/matrix-linux-arm64.tar.gz.sha256 \
