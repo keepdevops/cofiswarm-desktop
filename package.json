@@ -6,11 +6,11 @@
   "author": "Bret Kuhne <keepdevops@gmail.com> (Coficube)",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/keepdevops/cofiswarm.git"
+    "url": "git+https://github.com/keepdevops/cofiswarmdev.git"
   },
   "homepage": ".",
   "bugs": {
-    "url": "https://github.com/keepdevops/cofiswarm/issues"
+    "url": "https://github.com/keepdevops/cofiswarmdev/issues"
   },
   "keywords": [
     "matrix",
