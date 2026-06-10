@@ -13,11 +13,11 @@
   "flash_attn": true,
   "gpu_layers": 99,
   "max_tokens": 1536,
-  "model": "/Users/Shared/llama/models/GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+  "model": "/Users/Shared/llama/models/large/Qwen2.5-14B-Instruct-Q4_K_M.gguf",
   "name": "architect",
   "port": 8081,
   "read_timeout_secs": 510,
-  "server_group": "gemma26b",
+  "server_group": "qwen14b",
   "system_prompt": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
   "tags": [
     "planning"
