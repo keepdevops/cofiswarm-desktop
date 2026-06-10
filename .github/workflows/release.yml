@@ -74,11 +74,61 @@ jobs:
             dist/matrix-darwin-arm64.tar.gz.sha256 \
             --clobber
 
-  # TODO(linux): add linux-x64 (ubuntu-latest) and linux-arm64 (ubuntu-24.04-arm)
-  # jobs once scripts/yyyyy/build_cpp_binaries.sh is portable:
-  #   - platform-detect PROM_INC/PROM_LIB/LIBPQ paths (pkg-config) instead of the
-  #     hardcoded /opt/homebrew prefix;
-  #   - install libpq-dev via apt and build prometheus-cpp from source (it is not
-  #     in the default apt repos);
-  #   - emit dist/matrix-linux-x64.tar.gz / matrix-linux-arm64.tar.gz and upload
-  #     them with the same `gh release upload ... --clobber` step.
+  linux-x64:
+    name: build linux-x64 tarball
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      PKG_CONFIG_PATH: /usr/local/lib/pkgconfig:/usr/local/lib/x86_64-linux-gnu/pkgconfig
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      # libpq from apt; prometheus-cpp isn't packaged, so build the core lib from
+      # source (static + PIC) so the coordinator binary doesn't need a runtime .so.
+      - name: Install build deps
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkg-config libpq-dev
+          git clone --depth 1 https://github.com/jupp0r/prometheus-cpp.git /tmp/prometheus-cpp
+          cmake -S /tmp/prometheus-cpp -B /tmp/prometheus-cpp/_build \
+            -DENABLE_PUSH=OFF -DENABLE_PULL=OFF -DENABLE_TESTING=OFF \
+            -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+            -DCMAKE_INSTALL_PREFIX=/usr/local
+          cmake --build /tmp/prometheus-cpp/_build --parallel
+          sudo cmake --install /tmp/prometheus-cpp/_build
+          sudo ldconfig
+
+      - name: Install npm dependencies
+        run: npm ci
+        env:
+          MATRIX_SKIP_POSTINSTALL: '1'
+
+      - name: Build release tarball
+        run: bash scripts/build-dist.sh --release-tarball
+
+      - name: Verify artifacts
+        run: |
+          set -euo pipefail
+          ls -lh dist/matrix-linux-x64.tar.gz dist/matrix-linux-x64.tar.gz.sha256
+          ( cd dist && sha256sum -c matrix-linux-x64.tar.gz.sha256 )
+
+      - name: Upload to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" >/dev/null 2>&1 \
+            || gh release create "$TAG" --title "$TAG" --notes "Automated release build." --latest
+          gh release upload "$TAG" \
+            dist/matrix-linux-x64.tar.gz \
+            dist/matrix-linux-x64.tar.gz.sha256 \
+            --clobber
+
+  # TODO(linux-arm64): clone this job onto an `ubuntu-24.04-arm` runner once
+  # linux-x64 is verified green (emits dist/matrix-linux-arm64.tar.gz).
