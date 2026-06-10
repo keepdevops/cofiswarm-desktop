@@ -53,6 +53,7 @@
     "build:bin": "bash scripts/build_cpp_binaries.sh",
     "stage:dist": "bash scripts/stage-dist.sh",
     "prepack": "npm run build && npm run stage:dist",
+    "prepublishOnly": "echo 'Publishing to npm is disabled for this project.' && exit 1",
     "postinstall": "patch-package && node scripts/postinstall.mjs"
   },
   "devDependencies": {
