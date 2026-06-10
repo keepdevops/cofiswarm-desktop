@@ -7,11 +7,11 @@
   "flash_attn": true,
   "gpu_layers": 99,
   "max_tokens": 1024,
-  "model": "/Users/Shared/llama/models/22B/GGUF/Codestral-22B-v0.1-Q4_K_M.gguf",
+  "model": "/Users/Shared/llama/models/small/gemma-2-2b-it-Q4_K_M.gguf",
   "name": "scout",
-  "port": 8082,
+  "port": 8087,
   "read_timeout_secs": 120,
-  "server_group": "llama8b",
+  "server_group": "gemma2b",
   "system_prompt": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.",
   "tags": [
     "synthesis"
