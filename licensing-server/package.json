@@ -1,0 +1,15 @@
+{
+  "name": "matrix-licensing-server",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Stripe-driven license backend for Cofiswarm/Matrix (checkout, webhook, download, activate, validate).",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node --env-file=.env server.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "stripe": "^17.5.0"
+  }
+}

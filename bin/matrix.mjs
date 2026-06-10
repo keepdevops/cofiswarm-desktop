@@ -2,9 +2,10 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
-import { existsSync, mkdirSync, copyFileSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
+import { verifyLicense, deviceFingerprint } from './license.mjs';
 
 const SUPPORTED = { darwin: ['arm64'], linux: ['arm64', 'x64'] };
 const { platform, arch } = process;
@@ -27,6 +28,25 @@ const pythonDir = join(dist, 'python');
 const venvPy = join(pythonDir, '.venv', 'bin', 'python');
 const pyAvailable = existsSync(venvPy);
 
+// ── Licensing ────────────────────────────────────────────────────────────────
+const licenseFile = join(homedir(), '.matrix', 'license.key');
+const pubkeyPath = join(here, 'pubkey.pem');
+const SERVER_GRACE_DAYS = 14;
+const PURCHASE_URL = 'https://coficube.com';
+
+// `matrix activate <key>` — verify and store a license key, then exit.
+if (process.argv[2] === 'activate') {
+  const key = (process.argv[3] || '').trim();
+  if (!key) { console.error('[matrix] usage: matrix activate <license-key>'); process.exit(1); }
+  const pub = existsSync(pubkeyPath) ? readFileSync(pubkeyPath, 'utf8') : null;
+  const res = pub ? verifyLicense(key, pub, { graceDays: SERVER_GRACE_DAYS }) : { ok: false, reason: 'no-pubkey' };
+  if (!res.ok) { console.error(`[matrix] invalid license (${res.reason}).`); process.exit(1); }
+  mkdirSync(dirname(licenseFile), { recursive: true });
+  writeFileSync(licenseFile, key + '\n', { mode: 0o600 });
+  console.log(`[matrix] activated ${res.claims.type} license for ${res.claims.email} → ${licenseFile}`);
+  process.exit(0);
+}
+
 for (const p of [proxyBin, coordBin]) {
   if (!existsSync(p)) {
     console.error(
@@ -40,6 +60,14 @@ for (const p of [proxyBin, coordBin]) {
 const args = parseArgs(process.argv.slice(2));
 if (args.help) { printHelp(); process.exit(0); }
 
+// License gate — verify, choose the bind host, enforce device binding.
+const license = resolveLicense();
+const licType = license.ok ? license.claims.type : 'desktop';
+const bindHost = process.env.MATRIX_BIND_HOST
+  || (licType === 'server' ? '0.0.0.0' : '127.0.0.1');
+console.log(`[matrix] license:     ${license.ok ? `${licType} (${license.claims.email})` : license.reason}`
+  + ` — network binding ${bindHost}${licType === 'desktop' ? ' (non-networked)' : ''}`);
+
 const proxyPort = Number(args.port ?? process.env.MATRIX_PROXY_PORT ?? 3002);
 const coordPort = Number(
   args['coordinator-port'] ?? process.env.MATRIX_COORDINATOR_PORT ?? 8000
@@ -52,20 +80,31 @@ const ragEmbedder = String(args['rag-embedder'] ?? process.env.RAG_INGEST_EMBEDD
 const configPath = resolveConfig(args, pkgRoot);
 console.log(`[matrix] config:      ${configPath}`);
 
-// Stage a runtime working dir so binaries find swarm-config.json next to themselves.
+// Stage a writable runtime working dir; the C++ proxy treats it as the project
+// root (via MATRIX_PROJECT_ROOT, set below) and reads/writes swarm-config.json,
+// config/coordinator.json, agent_logs/ and logs/ there — keeping runtime state
+// out of the (possibly read-only) install tree.
 const runDir = join(homedir(), '.matrix', 'run');
 const slotsDir = join(homedir(), '.matrix', 'slots');
 mkdirSync(runDir, { recursive: true });
 mkdirSync(join(runDir, 'logs'), { recursive: true });
+mkdirSync(join(runDir, 'agent_logs'), { recursive: true });
+mkdirSync(join(runDir, 'config'), { recursive: true });
 mkdirSync(slotsDir, { recursive: true });
 copyFileSync(configPath, join(runDir, 'swarm-config.json'));
+// coordinator.json ships in dist/config/; stage it so the proxy's configure +
+// port-write paths resolve it under the run dir.
+const coordJson = join(dist, 'config', 'coordinator.json');
+if (existsSync(coordJson)) copyFileSync(coordJson, join(runDir, 'config', 'coordinator.json'));
 
 const env = {
   ...process.env,
   MATRIX_PROXY_PORT: String(proxyPort),
   MATRIX_COORDINATOR_PORT: String(coordPort),
   MATRIX_ACTIVE_CONFIG: join(runDir, 'matrix-active-config.json'),
+  MATRIX_PROJECT_ROOT: runDir,               // proxy reads/writes swarm-config.json, config/, agent_logs/ here
   MATRIX_SLOTS_DIR: slotsDir,
+  MATRIX_BIND_HOST: bindHost,                // desktop=127.0.0.1 (non-networked), server=0.0.0.0
   // Glue so the C++ services reach the Python sidecars:
   MLX_COORD_PORT: String(orchPort),          // proxy → orchestrate sidecar (/api/orchestrate*)
   ORCH_SIDECAR_PORT: String(orchPort),       // orchestrate sidecar's own port
@@ -133,6 +172,30 @@ for (const [name, child] of pyChildren) {
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
+
+// Resolve + verify the license. Refuses to start without a valid one (unless
+// MATRIX_LICENSE_DEV=1, for source/dev builds). Server licenses get a grace window.
+function resolveLicense() {
+  if (process.env.MATRIX_LICENSE_DEV === '1') {
+    return { ok: true, dev: true, claims: { type: process.env.MATRIX_LICENSE_TYPE || 'server', email: 'dev', edition: 'dev' } };
+  }
+  const die = (msg) => {
+    console.error(`[matrix] ${msg}.\n  Purchase a license at ${PURCHASE_URL}, then run:  matrix activate <key>`);
+    process.exit(1);
+  };
+  const pub = existsSync(pubkeyPath) ? readFileSync(pubkeyPath, 'utf8') : null;
+  if (!pub) die('license public key missing from this build');
+  const key = (process.env.MATRIX_LICENSE
+    || (existsSync(licenseFile) ? readFileSync(licenseFile, 'utf8') : '')).trim();
+  if (!key) die('no license found');
+  const res = verifyLicense(key, pub, { graceDays: SERVER_GRACE_DAYS });
+  if (!res.ok) die(`license ${res.reason}`);
+  if (res.claims.type === 'desktop' && res.claims.device_fp
+      && res.claims.device_fp !== deviceFingerprint()) {
+    die('license is bound to a different device');
+  }
+  return res;
+}
 
 function parseArgs(argv) {
   const out = {};

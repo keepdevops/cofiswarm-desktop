@@ -56,5 +56,5 @@ if [ "${1:-}" = "--release-tarball" ]; then
   echo "[build-dist] release tarball: $TAR (+ .sha256)"
 fi
 
-echo "[build-dist] done — dist/ is ready.  Run:  node bin/matrix.mjs"
-echo "[build-dist] Python sidecars (optional): cd dist/python && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt"
+echo "[build-dist] done — dist/ is ready.  Set up + run:  cd dist && bash install.sh && node matrix.mjs"
+echo "[build-dist] (install.sh handles chmod + the optional Python venv; use --no-python to skip it)"
