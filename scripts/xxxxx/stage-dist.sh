@@ -29,6 +29,9 @@ cp "$ROOT/swarm-config.json"                    "$DIST/config/default.json"
 cp "$ROOT/swarm-config-16gb.json"               "$DIST/config/16gb.json"
 cp "$ROOT/swarm-config-32gb.json"               "$DIST/config/32gb.json"
 cp "$ROOT/swarm-config-8agents-text-image.json" "$DIST/config/8agents.json"
+# coordinator.json — the launcher stages this into the run dir so the proxy's
+# configure + port-write paths (config/coordinator.json) resolve.
+cp "$ROOT/config/coordinator.json"              "$DIST/config/coordinator.json"
 
 # ── Python sidecars: orchestrate (:3003) + rag-ingest (:8001) ─────────────────
 # Mirror the repo's relative layout (orchestration/ + scripts/rag-ingest-server.py)
@@ -48,4 +51,22 @@ find "$DIST/python" -type d -name '__pycache__' -prune -exec rm -rf {} +
 find "$DIST/python" -type d -name 'tests'        -prune -exec rm -rf {} +
 find "$DIST/python" -type f \( -name 'test_*.py' -o -name '*_test.py' \) -delete
 
-echo "[stage-dist] staged web + configs + python into $DIST"
+# ── Node launcher + its deps ─────────────────────────────────────────────────
+# matrix.mjs resolves pkgRoot = <its dir>/..  then loads <pkgRoot>/dist/*, so it
+# must sit at the ROOT of dist/ (NOT dist/bin/) for the standalone tree to run.
+# license.mjs (imported) + pubkey.pem (read at <here>/pubkey.pem) travel with it.
+cp "$ROOT/bin/matrix.mjs"           "$DIST/matrix.mjs"
+cp "$ROOT/bin/license.mjs"          "$DIST/license.mjs"
+cp "$ROOT/bin/matrix-uninstall.mjs" "$DIST/matrix-uninstall.mjs"
+cp "$ROOT/bin/pubkey.pem"           "$DIST/pubkey.pem"
+
+# One-command installer for the standalone dist/ (chmod + venv + preflight).
+cp "$ROOT/scripts/dist-install.sh"  "$DIST/install.sh"
+chmod +x "$DIST/install.sh"
+
+# Install instructions for whoever runs the compiled dist/.
+cp "$ROOT/scripts/dist-INSTALL.md" "$DIST/INSTALL.md"
+# The desktop EULA ships with the product.
+cp "$ROOT/legal/LICENSE-DESKTOP.md" "$DIST/LICENSE-DESKTOP.md"
+
+echo "[stage-dist] staged web + configs + python + launcher + install.sh + INSTALL.md + LICENSE into $DIST"

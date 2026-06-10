@@ -78,13 +78,13 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
 
   const handlers = useBrewRoleHandlers({
     roles, models, engine, engineModels, profileThresholds,
-    hostMemory, activeMode, onProfileFit: setProfileFit,
+    hostMemory, activeMode, activeAgents, onProfileFit: setProfileFit,
     setEngine, setSelected, setRoleModels, setActiveProfile,
   });
 
   const riskEstimate = useMemo(
-    () => computeRiskEstimate(roles, selected, roleModels, models, hostMemory, activeMode),
-    [roles, selected, roleModels, models, hostMemory, activeMode],
+    () => computeRiskEstimate(roles, selected, roleModels, models, hostMemory, activeMode, activeAgents),
+    [roles, selected, roleModels, models, hostMemory, activeMode, activeAgents],
   );
 
   let serverLayout = useMemo(

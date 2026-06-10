@@ -9,6 +9,8 @@ _bin/
 bin/*
 !bin/matrix.mjs
 !bin/matrix-uninstall.mjs
+!bin/license.mjs
+!bin/pubkey.pem
 archive
 
 # Local env
@@ -62,3 +64,6 @@ __pycache__/
 # CMake build probe artifacts (MS-151 mlx_embed)
 __cmake_systeminformation/
 cpp_core/build/
+
+# license signing private key (backend-only secret)
+licensing/keys/

@@ -36,7 +36,7 @@ export function modelGb(meta) {
  * @returns {{ selected:Set<string>, roleModels:Object, downsized:Array, trimmed:string[],
  *             projectedGb:number, ramTotalGb:number, targetGb:number }}
  */
-export function fitProfileRoster({ picked, roleModels, roles, models, hostMemory, activeMode, targetRatio = RAM_BLOCK_RATIO }) {
+export function fitProfileRoster({ picked, roleModels, roles, models, hostMemory, activeMode, deployedAgents = [], targetRatio = RAM_BLOCK_RATIO }) {
   const selected = new Set(picked);
   const nextModels = { ...roleModels };
   const originalModels = { ...roleModels };
@@ -48,7 +48,7 @@ export function fitProfileRoster({ picked, roleModels, roles, models, hostMemory
 
   const metaFor = (path) => models.find(m => m.path === path);
   const project = () =>
-    computeRiskEstimate(roles, selected, nextModels, models, hostMemory, activeMode).totalRamGb;
+    computeRiskEstimate(roles, selected, nextModels, models, hostMemory, activeMode, deployedAgents).totalRamGb;
 
   // Phase 1 — downsize the heaviest MODEL group (all roles sharing it) to the next-smaller
   // same-backend model. Operating per-group (not per-role) is essential: a model's weight
