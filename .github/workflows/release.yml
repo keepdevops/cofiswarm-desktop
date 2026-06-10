@@ -41,8 +41,13 @@ jobs:
       - name: Install native build deps
         run: brew install prometheus-cpp libpq
 
+      # Skip the binary-download postinstall: we are BUILDING those binaries here,
+      # so fetching them from the release is both circular and would 404 mid-build.
+      # patch-package (the react-scripts patch) still runs before the skip.
       - name: Install npm dependencies
         run: npm ci
+        env:
+          MATRIX_SKIP_POSTINSTALL: '1'
 
       # Builds web + C++ binaries + stages dist/, then emits
       # dist/matrix-darwin-arm64.tar.gz (+ .sha256).
