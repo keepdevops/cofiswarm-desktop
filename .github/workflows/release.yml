@@ -130,5 +130,58 @@ jobs:
             dist/matrix-linux-x64.tar.gz.sha256 \
             --clobber
 
-  # TODO(linux-arm64): clone this job onto an `ubuntu-24.04-arm` runner once
-  # linux-x64 is verified green (emits dist/matrix-linux-arm64.tar.gz).
+  linux-arm64:
+    name: build linux-arm64 tarball
+    runs-on: ubuntu-24.04-arm     # GitHub-hosted arm64 Linux runner
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      PKG_CONFIG_PATH: /usr/local/lib/pkgconfig:/usr/local/lib/aarch64-linux-gnu/pkgconfig
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      # Same recipe as linux-x64: apt libpq + prometheus-cpp built from source
+      # (static + PIC), so the binary needs no runtime .so.
+      - name: Install build deps
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkg-config libpq-dev
+          git clone --depth 1 https://github.com/jupp0r/prometheus-cpp.git /tmp/prometheus-cpp
+          cmake -S /tmp/prometheus-cpp -B /tmp/prometheus-cpp/_build \
+            -DENABLE_PUSH=OFF -DENABLE_PULL=OFF -DENABLE_TESTING=OFF \
+            -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+            -DCMAKE_INSTALL_PREFIX=/usr/local
+          cmake --build /tmp/prometheus-cpp/_build --parallel
+          sudo cmake --install /tmp/prometheus-cpp/_build
+          sudo ldconfig
+
+      - name: Install npm dependencies
+        run: npm ci
+        env:
+          MATRIX_SKIP_POSTINSTALL: '1'
+
+      - name: Build release tarball
+        run: bash scripts/build-dist.sh --release-tarball
+
+      - name: Verify artifacts
+        run: |
+          set -euo pipefail
+          ls -lh dist/matrix-linux-arm64.tar.gz dist/matrix-linux-arm64.tar.gz.sha256
+          ( cd dist && sha256sum -c matrix-linux-arm64.tar.gz.sha256 )
+
+      - name: Upload to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" >/dev/null 2>&1 \
+            || gh release create "$TAG" --title "$TAG" --notes "Automated release build." --latest
+          gh release upload "$TAG" \
+            dist/matrix-linux-arm64.tar.gz \
+            dist/matrix-linux-arm64.tar.gz.sha256 \
+            --clobber
