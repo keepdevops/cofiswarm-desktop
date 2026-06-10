@@ -83,23 +83,42 @@ if [ "${MATRIX_MLX_INPROC:-0}" = "1" ]; then
 fi
 
 echo "Building coordinator..."
-# prometheus-cpp (header + core lib) is required for /metrics. Installed via
-# `brew install prometheus-cpp`. Headers at /opt/homebrew/include/prometheus,
-# core dylib at /opt/homebrew/lib/libprometheus-cpp-core.dylib.
-PROM_INC="/opt/homebrew/include"
-PROM_LIB="/opt/homebrew/lib"
-
-# libpq (keg-only Homebrew) for the optional RAG retrieval path in dispatch.
-LIBPQ_PREFIX="/opt/homebrew/opt/libpq"
-LIBPQ_INC="$LIBPQ_PREFIX/include"
-LIBPQ_LIB="$LIBPQ_PREFIX/lib"
+# prometheus-cpp (header + core lib, required for /metrics) and libpq (optional
+# RAG retrieval path) are resolved per platform:
+#   macOS  → Homebrew (`brew install prometheus-cpp libpq`); libpq is keg-only.
+#   Linux  → pkg-config (`apt install libpq-dev` ships libpq.pc; prometheus-cpp
+#            built from source installs prometheus-cpp-core.pc). Falls back to
+#            bare -l flags + default search paths if a .pc file isn't found.
+PROM_INC_FLAGS=()              # -I / -L for the compile+link line
+PQ_INC_FLAGS=()
+PROM_LINK=(-lprometheus-cpp-core)
+PQ_LINK=(-lpq)
+if [ "$uname_s" = "Darwin" ]; then
+  BREW_PREFIX="$( (command -v brew >/dev/null 2>&1 && brew --prefix) || echo /opt/homebrew )"
+  PROM_INC_FLAGS=(-I"$BREW_PREFIX/include" -L"$BREW_PREFIX/lib")
+  PQ_INC_FLAGS=(-I"$BREW_PREFIX/opt/libpq/include" -L"$BREW_PREFIX/opt/libpq/lib")
+else
+  if command -v pkg-config >/dev/null 2>&1; then
+    for mod in prometheus-cpp-core libprometheus-cpp-core; do
+      if pkg-config --exists "$mod" 2>/dev/null; then
+        PROM_INC_FLAGS=($(pkg-config --cflags "$mod"))
+        PROM_LINK=($(pkg-config --libs "$mod"))
+        break
+      fi
+    done
+    if pkg-config --exists libpq 2>/dev/null; then
+      PQ_INC_FLAGS=($(pkg-config --cflags libpq))
+      PQ_LINK=($(pkg-config --libs libpq))
+    fi
+  fi
+fi
 
 # Compile vendored BLAKE2b as C (header uses extern "C" for C++ callers).
 cc -std=c99 -O2 -c -o "$ROOT/build/blake2b.o" "$CPP_SRC/blake2b.c"
 
 c++ -std=c++17 -O2 "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}" "${INPROC_FLAGS[@]}" "${INPROC_INCLUDES[@]}" -o "$ROOT/coordinator" \
-   -I"$PROM_INC" -L"$PROM_LIB" \
-   -I"$LIBPQ_INC" -L"$LIBPQ_LIB" \
+   "${PROM_INC_FLAGS[@]}" \
+   "${PQ_INC_FLAGS[@]}" \
    "$CPP_SRC/coordinator.cpp" \
    "$CPP_SRC/coordinator_setup.cpp" \
    "$CPP_SRC/config/swarm_config_resolve.cpp" \
@@ -173,8 +192,8 @@ c++ -std=c++17 -O2 "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}" "${INPROC_FLAGS[@]}"
    -I"$CPP_SRC" \
    "${MOD_LINK[@]}" \
    "${INPROC_LIBS[@]}" \
-   -lprometheus-cpp-core \
-   -lpq \
+   "${PROM_LINK[@]}" \
+   "${PQ_LINK[@]}" \
    -pthread
 
 echo "Building proxy..."
