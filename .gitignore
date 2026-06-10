@@ -18,8 +18,8 @@ archive
 .env.local
 
 # Runtime / binaries (build locally)
-################### coordinator
-################### proxy
+coordinator
+proxy
 matrix_config_service
 *.o
 *.dSYM/
