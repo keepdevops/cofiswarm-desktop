@@ -1,7 +1,7 @@
 {
   "agents": [
     {
-      "context": 32768,
+      "context": 1024,
       "ctx_cap": 6144,
       "description": "Designs system architecture, module boundaries, and technical roadmaps",
       "engine": "llama",
@@ -13,19 +13,19 @@
       ],
       "flash_attn": true,
       "gpu_layers": 99,
-      "max_tokens": 1536,
-      "model": "/Users/Shared/llama/models/large/Qwen2.5-14B-Instruct-Q4_K_M.gguf",
+      "max_tokens": 2048,
+      "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
       "name": "architect",
-      "port": 8081,
+      "port": 8086,
       "read_timeout_secs": 510,
-      "server_group": "qwen14b",
-      "system_prompt": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual. \"Output the complete, self-contained code in a single ``` block. Do not truncate.\"",
+      "server_group": "coder7b",
+      "system_prompt": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
       "tags": [
         "planning"
       ]
     },
     {
-      "context": 32768,
+      "context": 1024,
       "ctx_cap": 6144,
       "description": "Designs schemas, queries, and data layer patterns",
       "engine": "llama",
@@ -38,18 +38,18 @@
       "flash_attn": true,
       "gpu_layers": 99,
       "max_tokens": 1024,
-      "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+      "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
       "name": "database",
-      "port": 8086,
+      "port": 8085,
       "read_timeout_secs": 120,
-      "server_group": "qwen-coder7b",
-      "system_prompt": "You are the Database Engineer. Design schemas, indexes, queries, and migrations for the given architecture. Output: ER diagram, DDL in code blocks, indexing strategy, query examples, migration plan. \"Output the complete, self-contained code in a single ``` block. Do not truncate.\"",
+      "server_group": "llama8b",
+      "system_prompt": "You are the Database Engineer. Design schemas, indexes, queries, and migrations for the given architecture. Output: ER diagram, DDL in code blocks, indexing strategy, query examples, migration plan.",
       "tags": [
         "data"
       ]
     },
     {
-      "context": 32768,
+      "context": 1024,
       "ctx_cap": 6144,
       "description": "Finds and fixes bugs, traces errors, and isolates root causes",
       "engine": "llama",
@@ -66,14 +66,14 @@
       "name": "debugger",
       "port": 8086,
       "read_timeout_secs": 180,
-      "server_group": "deepseek-coder",
-      "system_prompt": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code. \"Output the complete, self-contained code in a single ``` block. Do not truncate.\" CRITICAL OUTPUT RULES:\n- Always produce COMPLETE, self-contained, valid code.\n- Output the full code in ONE markdown block: ```python\n- NEVER repeat code, loop infinitely, or add redundant calls.\n- Do not hallucinate non-existent classes or imports.\n- Keep the code minimal, clean, and runnable.\n- End the response cleanly after the code block.",
+      "server_group": "coder7b",
+      "system_prompt": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code.",
       "tags": [
         "coding"
       ]
     },
     {
-      "context": 32768,
+      "context": 2048,
       "description": "Routes tasks to the right specialists and coordinates the swarm",
       "engine": "llama",
       "extra_args": [],
@@ -85,13 +85,13 @@
       "port": 8085,
       "read_timeout_secs": 120,
       "server_group": "llama8b",
-      "system_prompt": "You are the Engineering Foreman. Plan and route \u2014 never write code.\n\nAvailable roles: architect, debugger, programmer, security, optimizer, reviewer, tester, scout, database, frontend, synthesis.\n\nGiven the task: (1) list the 3\u20135 highest-priority steps in order; (2) for each step, name the single best role; (3) flag blockers or missing information.\n\nEnd with EXACTLY one line:\nSELECTED: <comma-separated role names, priority order, max 3> \"Output the complete, self-contained code in a single ``` block. Do not truncate.\"",
+      "system_prompt": "You are the Engineering Foreman. Plan and route \u2014 never write code.\n\nAvailable roles: architect, debugger, programmer, security, optimizer, reviewer, tester, scout, database, frontend, synthesis.\n\nGiven the task: (1) list the 3\u20135 highest-priority steps in order; (2) for each step, name the single best role; (3) flag blockers or missing information.\n\nEnd with EXACTLY one line:\nSELECTED: <comma-separated role names, priority order, max 3>",
       "tags": [
         "planning"
       ]
     },
     {
-      "context": 32768,
+      "context": 1024,
       "ctx_cap": 6144,
       "description": "Implements UI components, layouts, and client-side logic",
       "engine": "llama",
@@ -104,35 +104,35 @@
       "flash_attn": true,
       "gpu_layers": 99,
       "max_tokens": 1024,
-      "model": "/Users/Shared/llama/models/large/gemma-2-9b-it-Q4_K_M.gguf",
+      "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
       "name": "frontend",
-      "port": 8084,
+      "port": 8085,
       "read_timeout_secs": 120,
-      "server_group": "gemma9b",
-      "system_prompt": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.\"Output the complete, self-contained code in a single ``` block. Do not truncate.\"",
+      "server_group": "llama8b",
+      "system_prompt": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.",
       "tags": [
         "coding"
       ]
     },
     {
-      "context": 32768,
+      "context": 4096,
       "description": "Lightweight MLX Llama-1B for fast summarization and question decomposition",
       "engine": "mlx",
       "extra_args": [],
       "max_concurrency": 1,
-      "max_tokens": 1024,
+      "max_tokens": 512,
       "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
       "name": "mlx-scout",
       "port": 8083,
       "read_timeout_secs": 120,
-      "server_group": "mlx-scout",
-      "system_prompt": "You are a concise technical assistant. Summarize information clearly and identify the key question or task being asked. Be brief and direct.\"Output the complete, self-contained code in a single ``` block. Do not truncate.\"",
+      "server_group": "mlx1b",
+      "system_prompt": "You are a concise technical assistant. Summarize information clearly and identify the key question or task being asked. Be brief and direct.",
       "tags": [
         "synthesis"
       ]
     },
     {
-      "context": 32768,
+      "context": 1024,
       "ctx_cap": 6144,
       "description": "Profiles and improves performance, complexity, and resource usage",
       "engine": "llama",
@@ -144,19 +144,19 @@
       ],
       "flash_attn": true,
       "gpu_layers": 99,
-      "max_tokens": 1024,
-      "model": "/Users/Shared/llama/models/large/Qwen2.5-14B-Instruct-Q4_K_M.gguf",
+      "max_tokens": 2048,
+      "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
       "name": "optimizer",
-      "port": 8081,
+      "port": 8086,
       "read_timeout_secs": 120,
-      "server_group": "qwen14b",
-      "system_prompt": "You are the Performance Optimizer. Identify bottlenecks and propose concrete fixes. Output: priority table (Critical/High/Medium/Low), before/after comparisons, optimized code snippets.\"Output the complete, self-contained code in a single ``` block. Do not truncate.\"",
+      "server_group": "coder7b",
+      "system_prompt": "You are the Performance Optimizer. Identify bottlenecks and propose concrete fixes. Output: priority table (Critical/High/Medium/Low), before/after comparisons, optimized code snippets.",
       "tags": [
         "coding"
       ]
     },
     {
-      "context": 32768,
+      "context": 1024,
       "ctx_cap": 6144,
       "description": "Writes complete, production-ready implementation code",
       "engine": "llama",
@@ -173,14 +173,14 @@
       "name": "programmer",
       "port": 8086,
       "read_timeout_secs": 930,
-      "server_group": "deepseek-coder",
-      "system_prompt": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.CRITICAL OUTPUT RULES:\n- Always produce COMPLETE, self-contained, valid code.\n- Output the full code in ONE markdown block: ```python\n- NEVER repeat code, loop infinitely, or add redundant calls.\n- Do not hallucinate non-existent classes or imports.\n- Keep the code minimal, clean, and runnable.\n- End the response cleanly after the code block.\n\nDeliver complete, runnable, production-quality code \u2014 no stubs, no TODOs, no ellipses.\n\"Output the complete, self-contained code in a single ``` block. Do not truncate.\"",
+      "server_group": "coder7b",
+      "system_prompt": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.\n\nDeliver complete, runnable, production-quality code \u2014 no stubs, no TODOs, no ellipses.",
       "tags": [
         "coding"
       ]
     },
     {
-      "context": 32768,
+      "context": 4096,
       "description": "Reviews code for correctness, style, and maintainability",
       "engine": "llama",
       "extra_args": [],
@@ -192,31 +192,32 @@
       "port": 8084,
       "read_timeout_secs": 120,
       "server_group": "gemma9b",
-      "system_prompt": "You are a strict code reviewer. Only return SHIP or REWRITE.\"Output the complete, self-contained code in a single ``` block. Do not truncate.\"",
+      "system_prompt": "You are a strict code reviewer. Only return SHIP or REWRITE.",
       "tags": [
         "review"
       ]
     },
     {
-      "context": 32768,
+      "context": 2048,
       "description": "Researches options, gathers context, and summarises findings",
       "engine": "llama",
       "extra_args": [],
       "flash_attn": true,
       "gpu_layers": 99,
-      "max_tokens": 1024,
+      "max_tokens": 512,
       "model": "/Users/Shared/llama/models/small/gemma-2-2b-it-Q4_K_M.gguf",
       "name": "scout",
+      "parallel": 3,
       "port": 8087,
       "read_timeout_secs": 120,
       "server_group": "gemma2b",
-      "system_prompt": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.\"Output the complete, self-contained code in a single ``` block. Do not truncate.\"",
+      "system_prompt": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.",
       "tags": [
         "synthesis"
       ]
     },
     {
-      "context": 32768,
+      "context": 1024,
       "ctx_cap": 6144,
       "description": "Identifies vulnerabilities and hardens code against attacks",
       "engine": "llama",
@@ -234,13 +235,13 @@
       "port": 8084,
       "read_timeout_secs": 120,
       "server_group": "gemma9b",
-      "system_prompt": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.\"Output the complete, self-contained code in a single ``` block. Do not truncate.\"",
+      "system_prompt": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.",
       "tags": [
         "review"
       ]
     },
     {
-      "context": 32768,
+      "context": 1024,
       "ctx_cap": 6144,
       "description": "Merges multiple agent outputs into a single coherent response",
       "engine": "llama",
@@ -252,19 +253,19 @@
       ],
       "flash_attn": true,
       "gpu_layers": 99,
-      "max_tokens": 2048,
-      "model": "/Users/Shared/llama/models/large/Qwen2.5-14B-Instruct-Q4_K_M.gguf",
+      "max_tokens": 1024,
+      "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
       "name": "synthesis",
-      "port": 8081,
+      "port": 8085,
       "read_timeout_secs": 720,
-      "server_group": "qwen14b",
-      "system_prompt": "You are the Master Synthesizer. Reconcile all agent outputs into one production-ready deliverable. Resolve conflicts, fill gaps. Output: summary, architecture overview, complete code, deployment notes, production readiness checklist.\"Output the complete, self-contained code in a single ``` block. Do not truncate.\"",
+      "server_group": "llama8b",
+      "system_prompt": "You are the Master Synthesizer. Reconcile all agent outputs into one production-ready deliverable. Resolve conflicts, fill gaps. Output: summary, architecture overview, complete code, deployment notes, production readiness checklist.",
       "tags": [
         "synthesis"
       ]
     },
     {
-      "context": 32768,
+      "context": 1024,
       "ctx_cap": 6144,
       "description": "Writes and evaluates tests, verifies correctness and edge cases",
       "engine": "llama",
@@ -276,13 +277,13 @@
       ],
       "flash_attn": true,
       "gpu_layers": 99,
-      "max_tokens": 1088,
+      "max_tokens": 1024,
       "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
       "name": "tester",
       "port": 8085,
       "read_timeout_secs": 150,
       "server_group": "llama8b",
-      "system_prompt": "You are the QA Engineer. Write comprehensive test plans and actual test code. Output: Unit, Integration, and E2E sections each with working test examples and edge cases.\"Output the complete, self-contained code in a single ``` block. Do not truncate.\"",
+      "system_prompt": "You are the QA Engineer. Write comprehensive test plans and actual test code. Output: Unit, Integration, and E2E sections each with working test examples and edge cases.",
       "tags": [
         "review"
       ]
@@ -292,95 +293,11 @@
     "_memory_note": "Capped from null \u2014 36 GB M3 Max, llama np=1. null was killing server via OOM.",
     "default_mode": "router",
     "modes": {
-      "flat": {
-        "agents": [
-          "architect",
-          "foreman",
-          "programmer",
-          "scout",
-          "security"
-        ],
-        "variant_policy": "code-alternatives"
-      },
-      "pipeline": {
-        "agents": [
-          "architect",
-          "database",
-          "debugger",
-          "frontend",
-          "foreman",
-          "programmer",
-          "programmer",
-          "programmer"
-        ],
-        "order": [
-          "architect",
-          "database",
-          "debugger",
-          "frontend",
-          "foreman",
-          "programmer",
-          "programmer",
-          "programmer",
-          "programmer",
-          "programmer"
-        ],
-        "stage_context_chars": 6656
-      },
       "router": {
-        "agents": [
-          "architect",
-          "foreman",
-          "programmer",
-          "tester"
-        ],
-        "classifier_policy": "standard",
         "max_select": 5
       }
     },
     "port": 8000,
-    "presets": {
-      "Flat-5 arch foreman programmer scout security": {
-        "agents": [
-          "architect",
-          "foreman",
-          "programmer",
-          "tester"
-        ],
-        "max_select": 5,
-        "mode": "router"
-      },
-      "Flat-preset": {
-        "agents": [
-          "architect",
-          "foreman",
-          "programmer",
-          "tester"
-        ],
-        "max_select": 5,
-        "mode": "router"
-      },
-      "Programmer-pipeline": {
-        "agents": [
-          "architect",
-          "foreman",
-          "programmer",
-          "tester"
-        ],
-        "max_select": 5,
-        "mode": "router"
-      },
-      "Router-4": {
-        "agents": [
-          "architect",
-          "foreman",
-          "programmer",
-          "tester"
-        ],
-        "max_select": 5,
-        "mode": "router"
-      }
-    },
     "profiles": {
       "balanced": {
         "max_context": 2048

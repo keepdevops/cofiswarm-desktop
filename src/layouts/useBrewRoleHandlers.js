@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { PROFILE_CUSTOM } from '../components/SwarmConfig.helpers';
 import { getProfileRoles, chooseModelForRole } from '../components/SwarmConfig.layoutHelpers';
 import { fitProfileRoster, profileTargetRatio } from '../components/SwarmConfig.profileFit';
+import { resolveSlotLayout } from '../components/slotLayouts';
 
 export function useBrewRoleHandlers({
   roles, models, engine, engineModels, profileThresholds,
@@ -103,8 +104,20 @@ export function useBrewRoleHandlers({
   }, [roles, models, engine, profileThresholds, hostMemory, activeMode, activeAgents, onProfileFit,
       setSelected, setRoleModels, setActiveProfile]);
 
+  // Apply a benchmarked slot layout (6-model spread vs 3-model consolidated) by
+  // assigning each role a fixed model. Reuses the selected/roleModels/activeProfile
+  // path so the toggle highlights via activeProfile and the Memory Estimate updates.
+  const applySlotLayout = useCallback((layoutId, reset) => {
+    const { selected, roleModels } = resolveSlotLayout(layoutId, roles, models);
+    setSelected(selected);
+    setRoleModels(roleModels);
+    setActiveProfile(layoutId);
+    onProfileFit?.(null);
+    reset?.();
+  }, [roles, models, setSelected, setRoleModels, setActiveProfile, onProfileFit]);
+
   return {
     pickModelForRole, handleEngineChange, toggleRole,
-    setModel, selectAllRoles, clearAllRoles, applyProfile,
+    setModel, selectAllRoles, clearAllRoles, applyProfile, applySlotLayout,
   };
 }

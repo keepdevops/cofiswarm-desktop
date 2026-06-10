@@ -13,11 +13,11 @@
   "flash_attn": true,
   "gpu_layers": 99,
   "max_tokens": 1024,
-  "model": "/Users/Shared/llama/models/large/DeepSeek-Coder-V2-Lite-Instruct-Q4_K_M.gguf",
+  "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
   "name": "debugger",
-  "port": 8082,
+  "port": 8086,
   "read_timeout_secs": 180,
-  "server_group": "deepseek-coder",
+  "server_group": "coder7b",
   "system_prompt": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code.",
   "tags": [
     "coding"

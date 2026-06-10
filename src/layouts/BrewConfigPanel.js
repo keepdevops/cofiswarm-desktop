@@ -9,7 +9,7 @@ export default function BrewConfigPanel({
   roles, setRoles, models, selected, roleModels, engine, activeProfile, engineModels,
   editingAgent, setEditingAgent, loadError, loadRetries, setLoadRetries, invalidateModelsCache,
   riskEstimate, serverLayout, profileFit, canDeploy, agentCount, rosterPct, configLines,
-  handleEngineChange, toggleRole, setModel, selectAllRoles, clearAllRoles, applyProfile,
+  handleEngineChange, toggleRole, setModel, selectAllRoles, clearAllRoles, applyProfile, applySlotLayout,
   status, statusMsg, logTail, agentStatuses, deploy, reset,
   showAgentsPopout, setShowAgentsPopout, setLeftPopout,
   online, activeAgents, kvReadings, kvFetchFailed, excludedBreaker,
@@ -30,6 +30,7 @@ export default function BrewConfigPanel({
         <BrewConfigEngineProfile
           models={models} engine={engine} handleEngineChange={handleEngineChange}
           activeProfile={activeProfile} applyProfile={applyProfile} reset={reset}
+          applySlotLayout={applySlotLayout}
           profileFit={profileFit}
         />
 

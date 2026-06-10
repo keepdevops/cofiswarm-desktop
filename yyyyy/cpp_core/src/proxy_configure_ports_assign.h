@@ -82,6 +82,12 @@ inline bool merge_group(PortGroup& g, const nlohmann::json& a,
         int agent_cap = a["ctx_cap"].get<int>();
         if (agent_cap > 0) g.ctx_cap = std::min(g.ctx_cap, agent_cap);
     }
+    // Per-server --parallel override (0/absent = auto = agent count). Agents
+    // sharing a model should carry the same value; take the max if they differ.
+    if (a.contains("parallel") && a["parallel"].is_number_integer()) {
+        int p = a["parallel"].get<int>();
+        if (p > 0) g.parallel = std::max(g.parallel, p);
+    }
     if (bk == "llama") {
         std::string dm = a.value("draft_model", std::string(""));
         int dmax = a.value("draft_max", 0);

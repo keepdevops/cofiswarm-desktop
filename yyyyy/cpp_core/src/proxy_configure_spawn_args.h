@@ -13,7 +13,11 @@ namespace spawn_args {
 inline std::vector<std::string> build_llama_args(const PortGroup& g,
                                                    const std::string& ps,
                                                    int& ctx_out) {
-    int ctx = g.context * (int)g.names.size();
+    // Slots = explicit per-server override, else one slot per agent. Total ctx
+    // scales with slots (KV is allocated per slot), so capping slots below the
+    // agent count also shrinks KV memory — extra agents queue on shared slots.
+    const int slots = g.parallel > 0 ? g.parallel : (int)g.names.size();
+    int ctx = g.context * slots;
     if (ctx > g.ctx_cap) {
         std::cerr << "[Configure] WARNING: effective ctx "
                   << ctx << " exceeds cap " << g.ctx_cap
@@ -28,7 +32,7 @@ inline std::vector<std::string> build_llama_args(const PortGroup& g,
     std::vector<std::string> args = {
         "-m", g.model, "-c", std::to_string(ctx), "--port", ps,
         "--n-gpu-layers", std::to_string(g.gpu_layers),
-        "--parallel", std::to_string(g.names.size()),
+        "--parallel", std::to_string(slots),
         "--metrics", "--slot-save-path", g_env.matrix_slots_dir,
         "--fit", "off"
     };
