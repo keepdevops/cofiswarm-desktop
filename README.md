@@ -2,9 +2,8 @@
 
 [![npm version](https://img.shields.io/npm/v/@keepdevops/matrix?style=flat-square&logo=npm&color=00ccff)](https://www.npmjs.com/package/@keepdevops/matrix)
 [![npm downloads](https://img.shields.io/npm/dm/@keepdevops/matrix?style=flat-square&color=8a8a99&label=downloads)](https://www.npmjs.com/package/@keepdevops/matrix)
-[![GitHub stars](https://img.shields.io/github/stars/keepdevops/cofiswarm?style=flat-square&logo=github&color=00ff9d)](https://github.com/keepdevops/cofiswarm)
-[![License](https://img.shields.io/github/license/keepdevops/cofiswarm?style=flat-square&color=8a8a99&v=2)](LICENSE)
-[![Config generator](https://img.shields.io/github/actions/workflow/status/keepdevops/cofiswarm/config-generator.yml?branch=main&style=flat-square&label=config%20generator)](https://github.com/keepdevops/cofiswarm/actions/workflows/config-generator.yml)
+[![GitHub stars](https://img.shields.io/github/stars/keepdevops/cofiswarmdev?style=flat-square&logo=github&color=00ff9d)](https://github.com/keepdevops/cofiswarmdev)
+[![Release](https://img.shields.io/github/actions/workflow/status/keepdevops/cofiswarmdev/release.yml?style=flat-square&label=release%20build)](https://github.com/keepdevops/cofiswarmdev/actions/workflows/release.yml)
 
 > **The local-first multi-agent coding swarm.** Privacy-first, no cloud, no API keys —
 > turns your Apple Silicon or NVIDIA box into a 16-agent dev team.
@@ -78,22 +77,31 @@ it with Matrix Swarm for parallel planning + deep execution.
   security, api, database, frontend, reviewer, tester, optimizer, debugger,
   devops, scout, synthesis, documenter. Each has a tuned system prompt and a
   colour in the UI.
-- **Four orchestration modes** (selectable from the UI MODE menu):
+- **Eight orchestration modes** (selectable from the UI MODE menu):
   - `flat` — broadcast the prompt to every agent in parallel; no reducer.
   - `pipeline` — sequential chain; each agent receives the previous agent's
     output. Optional **synthesizer** agent runs last and consolidates all stage
     outputs into one final answer.
   - `cascade` — mixture-of-agents: parallel broadcast (like flat) followed by
     a synthesizer that reduces every response into one consolidated answer.
-  - `router` — a classifier agent (foreman by default) picks up to
-    `max_select` agents from the per-mode roster, enriched with a live
-    `Current load: …` hint built from KV-cache pressure.
+  - `router` — a classifier agent (the configured `classifier`, else the first
+    `planning`-tagged agent) picks up to `max_select` agents from the per-mode
+    roster, enriched with a live `Current load: …` hint built from KV-cache
+    pressure. With a single routable agent it calls that agent directly (no
+    "no agents selected" error).
+  - **Python orchestration modes** — `map_reduce` (chunk → map → synthesize),
+    `speculative` (drafter/verifier), `critic_debate` (generator/critic),
+    `tree_of_thought` (branch/score/prune). Selectable from the same MODE menu
+    with a `python` badge; roles are chosen in the prompt-bar controls. They run
+    in the orchestrate sidecar (`:3003`).
 - **Three inference engines**, mixable in one swarm:
   - **LLAMA** — `llama-server` from llama.cpp; loads `.gguf` files; uses
     `--parallel N` so same-model agents share one process. Supports KV-cache clear.
-  - **MLX** — `mlx_lm.server` (Apple Silicon / Metal); loads model directories;
-    typically faster per-token on M-series. Handled natively by the C++ coordinator
-    on `:3002` (`/api/mlx/*`); per-port serialisation and session management in C++.
+  - **MLX** — Apple Silicon / Metal; served by an external `mlx_lm server`
+    (OpenAI-compatible, spawned by the proxy like vLLM); loads model directories;
+    typically faster per-token on M-series. Builds compiled with
+    `MATRIX_MLX_NATIVE_COORD` also expose native `/api/mlx/*` routes (MLX pressure,
+    health, inflight) on the coordinator.
   - **vLLM** — a single shared Docker Model Runner / OpenAI-compatible endpoint
     at `http://127.0.0.1:12434/v1` (port 12434), configured in
     `docker/docker-vllm-config.json`.
@@ -139,10 +147,17 @@ it with Matrix Swarm for parallel planning + deep execution.
 - **Mode presets** — save the current mode + roster + synthesizer + max_select
   under a name (`design-review`, `router-fast`, …). One click switches modes
   and applies the bundle.
+- **Memory-aware profiles** — the CONFIGURE **Preset** dropdown (safe / balanced /
+  max / mixed) fills the roster for a context tier, then **auto-fits it to host
+  RAM** so deploying won't OOM: it projects model weights + KV against live host
+  usage, prefers smaller models, then trims the least-important agents. A
+  `♻ Fitted…` hint shows what changed — `safe` leaves headroom, `max` uses the most.
 - **Live system-prompt editing** — pencil button next to each agent in
   CONFIGURE opens a textarea editor for that agent's `system_prompt`. Saves
   to active + source config; clears the response cache. The most useful lever
-  on router quality is `foreman`'s system prompt.
+  on router quality is the classifier agent's system prompt (the configured
+  `classifier`, else the first `planning`-tagged agent — often `foreman` or
+  `architect`).
 - **Streaming SSE dispatch** — `/api/architect/stream {prompt, session_id?}`
   honours the active mode. The first event is always `session {session_id}`,
   used by the UI to wire follow-up BROADCASTs to the correct conversation
@@ -163,6 +178,12 @@ it with Matrix Swarm for parallel planning + deep execution.
 - **RAG (opt-in)** — pgvector-backed retrieval injects relevant codebase
   chunks into the prompt before dispatch. Per-agent targeting, a coordinator
   hook for the C++ path, and a `brewctl rag` CLI for indexing and querying.
+- **One-command distribution** — `bash scripts/build-dist.sh` compiles a complete
+  `dist/` (web UI + native C++ binaries + bundled Python sidecars + config +
+  `INSTALL.md`); `node bin/matrix.mjs` then runs the whole stack — coordinator,
+  proxy, UI, and the orchestrate + RAG-ingest Python sidecars (the latter from a
+  venv built on install, or it runs C++-only). `npm i -g @keepdevops/matrix` ships
+  the same layout. Install/run details: `dist/INSTALL.md`.
 - **Integration test suite** — `bash tests/run.sh` runs ~30 end-to-end tests
   against a coordinator wired to mock agents (no real models needed). Covers
   every mode, streaming, breaker, presets, retry/skip, prompt editing.
@@ -521,8 +542,14 @@ isolated ports and runs the real coordinator binary — no real models needed.
 
 ## License
 
-See repository.
-# cofiswarmdev
-# cofiswarmdev
-# cofiswarmdev
-# cofiswarmdev
+**Proprietary commercial software — not open source.** All rights reserved
+© 2026 Coficube (Bret Kuhne). Use requires a paid license and a signed License Key:
+
+- **Desktop** — single device, non-networked, **one-time** purchase (perpetual):
+  [legal/LICENSE-DESKTOP.md](legal/LICENSE-DESKTOP.md)
+- **Server** — networked / multi-user, **subscription**:
+  [legal/LICENSE-SERVER.md](legal/LICENSE-SERVER.md)
+
+See [LICENSE.md](LICENSE.md). Purchase / contact: **keepdevops@gmail.com**. Bundled
+third-party components (e.g. cpp-httplib, nlohmann/json) remain under their own MIT
+licenses.

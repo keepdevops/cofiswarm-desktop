@@ -2,7 +2,7 @@
 
 > Analysis based on the **running instance** at `http://localhost:3000` plus the
 > live coordinator on `:3002`, cross-checked against the source.
-> Repo: `keepdevops/cofiswarm` · npm package: `@keepdevops/matrix` v2.1.0 · License: AGPL-3.0-only
+> Repo: `keepdevops/cofiswarmdev` · npm package: `@keepdevops/matrix` v2.1.0 · License: AGPL-3.0-only
 >
 > Naming: the project has been rebranded to **Cofiswarm**. The running UI title
 > is "Cofiswarm — Local Multi-Agent LLM Workbench" and the header logo reads
