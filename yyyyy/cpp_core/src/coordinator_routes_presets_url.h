@@ -3,6 +3,7 @@
 
 #include "coordinator_routes_includes.h"
 #include "coordinator_routes_internal.h"
+#include "coordinator_presets_dir.h"
 
 namespace presets_url {
 
@@ -51,8 +52,9 @@ inline void register_get_delete_routes(httplib::Server& svr, CoordinatorState& s
         { std::lock_guard<std::mutex> lk(st.presets_mutex);
           removed = st.presets.erase(name) > 0; }
         if (removed) {
-            std::lock_guard<std::mutex> lk(st.modes_config_mutex);
-            coordinator_persist_modes_locked(st);
+            { std::lock_guard<std::mutex> lk(st.modes_config_mutex);
+              coordinator_persist_modes_locked(st); }
+            presets_dir::remove_file(st.swarm_paths(), name);
             std::cout << "🗑️  [presets] removed '" << name << "'" << std::endl;
         }
         res.set_content(json({{"name",name},{"removed",removed}}).dump(), "application/json");

@@ -48,6 +48,9 @@ export function RiskCard({ riskEstimate, engine, isMixedBackends, activeBackends
                 <span>{g.modelLabel}</span>
                 <span className="swarm-risk-engine">[{g.engine}]</span>
               </div>
+              <div className="swarm-risk-agents">
+                {g.parallel} parallel: {g.agents.join(', ')}
+              </div>
               <div className="swarm-risk-math">
                 ctx {g.perAgentCtx} × {g.parallel} = {g.rawCtx} tokens, KV ≈{g.kvGb.toFixed(2)}GB
               </div>
