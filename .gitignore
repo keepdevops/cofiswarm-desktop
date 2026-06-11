@@ -67,3 +67,6 @@ cpp_core/build/
 
 # license signing private key (backend-only secret)
 licensing/keys/
+
+# Local machine-specific stack env overrides (absolute paths)
+scripts/matrix-env.local.sh
