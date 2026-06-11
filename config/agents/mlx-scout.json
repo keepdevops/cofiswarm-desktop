@@ -1,7 +1,7 @@
 {
   "agent_id": "mlx-scout",
   "context": 4096,
-  "description": "Lightweight MLX Llama-1B for fast summarization and question decomposition",
+  "description": "Lightweight MLX Llama-3.2-1B for fast summarization and question decomposition",
   "engine": "mlx",
   "extra_args": [],
   "max_concurrency": 1,
