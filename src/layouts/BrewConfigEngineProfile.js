@@ -1,6 +1,6 @@
 import React from 'react';
 import { ENGINES, PROFILES } from '../components/SwarmConfig.helpers';
-import { SLOT_LAYOUTS } from '../components/slotLayouts';
+import { SLOT_LAYOUTS, SLOT_LAYOUT_FAST } from '../components/slotLayouts';
 
 export default function BrewConfigEngineProfile({
   models, engine, handleEngineChange, activeProfile, applyProfile, applySlotLayout, reset, profileFit,
@@ -59,7 +59,7 @@ export default function BrewConfigEngineProfile({
                     type="button"
                     className={`brew-slot-toggle-btn${activeProfile === id ? ' active' : ''}`}
                     onClick={() => applySlotLayout(id, reset)}
-                    title={id === 'fast'
+                    title={id === SLOT_LAYOUT_FAST
                       ? 'Fast: 5 models (no 14B), work spread — low latency, memory headroom (the reliable default)'
                       : 'Quality: brings back the 14B for reasoning agents, lean 3-server layout (capped) — slower, heavier'}
                   >
