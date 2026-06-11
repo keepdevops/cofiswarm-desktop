@@ -11,17 +11,20 @@ export function useBrewRoleHandlers({
 }) {
   // Re-derive role state when a preset or slot layout rebuilds the roster.
   // For roles in the new selection (whose model is being reassigned): clear the
-  // `port` so the proxy regroups by model and assigns fresh ports — keeping the
-  // old port collides ("Port N assigned to incompatible servers") — and apply
-  // the layout's per-role slot cap. For everyone else: just drop any stale
-  // per-server `parallel` override so it doesn't ride into the next deploy.
+  // `port` and `server_group` so grouping follows the new model. The proxy keys
+  // llama servers by model only (server_group is a UI label), so a stale port
+  // collides ("Port N assigned to incompatible servers") and a stale
+  // server_group makes the client-side Memory Estimate / server-layout preview
+  // split one model into phantom servers — diverging from what the proxy spawns.
+  // Also apply the layout's per-role slot cap. For everyone else: just drop any
+  // stale per-server `parallel` override so it doesn't ride into the next deploy.
   // (undefined ⇒ auto, which JSON.stringify drops from the deploy body.)
   const resetRosterRoles = useCallback((selectedSet, parallelMap = {}) => {
     setRoles(prev => prev.map(r => {
       if (!selectedSet.has(r.name)) {
         return r.parallel === undefined ? r : { ...r, parallel: undefined };
       }
-      return { ...r, parallel: parallelMap[r.name], port: undefined };
+      return { ...r, parallel: parallelMap[r.name], port: undefined, server_group: undefined };
     }));
   }, [setRoles]);
   const pickModelForRole = useCallback((roleName) => {
