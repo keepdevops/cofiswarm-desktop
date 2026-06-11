@@ -59,9 +59,9 @@ export default function BrewConfigEngineProfile({
                     type="button"
                     className={`brew-slot-toggle-btn${activeProfile === id ? ' active' : ''}`}
                     onClick={() => applySlotLayout(id, reset)}
-                    title={id === 'layout6'
-                      ? '6 models spread across agents — best parallel throughput & p50 latency'
-                      : '3 models, agents consolidated — frees ~7.5GB model memory'}
+                    title={id === 'fast'
+                      ? 'Fast: 5 models (no 14B), work spread — low latency, memory headroom (the reliable default)'
+                      : 'Quality: brings back the 14B for reasoning agents, lean 3-server layout (capped) — slower, heavier'}
                   >
                     {label}
                   </button>

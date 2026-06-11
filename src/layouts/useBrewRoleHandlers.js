@@ -115,14 +115,19 @@ export function useBrewRoleHandlers({
   // assigning each role a fixed model. Reuses the selected/roleModels/activeProfile
   // path so the toggle highlights via activeProfile and the Memory Estimate updates.
   const applySlotLayout = useCallback((layoutId, reset) => {
-    const { selected, roleModels } = resolveSlotLayout(layoutId, roles, models);
-    clearParallelOverrides();
+    const { selected, roleModels, parallel } = resolveSlotLayout(layoutId, roles, models);
+    // Apply the layout's per-role slot caps and clear any stale overrides in one
+    // pass (undefined ⇒ auto, which JSON.stringify drops from the deploy body).
+    setRoles(prev => prev.map(r => {
+      const p = parallel[r.name];
+      return (p === undefined && r.parallel === undefined) ? r : { ...r, parallel: p };
+    }));
     setSelected(selected);
     setRoleModels(roleModels);
     setActiveProfile(layoutId);
     onProfileFit?.(null);
     reset?.();
-  }, [roles, models, clearParallelOverrides, setSelected, setRoleModels, setActiveProfile, onProfileFit]);
+  }, [roles, models, setRoles, setSelected, setRoleModels, setActiveProfile, onProfileFit]);
 
   return {
     pickModelForRole, handleEngineChange, toggleRole,
