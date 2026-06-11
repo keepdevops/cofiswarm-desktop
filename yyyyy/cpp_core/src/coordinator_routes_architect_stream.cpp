@@ -147,10 +147,14 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
                 } else if (*mode_snap == "router") {
                     run_stream_router_mode(*agents_snap, *cfg_snap, *prompt_snap,
                         cancel.get(), write_event, outputs, *session_id_snap);
-                } else {
-                    run_stream_broadcast_mode(*agents_snap, synth_name, *mode_snap,
-                        synth_agent, *prompt_snap, cancel.get(), write_event,
+                } else if (*mode_snap == "cascade") {
+                    run_stream_cascade_mode(*agents_snap, synth_name, synth_agent,
+                        *prompt_snap, cancel.get(), write_event,
                         outputs, participants, *session_id_snap);
+                } else {
+                    run_stream_flat_mode(*agents_snap, synth_name, *prompt_snap,
+                        cancel.get(), write_event, outputs, participants,
+                        *session_id_snap);
                 }
 
                 write_event("metrics", agent_metrics::snapshot().dump());
