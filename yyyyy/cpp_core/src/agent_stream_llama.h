@@ -76,6 +76,13 @@ inline std::string stream_llama(const Agent& agent,
                         receiver);
 
     if (!res) {
+        // A deliberate cancel (run-wide stop or per-agent cascade deadline) aborts
+        // the transfer mid-stream, which surfaces here as a falsy result. That's
+        // not a failure — keep whatever already streamed and return quietly.
+        if (cancel && cancel->load()) {
+            accumulated = strip_template_leakage(std::move(accumulated));
+            return accumulated;
+        }
         std::cerr << "[agent_stream] " << agent.name
                   << " stream connect failed" << std::endl;
         std::string fallback = "Agent " + agent.name + " (Port "

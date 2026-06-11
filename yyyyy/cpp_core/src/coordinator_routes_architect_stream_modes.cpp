@@ -1,12 +1,30 @@
 #include "coordinator_routes_architect_stream_modes.h"
 #include "agent_stream.h"
 
+#include <atomic>
+#include <chrono>
+#include <cstdlib>
 #include <map>
 #include <mutex>
 #include <thread>
 
 namespace {
 static constexpr size_t TOKEN_BATCH_BYTES = 128;
+
+// Per-agent wall-clock budget for the parallel broadcast (cascade/flat). The
+// barrier below joins every agent before the synthesizer runs, so one slow or
+// degenerate proposer (e.g. a model stuck emitting filler to its max_tokens)
+// would otherwise stall the whole run. When the budget elapses we cancel that
+// agent's stream, keep whatever it produced, and let the barrier release.
+// Override with MATRIX_CASCADE_AGENT_DEADLINE_SECS (0 disables the cap).
+static int cascade_agent_deadline_secs() {
+    if (const char* e = std::getenv("MATRIX_CASCADE_AGENT_DEADLINE_SECS")) {
+        char* end = nullptr;
+        long v = std::strtol(e, &end, 10);
+        if (end != e && v >= 0 && v <= 3600) return static_cast<int>(v);
+    }
+    return 90;
+}
 }
 
 void stream_parallel_agents(const std::vector<const Agent*>& parallel_agents,
@@ -16,12 +34,21 @@ void stream_parallel_agents(const std::vector<const Agent*>& parallel_agents,
                             std::map<std::string, std::string>& outputs,
                             const std::string& session_id) {
     std::mutex out_mu;
+    const int deadline_secs = cascade_agent_deadline_secs();
+    const auto deadline = std::chrono::steady_clock::now()
+        + std::chrono::seconds(deadline_secs > 0 ? deadline_secs : 3600);
+    const bool deadline_on = deadline_secs > 0;
     std::vector<std::thread> threads;
     threads.reserve(parallel_agents.size());
     for (const Agent* a : parallel_agents) {
-        threads.emplace_back([a, &prompt, &session_id, cancel, &write_event, &outputs, &out_mu]() {
+        threads.emplace_back([a, &prompt, &session_id, cancel, &write_event,
+                              &outputs, &out_mu, deadline, deadline_on]() {
             std::string assembled;
             std::string batch;
+            // Local cancel so we can stop just this agent at its deadline without
+            // tripping the shared run-wide cancel. Seeded from the global flag.
+            std::atomic<bool> agent_cancel{cancel && cancel->load()};
+            bool timed_out = false;
             auto flush_batch = [&]() {
                 if (batch.empty()) return;
                 write_event("token",
@@ -32,15 +59,24 @@ void stream_parallel_agents(const std::vector<const Agent*>& parallel_agents,
                 assembled += delta;
                 batch    += delta;
                 if (batch.size() >= TOKEN_BATCH_BYTES) flush_batch();
+                if (cancel && cancel->load()) { agent_cancel.store(true); return; }
+                if (deadline_on && std::chrono::steady_clock::now() >= deadline) {
+                    timed_out = true;
+                    agent_cancel.store(true);
+                }
             };
             try {
-                agent_stream::stream_agent(*a, a->system_prompt, prompt, on_chunk, cancel, session_id);
+                agent_stream::stream_agent(*a, a->system_prompt, prompt, on_chunk,
+                                           &agent_cancel, session_id);
             } catch (const std::exception& e) {
                 flush_batch();
                 write_event("error",
                     nlohmann::json({{"agent", a->name}, {"error", e.what()}}).dump());
             }
             flush_batch();
+            if (timed_out)
+                write_event("token", nlohmann::json({{"agent", a->name},
+                    {"delta", "\n[… stopped at cascade time budget]"}}).dump());
             {
                 std::lock_guard<std::mutex> lk(out_mu);
                 outputs[a->name] = assembled;

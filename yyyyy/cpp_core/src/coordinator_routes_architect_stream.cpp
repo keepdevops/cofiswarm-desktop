@@ -12,6 +12,11 @@
 #include "mlx_session_store.h"
 #endif
 
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <thread>
+
 void register_coordinator_routes_architect_stream(httplib::Server& svr, CoordinatorState& st) {
     svr.Post("/api/architect/stream", [&st](const httplib::Request& req, httplib::Response& res) {
         res.set_header("Access-Control-Allow-Origin", "*");
@@ -90,15 +95,54 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
              kv_pressure_snap, &st]
             (size_t /*offset*/, httplib::DataSink& sink) -> bool {
                 session_context::set(*session_id_snap);
-                std::mutex sink_mu;
+
+                // Decoupled SSE writer. Under cascade/flat the broadcast fans out
+                // one thread per agent, each calling write_event from inside its
+                // llama read-callback. If those calls wrote to the sink directly
+                // (under a shared mutex) the network write would serialize all
+                // producers AND backpressure into the llama sockets, throttling
+                // generation. Instead producers enqueue pre-formatted frames and a
+                // single writer thread drains them to the sink — sink.write never
+                // sits on the generation hot path.
+                std::mutex q_mu;
+                std::condition_variable q_cv;
+                std::deque<std::string> q_frames;
+                bool q_closed = false;
+
                 WriteEventFn write_event = [&](const std::string& event,
                                                const std::string& data_json) {
-                    std::lock_guard<std::mutex> lock(sink_mu);
-                    if (!sink.is_writable()) { cancel->store(true); return; }
                     std::string frame = "event: " + event + "\ndata: "
                                         + data_json + "\n\n";
-                    sink.write(frame.data(), frame.size());
+                    {
+                        std::lock_guard<std::mutex> lk(q_mu);
+                        q_frames.push_back(std::move(frame));
+                    }
+                    q_cv.notify_one();
                 };
+
+                std::thread sink_writer([&]() {
+                    for (;;) {
+                        std::string frame;
+                        {
+                            std::unique_lock<std::mutex> lk(q_mu);
+                            q_cv.wait(lk, [&] {
+                                return q_closed || !q_frames.empty();
+                            });
+                            if (q_frames.empty()) return;  // closed and drained
+                            frame = std::move(q_frames.front());
+                            q_frames.pop_front();
+                        }
+                        // Client gone: signal cancel so producers wind down, then
+                        // drop remaining frames instead of blocking on a dead sink.
+                        if (!sink.is_writable()) {
+                            cancel->store(true);
+                            std::lock_guard<std::mutex> lk(q_mu);
+                            q_frames.clear();
+                            continue;
+                        }
+                        sink.write(frame.data(), frame.size());
+                    }
+                });
 
                 std::string synth_name;
                 if (cfg_snap->contains("synthesizer")
@@ -172,14 +216,21 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
                     outputs, st, write_event);
 
                 session_context::clear();
+
+                // Close the queue and let the writer flush every enqueued frame
+                // (metrics/routing/persist events) before we finalize the stream.
                 {
-                    std::lock_guard<std::mutex> lock(sink_mu);
-                    if (sink.is_writable()) {
-                        std::string fin = "event: done\ndata: [DONE]\n\n";
-                        sink.write(fin.data(), fin.size());
-                    }
-                    sink.done();
+                    std::lock_guard<std::mutex> lk(q_mu);
+                    q_closed = true;
                 }
+                q_cv.notify_one();
+                sink_writer.join();
+
+                if (sink.is_writable()) {
+                    std::string fin = "event: done\ndata: [DONE]\n\n";
+                    sink.write(fin.data(), fin.size());
+                }
+                sink.done();
                 return true;
             });
     });
