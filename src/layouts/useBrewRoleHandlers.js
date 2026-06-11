@@ -9,11 +9,20 @@ export function useBrewRoleHandlers({
   hostMemory, activeMode, activeAgents, onProfileFit,
   setEngine, setRoles, setSelected, setRoleModels, setActiveProfile,
 }) {
-  // Drop any per-server `parallel` overrides (written onto roles by the
-  // Slots/server inputs) when a preset or slot layout rebuilds the roster, so a
-  // stale override doesn't ride along into the next deploy.
-  const clearParallelOverrides = useCallback(() => {
-    setRoles(prev => prev.map(r => (r.parallel === undefined ? r : { ...r, parallel: undefined })));
+  // Re-derive role state when a preset or slot layout rebuilds the roster.
+  // For roles in the new selection (whose model is being reassigned): clear the
+  // `port` so the proxy regroups by model and assigns fresh ports — keeping the
+  // old port collides ("Port N assigned to incompatible servers") — and apply
+  // the layout's per-role slot cap. For everyone else: just drop any stale
+  // per-server `parallel` override so it doesn't ride into the next deploy.
+  // (undefined ⇒ auto, which JSON.stringify drops from the deploy body.)
+  const resetRosterRoles = useCallback((selectedSet, parallelMap = {}) => {
+    setRoles(prev => prev.map(r => {
+      if (!selectedSet.has(r.name)) {
+        return r.parallel === undefined ? r : { ...r, parallel: undefined };
+      }
+      return { ...r, parallel: parallelMap[r.name], port: undefined };
+    }));
   }, [setRoles]);
   const pickModelForRole = useCallback((roleName) => {
     const role = roles.find(r => r.name === roleName);
@@ -95,7 +104,7 @@ export function useBrewRoleHandlers({
       picked, roleModels: nextModels, roles, models, hostMemory, activeMode,
       deployedAgents: activeAgents, targetRatio: profileTargetRatio(profileId),
     });
-    clearParallelOverrides();
+    resetRosterRoles(fit.selected);
     setSelected(fit.selected);
     setRoleModels(fit.roleModels);
     setActiveProfile(profileId);
@@ -109,30 +118,20 @@ export function useBrewRoleHandlers({
     });
     reset?.();
   }, [roles, models, engine, profileThresholds, hostMemory, activeMode, activeAgents, onProfileFit,
-      clearParallelOverrides, setSelected, setRoleModels, setActiveProfile]);
+      resetRosterRoles, setSelected, setRoleModels, setActiveProfile]);
 
   // Apply a benchmarked slot layout (6-model spread vs 3-model consolidated) by
   // assigning each role a fixed model. Reuses the selected/roleModels/activeProfile
   // path so the toggle highlights via activeProfile and the Memory Estimate updates.
   const applySlotLayout = useCallback((layoutId, reset) => {
     const { selected, roleModels, parallel } = resolveSlotLayout(layoutId, roles, models);
-    // A layout reassigns models, so a role's old port no longer matches its new
-    // model — clear the port on selected roles so the proxy regroups by model and
-    // assigns fresh ports (keeping stale ports collides: two models on one port →
-    // "Port N assigned to incompatible servers"). Also apply the layout's slot
-    // caps and drop stale parallel overrides (undefined ⇒ auto, dropped by JSON).
-    setRoles(prev => prev.map(r => {
-      if (!selected.has(r.name)) {
-        return r.parallel === undefined ? r : { ...r, parallel: undefined };
-      }
-      return { ...r, parallel: parallel[r.name], port: undefined };
-    }));
+    resetRosterRoles(selected, parallel);
     setSelected(selected);
     setRoleModels(roleModels);
     setActiveProfile(layoutId);
     onProfileFit?.(null);
     reset?.();
-  }, [roles, models, setRoles, setSelected, setRoleModels, setActiveProfile, onProfileFit]);
+  }, [roles, models, resetRosterRoles, setSelected, setRoleModels, setActiveProfile, onProfileFit]);
 
   return {
     pickModelForRole, handleEngineChange, toggleRole,
