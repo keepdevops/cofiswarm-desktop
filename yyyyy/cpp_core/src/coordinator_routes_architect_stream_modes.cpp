@@ -51,16 +51,17 @@ void stream_parallel_agents(const std::vector<const Agent*>& parallel_agents,
     for (auto& t : threads) t.join();
 }
 
-void run_stream_broadcast_mode(const std::vector<Agent>& agents,
-                               const std::string& synth_name,
-                               const std::string& mode,
-                               const Agent* synth_agent,
-                               const std::string& prompt,
-                               std::atomic<bool>* cancel,
-                               const WriteEventFn& write_event,
-                               std::map<std::string, std::string>& outputs,
-                               std::vector<std::string>& participants,
-                               const std::string& session_id) {
+// Shared broadcast step for flat and cascade: stream every agent (except the
+// designated synthesizer) in parallel. Kept as a helper so each mode below is
+// its own method without duplicating the fan-out logic.
+static void stream_broadcast_participants(const std::vector<Agent>& agents,
+                                          const std::string& synth_name,
+                                          const std::string& prompt,
+                                          std::atomic<bool>* cancel,
+                                          const WriteEventFn& write_event,
+                                          std::map<std::string, std::string>& outputs,
+                                          std::vector<std::string>& participants,
+                                          const std::string& session_id) {
     std::vector<const Agent*> bcast;
     for (const auto& a : agents) {
         if (a.name == synth_name) continue;
@@ -68,7 +69,33 @@ void run_stream_broadcast_mode(const std::vector<Agent>& agents,
         participants.push_back(a.name);
     }
     stream_parallel_agents(bcast, prompt, cancel, write_event, outputs, session_id);
-    if (mode == "cascade") {
-        run_stream_synthesis(synth_agent, prompt, mode, participants, outputs, cancel, write_event);
-    }
+}
+
+// flat: broadcast to every agent in parallel; no reducer.
+void run_stream_flat_mode(const std::vector<Agent>& agents,
+                          const std::string& synth_name,
+                          const std::string& prompt,
+                          std::atomic<bool>* cancel,
+                          const WriteEventFn& write_event,
+                          std::map<std::string, std::string>& outputs,
+                          std::vector<std::string>& participants,
+                          const std::string& session_id) {
+    stream_broadcast_participants(agents, synth_name, prompt, cancel,
+                                  write_event, outputs, participants, session_id);
+}
+
+// cascade: parallel broadcast, then a synthesizer reduces all outputs into one.
+void run_stream_cascade_mode(const std::vector<Agent>& agents,
+                             const std::string& synth_name,
+                             const Agent* synth_agent,
+                             const std::string& prompt,
+                             std::atomic<bool>* cancel,
+                             const WriteEventFn& write_event,
+                             std::map<std::string, std::string>& outputs,
+                             std::vector<std::string>& participants,
+                             const std::string& session_id) {
+    stream_broadcast_participants(agents, synth_name, prompt, cancel,
+                                  write_event, outputs, participants, session_id);
+    run_stream_synthesis(synth_agent, prompt, "cascade", participants,
+                         outputs, cancel, write_event);
 }

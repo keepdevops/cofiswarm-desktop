@@ -1,8 +1,9 @@
 import React from 'react';
 import { ENGINES, PROFILES } from '../components/SwarmConfig.helpers';
+import { SLOT_LAYOUTS } from '../components/slotLayouts';
 
 export default function BrewConfigEngineProfile({
-  models, engine, handleEngineChange, activeProfile, applyProfile, reset, profileFit,
+  models, engine, handleEngineChange, activeProfile, applyProfile, applySlotLayout, reset, profileFit,
 }) {
   const fitted = profileFit && (profileFit.downsized.length > 0 || profileFit.trimmed.length > 0);
   return (
@@ -48,6 +49,26 @@ export default function BrewConfigEngineProfile({
               ))}
             </select>
           </div>
+          {applySlotLayout && (
+            <>
+              <div className="brew-profile-label">Slots</div>
+              <div className="brew-slot-toggle" role="group" aria-label="Slot layout">
+                {SLOT_LAYOUTS.map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`brew-slot-toggle-btn${activeProfile === id ? ' active' : ''}`}
+                    onClick={() => applySlotLayout(id, reset)}
+                    title={id === 'layout6'
+                      ? '6 models spread across agents — best parallel throughput & p50 latency'
+                      : '3 models, agents consolidated — frees ~7.5GB model memory'}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           <p className="brew-profile-hint">
             Presets fill the roster; use <strong>Custom</strong> and click agents to pick individually.
           </p>

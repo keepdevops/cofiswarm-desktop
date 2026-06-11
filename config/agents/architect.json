@@ -12,12 +12,12 @@
   ],
   "flash_attn": true,
   "gpu_layers": 99,
-  "max_tokens": 1536,
-  "model": "/Users/Shared/llama/models/large/Qwen2.5-14B-Instruct-Q4_K_M.gguf",
+  "max_tokens": 2048,
+  "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
   "name": "architect",
-  "port": 8081,
+  "port": 8086,
   "read_timeout_secs": 510,
-  "server_group": "qwen14b",
+  "server_group": "coder7b",
   "system_prompt": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
   "tags": [
     "planning"

@@ -2,6 +2,7 @@
 #include "coordinator_routes_internal.h"
 #include "coordinator_routes_presets_impl.h"
 #include "coordinator_routes_presets_url.h"
+#include "coordinator_presets_dir.h"
 #include "rss_generator.h"
 
 void register_coordinator_routes_presets(httplib::Server& svr, CoordinatorState& st) {
@@ -33,6 +34,7 @@ void register_coordinator_routes_presets(httplib::Server& svr, CoordinatorState&
             { std::lock_guard<std::mutex> lk(st.presets_mutex); st.presets[name] = bundle; }
             { std::lock_guard<std::mutex> lk(st.modes_config_mutex);
               persisted = coordinator_persist_modes_locked(st); }
+            const bool fileWritten = presets_dir::write_file(st.swarm_paths(), name, bundle);
             std::cout << "🎛️  [presets] saved '" << name << "' (mode="
                       << bundle["mode"].get<std::string>() << ")" << std::endl;
             // RSS Config event (no-op unless rss.enabled).
@@ -40,7 +42,8 @@ void register_coordinator_routes_presets(httplib::Server& svr, CoordinatorState&
                 "Preset saved: " + name,
                 "mode=" + bundle.value("mode", std::string("?"))
                 + (persisted ? " (persisted)" : ""));
-            res.set_content(json({{"name",name},{"preset",bundle},{"persisted",persisted}
+            res.set_content(json({{"name",name},{"preset",bundle},
+                {"persisted",persisted},{"file_written",fileWritten}
             }).dump(), "application/json");
         } catch (const std::exception& e) {
             std::cerr << "❌ [presets PUT] " << e.what() << std::endl;

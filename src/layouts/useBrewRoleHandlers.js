@@ -2,12 +2,19 @@ import { useCallback } from 'react';
 import { PROFILE_CUSTOM } from '../components/SwarmConfig.helpers';
 import { getProfileRoles, chooseModelForRole } from '../components/SwarmConfig.layoutHelpers';
 import { fitProfileRoster, profileTargetRatio } from '../components/SwarmConfig.profileFit';
+import { resolveSlotLayout } from '../components/slotLayouts';
 
 export function useBrewRoleHandlers({
   roles, models, engine, engineModels, profileThresholds,
   hostMemory, activeMode, activeAgents, onProfileFit,
-  setEngine, setSelected, setRoleModels, setActiveProfile,
+  setEngine, setRoles, setSelected, setRoleModels, setActiveProfile,
 }) {
+  // Drop any per-server `parallel` overrides (written onto roles by the
+  // Slots/server inputs) when a preset or slot layout rebuilds the roster, so a
+  // stale override doesn't ride along into the next deploy.
+  const clearParallelOverrides = useCallback(() => {
+    setRoles(prev => prev.map(r => (r.parallel === undefined ? r : { ...r, parallel: undefined })));
+  }, [setRoles]);
   const pickModelForRole = useCallback((roleName) => {
     const role = roles.find(r => r.name === roleName);
     const back = role?.engine || role?.backend || engine;
@@ -88,6 +95,7 @@ export function useBrewRoleHandlers({
       picked, roleModels: nextModels, roles, models, hostMemory, activeMode,
       deployedAgents: activeAgents, targetRatio: profileTargetRatio(profileId),
     });
+    clearParallelOverrides();
     setSelected(fit.selected);
     setRoleModels(fit.roleModels);
     setActiveProfile(profileId);
@@ -101,10 +109,23 @@ export function useBrewRoleHandlers({
     });
     reset?.();
   }, [roles, models, engine, profileThresholds, hostMemory, activeMode, activeAgents, onProfileFit,
-      setSelected, setRoleModels, setActiveProfile]);
+      clearParallelOverrides, setSelected, setRoleModels, setActiveProfile]);
+
+  // Apply a benchmarked slot layout (6-model spread vs 3-model consolidated) by
+  // assigning each role a fixed model. Reuses the selected/roleModels/activeProfile
+  // path so the toggle highlights via activeProfile and the Memory Estimate updates.
+  const applySlotLayout = useCallback((layoutId, reset) => {
+    const { selected, roleModels } = resolveSlotLayout(layoutId, roles, models);
+    clearParallelOverrides();
+    setSelected(selected);
+    setRoleModels(roleModels);
+    setActiveProfile(layoutId);
+    onProfileFit?.(null);
+    reset?.();
+  }, [roles, models, clearParallelOverrides, setSelected, setRoleModels, setActiveProfile, onProfileFit]);
 
   return {
     pickModelForRole, handleEngineChange, toggleRole,
-    setModel, selectAllRoles, clearAllRoles, applyProfile,
+    setModel, selectAllRoles, clearAllRoles, applyProfile, applySlotLayout,
   };
 }

@@ -13,11 +13,11 @@
   "flash_attn": true,
   "gpu_layers": 99,
   "max_tokens": 1024,
-  "model": "/Users/Shared/llama/models/large/gemma-2-9b-it-Q4_K_M.gguf",
+  "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
   "name": "frontend",
-  "port": 8084,
+  "port": 8085,
   "read_timeout_secs": 120,
-  "server_group": "gemma9b",
+  "server_group": "llama8b",
   "system_prompt": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.",
   "tags": [
     "coding"

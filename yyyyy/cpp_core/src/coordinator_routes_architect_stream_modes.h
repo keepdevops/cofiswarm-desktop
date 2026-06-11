@@ -38,13 +38,23 @@ void run_stream_router_mode(const std::vector<Agent>& agents,
                             std::map<std::string, std::string>& outputs,
                             const std::string& session_id = "");
 
-void run_stream_broadcast_mode(const std::vector<Agent>& agents,
-                               const std::string& synth_name,
-                               const std::string& mode,
-                               const Agent* synth_agent,
-                               const std::string& prompt,
-                               std::atomic<bool>* cancel,
-                               const WriteEventFn& write_event,
-                               std::map<std::string, std::string>& outputs,
-                               std::vector<std::string>& participants,
-                               const std::string& session_id = "");
+// flat: broadcast to every agent in parallel; no reducer.
+void run_stream_flat_mode(const std::vector<Agent>& agents,
+                          const std::string& synth_name,
+                          const std::string& prompt,
+                          std::atomic<bool>* cancel,
+                          const WriteEventFn& write_event,
+                          std::map<std::string, std::string>& outputs,
+                          std::vector<std::string>& participants,
+                          const std::string& session_id = "");
+
+// cascade: parallel broadcast, then a synthesizer reduces all outputs into one.
+void run_stream_cascade_mode(const std::vector<Agent>& agents,
+                             const std::string& synth_name,
+                             const Agent* synth_agent,
+                             const std::string& prompt,
+                             std::atomic<bool>* cancel,
+                             const WriteEventFn& write_event,
+                             std::map<std::string, std::string>& outputs,
+                             std::vector<std::string>& participants,
+                             const std::string& session_id = "");
