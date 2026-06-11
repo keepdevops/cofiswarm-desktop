@@ -116,11 +116,16 @@ export function useBrewRoleHandlers({
   // path so the toggle highlights via activeProfile and the Memory Estimate updates.
   const applySlotLayout = useCallback((layoutId, reset) => {
     const { selected, roleModels, parallel } = resolveSlotLayout(layoutId, roles, models);
-    // Apply the layout's per-role slot caps and clear any stale overrides in one
-    // pass (undefined ⇒ auto, which JSON.stringify drops from the deploy body).
+    // A layout reassigns models, so a role's old port no longer matches its new
+    // model — clear the port on selected roles so the proxy regroups by model and
+    // assigns fresh ports (keeping stale ports collides: two models on one port →
+    // "Port N assigned to incompatible servers"). Also apply the layout's slot
+    // caps and drop stale parallel overrides (undefined ⇒ auto, dropped by JSON).
     setRoles(prev => prev.map(r => {
-      const p = parallel[r.name];
-      return (p === undefined && r.parallel === undefined) ? r : { ...r, parallel: p };
+      if (!selected.has(r.name)) {
+        return r.parallel === undefined ? r : { ...r, parallel: undefined };
+      }
+      return { ...r, parallel: parallel[r.name], port: undefined };
     }));
     setSelected(selected);
     setRoleModels(roleModels);
