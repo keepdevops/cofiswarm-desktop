@@ -9,6 +9,18 @@ mkdir -p "$ROOT/build/modes"
 # C++ sources live under cpp_core/src/ (moved from src2/ in Phase 1).
 CPP_SRC="$ROOT/cpp_core/src"
 
+# Single source of truth for the build version: package.json (one level up
+# from ROOT). Injected into the coordinator as MATRIX_VERSION so /api/version
+# reports the same version installs resolve from. Falls back to "dev".
+PKG_JSON="$ROOT/../package.json"
+MATRIX_VERSION="dev"
+if [ -f "$PKG_JSON" ]; then
+  v="$(sed -nE 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' "$PKG_JSON" | head -1)"
+  [ -n "$v" ] && MATRIX_VERSION="$v"
+fi
+VERSION_FLAG=(-DMATRIX_VERSION="\"${MATRIX_VERSION}\"")
+echo "MATRIX_VERSION=${MATRIX_VERSION}"
+
 echo "Building libmatrix_modes.a (orchestration modes)..."
 MOD_OBJS=()
 shopt -s nullglob
@@ -116,7 +128,7 @@ fi
 # Compile vendored BLAKE2b as C (header uses extern "C" for C++ callers).
 cc -std=c99 -O2 -c -o "$ROOT/build/blake2b.o" "$CPP_SRC/blake2b.c"
 
-c++ -std=c++17 -O2 "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}" "${INPROC_FLAGS[@]}" "${INPROC_INCLUDES[@]}" -o "$ROOT/coordinator" \
+c++ -std=c++17 -O2 "${VERSION_FLAG[@]}" "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}" "${INPROC_FLAGS[@]}" "${INPROC_INCLUDES[@]}" -o "$ROOT/coordinator" \
    "${PROM_INC_FLAGS[@]}" \
    "${PQ_INC_FLAGS[@]}" \
    "$CPP_SRC/coordinator.cpp" \

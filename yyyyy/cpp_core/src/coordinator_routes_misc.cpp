@@ -30,6 +30,23 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
         res.set_content(host_memory_snapshot().dump(), "application/json");
     });
 
+    // Build/version identity. MATRIX_VERSION is injected at compile time from
+    // package.json (see build_cpp_binaries.sh); a runtime MATRIX_VERSION env
+    // var overrides it for local testing. Falls back to "dev" for ad-hoc builds.
+    svr.Get("/api/version", [](const httplib::Request&, httplib::Response& res) {
+        res.set_header("Access-Control-Allow-Origin", "*");
+#ifndef MATRIX_VERSION
+#define MATRIX_VERSION "dev"
+#endif
+        const char* env = std::getenv("MATRIX_VERSION");
+        json out;
+        out["version"]   = (env && env[0]) ? env : MATRIX_VERSION;
+        out["component"] = "coordinator";
+        out["built"]     = std::string(__DATE__) + " " + __TIME__;
+        out["httplib"]   = CPPHTTPLIB_VERSION;
+        res.set_content(out.dump(), "application/json");
+    });
+
     register_pressure_routes(svr, st.agents);
     register_eviction_routes(svr, st.agents);
     register_coordinator_routes_cache(svr, st);
