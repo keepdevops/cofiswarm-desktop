@@ -81,6 +81,19 @@ def run_launch() -> int:
     env_overlay = _source_env_file(REPO / "scripts" / "matrix-env.sh")
     env.update(env_overlay)
 
+    # Directory holding the coordinator/proxy binaries. Defaults to the repo
+    # root; MATRIX_BIN_DIR (e.g. exported from matrix-env.sh) overrides it so
+    # the stack can run a parked build such as zzzzzz/. Relative paths resolve
+    # against REPO.
+    _bin = env.get("MATRIX_BIN_DIR", "").strip()
+    if _bin:
+        bin_dir = Path(_bin).expanduser()
+        if not bin_dir.is_absolute():
+            bin_dir = REPO / bin_dir
+    else:
+        bin_dir = REPO
+    print(f"Binary dir: {bin_dir}")
+
     logs = REPO / "logs"
     logs.mkdir(parents=True, exist_ok=True)
     pid_file = logs / "matrix.pids"
@@ -94,7 +107,7 @@ def run_launch() -> int:
 
     pid_file.write_text("")  # reset
 
-    proxy_bin = REPO / "proxy"
+    proxy_bin = bin_dir / "proxy"
     if not proxy_bin.is_file() or not os.access(proxy_bin, os.X_OK):
         logger.error("proxy binary missing or not executable: %s", proxy_bin)
         print(f"FATAL: {proxy_bin} not found — run scripts/build_cpp_binaries.sh")
@@ -130,7 +143,7 @@ def run_launch() -> int:
         else:
             time.sleep(0.5)  # let port unbind
 
-    coord_bin = REPO / "coordinator"
+    coord_bin = bin_dir / "coordinator"
     if coord_bin.is_file() and os.access(coord_bin, os.X_OK):
         stale_coord = lsof_pids_on_port(int(env.get("MATRIX_COORDINATOR_PORT", "8000")))
         if stale_coord:
