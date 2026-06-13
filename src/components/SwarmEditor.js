@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
+import { EditorView } from '@codemirror/view';
 import { vscodeDark } from '@uiw/codemirror-theme-vscode';
 
 // Language Pack Imports
@@ -37,6 +38,38 @@ const langMap = {
   xml
 };
 
+/**
+ * Force both scrollbars onto the editor's scroll surface.
+ * - overflow: auto on .cm-scroller gives a vertical scrollbar once the
+ *   content exceeds the fixed editor height.
+ * - The horizontal scrollbar only appears when long lines are allowed to
+ *   overflow, so line wrapping is left off and a min-width keeps lines from
+ *   being squeezed. Scrollbar styling is made explicit so the dark theme
+ *   doesn't render them invisible.
+ */
+const scrollbarTheme = EditorView.theme({
+  '.cm-scroller': {
+    overflow: 'auto',
+    scrollbarWidth: 'thin',
+    scrollbarColor: '#555 #1e1e1e'
+  },
+  '.cm-scroller::-webkit-scrollbar': {
+    width: '12px',
+    height: '12px'
+  },
+  '.cm-scroller::-webkit-scrollbar-track': {
+    background: '#1e1e1e'
+  },
+  '.cm-scroller::-webkit-scrollbar-thumb': {
+    backgroundColor: '#555',
+    borderRadius: '6px',
+    border: '2px solid #1e1e1e'
+  },
+  '.cm-scroller::-webkit-scrollbar-thumb:hover': {
+    backgroundColor: '#777'
+  }
+});
+
 const SwarmEditor = ({ 
   code = '', 
   language = 'text', 
@@ -48,8 +81,8 @@ const SwarmEditor = ({
   // Memoize extensions so the editor doesn't flicker/reset unless language changes
   const extensions = useMemo(() => {
     const langFunc = langMap[language.toLowerCase()];
-    // If language is found, execute it; otherwise return empty array (plain text)
-    return langFunc ? [langFunc()] : [];
+    // Always include the scrollbar theme; append the language pack when known.
+    return langFunc ? [scrollbarTheme, langFunc()] : [scrollbarTheme];
   }, [language]);
 
   return (
