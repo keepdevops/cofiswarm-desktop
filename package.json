@@ -1,6 +1,6 @@
 {
   "name": "@keepdevops/matrix",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "Matrix UI + proxy + coordinator stack \u2014 npx-installable on macOS and Linux.",
   "license": "LicenseRef-Coficube-Proprietary",
   "author": "Bret Kuhne <keepdevops@gmail.com> (Coficube)",
