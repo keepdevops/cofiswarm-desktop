@@ -70,3 +70,17 @@ licensing/keys/
 
 # Local machine-specific stack env overrides (absolute paths)
 scripts/matrix-env.local.sh
+
+# test/standalone runtime (skeleton + .gitkeep committed)
+test/standalone/opt/cofiswarm/*/bin/*
+!test/standalone/opt/cofiswarm/**/.gitkeep
+test/standalone/var/lib/**/*
+!test/standalone/var/lib/**/.gitkeep
+test/standalone/var/log/**/*
+!test/standalone/var/log/**/.gitkeep
+test/standalone/run/**/*
+!test/standalone/run/**/.gitkeep
+test/standalone/etc/cofiswarm/config/swarm-config.json
+test/standalone/etc/cofiswarm/config/coordinator.json
+test/standalone/etc/cofiswarm/config/agents/*.json
+test/standalone/var/lib/cofiswarm/dispatch/**/*.json
