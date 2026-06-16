@@ -6,7 +6,9 @@
 - [x] Sessions/history canonical under `~/cofiswarm/fhs/var/lib/cofiswarm/dispatch/`
 - [x] `cofiswarm-coordinator` + `cofiswarm-proxy` archived
 - [x] `repos.json` pins compatible SHAs
-- [x] Tags: monorepo `v3.0.0-bridge`, deploy `v1.0.0`
+- [x] Tags: monorepo `v3.0.0-bridge`, deploy `v1.0.0` → **`v1.1.0` migration sign-off** (Sprint 36)
+
+See [MIGRATION-SIGNOFF.md](./MIGRATION-SIGNOFF.md).
 
 ## UI (Sprint 14)
 
