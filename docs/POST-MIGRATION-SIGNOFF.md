@@ -1,6 +1,6 @@
-# Post-migration sign-off (Sprints 32–56)
+# Post-migration sign-off (Sprints 32–57)
 
-**Date:** 2026-06-17T01:39Z  
+**Date:** 2026-06-17T01:53Z  
 **Release:** v1.1.0  
 **Device:** M3 Max · profile 16gb
 
@@ -29,6 +29,7 @@
 | Phase 7 optional | [PHASE7-SIGNOFF.md](./PHASE7-SIGNOFF.md) | v1.1.0 |
 | Release cut | [RELEASE-CUT-SIGNOFF.md](./RELEASE-CUT-SIGNOFF.md) | v1.1.0 |
 | Remote push | [REMOTE-PUSH-SIGNOFF.md](./REMOTE-PUSH-SIGNOFF.md) | v1.1.0 |
+| Migration complete | [MIGRATION-COMPLETE-SIGNOFF.md](./MIGRATION-COMPLETE-SIGNOFF.md) | v1.1.0 |
 
 ## Gates
 
