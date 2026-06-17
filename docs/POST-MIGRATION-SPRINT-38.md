@@ -17,6 +17,9 @@ make test-observability-gate
 
 Optional Prometheus + Grafana:
 ```bash
-docker compose -f compose/stack.yml -f compose/fragments/observability.yml up -d prometheus
-# Grafana: cofiswarm-grafana/README.md + datasource :9090
+make observability-up
+make test-prometheus-up-gate
+open http://127.0.0.1:3030
 ```
+
+See `cofiswarm-deploy/docs/observability.md`.
