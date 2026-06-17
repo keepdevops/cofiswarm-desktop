@@ -1,6 +1,6 @@
 # Phase 6 optional repos sign-off
 
-**Date:** 2026-06-17T01:21Z  
+**Date:** 2026-06-17T01:24Z  
 **Scope:** infer-vllm · infer-sglang · infer-ollama · backend-vllm · adapter-openai-compat · tools  
 **Runtime:** not in default stack (`required: false`)
 

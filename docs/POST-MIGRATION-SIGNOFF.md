@@ -1,6 +1,6 @@
-# Post-migration sign-off (Sprints 32–53)
+# Post-migration sign-off (Sprints 32–54)
 
-**Date:** 2026-06-17T01:21Z  
+**Date:** 2026-06-17T01:24Z  
 **Release:** v1.1.0  
 **Device:** M3 Max · profile 16gb
 
@@ -26,6 +26,7 @@
 | Go CI | [GO-CI-SIGNOFF.md](./GO-CI-SIGNOFF.md) | v1.1.0 |
 | mode-sdk release | [MODE-SDK-RELEASE-SIGNOFF.md](./MODE-SDK-RELEASE-SIGNOFF.md) | v1.1.0 |
 | Phase 6 optional | [PHASE6-SIGNOFF.md](./PHASE6-SIGNOFF.md) | v1.1.0 |
+| Phase 7 optional | [PHASE7-SIGNOFF.md](./PHASE7-SIGNOFF.md) | v1.1.0 |
 
 ## Gates
 
