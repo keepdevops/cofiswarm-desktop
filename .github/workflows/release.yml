@@ -29,11 +29,11 @@ jobs:
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
-          node-version: '20'     # package.json engines: node >=18
+          node-version: '24'
           cache: 'npm'
 
       # Native deps the C++ coordinator links: prometheus-cpp (/metrics) + libpq.
@@ -84,11 +84,11 @@ jobs:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       PKG_CONFIG_PATH: /usr/local/lib/pkgconfig:/usr/local/lib/x86_64-linux-gnu/pkgconfig
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
 
       # libpq from apt; prometheus-cpp isn't packaged, so build the core lib from
@@ -143,11 +143,11 @@ jobs:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       PKG_CONFIG_PATH: /usr/local/lib/pkgconfig:/usr/local/lib/aarch64-linux-gnu/pkgconfig
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
 
       # Same recipe as linux-x64: apt libpq + prometheus-cpp built from source
