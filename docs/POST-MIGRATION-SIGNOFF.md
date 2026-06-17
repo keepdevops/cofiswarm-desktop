@@ -1,6 +1,6 @@
-# Post-migration sign-off (Sprints 32–54)
+# Post-migration sign-off (Sprints 32–55)
 
-**Date:** 2026-06-17T01:24Z  
+**Date:** 2026-06-17T01:36Z  
 **Release:** v1.1.0  
 **Device:** M3 Max · profile 16gb
 
@@ -27,6 +27,7 @@
 | mode-sdk release | [MODE-SDK-RELEASE-SIGNOFF.md](./MODE-SDK-RELEASE-SIGNOFF.md) | v1.1.0 |
 | Phase 6 optional | [PHASE6-SIGNOFF.md](./PHASE6-SIGNOFF.md) | v1.1.0 |
 | Phase 7 optional | [PHASE7-SIGNOFF.md](./PHASE7-SIGNOFF.md) | v1.1.0 |
+| Release cut | [RELEASE-CUT-SIGNOFF.md](./RELEASE-CUT-SIGNOFF.md) | v1.1.0 |
 
 ## Gates
 
