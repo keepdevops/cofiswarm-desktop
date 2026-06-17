@@ -1,6 +1,6 @@
-# Post-migration sign-off (Sprints 32–50)
+# Post-migration sign-off (Sprints 32–51)
 
-**Date:** 2026-06-17T01:03Z  
+**Date:** 2026-06-17T01:17Z  
 **Release:** v1.1.0  
 **Device:** M3 Max · profile 16gb
 
