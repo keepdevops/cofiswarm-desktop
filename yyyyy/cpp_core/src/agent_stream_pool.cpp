@@ -1,10 +1,22 @@
 #include "agent_stream_pool.h"
 
+#include <cstdlib>
 #include <deque>
 #include <map>
 #include <mutex>
 
 static constexpr int STREAM_POOL_MAX = 4;
+
+// Per-agent HTTP connect timeout (seconds). Default 5 preserves prior behavior; raise via
+// MATRIX_AGENT_CONNECT_TIMEOUT_SECS so connects to a saturated server wait for a slot to
+// free instead of failing fast as "not responding" under high concurrency (see SCALE-2).
+static int connect_timeout_secs() {
+    if (const char* v = std::getenv("MATRIX_AGENT_CONNECT_TIMEOUT_SECS"); v && v[0]) {
+        int n = std::atoi(v);
+        if (n > 0) return n;
+    }
+    return 5;
+}
 
 struct PortClients {
     std::deque<std::unique_ptr<httplib::Client>> idle;
@@ -32,7 +44,7 @@ std::unique_ptr<httplib::Client> stream_pool_checkout(int port, int read_timeout
     }
     auto cli = std::make_unique<httplib::Client>("127.0.0.1", port);
     cli->set_keep_alive(true);
-    cli->set_connection_timeout(5);
+    cli->set_connection_timeout(connect_timeout_secs());
     cli->set_read_timeout(read_timeout_secs);
     return cli;
 }
