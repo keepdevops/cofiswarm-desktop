@@ -101,3 +101,6 @@ test/standalone/var/lib/cofiswarm/dispatch/**/*.json
 zmq-bridge/build/
 zmq-bridge/compile_commands.json
 zmq-bridge/.cache/
+observer/build/
+observer/.cache/
+observer/compile_commands.json

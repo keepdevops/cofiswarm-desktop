@@ -54,6 +54,25 @@ inline std::string sanitize(const std::string& id) {
     return out;
 }
 
+// Inverse of the publisher mapping: given a frame-0 topic, recover the SSE
+// event name the coordinator originally passed to write_event(). Observers use
+// this to reconstruct byte-identical SSE frames. Must stay in lockstep with the
+// builders below and zmq_event_publisher.cpp's topic_for().
+//   *.token → "token"   *.done → "agent_done"   *.error → "error"
+//   run.<id>.<event> → "<event>" (the sanitized leaf, e.g. "final")
+inline std::string sse_event_for_topic(const std::string& topic) {
+    auto ends_with = [&](const char* suf) {
+        const std::string s(suf);
+        return topic.size() >= s.size()
+            && topic.compare(topic.size() - s.size(), s.size(), s) == 0;
+    };
+    if (ends_with(".token")) return "token";
+    if (ends_with(".done"))  return "agent_done";
+    if (ends_with(".error")) return "error";
+    const auto pos = topic.rfind('.');
+    return pos == std::string::npos ? topic : topic.substr(pos + 1);
+}
+
 // Topic builders — the only sanctioned way to mint a frame-0 string.
 inline std::string agent_topic(const std::string& name, AgentFrame f) {
     return std::string(kAgentPrefix) + sanitize(name) + agent_frame_suffix(f);

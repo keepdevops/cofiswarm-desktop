@@ -108,5 +108,18 @@ with **no caller change**:
   exact modes-file frames, asserts correct topics + byte-identical payloads +
   SSE-base parity. **Passing (2/2).**
 
-Next: step 3 (observers — SseGateway · MetricsObserver · LoggerObserver, new
-`observer/`).
+**Step 3 done (2026-06-22).** New `observer/` component — SUB + relay:
+- `sse_event_for_topic()` added to `zmq_topics.h` (inverse of the publisher
+  mapping; single source of truth so gateway/publisher can't drift).
+- `ObserverRuntime` (`observer_runtime.*`) — owns the SUB socket, polls the
+  bus, fans each `[topic, payload]` frame to every registered observer; clean
+  `stop()`; one throwing observer can't starve the others.
+- `observers.h` (header-only): **SseGateway** rebuilds byte-identical
+  `event:/data:` SSE frames for the parity seam; **MetricsObserver** atomic
+  counters; **LoggerObserver** capped one-line log.
+- `observer` binary — passive Logger+Metrics bus tap.
+- Gate: `ctest observer` — decode invariants + end-to-end PUB→broker→observer
+  asserting SSE byte-parity and counter correctness. **Passing.**
+
+Next: step 4 (SynthesisReducer — count `agent_done` off the bus, drop
+`threads.join()` at `coordinator_routes_architect_stream_modes.cpp:87`).
