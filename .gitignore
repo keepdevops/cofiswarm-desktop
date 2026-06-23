@@ -96,3 +96,7 @@ test/standalone/etc/cofiswarm/config/swarm-config.json
 test/standalone/etc/cofiswarm/config/coordinator.json
 test/standalone/etc/cofiswarm/config/agents/*.json
 test/standalone/var/lib/cofiswarm/dispatch/**/*.json
+
+# Sprint 60 zmq-bridge build output
+zmq-bridge/build/
+zmq-bridge/compile_commands.json

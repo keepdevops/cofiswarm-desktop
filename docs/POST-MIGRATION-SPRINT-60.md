@@ -75,5 +75,19 @@ REMOTE_REQUIRE=0 make observer-zmq-parity   # /api/architect over ZMQ == HTTP
 
 ## Status
 
-Plan only. libzmq not yet installed; no ZMQ in tree. Implementation begins at
-step 0.
+**Step 0 done (2026-06-22).** Prereqs satisfied: libzmq `4.3.5` + cppzmq
+`4.11.0` installed under `/opt/homebrew`; `pkg-config --modversion libzmq`
+prints `4.3.5`; a minimal `zmq.hpp` program compiles, links, and runs.
+
+**Step 1 done (2026-06-22).** New `zmq-bridge/` component:
+- `include/zmq_topics.h` — shared topic schema (single source of truth):
+  `agent.<name>.{token,done,error}` · `run.<id>.final`; 2-frame wire
+  `[topic, payload]`; id sanitizer (`.`/space → `_`); endpoint builders.
+- `src/broker.cpp` — `zmq_broker`: XSUB:5560 ↔ XPUB:5561 proxy
+  (`XPUB_VERBOSE` for late observers), env port override, clean SIGINT/SIGTERM
+  shutdown (exit 0).
+- `tests/zmq_topics_test.cpp` — `ctest` gate: topic invariants + a single
+  token frame round-tripping worker(PUB)→broker→observer(SUB). **Passing.**
+
+Next: step 2 (re-target `WriteEventFn` → PUB in
+`coordinator_routes_architect_stream_modes.cpp`, no caller change).
