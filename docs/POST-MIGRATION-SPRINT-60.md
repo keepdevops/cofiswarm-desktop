@@ -161,3 +161,18 @@ All steps 0–5 complete. The bus path is fully built and gated behind
 `MATRIX_ZMQ_BUS=1`; the default coordinator remains pure HTTP/SSE until the
 flag flips. Future work (out of sprint): make agents separate worker processes
 so the residual cleanup `join()` disappears and the reducer is the sole barrier.
+
+**Live validation (2026-06-23).** Ran the new libzmq-linked coordinator as a
+parallel instance (`MATRIX_ZMQ_BUS=1 MATRIX_COORDINATOR_PORT=8001`) reusing the
+active config + live llama backends, with `zmq_broker` and the `observer` tap
+attached. One `/api/architect/stream` request (router mode → selected
+`database` + `optimizer`):
+- Publisher connected (`[zmq-pub] connected to broker XSUB`); every SSE frame
+  also appeared on the bus — `agent.<name>.token/.done`, and agent-less
+  run-level events (`selected`/`metrics`/`session`) as `run.<id>.<event>`.
+- Bus payloads were **byte-identical** to the SSE `data:` payloads (live parity).
+- `[zmq-reducer] SUB … for 2 done topic(s)` released with **zero WARN** — the
+  synthesis barrier fired off the 2 bus `agent_done` frames (the exact routed
+  participants), not via timeout. The run completed normally (`event: done`).
+- `REMOTE_REQUIRE=1 COORD_URL=…:8001 make observer-zmq-parity` → **PASS 7/7**.
+  The live stack on `:8000` was left untouched.
