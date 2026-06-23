@@ -53,6 +53,19 @@ target_include_directories(publisher_seam_test PRIVATE
 target_link_directories(publisher_seam_test PRIVATE ${ZMQ_LIBRARY_DIRS})
 target_link_libraries(publisher_seam_test PRIVATE ${ZMQ_LIBRARIES})
 
+# ── Synthesis-reducer test (step 4) ───────────────────────────────────────────
+add_executable(synthesis_reducer_test
+  tests/synthesis_reducer_test.cpp
+  ${CPP_CORE_SRC}/zmq_synthesis_reducer.cpp)
+target_include_directories(synthesis_reducer_test PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/include
+  ${CPP_CORE_SRC}
+  ${CPPZMQ_INCLUDE_DIR}
+  ${ZMQ_INCLUDE_DIRS})
+target_link_directories(synthesis_reducer_test PRIVATE ${ZMQ_LIBRARY_DIRS})
+target_link_libraries(synthesis_reducer_test PRIVATE ${ZMQ_LIBRARIES})
+
 enable_testing()
 add_test(NAME zmq_topics COMMAND zmq_topics_test)
 add_test(NAME publisher_seam COMMAND publisher_seam_test)
+add_test(NAME synthesis_reducer COMMAND synthesis_reducer_test)

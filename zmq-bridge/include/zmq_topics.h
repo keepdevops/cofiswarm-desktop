@@ -19,9 +19,30 @@
 // sanitize()).
 #pragma once
 
+#include <cstdlib>
 #include <string>
 
 namespace matrix::zmqbus {
+
+// ── Runtime toggles / endpoint resolution (shared by publisher + reducer) ─────
+// Master switch for the bus path. Off → coordinator stays pure HTTP/SSE.
+inline bool bus_enabled() {
+    const char* e = std::getenv("MATRIX_ZMQ_BUS");
+    return e && (e[0] == '1' || e[0] == 't' || e[0] == 'T');
+}
+
+inline std::string env_host() {
+    const char* e = std::getenv("MATRIX_ZMQ_HOST");
+    return (e && *e) ? std::string(e) : std::string("127.0.0.1");
+}
+
+inline int env_port(const char* var, int fallback) {
+    const char* e = std::getenv(var);
+    if (!e || !*e) return fallback;
+    char* end = nullptr;
+    long v = std::strtol(e, &end, 10);
+    return (end != e && v >= 1 && v <= 65535) ? static_cast<int>(v) : fallback;
+}
 
 // Default broker endpoints. Workers PUB into XSUB; observers SUB from XPUB.
 // Overridable via MATRIX_ZMQ_XSUB / MATRIX_ZMQ_XPUB.

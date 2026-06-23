@@ -121,5 +121,26 @@ with **no caller change**:
 - Gate: `ctest observer` — decode invariants + end-to-end PUB→broker→observer
   asserting SSE byte-parity and counter correctness. **Passing.**
 
-Next: step 4 (SynthesisReducer — count `agent_done` off the bus, drop
-`threads.join()` at `coordinator_routes_architect_stream_modes.cpp:87`).
+**Step 4 done (2026-06-22).** Synthesis barrier moves off the producer threads
+onto the bus:
+- `yyyyy/cpp_core/src/zmq_synthesis_reducer.{h,cpp}` — SUBs exactly the
+  `agent.<name>.done` topics for the run's participants and `wait(expected,
+  timeout)` blocks until that many distinct done frames arrive. Soundness: each
+  producer commits `outputs[name]` under `out_mu` **before** publishing its done
+  (modes file ~84), so "all dones seen" ⇒ "all outputs committed".
+- Wiring (`coordinator_routes_architect_stream_modes.cpp`): the reducer is
+  created **before** the threads (subscriptions settle first), then becomes the
+  release gate ahead of a now-residual cleanup `join()`. Bounded by the
+  per-agent deadline +5s (override `MATRIX_ZMQ_REDUCER_TIMEOUT_MS`); a missing
+  done logs a WARN and `join()` backstops correctness. The per-agent deadline
+  still self-cancels a straggler (unchanged).
+- Shared `bus_enabled()` / `env_host()` / `env_port()` hoisted into
+  `zmq_topics.h`; publisher de-duped onto them.
+- Build: reducer added to `build_cpp_binaries.sh` (both copies). Coordinator
+  **builds + links** with the reducer in the modes path.
+- Gate: `zmq-bridge` `ctest` adds `synthesis_reducer` — full release on all
+  dones, **bounded** partial count on a straggler, and token/error frames
+  excluded from the barrier. **Passing (3/3).**
+
+Next: step 5 (parity gate — `make observer-zmq-parity`: `/api/architect` over
+ZMQ == HTTP, byte-identical `{agents, final}`).

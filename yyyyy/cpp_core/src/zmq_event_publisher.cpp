@@ -14,16 +14,6 @@ namespace matrix::zmqbus {
 
 namespace {
 
-bool bus_enabled() {
-    const char* e = std::getenv("MATRIX_ZMQ_BUS");
-    return e && (e[0] == '1' || e[0] == 't' || e[0] == 'T');
-}
-
-std::string env_or(const char* var, const std::string& fallback) {
-    const char* e = std::getenv(var);
-    return (e && *e) ? std::string(e) : fallback;
-}
-
 int settle_ms() {
     const char* e = std::getenv("MATRIX_ZMQ_CONNECT_SETTLE_MS");
     if (!e || !*e) return 150;
@@ -77,16 +67,8 @@ std::unique_ptr<EventPublisher> EventPublisher::create(const std::string& run_id
         impl->run_id = run_id;
         // Don't let queued frames pin the socket forever on shutdown.
         impl->pub.set(zmq::sockopt::linger, 200);
-        const std::string host = env_or("MATRIX_ZMQ_HOST", "127.0.0.1");
-        const int port = [] {
-            const char* e = std::getenv("MATRIX_ZMQ_XSUB");
-            if (!e || !*e) return kDefaultXsubPort;
-            char* end = nullptr;
-            long v = std::strtol(e, &end, 10);
-            return (end != e && v >= 1 && v <= 65535) ? static_cast<int>(v)
-                                                      : kDefaultXsubPort;
-        }();
-        const std::string ep = connect_xsub(host, port);
+        const std::string ep = connect_xsub(
+            env_host(), env_port("MATRIX_ZMQ_XSUB", kDefaultXsubPort));
         impl->pub.connect(ep);
         // PUB is a slow joiner: frames published before the SUB-side connection
         // completes are silently dropped. Give the handshake a moment so the

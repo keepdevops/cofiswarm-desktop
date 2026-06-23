@@ -1,10 +1,13 @@
 #include "coordinator_routes_architect_stream_modes.h"
 #include "agent_stream.h"
+#include "zmq_synthesis_reducer.h"
+#include "zmq_topics.h"
 
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <thread>
 
@@ -38,6 +41,23 @@ void stream_parallel_agents(const std::vector<const Agent*>& parallel_agents,
     const auto deadline = std::chrono::steady_clock::now()
         + std::chrono::seconds(deadline_secs > 0 ? deadline_secs : 3600);
     const bool deadline_on = deadline_secs > 0;
+
+    // Sprint 60 step 4: when the ZMQ bus is on, the synthesis barrier moves off
+    // the producer threads and onto the bus — a reducer counts one
+    // agent.<name>.done frame per participant. Created BEFORE the threads so its
+    // subscriptions settle before any done is published. Each producer commits
+    // outputs[name] under out_mu before publishing its done (below), so "all
+    // dones seen" == "all outputs committed" — the guarantee join() gave.
+    std::unique_ptr<matrix::zmqbus::SynthesisReducer> reducer;
+    if (matrix::zmqbus::bus_enabled() && !parallel_agents.empty()) {
+        std::vector<std::string> done_topics;
+        done_topics.reserve(parallel_agents.size());
+        for (const Agent* a : parallel_agents)
+            done_topics.push_back(matrix::zmqbus::agent_topic(
+                a->name, matrix::zmqbus::AgentFrame::Done));
+        reducer = matrix::zmqbus::SynthesisReducer::create(done_topics);
+    }
+
     std::vector<std::thread> threads;
     threads.reserve(parallel_agents.size());
     for (const Agent* a : parallel_agents) {
@@ -84,6 +104,25 @@ void stream_parallel_agents(const std::vector<const Agent*>& parallel_agents,
             write_event("agent_done", nlohmann::json({{"agent", a->name}}).dump());
         });
     }
+    // Bus-driven barrier: release synthesis on the reducer's done count, not on
+    // join(). Bounded by the per-agent deadline (+5s slack) so a missing done
+    // (e.g. broker down) can't wedge the run; override with
+    // MATRIX_ZMQ_REDUCER_TIMEOUT_MS. The WARN inside wait() fires if short.
+    if (reducer) {
+        long ms = (static_cast<long>(deadline_secs > 0 ? deadline_secs : 3600) + 5)
+                  * 1000;
+        if (const char* e = std::getenv("MATRIX_ZMQ_REDUCER_TIMEOUT_MS")) {
+            char* end = nullptr;
+            long v = std::strtol(e, &end, 10);
+            if (end != e && v > 0) ms = v;
+        }
+        reducer->wait(parallel_agents.size(), std::chrono::milliseconds(ms));
+    }
+
+    // Residual cleanup join: the producer threads capture stack references, so
+    // they must be joined before this frame unwinds. Once the reducer releases,
+    // every thread has already published its done and is about to return — this
+    // join is ~free. It also backstops correctness if the bus path is off.
     for (auto& t : threads) t.join();
 }
 

@@ -48,4 +48,9 @@ Ports override via `MATRIX_ZMQ_XSUB` / `MATRIX_ZMQ_XPUB` (defaults 5560 / 5561).
   re-targets the coordinator's `write_event` → PUB with no caller change,
   env-guarded by `MATRIX_ZMQ_BUS=1`. Gate: `ctest publisher_seam` (seam frames →
   bus topics + SSE parity). Coordinator builds + links libzmq.
-- Next: step 3 (observers — SseGateway · MetricsObserver · LoggerObserver).
+- **Step 3 done** — observers (`../observer/`): SseGateway · Metrics · Logger.
+- **Step 4 done** — synthesis reducer (`yyyyy/cpp_core/src/zmq_synthesis_reducer.*`)
+  counts `agent_done` off the bus as the cascade barrier in place of
+  `threads.join()`. Gate: `ctest synthesis_reducer` (release on all dones,
+  bounded on a straggler, noise excluded).
+- Next: step 5 (parity gate — `/api/architect` over ZMQ == HTTP).
