@@ -1,0 +1,79 @@
+# Post-migration Sprint 60 — observer + ZMQ conversion
+
+**After operator handoff (Sprint 59).** Opens a new track: replace the
+coordinator's in-process HTTP/SSE token fan-out with a ZeroMQ Subject→Observer
+bus. Builds the unbuilt `observer` + `zmq-bridge` components from the original
+migration plan (Sprint 11).
+
+## Goal
+
+Each agent run becomes a **Subject** that `PUB`s token frames onto a ZMQ bus;
+the SSE gateway, metrics, logging, and the cascade synthesizer all attach as
+independent **Observers** (`SUB`) — without the producer knowing they exist.
+The `threads.join()` barrier becomes a reducer that counts `agent_done` frames.
+
+```
+worker  ──PUB agent.<name>.{token,done,error}──▶  XPUB/XSUB broker  ──SUB──▶  observers
+                                                                              ├─ SseGateway (relay → client)
+coordinator ──PUSH task──▶ PULL worker                                        ├─ MetricsObserver
+gateway    ──SUB agent.* / run.<id>.final──▶ relay                            ├─ LoggerObserver
+                                                                              └─ SynthesisReducer (drops join())
+```
+
+## The seam (already exists)
+
+`WriteEventFn write_event` is the single decoupling point today — every agent
+calls it in `coordinator_routes_architect_stream_modes.cpp`
+(`stream_parallel_agents`, frames `token`/`agent_done`/`error`). It currently
+enqueues to a `std::deque` drained by one SSE writer thread. The conversion
+re-targets `write_event` to publish on a ZMQ `PUB` socket; nothing upstream of
+the callback changes.
+
+## Steps
+
+```bash
+# 0. prereq — libzmq is NOT installed
+brew install zeromq cppzmq
+pkg-config --modversion libzmq          # gate: prints a version
+
+# 1. broker + topic schema (new: zmq-bridge)
+#    XSUB:5560 (workers PUB in) ↔ XPUB:5561 (observers SUB out)
+#    topics: agent.<name>.token | .done | .error · run.<id>.final
+
+# 2. publisher seam — re-target WriteEventFn to PUB (no caller change)
+#    coordinator_routes_architect_stream_modes.cpp
+
+# 3. observers (new: observer) — SUB + relay
+#    SseGateway · MetricsObserver · LoggerObserver
+
+# 4. SynthesisReducer — count agent_done off the bus, drop threads.join()
+#    coordinator_routes_architect_stream_modes.cpp:87
+
+# 5. parity gate
+REMOTE_REQUIRE=0 make observer-zmq-parity   # /api/architect over ZMQ == HTTP
+```
+
+## Gate (renders `docs/OBSERVER-ZMQ-SIGNOFF.md`)
+
+- `libzmq` resolvable via `pkg-config`; broker up (XSUB:5560 / XPUB:5561).
+- A single token frame round-trips worker→broker→logger observer.
+- `/api/architect` (flat + cascade) produces **byte-identical** `{agents, final}`
+  to the HTTP path for a fixed prompt — parity is the pass condition.
+- Cascade synthesis fires off the reducer (no `threads.join()`); per-agent
+  deadline still cancels a straggler.
+
+## Source map
+
+| Concern | File |
+|---------|------|
+| Publisher seam (`write_event` → PUB) | `yyyyy/cpp_core/src/coordinator_routes_architect_stream_modes.cpp` |
+| `join()` barrier → reducer | `yyyyy/cpp_core/src/coordinator_routes_architect_stream_modes.cpp:87` |
+| SSE writer (becomes SseGateway observer) | `yyyyy/cpp_core/src/coordinator_routes_architect_stream.cpp` |
+| Per-agent HTTP stream (unchanged; worker side) | `yyyyy/cpp_core/src/agent_stream_llama.h` |
+| Synthesis trigger | `yyyyy/cpp_core/src/synthesis_budget.cpp` |
+| Broker + observers (new) | `zmq-bridge/`, `observer/` |
+
+## Status
+
+Plan only. libzmq not yet installed; no ZMQ in tree. Implementation begins at
+step 0.
