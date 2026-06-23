@@ -32,6 +32,15 @@ code_fence_normalize_test
 # IDE / tooling
 .clangd
 cpp_core/.clangd
+.claude/
+.continue/
+.windsurf/
+
+# Build artifacts / cruft
+yyyyy/_buildtmp/
+**/a.out
+**/a.out.txt
+*.bak
 
 # Local runtime state
 .mlx_coord_state.json
