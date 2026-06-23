@@ -74,7 +74,8 @@ inline std::string stream_llama(const Agent& agent,
 
     if (!res) {
         std::cerr << "[agent_stream] " << agent.name
-                  << " stream connect failed" << std::endl;
+                  << " stream connect failed: " << httplib::to_string(res.error())
+                  << std::endl;
         std::string fallback = "Agent " + agent.name + " (Port "
                                + std::to_string(agent.port) + ") is not responding.";
         on_chunk(fallback);
@@ -185,7 +186,8 @@ inline std::string stream_mlx(const Agent& agent,
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
 
     if (!res) {
-        std::cerr << "[mlx_stream] " << agent.name << " connect failed" << std::endl;
+        std::cerr << "[mlx_stream] " << agent.name << " connect failed: "
+                  << httplib::to_string(res.error()) << std::endl;
         std::string err = "Agent " + agent.name + " (Port "
                           + std::to_string(agent.port) + ") is not responding.";
         on_chunk(err);
