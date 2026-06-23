@@ -21,10 +21,13 @@ PATTERNS = [
     ("mlx-lm", "mlx-lm"),
     # MS-142: orchestrate sidecar replaces Python MLX coordinator on :3003
     ("orchestration.mlx_coordinator.sidecar", "orchestrate sidecar"),
+    # Sprint 60: ZMQ Subject→Observer broker (started by launch when bus is on)
+    ("zmq_broker", "zmq broker"),
 ]
 
-# Port 3003 is the orchestrate sidecar (MS-142); 8001 is RAG ingest
-PORTS = [3000, 3002, 3003, 8000, 8001]
+# Port 3003 is the orchestrate sidecar (MS-142); 8001 is RAG ingest;
+# 5560/5561 are the ZMQ bus XSUB/XPUB (Sprint 60).
+PORTS = [3000, 3002, 3003, 8000, 8001, 5560, 5561]
 
 LAUNCHD_PLIST = Path.home() / "Library/LaunchAgents/com.xxxxx.swarm-dashboard.plist"
 DISABLED_PLIST = """<?xml version="1.0" encoding="UTF-8"?>
