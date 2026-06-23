@@ -54,6 +54,9 @@ memory_default.json
 ############# /swarm-config.json
 /public/swarm-config.json
 
+# Local swarm-config variant (not part of the tracked profile set)
+/swarm-config-fewmodels.json
+
 # Logs
 logs/
 *.log
