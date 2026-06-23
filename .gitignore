@@ -100,3 +100,4 @@ test/standalone/var/lib/cofiswarm/dispatch/**/*.json
 # Sprint 60 zmq-bridge build output
 zmq-bridge/build/
 zmq-bridge/compile_commands.json
+zmq-bridge/.cache/

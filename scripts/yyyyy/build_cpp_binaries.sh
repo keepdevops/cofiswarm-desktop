@@ -125,12 +125,24 @@ else
   fi
 fi
 
+# Sprint 60 step 2: ZMQ Subject→Observer bus publisher. Shared topic schema is
+# in zmq-bridge/include (sibling of yyyyy); libzmq via pkg-config (step-0 prereq).
+ZMQ_INC_FLAGS=(-I"$ROOT/../zmq-bridge/include")
+ZMQ_LINK=(-lzmq)
+if command -v pkg-config >/dev/null 2>&1 && pkg-config --exists libzmq 2>/dev/null; then
+  ZMQ_INC_FLAGS+=($(pkg-config --cflags libzmq))
+  ZMQ_LINK=($(pkg-config --libs libzmq))
+else
+  echo "⚠️  libzmq not found via pkg-config — linking bare -lzmq (run: brew install zeromq cppzmq pkgconf)" >&2
+fi
+
 # Compile vendored BLAKE2b as C (header uses extern "C" for C++ callers).
 cc -std=c99 -O2 -c -o "$ROOT/build/blake2b.o" "$CPP_SRC/blake2b.c"
 
 c++ -std=c++17 -O2 "${VERSION_FLAG[@]}" "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}" "${INPROC_FLAGS[@]}" "${INPROC_INCLUDES[@]}" -o "$ROOT/coordinator" \
    "${PROM_INC_FLAGS[@]}" \
    "${PQ_INC_FLAGS[@]}" \
+   "${ZMQ_INC_FLAGS[@]}" \
    "$CPP_SRC/coordinator.cpp" \
    "$CPP_SRC/coordinator_setup.cpp" \
    "$CPP_SRC/config/swarm_config_resolve.cpp" \
@@ -156,6 +168,7 @@ c++ -std=c++17 -O2 "${VERSION_FLAG[@]}" "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}"
    "$CPP_SRC/coordinator_routes_dispatch.cpp" \
    "$CPP_SRC/coordinator_routes_dispatch_prepare.cpp" \
    "$CPP_SRC/coordinator_routes_architect_stream.cpp" \
+   "$CPP_SRC/zmq_event_publisher.cpp" \
    "$CPP_SRC/coordinator_routes_architect_stream_modes.cpp" \
    "$CPP_SRC/coordinator_routes_architect_stream_pipeline.cpp" \
    "$CPP_SRC/coordinator_routes_architect_stream_router.cpp" \
@@ -206,6 +219,7 @@ c++ -std=c++17 -O2 "${VERSION_FLAG[@]}" "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}"
    "${INPROC_LIBS[@]}" \
    "${PROM_LINK[@]}" \
    "${PQ_LINK[@]}" \
+   "${ZMQ_LINK[@]}" \
    -pthread
 
 echo "Building proxy..."

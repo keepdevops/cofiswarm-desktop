@@ -38,5 +38,21 @@ target_include_directories(zmq_topics_test PRIVATE
 target_link_directories(zmq_topics_test PRIVATE ${ZMQ_LIBRARY_DIRS})
 target_link_libraries(zmq_topics_test PRIVATE ${ZMQ_LIBRARIES})
 
+# ── Publisher-seam test (step 2) ──────────────────────────────────────────────
+# Compiles the coordinator's publisher (cpp_core/src) against this schema, so the
+# seam mapping is gated without building the whole MLX coordinator.
+set(CPP_CORE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../yyyyy/cpp_core/src)
+add_executable(publisher_seam_test
+  tests/publisher_seam_test.cpp
+  ${CPP_CORE_SRC}/zmq_event_publisher.cpp)
+target_include_directories(publisher_seam_test PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/include
+  ${CPP_CORE_SRC}                       # json.hpp + zmq_event_publisher.h
+  ${CPPZMQ_INCLUDE_DIR}
+  ${ZMQ_INCLUDE_DIRS})
+target_link_directories(publisher_seam_test PRIVATE ${ZMQ_LIBRARY_DIRS})
+target_link_libraries(publisher_seam_test PRIVATE ${ZMQ_LIBRARIES})
+
 enable_testing()
 add_test(NAME zmq_topics COMMAND zmq_topics_test)
+add_test(NAME publisher_seam COMMAND publisher_seam_test)

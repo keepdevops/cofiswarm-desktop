@@ -43,5 +43,9 @@ Ports override via `MATRIX_ZMQ_XSUB` / `MATRIX_ZMQ_XPUB` (defaults 5560 / 5561).
 ## Status
 
 - **Step 1 done** — broker + topic schema; single token frame round-trips
-  worker→broker→observer (`ctest`).
-- Next: step 2 (re-target `WriteEventFn` → PUB), step 3 (observers).
+  worker→broker→observer (`ctest zmq_topics`).
+- **Step 2 done** — publisher seam (`yyyyy/cpp_core/src/zmq_event_publisher.*`)
+  re-targets the coordinator's `write_event` → PUB with no caller change,
+  env-guarded by `MATRIX_ZMQ_BUS=1`. Gate: `ctest publisher_seam` (seam frames →
+  bus topics + SSE parity). Coordinator builds + links libzmq.
+- Next: step 3 (observers — SseGateway · MetricsObserver · LoggerObserver).

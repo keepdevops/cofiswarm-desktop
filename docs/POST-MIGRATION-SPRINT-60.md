@@ -89,5 +89,24 @@ prints `4.3.5`; a minimal `zmq.hpp` program compiles, links, and runs.
 - `tests/zmq_topics_test.cpp` — `ctest` gate: topic invariants + a single
   token frame round-tripping worker(PUB)→broker→observer(SUB). **Passing.**
 
-Next: step 2 (re-target `WriteEventFn` → PUB in
-`coordinator_routes_architect_stream_modes.cpp`, no caller change).
+**Step 2 done (2026-06-22).** Publisher seam re-targets `WriteEventFn` → PUB
+with **no caller change**:
+- `yyyyy/cpp_core/src/zmq_event_publisher.{h,cpp}` — owns a PUB socket
+  (connect → broker XSUB), maps seam calls to bus frames:
+  `token`/`agent_done`/`error` (by `agent` in the JSON) →
+  `agent.<name>.{token,done,error}`; agent-less synth events → `run.<id>.<event>`.
+  Payload is the seam JSON verbatim (lossless for observer reconstruction).
+  Never throws — publish errors are logged, SSE stays source of truth.
+- Wiring: one line in `coordinator_routes_architect_stream.cpp` —
+  `write_event = tee_to_bus(write_event, run_id)`. Env-guarded by
+  `MATRIX_ZMQ_BUS=1`; off → identity wrap (SSE-only). Endpoint via
+  `MATRIX_ZMQ_HOST` / `MATRIX_ZMQ_XSUB`.
+- Build: `build_cpp_binaries.sh` (both copies) adds the source + libzmq via
+  pkg-config + `-I zmq-bridge/include`. Coordinator **builds and links
+  libzmq** (verified: `otool -L` shows `libzmq.5.dylib`).
+- Gate: `zmq-bridge` `ctest` adds `publisher_seam` — drives the seam with the
+  exact modes-file frames, asserts correct topics + byte-identical payloads +
+  SSE-base parity. **Passing (2/2).**
+
+Next: step 3 (observers — SseGateway · MetricsObserver · LoggerObserver, new
+`observer/`).
