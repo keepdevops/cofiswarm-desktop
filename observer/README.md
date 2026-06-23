@@ -35,5 +35,7 @@ Endpoint override: `MATRIX_ZMQ_HOST` / `MATRIX_ZMQ_XPUB` (defaults 127.0.0.1 / 5
 
 - **Step 3 done** — runtime + three observers; gateway emits byte-identical SSE
   frames (verified end-to-end PUB→broker→observer in `ctest observer`).
-- Next: step 4 (SynthesisReducer — count `agent_done` off the bus, drop
-  `threads.join()`), step 5 (parity gate).
+- **Step 5 done** — `ctest parity` drives the real publisher + broker + gateway
+  + reducer and asserts the ZMQ `/api/architect` path reproduces the HTTP path's
+  `{agents, final}` byte-for-byte. Gate: `make observer-zmq-parity` renders
+  `docs/OBSERVER-ZMQ-SIGNOFF.md` (**6/6**).

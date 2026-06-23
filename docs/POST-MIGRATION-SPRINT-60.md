@@ -142,5 +142,22 @@ onto the bus:
   dones, **bounded** partial count on a straggler, and token/error frames
   excluded from the barrier. **Passing (3/3).**
 
-Next: step 5 (parity gate — `make observer-zmq-parity`: `/api/architect` over
-ZMQ == HTTP, byte-identical `{agents, final}`).
+**Step 5 done (2026-06-23).** Parity gate green — **sprint complete**:
+- `observer/tests/parity_test.cpp` — drives a fixed scripted architect run (3
+  agents, interleaved token batches, per-agent done, one synth final) through
+  the **real** production components: `EventPublisher` → broker →
+  `ObserverRuntime`+`SseGateway`, with `SynthesisReducer` as the barrier.
+  Asserts the ZMQ path reproduces the HTTP/SSE path's `{agents, final}`
+  **byte-for-byte** and the event-name sequence matches (catches any
+  topic↔event inversion). Reducer releases on bus dones (no `join()`).
+- `scripts/observer_zmq_parity.sh` + root `Makefile` target
+  `observer-zmq-parity` — builds + runs both suites and renders
+  `docs/OBSERVER-ZMQ-SIGNOFF.md`. `REMOTE_REQUIRE=0` (default) = harness
+  authoritative; `=1` additionally requires a reachable coordinator.
+- Result: **PASS — 6/6** (libzmq · zmq_topics · publisher_seam ·
+  synthesis_reducer · observer · parity).
+
+All steps 0–5 complete. The bus path is fully built and gated behind
+`MATRIX_ZMQ_BUS=1`; the default coordinator remains pure HTTP/SSE until the
+flag flips. Future work (out of sprint): make agents separate worker processes
+so the residual cleanup `join()` disappears and the reducer is the sole barrier.

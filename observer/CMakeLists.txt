@@ -41,5 +41,20 @@ target_link_libraries(observer PRIVATE observer_runtime)
 add_executable(observer_test tests/observer_test.cpp)
 target_link_libraries(observer_test PRIVATE observer_runtime)
 
+# ── Step-5 parity gate ────────────────────────────────────────────────────────
+# Real production components end-to-end: the coordinator's EventPublisher +
+# SynthesisReducer (cpp_core) over the broker into SseGateway. Asserts the ZMQ
+# path reproduces the HTTP/SSE path byte-for-byte.
+set(CPP_CORE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../yyyyy/cpp_core/src)
+add_executable(parity_test
+  tests/parity_test.cpp
+  ${CPP_CORE_SRC}/zmq_event_publisher.cpp
+  ${CPP_CORE_SRC}/zmq_synthesis_reducer.cpp)
+target_include_directories(parity_test PRIVATE
+  ${OBSERVER_INCLUDES}
+  ${CPP_CORE_SRC})            # json.hpp + publisher/reducer headers
+target_link_libraries(parity_test PRIVATE observer_runtime)
+
 enable_testing()
 add_test(NAME observer COMMAND observer_test)
+add_test(NAME parity COMMAND parity_test)
