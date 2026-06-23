@@ -226,8 +226,13 @@
     "_memory_note": "Capped from null \u2014 36 GB M3 Max, llama np=1. null was killing server via OOM.",
     "default_mode": "router",
     "modes": {
+      "cascade": {
+        "synthesis_policy": "summary",
+        "synthesizer": "synthesis"
+      },
       "router": {
-        "max_select": 5
+        "classifier": "foreman",
+        "max_select": 2
       }
     },
     "port": 8000,
@@ -244,12 +249,16 @@
       "safe": {
         "max_context": 1024
       }
+    },
+    "rss": {
+      "enabled": true,
+      "max_items": 50
     }
   },
   "rag": {
     "embedder": "mlx",
     "enabled": true,
-    "min_score": 0.0,
+    "min_score": 1.0,
     "top_k": 3
   },
   "ui": {

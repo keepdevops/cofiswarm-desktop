@@ -84,11 +84,13 @@ def _find_or_build_broker(repo: Path, bin_dir: Path, env: dict[str, str]) -> Pat
 
 def _start_zmq_broker(repo: Path, bin_dir: Path, logs: Path,
                       env: dict[str, str], pid_file: Path) -> None:
-    """Start the ZMQ bus broker (XSUB:5560 / XPUB:5561) when the bus is on.
+    """Start the ZMQ bus broker when the bus is on.
 
-    Must come up before the coordinator so the publisher's first frames aren't
-    dropped. Stale brokers on 5560/5561 are cleared first; the pid is recorded
-    in matrix.pids so brewctl shutdown tears it down.
+    Ports come from MATRIX_ZMQ_XSUB / MATRIX_ZMQ_XPUB (defaults 5560 / 5561) so
+    a second checkout pinned to its own pair (see scripts/matrix-env.local.sh)
+    stays isolated. Must come up before the coordinator so the publisher's first
+    frames aren't dropped. Stale brokers on this repo's own ports are cleared
+    first; the pid is recorded in matrix.pids so brewctl shutdown tears it down.
     """
     from ._proc import lsof_pids_on_port, kill_pids
 
@@ -97,13 +99,15 @@ def _start_zmq_broker(repo: Path, bin_dir: Path, logs: Path,
         print("WARNING: bus enabled but zmq_broker unavailable — coordinator will "
               "fall back to SSE-only (reducer WARNs, join() backstops).")
         return
-    for port in (5560, 5561):
+    xsub = int(env.get("MATRIX_ZMQ_XSUB", "5560"))
+    xpub = int(env.get("MATRIX_ZMQ_XPUB", "5561"))
+    for port in (xsub, xpub):
         stale = lsof_pids_on_port(port)
         if stale:
             print(f"Stopping stale zmq_broker on :{port} (pid={stale}) ...")
             kill_pids(stale)
     time.sleep(0.2)
-    print("Starting zmq_broker (XSUB:5560 / XPUB:5561) ...")
+    print(f"Starting zmq_broker (XSUB:{xsub} / XPUB:{xpub}) ...")
     broker_pid = _spawn([str(broker_bin)], logs / "zmq_broker.log", env)
     with pid_file.open("a") as f:
         f.write(f"{broker_pid}\n")
