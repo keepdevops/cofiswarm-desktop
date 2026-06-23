@@ -2,9 +2,8 @@
 
 [![npm version](https://img.shields.io/npm/v/@keepdevops/matrix?style=flat-square&logo=npm&color=00ccff)](https://www.npmjs.com/package/@keepdevops/matrix)
 [![npm downloads](https://img.shields.io/npm/dm/@keepdevops/matrix?style=flat-square&color=8a8a99&label=downloads)](https://www.npmjs.com/package/@keepdevops/matrix)
-[![GitHub stars](https://img.shields.io/github/stars/keepdevops/cofiswarm?style=flat-square&logo=github&color=00ff9d)](https://github.com/keepdevops/cofiswarm)
-[![License](https://img.shields.io/github/license/keepdevops/cofiswarm?style=flat-square&color=8a8a99&v=2)](LICENSE)
-[![Config generator](https://img.shields.io/github/actions/workflow/status/keepdevops/cofiswarm/config-generator.yml?branch=main&style=flat-square&label=config%20generator)](https://github.com/keepdevops/cofiswarm/actions/workflows/config-generator.yml)
+[![GitHub stars](https://img.shields.io/github/stars/keepdevops/cofiswarmdev?style=flat-square&logo=github&color=00ff9d)](https://github.com/keepdevops/cofiswarmdev)
+[![Release](https://img.shields.io/github/actions/workflow/status/keepdevops/cofiswarmdev/release.yml?style=flat-square&label=release%20build)](https://github.com/keepdevops/cofiswarmdev/actions/workflows/release.yml)
 
 > **The local-first multi-agent coding swarm.** Privacy-first, no cloud, no API keys —
 > turns your Apple Silicon or NVIDIA box into a 16-agent dev team.
@@ -13,7 +12,7 @@ A multi-agent local-LLM workbench. Dispatches prompts to 16 specialised agents
 (architect, programmer, security, reviewer, …) across four orchestration modes
 (flat, pipeline, cascade, router) against local inference servers (llama.cpp,
 MLX, vLLM). Supports multi-turn conversation threads, pgvector RAG context
-injection, five UI layouts, per-agent circuit breakers, and a live metrics
+injection, per-agent circuit breakers, and a live metrics
 dashboard — all in a React UI with no cloud dependency.
 
 ## How it compares
@@ -78,31 +77,40 @@ it with Matrix Swarm for parallel planning + deep execution.
   security, api, database, frontend, reviewer, tester, optimizer, debugger,
   devops, scout, synthesis, documenter. Each has a tuned system prompt and a
   colour in the UI.
-- **Four orchestration modes** (selectable from the UI MODE menu):
+- **Eight orchestration modes** (selectable from the UI MODE menu):
   - `flat` — broadcast the prompt to every agent in parallel; no reducer.
   - `pipeline` — sequential chain; each agent receives the previous agent's
     output. Optional **synthesizer** agent runs last and consolidates all stage
     outputs into one final answer.
   - `cascade` — mixture-of-agents: parallel broadcast (like flat) followed by
     a synthesizer that reduces every response into one consolidated answer.
-  - `router` — a classifier agent (foreman by default) picks up to
-    `max_select` agents from the per-mode roster, enriched with a live
-    `Current load: …` hint built from KV-cache pressure.
+  - `router` — a classifier agent (the configured `classifier`, else the first
+    `planning`-tagged agent) picks up to `max_select` agents from the per-mode
+    roster, enriched with a live `Current load: …` hint built from KV-cache
+    pressure. With a single routable agent it calls that agent directly (no
+    "no agents selected" error).
+  - **Python orchestration modes** — `map_reduce` (chunk → map → synthesize),
+    `speculative` (drafter/verifier), `critic_debate` (generator/critic),
+    `tree_of_thought` (branch/score/prune). Selectable from the same MODE menu
+    with a `python` badge; roles are chosen in the prompt-bar controls. They run
+    in the orchestrate sidecar (`:3003`).
 - **Three inference engines**, mixable in one swarm:
   - **LLAMA** — `llama-server` from llama.cpp; loads `.gguf` files; uses
     `--parallel N` so same-model agents share one process. Supports KV-cache clear.
-  - **MLX** — `mlx_lm.server` (Apple Silicon / Metal); loads model directories;
-    typically faster per-token on M-series. Handled natively by the C++ coordinator
-    on `:3002` (`/api/mlx/*`); per-port serialisation and session management in C++.
-  - **vLLM** — 4 servers via Docker Model Runner on ports 8080–8083
-    (Qwen2.5-14B, Llama-3.2-3B, DeepSeek-Coder-V2, Phi-4-mini).
+  - **MLX** — Apple Silicon / Metal; served by an external `mlx_lm server`
+    (OpenAI-compatible, spawned by the proxy like vLLM); loads model directories;
+    typically faster per-token on M-series. Builds compiled with
+    `MATRIX_MLX_NATIVE_COORD` also expose native `/api/mlx/*` routes (MLX pressure,
+    health, inflight) on the coordinator.
+  - **vLLM** — a single shared Docker Model Runner / OpenAI-compatible endpoint
+    at `http://127.0.0.1:12434/v1` (port 12434), configured in
+    `docker/docker-vllm-config.json`.
 - **Per-agent model override** — point any agent at any model file/dir from the
   CONFIGURE panel.
 - **Multi-turn conversation threads** — sessions auto-continue after the first
   BROADCAST. The `ConversationThread` panel shows the full turn history.
   Session state is persisted in `sessions.json` and reset by CLEAR KV.
-- **UI layouts** — **Brewlate** is the default (`?layout=brewlate` or omit layout).
-  Alternates: classic (legacy Matrix grid), dashboard, terminal, minimal, sidebar.
+- **UI layout** — **Brewlate** (`?layout=brewlate` or omit layout);
   `?layout=default` also resolves to Brewlate.
 - **Visual layout editor** — flow, freeform, and grid editing modes with
   localStorage persistence for custom dashboard arrangements.
@@ -139,10 +147,17 @@ it with Matrix Swarm for parallel planning + deep execution.
 - **Mode presets** — save the current mode + roster + synthesizer + max_select
   under a name (`design-review`, `router-fast`, …). One click switches modes
   and applies the bundle.
+- **Memory-aware profiles** — the CONFIGURE **Preset** dropdown (safe / balanced /
+  max / mixed) fills the roster for a context tier, then **auto-fits it to host
+  RAM** so deploying won't OOM: it projects model weights + KV against live host
+  usage, prefers smaller models, then trims the least-important agents. A
+  `♻ Fitted…` hint shows what changed — `safe` leaves headroom, `max` uses the most.
 - **Live system-prompt editing** — pencil button next to each agent in
   CONFIGURE opens a textarea editor for that agent's `system_prompt`. Saves
   to active + source config; clears the response cache. The most useful lever
-  on router quality is `foreman`'s system prompt.
+  on router quality is the classifier agent's system prompt (the configured
+  `classifier`, else the first `planning`-tagged agent — often `foreman` or
+  `architect`).
 - **Streaming SSE dispatch** — `/api/architect/stream {prompt, session_id?}`
   honours the active mode. The first event is always `session {session_id}`,
   used by the UI to wire follow-up BROADCASTs to the correct conversation
@@ -163,6 +178,12 @@ it with Matrix Swarm for parallel planning + deep execution.
 - **RAG (opt-in)** — pgvector-backed retrieval injects relevant codebase
   chunks into the prompt before dispatch. Per-agent targeting, a coordinator
   hook for the C++ path, and a `brewctl rag` CLI for indexing and querying.
+- **One-command distribution** — `bash scripts/build-dist.sh` compiles a complete
+  `dist/` (web UI + native C++ binaries + bundled Python sidecars + config +
+  `INSTALL.md`); `node bin/matrix.mjs` then runs the whole stack — coordinator,
+  proxy, UI, and the orchestrate + RAG-ingest Python sidecars (the latter from a
+  venv built on install, or it runs C++-only). `npm i -g @keepdevops/matrix` ships
+  the same layout. Install/run details: `dist/INSTALL.md`.
 - **Integration test suite** — `bash tests/run.sh` runs ~30 end-to-end tests
   against a coordinator wired to mock agents (no real models needed). Covers
   every mode, streaming, breaker, presets, retry/skip, prompt editing.
@@ -175,8 +196,9 @@ it with Matrix Swarm for parallel planning + deep execution.
 - **C++17 toolchain (clang)** — `xcode-select --install` builds `coordinator` and `proxy`.
 - **For LLAMA**: `llama-server` from llama.cpp on `PATH`.
 - **For MLX**: `pip install mlx-lm` (Apple Silicon only). MLX routes are handled natively by the C++ coordinator — no separate Python process required.
-- **For vLLM**: Docker Desktop with Model Runner enabled (GPU-accelerated containers on ports 8080–8083).
+- **For vLLM**: Docker Desktop with Model Runner enabled (shared OpenAI-compatible endpoint on port 12434).
 - **For RAG**: Docker Desktop for the pgvector container (`docker compose -f docker/pgvector/docker-compose.yml up -d`).
+- **Distribution (`npm i -g @keepdevops/matrix`)**: the published package bundles the C++ binaries (`dist/bin/`, fetched per-platform on install) **and** the Python sidecars (`dist/python/`); `postinstall` builds a venv from `dist/python/requirements.txt` and `matrix` launches the orchestrate (:3003) + rag-ingest (:8001) sidecars alongside the coordinator/proxy. The orchestrate modes + MLX RAG embedder require **macOS/arm64 + Python 3** (mlx is Apple-Silicon only), and RAG needs the pgvector container. If the venv can't be built, `matrix` runs C++-only with orchestrate modes + RAG disabled.
 - **GGUF / MLX model files on disk.** Agent profiles reference models via `${MATRIX_MODEL_DIR}/...` (defaults to `/Users/Shared/llama/models` via `scripts/matrix-env.sh`). Override with `export MATRIX_MODEL_DIR=/your/path`, or set per-agent in the UI.
 
 See **[docs/SETUP.md](docs/SETUP.md)** for a full prerequisites walkthrough and troubleshooting guide.
@@ -184,8 +206,10 @@ See **[docs/SETUP.md](docs/SETUP.md)** for a full prerequisites walkthrough and 
 ## Quick start
 
 ```bash
-# 1. Build the C++ binaries (coordinator + proxy; modes → build/libmatrix_modes.a; matrix_config_service optional)
+# 1. Build the C++ production binaries (coordinator + proxy; modes → build/libmatrix_modes.a; matrix_config_service)
 bash scripts/build_cpp_binaries.sh
+#    (C++ unit-test binaries are built separately — and only when you need them — via:)
+#    bash scripts/build_cpp_tests.sh
 
 # 2. (optional) load env defaults
 source scripts/matrix-env.sh
@@ -206,8 +230,11 @@ python3 scripts/brewctl shutdown
 
 The coordinator listens on `:8000` once **LAUNCH SWARM** has been clicked in
 the UI. The proxy on `:3002` fronts both the coordinator API and the
-inference servers. MLX agents are served natively by the C++ coordinator
-at `:3002/api/mlx` — no separate Python process required.
+inference servers. MLX agents are served by an `mlx_lm server` process (one
+per MLX model, spawned by the proxy on the agent's port) and reached over HTTP,
+the same way llama.cpp and vLLM agents are. (A native in-process MLX path
+exists behind the opt-in `MATRIX_MLX_INPROC` build for the `/api/mlx/*` routes,
+but the normal swarm dispatch uses the external server.)
 
 ## Standalone swarm-config editor
 
@@ -280,8 +307,7 @@ Lifecycle (check / launch / shutdown) is handled by `python3 scripts/brewctl` �
   `Shift+Enter` inserts a newline.
 - **ConversationThread** — collapsible panel showing the multi-turn session
   history. Sessions auto-continue after the first BROADCAST.
-- **Layout switcher** — Brewlate (default), classic, dashboard, terminal, minimal,
-  sidebar — or append `?layout=<name>` to the URL.
+- **Layout** — Brewlate is the only layout (`?layout=brewlate`).
 - **RUN METRICS** — per-agent ms + token bars below FINAL ANSWER after every
   dispatch.
 - **🔴 circuit breaker open** banner appears in PER-MODE ROSTER when any
@@ -315,7 +341,7 @@ Lifecycle (check / launch / shutdown) is handled by `python3 scripts/brewctl` �
 ```
 src/                React UI (App, components, hooks, api)
   ├─ components/    Agent cards, modals, metrics, roster, RAG admin, …
-  ├─ layouts/       Layout variants: brewlate (default)/classic/dashboard/terminal/minimal/sidebar
+  ├─ layouts/       Brewlate layout (Cofiswarm)
   └─ editor/        Visual layout editor (flow/freeform/grid) with persistence
 cpp_core/src/       C++ coordinator + proxy + modes (flat/pipeline/cascade/router)
 backends/           Python InferenceBackend ABC + per-engine adapters
@@ -334,7 +360,8 @@ config/
 docker/pgvector/    docker-compose for Postgres+pgvector (RAG)
 scripts/
   ├─ brewctl              Unified Python CLI (check/launch/shutdown/rag)
-  ├─ build_cpp_binaries.sh  C++ build (targets cpp_core/src)
+  ├─ build_cpp_binaries.sh  C++ production build — coordinator/proxy/config_service
+  ├─ build_cpp_tests.sh     C++ unit-test binaries (built separately from production)
   ├─ build_swarm_config.py  Merge config/agents/*.json → swarm-config.json
   ├─ migrate_swarm_config.py  Split legacy swarm-config.json → config/agents/
   └─ rag-docker-compose.sh  pgvector stack wrapper (up/down/psql/nuke/…)
@@ -515,8 +542,14 @@ isolated ports and runs the real coordinator binary — no real models needed.
 
 ## License
 
-See repository.
-# cofiswarmdev
-# cofiswarmdev
-# cofiswarmdev
-# cofiswarmdev
+**Proprietary commercial software — not open source.** All rights reserved
+© 2026 Coficube (Bret Kuhne). Use requires a paid license and a signed License Key:
+
+- **Desktop** — single device, non-networked, **one-time** purchase (perpetual):
+  [legal/LICENSE-DESKTOP.md](legal/LICENSE-DESKTOP.md)
+- **Server** — networked / multi-user, **subscription**:
+  [legal/LICENSE-SERVER.md](legal/LICENSE-SERVER.md)
+
+See [LICENSE.md](LICENSE.md). Purchase / contact: **keepdevops@gmail.com**. Bundled
+third-party components (e.g. cpp-httplib, nlohmann/json) remain under their own MIT
+licenses.

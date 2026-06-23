@@ -64,6 +64,11 @@ const OPTIONAL_UNUSED = new Set([
   'showConfigPanel',
   'deployPending',
   'onToggleConfig',
+  // Layout switcher removed from the header — the single Cofiswarm layout is
+  // resolved via useLayoutPreference (URL/default), so the layout id and its
+  // setter are no longer consumed by BrewlateLayout.
+  'layout',
+  'onSetLayout',
 ]);
 
 describe('Brewlate wiring audit', () => {
@@ -110,7 +115,6 @@ describe('Brewlate wiring audit', () => {
     'onQualityPass',
     'onDeployed',
     'onSetTheme',
-    'onSetLayout',
     'onExpandProgrammer',
   ];
 
@@ -132,7 +136,6 @@ describe('Brewlate wiring audit', () => {
     expect(headerSrc).toMatch(/onOpenCachePanel/);
     expect(headerSrc).toMatch(/onOpenHelp/);
     expect(headerSrc).toMatch(/onClearCache/);
-    expect(headerSrc).toMatch(/onSetLayout/);
     expect(headerSrc).toMatch(/onSetTheme/);
   });
 

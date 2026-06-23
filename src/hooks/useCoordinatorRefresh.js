@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { fetchAgents, fetchModes, setActiveMode } from '../api/swarmApi';
 import { fetchModeAgents } from '../api/modesApi';
 import { computeModeReadiness } from '../utils/modeReadiness';
-import { applyModeManifest } from '../utils/modeManifest';
+import { applyModeManifest, PYTHON_ORCHESTRATE_MODES } from '../utils/modeManifest';
 
 /**
  * Refresh callbacks for coordinator modes and agents.
@@ -22,6 +22,9 @@ export function useCoordinatorRefresh({
     const name = modeName ?? activeModeRef.current;
     const liveNames = (agents ?? activeAgentsRef.current).map(a => a.name);
     if (!name) return;
+    // Python orchestrate modes have no per-mode roster on the coordinator
+    // (/api/modes/<name>/agents would 404); they carry no readiness warnings.
+    if (PYTHON_ORCHESTRATE_MODES.has(name)) { setModeWarnings([]); return; }
     fetchModeAgents(name)
       .then(cfg => {
         if (!mountedRef.current) return;
@@ -36,8 +39,15 @@ export function useCoordinatorRefresh({
       .then(list => {
         if (!mountedRef.current) return;
         const filtered = applyModeManifest(list);
+        // Preserve a client-side-active Python mode — the coordinator only tracks
+        // C++ active state and polling must not clobber the orchestrate selection.
+        const clientActive = activeModeRef.current;
+        const keepPython = clientActive && PYTHON_ORCHESTRATE_MODES.has(clientActive);
+        setModes(keepPython
+          ? filtered.map(m => ({ ...m, active: m.name === clientActive }))
+          : filtered);
+        if (keepPython) return;
         const cur = filtered.find(m => m.active) || list.find(m => m.active);
-        setModes(filtered);
         if (cur) {
           setActiveModeState(cur.name);
           activeModeRef.current = cur.name;
@@ -72,7 +82,11 @@ export function useCoordinatorRefresh({
 
   const handleModeChange = useCallback(async (name) => {
     try {
-      await setActiveMode(name);
+      // Python orchestrate modes aren't known to the coordinator (set_active would
+      // 400); track them client-side — dispatch routes them to /api/orchestrate.
+      if (!PYTHON_ORCHESTRATE_MODES.has(name)) {
+        await setActiveMode(name);
+      }
       setActiveModeState(name);
       activeModeRef.current = name;
       setModes(prev => prev.map(m => ({ ...m, active: m.name === name })));

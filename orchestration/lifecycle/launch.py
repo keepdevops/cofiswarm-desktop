@@ -52,6 +52,64 @@ def _spawn(cmd: list[str], log_path: Path, env: dict[str, str]) -> int:
     return proc.pid
 
 
+def _bus_enabled(env: dict[str, str]) -> bool:
+    return env.get("MATRIX_ZMQ_BUS", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _find_or_build_broker(repo: Path, bin_dir: Path, env: dict[str, str]) -> Path | None:
+    """Locate the zmq_broker binary; build the zmq-bridge component if absent.
+
+    Search order: MATRIX_BIN_DIR/zmq_broker (deployed), then the zmq-bridge
+    CMake build tree. Returns the path, or None if it can't be produced.
+    """
+    candidates = [bin_dir / "zmq_broker", repo / "zmq-bridge" / "build" / "zmq_broker"]
+    for c in candidates:
+        if c.is_file() and os.access(c, os.X_OK):
+            return c
+    src = repo / "zmq-bridge"
+    if not (src / "CMakeLists.txt").is_file():
+        logger.error("zmq-bridge sources not found at %s — cannot build broker", src)
+        return None
+    build = src / "build"
+    print("Building zmq_broker (bus enabled, binary missing) ...")
+    for cmd in (["cmake", "-S", str(src), "-B", str(build)],
+                ["cmake", "--build", str(build), "--target", "zmq_broker", "-j"]):
+        if subprocess.run(cmd, cwd=repo, env=env).returncode != 0:
+            logger.error("zmq_broker build step failed: %s", " ".join(cmd))
+            print("FATAL: zmq_broker build failed — run brew install zeromq cppzmq pkgconf")
+            return None
+    broker = build / "zmq_broker"
+    return broker if broker.is_file() else None
+
+
+def _start_zmq_broker(repo: Path, bin_dir: Path, logs: Path,
+                      env: dict[str, str], pid_file: Path) -> None:
+    """Start the ZMQ bus broker (XSUB:5560 / XPUB:5561) when the bus is on.
+
+    Must come up before the coordinator so the publisher's first frames aren't
+    dropped. Stale brokers on 5560/5561 are cleared first; the pid is recorded
+    in matrix.pids so brewctl shutdown tears it down.
+    """
+    from ._proc import lsof_pids_on_port, kill_pids
+
+    broker_bin = _find_or_build_broker(repo, bin_dir, env)
+    if broker_bin is None:
+        print("WARNING: bus enabled but zmq_broker unavailable — coordinator will "
+              "fall back to SSE-only (reducer WARNs, join() backstops).")
+        return
+    for port in (5560, 5561):
+        stale = lsof_pids_on_port(port)
+        if stale:
+            print(f"Stopping stale zmq_broker on :{port} (pid={stale}) ...")
+            kill_pids(stale)
+    time.sleep(0.2)
+    print("Starting zmq_broker (XSUB:5560 / XPUB:5561) ...")
+    broker_pid = _spawn([str(broker_bin)], logs / "zmq_broker.log", env)
+    with pid_file.open("a") as f:
+        f.write(f"{broker_pid}\n")
+    time.sleep(0.3)  # let the broker bind before the coordinator publishes
+
+
 def _already_running(pid_file: Path) -> list[int]:
     """Return live PIDs from a previous launch, or empty list if none."""
     if not pid_file.is_file():
@@ -81,6 +139,19 @@ def run_launch() -> int:
     env_overlay = _source_env_file(REPO / "scripts" / "matrix-env.sh")
     env.update(env_overlay)
 
+    # Directory holding the coordinator/proxy binaries. Defaults to the repo
+    # root; MATRIX_BIN_DIR (e.g. exported from matrix-env.sh) overrides it so
+    # the stack can run a parked build such as zzzzzz/. Relative paths resolve
+    # against REPO.
+    _bin = env.get("MATRIX_BIN_DIR", "").strip()
+    if _bin:
+        bin_dir = Path(_bin).expanduser()
+        if not bin_dir.is_absolute():
+            bin_dir = REPO / bin_dir
+    else:
+        bin_dir = REPO
+    print(f"Binary dir: {bin_dir}")
+
     logs = REPO / "logs"
     logs.mkdir(parents=True, exist_ok=True)
     pid_file = logs / "matrix.pids"
@@ -94,7 +165,7 @@ def run_launch() -> int:
 
     pid_file.write_text("")  # reset
 
-    proxy_bin = REPO / "proxy"
+    proxy_bin = bin_dir / "proxy"
     if not proxy_bin.is_file() or not os.access(proxy_bin, os.X_OK):
         logger.error("proxy binary missing or not executable: %s", proxy_bin)
         print(f"FATAL: {proxy_bin} not found — run scripts/build_cpp_binaries.sh")
@@ -130,7 +201,12 @@ def run_launch() -> int:
         else:
             time.sleep(0.5)  # let port unbind
 
-    coord_bin = REPO / "coordinator"
+    # Sprint 60: start the ZMQ bus broker before the coordinator so the
+    # publisher's first frames land. Gated on MATRIX_ZMQ_BUS (matrix-env.sh).
+    if _bus_enabled(env):
+        _start_zmq_broker(REPO, bin_dir, logs, env, pid_file)
+
+    coord_bin = bin_dir / "coordinator"
     if coord_bin.is_file() and os.access(coord_bin, os.X_OK):
         stale_coord = lsof_pids_on_port(int(env.get("MATRIX_COORDINATOR_PORT", "8000")))
         if stale_coord:

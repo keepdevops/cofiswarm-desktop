@@ -31,8 +31,8 @@ export default function HelpModalReference() {
           <dd>Run 4–6 agents in parallel and let the synthesizer pick the strongest parts of each response — best of flat (parallelism) plus a single coherent final answer.</dd>
           <dt>Save presets for recurring workflows</dt>
           <dd>Once you find a good mode + roster combination, save it as a preset. One click restores the full bundle on the next session.</dd>
-          <dt>Tune foreman for router mode</dt>
-          <dd>The foreman system prompt is the main lever on classification quality. Edit it live with ✏️ in CONFIGURE — changes take effect on the next dispatch.</dd>
+          <dt>Tune the classifier for router mode</dt>
+          <dd>The router's classifier agent — the configured <code>classifier</code>, else the first <code>planning</code>-tagged agent (e.g. foreman or architect) — is the main lever on classification quality. Edit its system prompt live with ✏️ in CONFIGURE — changes take effect on the next dispatch.</dd>
           <dt>SAVE CODE after each successful round</dt>
           <dd>The SAVE CODE button below the agent grid exports all code blocks from every agent into a single timestamped file.</dd>
           <dt>MLX on Apple Silicon</dt>
@@ -50,8 +50,17 @@ export default function HelpModalReference() {
           <dt>cascade</dt>
           <dd>Mixture-of-agents. Broadcasts the prompt to every roster agent in parallel (like flat), then a designated <em>synthesizer</em> agent reduces all responses into one consolidated answer. Best of flat (parallelism) plus a single coherent final answer. Failed agents are excluded from the synthesizer's input.</dd>
           <dt>router</dt>
-          <dd>A classifier agent (foreman by default) inspects the prompt and selects up to <em>max_select</em> agents from the per-mode roster. The classifier prompt is enriched with a live <code>Current load: …</code> hint built from KV-cache pressure, so the foreman can prefer less-loaded roles. Falls back to a default agent if classification fails.</dd>
+          <dd>A classifier agent (the configured <code>classifier</code>, else the first <code>planning</code>-tagged agent) inspects the prompt and selects up to <em>max_select</em> agents from the per-mode roster. The classifier prompt is enriched with a live <code>Current load: …</code> hint built from KV-cache pressure, so it can prefer less-loaded roles. Falls back to an available agent if classification fails; with a single deployed agent it answers directly.</dd>
+          <dt>map_reduce <span className="help-badge">python</span></dt>
+          <dd>Splits the prompt into chunks, maps each across an agent in parallel, then a <em>synthesizer</em> consolidates the findings. Set the chunk count in the prompt-bar controls. Runs via the orchestrate sidecar.</dd>
+          <dt>speculative <span className="help-badge">python</span></dt>
+          <dd>A <em>drafter</em> proposes tokens in blocks; a <em>verifier</em> confirms or corrects each block. Pick the two roles in the prompt-bar controls.</dd>
+          <dt>critic_debate <span className="help-badge">python</span></dt>
+          <dd>A <em>generator</em> proposes an answer; a <em>critic</em> reviews and pushes back, repeating until it ships or hits max rounds. Pick the roles + rounds in the prompt-bar controls.</dd>
+          <dt>tree_of_thought <span className="help-badge">python</span></dt>
+          <dd>Branches K candidate thoughts per depth level, scores and prunes them, and returns the best path. A <em>generator</em> expands and a <em>scorer</em> ranks; set depth/branching in the prompt-bar controls.</dd>
         </dl>
+        <p className="help-note">The four <code>python</code> modes run in the orchestrate sidecar (<code>:3003</code>) — they need Python 3 and (in the packaged app) the bundled <code>dist/python</code> venv.</p>
       </div>
 
       <div className="help-section">

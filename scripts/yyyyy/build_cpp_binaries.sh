@@ -9,6 +9,18 @@ mkdir -p "$ROOT/build/modes"
 # C++ sources live under cpp_core/src/ (moved from src2/ in Phase 1).
 CPP_SRC="$ROOT/cpp_core/src"
 
+# Single source of truth for the build version: package.json (one level up
+# from ROOT). Injected into the coordinator as MATRIX_VERSION so /api/version
+# reports the same version installs resolve from. Falls back to "dev".
+PKG_JSON="$ROOT/../package.json"
+MATRIX_VERSION="dev"
+if [ -f "$PKG_JSON" ]; then
+  v="$(sed -nE 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' "$PKG_JSON" | head -1)"
+  [ -n "$v" ] && MATRIX_VERSION="$v"
+fi
+VERSION_FLAG=(-DMATRIX_VERSION="\"${MATRIX_VERSION}\"")
+echo "MATRIX_VERSION=${MATRIX_VERSION}"
+
 echo "Building libmatrix_modes.a (orchestration modes)..."
 MOD_OBJS=()
 shopt -s nullglob
@@ -83,23 +95,54 @@ if [ "${MATRIX_MLX_INPROC:-0}" = "1" ]; then
 fi
 
 echo "Building coordinator..."
-# prometheus-cpp (header + core lib) is required for /metrics. Installed via
-# `brew install prometheus-cpp`. Headers at /opt/homebrew/include/prometheus,
-# core dylib at /opt/homebrew/lib/libprometheus-cpp-core.dylib.
-PROM_INC="/opt/homebrew/include"
-PROM_LIB="/opt/homebrew/lib"
+# prometheus-cpp (header + core lib, required for /metrics) and libpq (optional
+# RAG retrieval path) are resolved per platform:
+#   macOS  → Homebrew (`brew install prometheus-cpp libpq`); libpq is keg-only.
+#   Linux  → pkg-config (`apt install libpq-dev` ships libpq.pc; prometheus-cpp
+#            built from source installs prometheus-cpp-core.pc). Falls back to
+#            bare -l flags + default search paths if a .pc file isn't found.
+PROM_INC_FLAGS=()              # -I / -L for the compile+link line
+PQ_INC_FLAGS=()
+PROM_LINK=(-lprometheus-cpp-core)
+PQ_LINK=(-lpq)
+if [ "$uname_s" = "Darwin" ]; then
+  BREW_PREFIX="$( (command -v brew >/dev/null 2>&1 && brew --prefix) || echo /opt/homebrew )"
+  PROM_INC_FLAGS=(-I"$BREW_PREFIX/include" -L"$BREW_PREFIX/lib")
+  PQ_INC_FLAGS=(-I"$BREW_PREFIX/opt/libpq/include" -L"$BREW_PREFIX/opt/libpq/lib")
+else
+  if command -v pkg-config >/dev/null 2>&1; then
+    for mod in prometheus-cpp-core libprometheus-cpp-core; do
+      if pkg-config --exists "$mod" 2>/dev/null; then
+        PROM_INC_FLAGS=($(pkg-config --cflags "$mod"))
+        PROM_LINK=($(pkg-config --libs "$mod"))
+        break
+      fi
+    done
+    if pkg-config --exists libpq 2>/dev/null; then
+      PQ_INC_FLAGS=($(pkg-config --cflags libpq))
+      PQ_LINK=($(pkg-config --libs libpq))
+    fi
+  fi
+fi
 
-# libpq (keg-only Homebrew) for the optional RAG retrieval path in dispatch.
-LIBPQ_PREFIX="/opt/homebrew/opt/libpq"
-LIBPQ_INC="$LIBPQ_PREFIX/include"
-LIBPQ_LIB="$LIBPQ_PREFIX/lib"
+# Sprint 60 step 2: ZMQ Subject→Observer bus publisher. Shared topic schema is
+# in zmq-bridge/include (sibling of yyyyy); libzmq via pkg-config (step-0 prereq).
+ZMQ_INC_FLAGS=(-I"$ROOT/../zmq-bridge/include")
+ZMQ_LINK=(-lzmq)
+if command -v pkg-config >/dev/null 2>&1 && pkg-config --exists libzmq 2>/dev/null; then
+  ZMQ_INC_FLAGS+=($(pkg-config --cflags libzmq))
+  ZMQ_LINK=($(pkg-config --libs libzmq))
+else
+  echo "⚠️  libzmq not found via pkg-config — linking bare -lzmq (run: brew install zeromq cppzmq pkgconf)" >&2
+fi
 
 # Compile vendored BLAKE2b as C (header uses extern "C" for C++ callers).
 cc -std=c99 -O2 -c -o "$ROOT/build/blake2b.o" "$CPP_SRC/blake2b.c"
 
-c++ -std=c++17 -O2 "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}" "${INPROC_FLAGS[@]}" "${INPROC_INCLUDES[@]}" -o "$ROOT/coordinator" \
-   -I"$PROM_INC" -L"$PROM_LIB" \
-   -I"$LIBPQ_INC" -L"$LIBPQ_LIB" \
+c++ -std=c++17 -O2 "${VERSION_FLAG[@]}" "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}" "${INPROC_FLAGS[@]}" "${INPROC_INCLUDES[@]}" -o "$ROOT/coordinator" \
+   "${PROM_INC_FLAGS[@]}" \
+   "${PQ_INC_FLAGS[@]}" \
+   "${ZMQ_INC_FLAGS[@]}" \
    "$CPP_SRC/coordinator.cpp" \
    "$CPP_SRC/coordinator_setup.cpp" \
    "$CPP_SRC/config/swarm_config_resolve.cpp" \
@@ -125,6 +168,8 @@ c++ -std=c++17 -O2 "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}" "${INPROC_FLAGS[@]}"
    "$CPP_SRC/coordinator_routes_dispatch.cpp" \
    "$CPP_SRC/coordinator_routes_dispatch_prepare.cpp" \
    "$CPP_SRC/coordinator_routes_architect_stream.cpp" \
+   "$CPP_SRC/zmq_event_publisher.cpp" \
+   "$CPP_SRC/zmq_synthesis_reducer.cpp" \
    "$CPP_SRC/coordinator_routes_architect_stream_modes.cpp" \
    "$CPP_SRC/coordinator_routes_architect_stream_pipeline.cpp" \
    "$CPP_SRC/coordinator_routes_architect_stream_router.cpp" \
@@ -173,8 +218,9 @@ c++ -std=c++17 -O2 "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}" "${INPROC_FLAGS[@]}"
    -I"$CPP_SRC" \
    "${MOD_LINK[@]}" \
    "${INPROC_LIBS[@]}" \
-   -lprometheus-cpp-core \
-   -lpq \
+   "${PROM_LINK[@]}" \
+   "${PQ_LINK[@]}" \
+   "${ZMQ_LINK[@]}" \
    -pthread
 
 echo "Building proxy..."
@@ -218,141 +264,6 @@ c++ -std=c++17 -O2 -o "$ROOT/matrix_config_service" \
   -pthread
 ls -lart "$ROOT/matrix_config_service"
 
-echo "Building swarm_config_store_test..."
-c++ -std=c++17 -O0 -g -o "$ROOT/swarm_config_store_test" \
-  "$ROOT/tests/cpp/swarm_config_store_test.cpp" \
-  "$CPP_SRC/swarm_config_store.cpp" \
-  "$CPP_SRC/swarm_config_roster.cpp" \
-  -I"$CPP_SRC"
-ls -lart "$ROOT/swarm_config_store_test"
-
-echo "Building code_fence_normalize_test..."
-c++ -std=c++17 -O0 -g -o "$ROOT/code_fence_normalize_test" \
-  "$ROOT/tests/cpp/code_fence_normalize_test.cpp" \
-  "$CPP_SRC/code_fence_normalize.cpp" \
-  -I"$CPP_SRC"
-ls -lart "$ROOT/code_fence_normalize_test"
-
-echo "Building test_kv_token_semaphore..."
-c++ -std=c++17 -O0 -g "${SANITIZE_FLAGS[@]}" -o "$ROOT/test_kv_token_semaphore" \
-  "$ROOT/tests/cpp/test_kv_token_semaphore.cpp" \
-  "$CPP_SRC/agent_client_pool.cpp" \
-  -I"$CPP_SRC" -pthread
-ls -lart "$ROOT/test_kv_token_semaphore"
-
-BACKEND_TEST_SRCS=(
-  "$CPP_SRC/inference_backend.cpp"
-  "$CPP_SRC/backend_router.cpp"
-)
-
-echo "Building test_backend_registry..."
-c++ -std=c++17 -O0 -g "${SANITIZE_FLAGS[@]}" -o "$ROOT/test_backend_registry" \
-  "$ROOT/tests/cpp/test_backend_registry.cpp" \
-  "${BACKEND_TEST_SRCS[@]}" \
-  -I"$CPP_SRC"
-ls -lart "$ROOT/test_backend_registry"
-
-echo "Building test_backend_selection..."
-c++ -std=c++17 -O0 -g "${SANITIZE_FLAGS[@]}" -o "$ROOT/test_backend_selection" \
-  "$ROOT/tests/cpp/test_backend_selection.cpp" \
-  "${BACKEND_TEST_SRCS[@]}" \
-  -I"$CPP_SRC"
-ls -lart "$ROOT/test_backend_selection"
-
-echo "Building test_backend_router..."
-c++ -std=c++17 -O0 -g "${SANITIZE_FLAGS[@]}" -o "$ROOT/test_backend_router" \
-  "$ROOT/tests/cpp/test_backend_router.cpp" \
-  "${BACKEND_TEST_SRCS[@]}" \
-  -I"$CPP_SRC"
-ls -lart "$ROOT/test_backend_router"
-
-echo "Building test_routing_decision_log..."
-c++ -std=c++17 -O0 -g "${SANITIZE_FLAGS[@]}" -o "$ROOT/test_routing_decision_log" \
-  "$ROOT/tests/cpp/test_routing_decision_log.cpp" \
-  "${BACKEND_TEST_SRCS[@]}" \
-  -I"$CPP_SRC"
-ls -lart "$ROOT/test_routing_decision_log"
-
-echo "Building test_rss_generator..."
-c++ -std=c++17 -O0 -g -o "$ROOT/test_rss_generator" \
-  "$ROOT/tests/cpp/test_rss_generator.cpp" \
-  "$CPP_SRC/rss_generator.cpp" \
-  -I"$CPP_SRC" -pthread
-ls -lart "$ROOT/test_rss_generator"
-
-echo "Building test_model_registry..."
-c++ -std=c++17 -O0 -g -o "$ROOT/test_model_registry" \
-  "$ROOT/tests/cpp/test_model_registry.cpp" \
-  "$CPP_SRC/model_registry.cpp" \
-  -I"$CPP_SRC"
-ls -lart "$ROOT/test_model_registry"
-
-echo "Building test_prompt_cache_lcp..."
-c++ -std=c++17 -O0 -g -o "$ROOT/test_prompt_cache_lcp" \
-  "$ROOT/tests/cpp/test_prompt_cache_lcp.cpp" \
-  -I"$CPP_SRC"
-ls -lart "$ROOT/test_prompt_cache_lcp"
-
-echo "Building test_prompt_cache_codegen..."  # #291: kv_bits codegen guard (pure)
-c++ -std=c++17 -O0 -g -o "$ROOT/test_prompt_cache_codegen" \
-  "$ROOT/tests/cpp/test_prompt_cache_codegen.cpp" \
-  "$CPP_SRC/model_registry_prompt_cache_codegen.cpp" \
-  -I"$CPP_SRC"
-ls -lart "$ROOT/test_prompt_cache_codegen"
-
-echo "Building test_mlx_mem_guard..."  # MS-171B: pressure_exceeds_at decision (pure)
-c++ -std=c++17 -O0 -g -o "$ROOT/test_mlx_mem_guard" \
-  "$ROOT/tests/cpp/test_mlx_mem_guard.cpp" \
-  -I"$CPP_SRC"
-ls -lart "$ROOT/test_mlx_mem_guard"
-
-echo "Building test_tes_compute..."  # MS-70/72: Token Efficiency Score math (pure)
-c++ -std=c++17 -O0 -g -o "$ROOT/test_tes_compute" \
-  "$ROOT/tests/cpp/test_tes_compute.cpp" \
-  -I"$CPP_SRC"
-ls -lart "$ROOT/test_tes_compute"
-
-echo "Building test_token_ledger..."  # MS-71/73: token accounting + overrun gate
-c++ -std=c++17 -O0 -g -o "$ROOT/test_token_ledger" \
-  "$ROOT/tests/cpp/test_token_ledger.cpp" \
-  "$CPP_SRC/token_ledger.cpp" \
-  -I"$CPP_SRC"
-ls -lart "$ROOT/test_token_ledger"
-
-echo "Building test_token_budget_hierarchy..."  # MS-84: agent>mode>global resolve (pure)
-c++ -std=c++17 -O0 -g -o "$ROOT/test_token_budget_hierarchy" \
-  "$ROOT/tests/cpp/test_token_budget_hierarchy.cpp" \
-  -I"$CPP_SRC"
-ls -lart "$ROOT/test_token_budget_hierarchy"
-
-echo "Building test_kv_layer_entropy..."  # MS-91: rank_for_eviction contract (pure)
-c++ -std=c++17 -O0 -g -o "$ROOT/test_kv_layer_entropy" \
-  "$ROOT/tests/cpp/test_kv_layer_entropy.cpp" \
-  -I"$CPP_SRC"
-ls -lart "$ROOT/test_kv_layer_entropy"
-
-echo "Building test_port_assign..."
-c++ -std=c++17 -O0 -g -o "$ROOT/test_port_assign" \
-  "$ROOT/tests/cpp/test_port_assign.cpp" \
-  -I"$CPP_SRC"
-ls -lart "$ROOT/test_port_assign"
-
-echo "Building test_sse_usage_capture..."
-c++ -std=c++17 -O0 -g -o "$ROOT/test_sse_usage_capture" \
-  "$ROOT/tests/cpp/test_sse_usage_capture.cpp" \
-  -I"$CPP_SRC"
-ls -lart "$ROOT/test_sse_usage_capture"
-
-echo "Building rag_embed_test..."
-c++ -std=c++17 -O0 -g -o "$ROOT/rag_embed_test" \
-  "$ROOT/tests/cpp/rag_embed_test.cpp" \
-  "$CPP_SRC/rag_embed.cpp" \
-  "$CPP_SRC/rag_client.cpp" \
-  "$CPP_SRC/rag_client_http.cpp" \
-  "$ROOT/build/blake2b.o" \
-  -I"$CPP_SRC" \
-  -I"$LIBPQ_INC" -L"$LIBPQ_LIB" -lpq
-ls -lart "$ROOT/rag_embed_test"
-
-echo "Build complete."
+echo "Production build complete: coordinator + proxy + matrix_config_service + libmatrix_modes.a."
+echo "C++ unit-test binaries are built separately by build_cpp_tests.sh."
 # EOF

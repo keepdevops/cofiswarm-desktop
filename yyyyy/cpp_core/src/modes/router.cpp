@@ -46,6 +46,23 @@ json run_router(const ModeContext& ctx) {
         return json{{"mode","router"},{"agents",json::object()},{"final",nullptr},{"meta",meta}};
     }
 
+    // Degenerate swarm: nothing to route to besides the classifier (e.g. a single
+    // reachable agent). Skip classification and answer with that agent directly so
+    // router degrades to a direct call instead of erroring with an empty selection.
+    if (cc.choices.empty()) {
+        std::cout << "🧭 [router] single routable agent '" << cc.classifier_name
+                  << "' — calling it directly (no classification)" << std::endl;
+        json agent_outputs = json::object();
+        if (by_name.count(cc.classifier_name))
+            agent_outputs[cc.classifier_name] =
+                call_agent(*by_name.at(cc.classifier_name),
+                           ctx.prompt_for(cc.classifier_name));
+        meta["classifier"] = cc.classifier_name;
+        meta["selected"] = json::array({cc.classifier_name});
+        meta["degenerate_single_agent"] = true;
+        return json{{"mode","router"},{"agents",agent_outputs},{"final",nullptr},{"meta",meta}};
+    }
+
     std::cout << "🧭 [router] classifier=" << cc.classifier_name
               << " choices=" << cc.choices.size()
               << " max_select=" << cc.max_select << std::endl;

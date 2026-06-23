@@ -54,7 +54,7 @@ std::vector<Hit> retrieve(const Settings& s, const std::string& query) {
         h.chunk_idx   = std::atoi(PQgetvalue(res, i, 2));
         h.content     = PQgetvalue(res, i, 3);
         h.distance    = std::strtod(PQgetvalue(res, i, 4), nullptr);
-        if (h.distance <= (1.0 - s.min_score)) hits.push_back(std::move(h));
+        if (h.distance <= s.min_score) hits.push_back(std::move(h));
     }
     PQclear(res);
     return hits;

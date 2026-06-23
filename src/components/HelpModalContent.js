@@ -36,7 +36,7 @@ export default function HelpModalContent({ agents = [] }) {
           <div className="help-step"><span className="help-step-n">2</span><span>Open <strong>CONFIGURE</strong> → choose inference engine (LLAMA / MLX / vLLM) — panel shows <strong>Using: &lt;engine&gt;</strong> and SERVER LAYOUT lists the engine — select agents and models → click <strong>LAUNCH SWARM</strong></span></div>
           <div className="help-step"><span className="help-step-n">3</span><span>Wait for the status indicator to turn <span className="status-online" style={{display:'inline',border:'none',padding:0}}>● ONLINE</span> (header may show the engine in use, e.g. MLX)</span></div>
           <div className="help-step"><span className="help-step-n">4</span><span>Pick an orchestration <strong>MODE</strong> (flat / pipeline / cascade / router) from the header dropdown</span></div>
-          <div className="help-step"><span className="help-step-n">5</span><span>Type a prompt and press <strong>BREW</strong> (Brewlate) or <strong>BROADCAST</strong> (classic) — or <code>Cmd+Enter</code></span></div>
+          <div className="help-step"><span className="help-step-n">5</span><span>Type a prompt and press <strong>BREW</strong> — or <code>Cmd+Enter</code></span></div>
           <div className="help-step"><span className="help-step-n">6</span><span>Read agent cards — code from the <em>programmer</em> agent appears in <strong>CODE OUTPUT</strong> below; click <strong>⤢</strong> on any card for a full-screen CodeMirror editor</span></div>
         </div>
       </div>
@@ -47,9 +47,11 @@ export default function HelpModalContent({ agents = [] }) {
           <dt>ONLINE / OFFLINE</dt>
           <dd>Coordinator status. When ONLINE, the header shows which inference engine(s) are in use (e.g. MLX). OFFLINE (red, blinking) means the backend is unreachable — open CONFIGURE and deploy a swarm first. The UI polls every 10 s and updates automatically.</dd>
           <dt>MODE: FLAT / PIPELINE / CASCADE / ROUTER</dt>
-          <dd>Orchestration strategy. <strong>flat</strong> broadcasts to every active agent in parallel (no reducer). <strong>pipeline</strong> chains agents sequentially — each receives the previous agent's output; an optional <em>synthesizer</em> agent runs last and consolidates all stage outputs into one final answer. <strong>cascade</strong> is mixture-of-agents: parallel broadcast plus a synthesizer that reduces every response into one consolidated answer. <strong>router</strong> uses a classifier agent (foreman by default) to pick up to <em>max_select</em> agents from the per-mode roster, with a live load hint built from KV pressure. Switch any time; the active mode is persisted.</dd>
+          <dd>Orchestration strategy. <strong>flat</strong> broadcasts to every active agent in parallel (no reducer). <strong>pipeline</strong> chains agents sequentially — each receives the previous agent's output; an optional <em>synthesizer</em> agent runs last and consolidates all stage outputs into one final answer. <strong>cascade</strong> is mixture-of-agents: parallel broadcast plus a synthesizer that reduces every response into one consolidated answer. <strong>router</strong> uses a classifier agent (the configured classifier, otherwise the first <code>planning</code>-tagged agent) to pick up to <em>max_select</em> agents from the per-mode roster, with a live load hint built from KV pressure; with only one deployed agent it calls that agent directly. The picker also lists the <strong>Python orchestration modes</strong> — <strong>map_reduce</strong>, <strong>speculative</strong>, <strong>critic_debate</strong>, <strong>tree_of_thought</strong> (tagged <code>python</code>) — which run via the orchestrate sidecar; pick their roles in the prompt-bar controls. Switch any time; the active mode is persisted.</dd>
           <dt>CONFIGURE</dt>
           <dd>Opens the swarm panel. Choose inference engine (LLAMA / MLX / vLLM); the panel shows <strong>Using: &lt;engine&gt;</strong> and SERVER LAYOUT includes the engine name. Select agents, optionally override models per agent, click <strong>✏️</strong> next to any agent to edit its system prompt live, then click LAUNCH SWARM. The proxy starts one model server per unique model, groups same-model agents together, then boots the coordinator. Takes up to 120 s on first load.</dd>
+          <dt>PROFILE</dt>
+          <dd>Inside CONFIGURE. The <strong>Preset</strong> dropdown (safe / balanced / max / mixed) fills the roster for that context tier, then <strong>auto-fits it to your host RAM</strong> so deploying won't OOM — it prefers smaller models first, then trims the least-important agents, projecting model weights + KV against live memory. A <strong>♻ Fitted…</strong> hint shows what was adjusted (models downsized / agents trimmed). <strong>safe</strong> leaves the most headroom, <strong>max</strong> uses the most RAM. Pick <strong>Custom</strong> to choose agents and models yourself.</dd>
           <dt>PER-MODE ROSTER</dt>
           <dd>Inside CONFIGURE. Tabs for pipeline / cascade / router control who participates (flat mode ignores this — it always broadcasts to <strong>every</strong> deployed agent). Pipeline order matters — use ↑/↓ to reorder. Pipeline + cascade get a <em>synthesizer</em> dropdown (an agent that consolidates outputs into one final answer). Router gets a <em>max responders</em> input. Empty roster ⇒ non-flat modes use the full deployed swarm. A red <strong>🔴 circuit breaker</strong> banner shows here when an agent has tripped.</dd>
           <dt>PRESETS</dt>
@@ -57,7 +59,7 @@ export default function HelpModalContent({ agents = [] }) {
           <dt>CLEAR KV</dt>
           <dd>Clears state on all agents: erases the KV cache on llama-server agents, restarts MLX servers, and resets conversation session state. Use before every new major prompt and whenever agents seem stuck or produce repetitive output.</dd>
           <dt>HISTORY (N)</dt>
-          <dd>Shows your last 10 broadcasts (terminal mode shows the 5 most recent via <code>:history</code>). Click any entry to reload the prompt and all agent responses exactly as they were. N shows the total number of entries stored.</dd>
+          <dd>Shows your last 10 broadcasts. Click any entry to reload the prompt and all agent responses exactly as they were. N shows the total number of entries stored.</dd>
           <dt>?</dt>
           <dd>This help modal. Click outside or press ✕ to close.</dd>
         </dl>
@@ -70,7 +72,7 @@ export default function HelpModalContent({ agents = [] }) {
           <dd>The prompt is dispatched according to the active <strong>MODE</strong>. In <em>flat</em> every <strong>deployed</strong> agent receives the same prompt in parallel and responses are independent. In <em>pipeline</em> the prompt flows through the agents in order, each consuming the previous output. In <em>router</em> a classifier agent first selects which agents to engage.</dd>
           <dt>Temperature</dt>
           <dd>Default is <code>0.20</code>. For engineering swarms stay in the <code>0.10–0.25</code> range — higher values cause agents to hallucinate roles, invent classes, or contradict each other across 10+ parallel responses. Use <code>0.40–0.70</code> only for architecture brainstorming or open-ended exploration.</dd>
-          <dt>BREW / BROADCAST / Cmd+Enter</dt>
+          <dt>BREW / Cmd+Enter</dt>
           <dd>Sends one broadcast to the coordinator; all active agents run at once and return when done.</dd>
         </dl>
       </div>

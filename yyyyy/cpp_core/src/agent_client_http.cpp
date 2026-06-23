@@ -90,11 +90,17 @@ AttemptResult call_agent_once(const Agent& agent,
                 kv_router::note_prefix(agent.name, system_prompt + "\n" + prompt);
                 prefix_cache::record(agent.port, system_prompt + "\n" + prompt);
             }
-            long ctoks = -1, ptoks = -1;
+            long ctoks = -1, ptoks = -1, cached = -1;
             if (j.contains("usage") && j["usage"].is_object()) {
                 ctoks = j["usage"].value("completion_tokens", -1L);
                 ptoks = j["usage"].value("prompt_tokens", -1L);
+                if (j["usage"].contains("prompt_tokens_details")
+                    && j["usage"]["prompt_tokens_details"].is_object())
+                    cached = j["usage"]["prompt_tokens_details"].value("cached_tokens", -1L);
             }
+            // timings.cache_n is the authoritative KV prompt-cache reuse count.
+            if (cached < 0 && j.contains("timings") && j["timings"].is_object())
+                cached = j["timings"].value("cache_n", -1L);
             // Release actual tokens used; fall back to estimate if usage unavailable.
             const int actual_tokens = (ptoks >= 0 && ctoks >= 0)
                 ? static_cast<int>(ptoks + ctoks) : estimated_tokens;
@@ -107,7 +113,7 @@ AttemptResult call_agent_once(const Agent& agent,
             if (!out.text.empty()) {
                 out.ok = true;
                 double ms = std::chrono::duration<double, std::milli>(t_end - t_start).count();
-                agent_metrics::record(agent.name, ms, ctoks, ptoks);
+                agent_metrics::record(agent.name, ms, ctoks, ptoks, cached);
                 BackendId bid = agent.engine == "mlx" ? BackendId::PythonMlx : BackendId::LlamaMetal;
                 backend_router::record_probe_sample(bid, ms);
                 token_ledger::add(session_context::current(), ptoks, ctoks);

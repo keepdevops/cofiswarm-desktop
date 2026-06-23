@@ -1,0 +1,7 @@
+# sessions.json relocated (Sprint 14)
+
+Runtime session state now lives only at:
+
+`~/cofiswarm/fhs/var/lib/cofiswarm/dispatch/sessions/sessions.json`
+
+Do not write to this monorepo path. Use `cofiswarm-dispatch` on `:8010`.

@@ -51,6 +51,22 @@ async def _fetch_rag_chunks(query: str, k: int = 3) -> list[dict[str, Any]]:
         logger.error("rag retrieve failed (non-fatal): %s", exc)
         return []
 
+
+async def _rag_context_for(body: dict[str, Any], prompt: str) -> list[dict[str, Any]]:
+    """Retrieve top-k RAG chunks for a request, filtered by min_score.
+
+    ``min_score`` is the maximum cosine distance to accept (1.0 = no filter),
+    matching the C++ coordinator (rag_client.cpp) and the UI tooltip. Returns []
+    when RAG is disabled or nothing passes the filter.
+    """
+    if not body.get("use_rag"):
+        return []
+    k = int(body.get("rag_top_k") or 3)
+    min_score = float(body.get("rag_min_score", 1.0))
+    chunks = await _fetch_rag_chunks(prompt, k=k)
+    return [c for c in chunks if float(c.get("distance", 0.0)) <= min_score]
+
+
 _PYTHON_MODES = {m.mode_id: m for m in [MapReduceMode(), SpeculativeMode(), CriticDebateMode(), TreeOfThoughtMode()]}
 
 
@@ -85,13 +101,11 @@ async def handle_orchestrate(request: web.Request) -> web.Response:
     session_id = (body.get("session_id") or "").strip() or str(uuid.uuid4())
     params: dict[str, Any] = body.get("params") or {}
 
-    # For map_reduce with RAG enabled, retrieve top-k chunks and inject into params
-    # so the mode can cite sources in each chunk prompt and the synthesizer output.
-    if body.get("use_rag"):
-        k = int(body.get("rag_top_k") or 3)
-        rag_chunks = await _fetch_rag_chunks(prompt, k=k)
-        if rag_chunks:
-            params = {**params, "rag_context": rag_chunks}
+    # Retrieve top-k chunks (filtered by min_score) and inject into params so the
+    # mode can cite sources in each chunk prompt and the synthesizer output.
+    rag_chunks = await _rag_context_for(body, prompt)
+    if rag_chunks:
+        params = {**params, "rag_context": rag_chunks}
 
     try:
         ctx = ModeContext(
@@ -154,11 +168,9 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
     session_id = (body.get("session_id") or "").strip() or str(uuid.uuid4())
     params: dict[str, Any] = body.get("params") or {}
 
-    if body.get("use_rag"):
-        k = int(body.get("rag_top_k") or 3)
-        rag_chunks = await _fetch_rag_chunks(prompt, k=k)
-        if rag_chunks:
-            params = {**params, "rag_context": rag_chunks}
+    rag_chunks = await _rag_context_for(body, prompt)
+    if rag_chunks:
+        params = {**params, "rag_context": rag_chunks}
 
     resp = web.StreamResponse(headers={
         "Content-Type": "text/event-stream",

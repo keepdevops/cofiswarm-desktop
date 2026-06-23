@@ -9,6 +9,8 @@ _bin/
 bin/*
 !bin/matrix.mjs
 !bin/matrix-uninstall.mjs
+!bin/license.mjs
+!bin/pubkey.pem
 archive
 
 # Local env
@@ -16,8 +18,8 @@ archive
 .env.local
 
 # Runtime / binaries (build locally)
-################### coordinator
-################### proxy
+coordinator
+proxy
 matrix_config_service
 *.o
 *.dSYM/
@@ -30,6 +32,15 @@ code_fence_normalize_test
 # IDE / tooling
 .clangd
 cpp_core/.clangd
+.claude/
+.continue/
+.windsurf/
+
+# Build artifacts / cruft
+yyyyy/_buildtmp/
+**/a.out
+**/a.out.txt
+*.bak
 
 # Local runtime state
 .mlx_coord_state.json
@@ -42,6 +53,9 @@ memory_default.json
 
 ############# /swarm-config.json
 /public/swarm-config.json
+
+# Local swarm-config variant (not part of the tracked profile set)
+/swarm-config-fewmodels.json
 
 # Logs
 logs/
@@ -62,3 +76,31 @@ __pycache__/
 # CMake build probe artifacts (MS-151 mlx_embed)
 __cmake_systeminformation/
 cpp_core/build/
+
+# license signing private key (backend-only secret)
+licensing/keys/
+
+# Local machine-specific stack env overrides (absolute paths)
+scripts/matrix-env.local.sh
+
+# test/standalone runtime (skeleton + .gitkeep committed)
+test/standalone/opt/cofiswarm/*/bin/*
+!test/standalone/opt/cofiswarm/**/.gitkeep
+test/standalone/var/lib/**/*
+!test/standalone/var/lib/**/.gitkeep
+test/standalone/var/log/**/*
+!test/standalone/var/log/**/.gitkeep
+test/standalone/run/**/*
+!test/standalone/run/**/.gitkeep
+test/standalone/etc/cofiswarm/config/swarm-config.json
+test/standalone/etc/cofiswarm/config/coordinator.json
+test/standalone/etc/cofiswarm/config/agents/*.json
+test/standalone/var/lib/cofiswarm/dispatch/**/*.json
+
+# Sprint 60 zmq-bridge build output
+zmq-bridge/build/
+zmq-bridge/compile_commands.json
+zmq-bridge/.cache/
+observer/build/
+observer/.cache/
+observer/compile_commands.json

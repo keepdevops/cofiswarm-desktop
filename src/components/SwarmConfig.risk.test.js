@@ -528,3 +528,37 @@ describe('computeRiskEstimate — activeMode overhead', () => {
     expect(e.totalRamGb).toBeGreaterThan(e.totalRamGb - e.modeOverheadGb);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Live RAM baseline — feed host used_gb into the budget (not a fixed OS constant)
+// ---------------------------------------------------------------------------
+
+describe('computeRiskEstimate — live RAM baseline', () => {
+  const ACTUAL_RAM_OS_GB = 9; // the real OS floor in SwarmConfig.risk
+  const roles = [makeRole('architect')];
+  const selected = new Set(['architect']);
+  const roleModels = { architect: '/m/llama-7b.gguf' }; // 4 GB
+
+  it('uses the live used_gb as the baseline on a busy host (no hostMemory → OS floor)', () => {
+    const clean = computeRiskEstimate(roles, selected, roleModels, MODELS, null, null);
+    const busy  = computeRiskEstimate(roles, selected, roleModels, MODELS, { ok: true, total_gb: 36, used_gb: 20 }, null);
+    expect(busy.ramSource).toBe('live');
+    expect(busy.baselineGb).toBeCloseTo(20, 5);              // live usage drives the baseline
+    expect(busy.totalRamGb).toBeGreaterThan(clean.totalRamGb); // busy host projects higher
+  });
+
+  it('subtracts the currently-deployed swarm weight so a re-deploy is not double-counted', () => {
+    const deployed = [{ name: 'old', model: '/m/codestral-22b.gguf', engine: 'llama' }]; // ~14 GB
+    const e = computeRiskEstimate(
+      roles, selected, roleModels, MODELS, { ok: true, total_gb: 36, used_gb: 20 }, null, deployed);
+    expect(e.deployedWeightGb).toBeCloseTo(14, 1);
+    expect(e.baselineGb).toBeCloseTo(ACTUAL_RAM_OS_GB, 5); // 20 - 14 = 6 → floored at OS (9)
+  });
+
+  it('never drops the baseline below the OS floor', () => {
+    const deployed = [{ name: 'old', model: '/m/codestral-22b.gguf', engine: 'llama' }];
+    const e = computeRiskEstimate(
+      roles, selected, roleModels, MODELS, { ok: true, total_gb: 36, used_gb: 10 }, null, deployed);
+    expect(e.baselineGb).toBeCloseTo(ACTUAL_RAM_OS_GB, 5);
+  });
+});

@@ -18,7 +18,7 @@ export const MAX_MAX_OUTPUT_TOKENS = 131072;
 
 export default function TokenBudgetGrid({ visibleRoles, drafts, errors, notices, busy, isDirty, setDraft, saveOne }) {
   return (
-    <div style={{
+    <div className="swarm-budget-grid" style={{
       display: 'grid',
       gridTemplateColumns: '1fr 4.5rem 4.5rem 3.75rem 3.25rem 3.25rem 3.25rem 3.25rem 4.5rem',
       columnGap: '0.4rem',

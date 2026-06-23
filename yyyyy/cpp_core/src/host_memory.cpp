@@ -5,6 +5,10 @@
 #if defined(__APPLE__)
 #include <mach/mach.h>
 #include <sys/sysctl.h>
+#elif defined(__linux__)
+#include <cstdlib>
+#include <fstream>
+#include <string>
 #endif
 
 json host_memory_snapshot() {
@@ -49,6 +53,30 @@ json host_memory_snapshot() {
     out["total_gb"] = to_gb(total);
     out["used_gb"] = to_gb(used);
     out["free_gb"] = to_gb(free);
+#elif defined(__linux__)
+    // /proc/meminfo reports MemTotal and MemAvailable in kB.
+    std::ifstream meminfo("/proc/meminfo");
+    if (!meminfo) return out;
+    long total_kb = 0, avail_kb = 0;
+    std::string line;
+    while (std::getline(meminfo, line)) {
+        if (line.rfind("MemTotal:", 0) == 0)
+            total_kb = std::strtol(line.c_str() + 9, nullptr, 10);
+        else if (line.rfind("MemAvailable:", 0) == 0)
+            avail_kb = std::strtol(line.c_str() + 13, nullptr, 10);
+    }
+    if (total_kb <= 0) return out;
+
+    auto to_gb = [](double kb) {
+        return std::round(kb / (1024.0 * 1024.0) * 10.0) / 10.0;
+    };
+    const double total = to_gb(static_cast<double>(total_kb));
+    const double free = to_gb(static_cast<double>(avail_kb));
+
+    out["ok"] = true;
+    out["total_gb"] = total;
+    out["used_gb"] = std::max(0.0, total - free);
+    out["free_gb"] = std::max(0.0, free);
 #endif
 
     return out;

@@ -1,0 +1,82 @@
+#!/bin/bash
+# Cofiswarm / Matrix — one-command installer for the compiled dist/ tree.
+# Run it from inside the unpacked dist/ directory:  bash install.sh
+#
+#   1. verifies platform + Node                (hard requirements)
+#   2. makes the native binaries executable
+#   3. (optional) builds the Python sidecar venv  — orchestrate modes + RAG
+#
+# Flags:
+#   --no-python    skip the venv (run C++-only)
+#   --python BIN   use a specific python interpreter (default: python3)
+set -euo pipefail
+
+# dist/ root = the directory this script lives in.
+DIST="$(cd "$(dirname "$0")" && pwd)"
+WITH_PYTHON=1
+PY=python3
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --no-python)   WITH_PYTHON=0 ;;
+    --python)      shift; PY="${1:?--python needs an interpreter}" ;;
+    -h|--help)     sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "[install] unknown flag: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+fail() { echo "[install] ERROR: $*" >&2; exit 1; }
+
+# ── 1/3  Platform + Node preflight (hard requirements) ───────────────────────
+echo "[install] checking prerequisites…"
+
+OS="$(uname -s)"; ARCH="$(uname -m)"
+case "$OS/$ARCH" in
+  Darwin/arm64|Linux/x86_64|Linux/aarch64|Linux/arm64) : ;;
+  *) fail "unsupported platform $OS/$ARCH — need macOS (arm64) or Linux (x64/arm64)." ;;
+esac
+
+command -v node >/dev/null 2>&1 || fail "Node not found on PATH — install Node ≥ 18."
+NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
+[ "$NODE_MAJOR" -ge 18 ] || fail "Node ≥ 18 required (found $(node -v))."
+echo "[install]   node $(node -v) ✓   platform $OS/$ARCH ✓"
+
+# Soft check: llama-server is needed for GGUF agents but not for startup.
+if ! command -v llama-server >/dev/null 2>&1; then
+  echo "[install]   note: 'llama-server' not on PATH — LLAMA (GGUF) agents will be unavailable."
+fi
+
+# ── 2/3  Make native binaries executable ─────────────────────────────────────
+for b in coordinator proxy; do
+  [ -f "$DIST/bin/$b" ] || fail "missing native binary: bin/$b (incomplete dist?)."
+done
+chmod +x "$DIST"/bin/* 2>/dev/null || fail "could not chmod bin/* — check permissions."
+echo "[install] native binaries are executable ✓"
+
+# ── 3/3  Python sidecar venv (optional) ──────────────────────────────────────
+if [ "$WITH_PYTHON" -eq 1 ]; then
+  if command -v "$PY" >/dev/null 2>&1; then
+    echo "[install] building Python venv (orchestrate modes + RAG)…"
+    ( cd "$DIST/python" \
+      && "$PY" -m venv .venv \
+      && .venv/bin/pip install --upgrade pip >/dev/null \
+      && .venv/bin/pip install -r requirements.txt ) \
+      || fail "venv setup failed — re-run with --no-python to skip, or fix the error above."
+    echo "[install] Python sidecars ready ✓"
+  else
+    echo "[install]   '$PY' not found — skipping Python venv (orchestrate modes + RAG disabled)."
+    echo "[install]   enable later: cd python && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt"
+  fi
+else
+  echo "[install] --no-python: skipping venv (C++-only mode)."
+fi
+
+# ── Done ─────────────────────────────────────────────────────────────────────
+cat <<EOF
+
+[install] done. Next steps:
+  1. Activate your license:   node matrix.mjs activate <your-license-key>
+  2. Launch:                  node matrix.mjs
+  3. Open:                    http://localhost:3000
+EOF

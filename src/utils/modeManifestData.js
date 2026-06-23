@@ -10,11 +10,11 @@ export const MODE_MANIFEST = {
   },
   cascade: {
     backend: 'cpp', enabled: true, ui: true, memoryWeight: 2,
-    description: 'Architect drafts, programmer refines, synthesizer merges',
+    description: 'All agents respond in parallel; synthesizer merges them into one answer',
   },
   router: {
     backend: 'cpp', enabled: true, ui: true, memoryWeight: 1.5,
-    description: 'Classifier picks the best agent for the query',
+    description: 'Classifier picks a subset (up to max_select) for the query',
   },
   map_reduce: {
     backend: 'python', enabled: true, ui: true, memoryWeight: 3,

@@ -1,6 +1,7 @@
 import React from 'react';
 import BrewAgentsPopout from './BrewAgentsPopout';
 import BrewAgentCard, { modelShortName } from './BrewAgentCard';
+import BrewSlotsPerServer from './BrewSlotsPerServer';
 import { extractCodeBlock } from '../utils/codeExtractor';
 
 export default function BrewConfigAgentsSection({
@@ -50,6 +51,9 @@ export default function BrewConfigAgentsSection({
       />
 
       <div className="brew-section-body" style={{ flex: '1 1 0', overflowY: 'auto', padding: '0.75rem' }}>
+        <BrewSlotsPerServer
+          roles={roles} selected={selected} roleModels={roleModels} setRoles={setRoles}
+        />
         <div className="brew-agent-cards">
           {roles.map(role => {
             const isSelected   = selected.has(role.name);

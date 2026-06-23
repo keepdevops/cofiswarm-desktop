@@ -4,7 +4,9 @@
 #include <iostream>
 #include <map>
 #include <mutex>
+#if defined(__APPLE__)
 #include <sys/sysctl.h>
+#endif
 #include <vector>
 
 namespace backend_router {
@@ -245,12 +247,15 @@ nlohmann::json decision_log_entries() {
 bool apple_silicon_metal_available() {
 #if defined(__APPLE__) && defined(__aarch64__)
     return true;
-#else
+#elif defined(__APPLE__)
+    // Apple x86 (e.g. under Rosetta): probe for an arm64-capable host.
     char brand[256] = {};
     size_t len = sizeof(brand);
     if (sysctlbyname("hw.optional.arm64", brand, &len, nullptr, 0) == 0 && brand[0])
         return true;
     return false;
+#else
+    return false;   // non-Apple (Linux): no Metal / Apple Silicon
 #endif
 }
 
