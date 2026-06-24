@@ -39,12 +39,20 @@ class SearchHit:
 
 class StoreProtocol(Protocol):
     async def upsert_chunks(self, rows: Sequence[UpsertRow]) -> int: ...
-    async def search(self, query_vec: Sequence[float], k: int = 3) -> list[SearchHit]: ...
+    async def search(self, query_vec: Sequence[float], k: int = 3,
+                     sources: Sequence[str] | None = None) -> list[SearchHit]: ...
 
 
 def _vec_literal(v: Sequence[float]) -> str:
     """Render a Python list as a pgvector literal: '[0.1,0.2,...]'."""
     return "[" + ",".join(f"{x:.6f}" for x in v) + "]"
+
+
+def _ilike_pattern(substr: str) -> str:
+    """Build a case-insensitive substring ILIKE pattern, escaping the LIKE
+    metacharacters (\\ % _) so user input matches literally (use ESCAPE '\\')."""
+    esc = substr.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{esc}%"
 
 
 class PgVectorStore:
@@ -94,22 +102,59 @@ class PgVectorStore:
             RAG_DB_ERRORS.labels(op="upsert").inc()
             raise
 
-    async def list_sources(self) -> list[dict[str, Any]]:
-        """Return one row per source_path: {source_path, chunks, latest}."""
+    async def count_sources(self, source: str | None = None) -> int:
+        """Number of distinct source_paths, optionally filtered by substring."""
         pool = await self._pool_or_connect()
-        sql = """
+        sql = "SELECT COUNT(DISTINCT source_path) FROM chunks"
+        args: list[Any] = []
+        if source:
+            args.append(_ilike_pattern(source))
+            sql += " WHERE source_path ILIKE $1 ESCAPE '\\'"
+        try:
+            async with pool.acquire() as conn:
+                return int(await conn.fetchval(sql, *args) or 0)
+        except Exception as exc:
+            logger.error("rag: count_sources(source=%r) failed: %s", source, exc)
+            RAG_DB_ERRORS.labels(op="count").inc()
+            raise
+
+    async def list_sources(
+        self, limit: int | None = None, offset: int = 0,
+        source: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Return one row per source_path: {source_path, chunks, latest}.
+
+        ``limit``/``offset`` page the result (newest first). ``limit=None``
+        returns every source — callers facing large stores should page.
+        ``source`` filters to source_paths containing that substring (case-
+        insensitive), so the UI can search the whole store, not just a page."""
+        pool = await self._pool_or_connect()
+        args: list[Any] = []
+        where = ""
+        if source:
+            args.append(_ilike_pattern(source))
+            where = f" WHERE source_path ILIKE ${len(args)} ESCAPE '\\'"
+        sql = f"""
             SELECT source_path,
                    COUNT(*)        AS chunks,
                    MAX(created_at) AS latest
               FROM chunks
+             {where}
              GROUP BY source_path
-             ORDER BY latest DESC
+             ORDER BY latest DESC, source_path ASC
         """
+        if limit is not None:
+            args.append(int(limit))
+            sql += f" LIMIT ${len(args)}"
+        if offset:
+            args.append(int(offset))
+            sql += f" OFFSET ${len(args)}"
         try:
             async with pool.acquire() as conn:
-                rows = await conn.fetch(sql)
+                rows = await conn.fetch(sql, *args)
         except Exception as exc:
-            logger.error("rag: list_sources failed: %s", exc)
+            logger.error("rag: list_sources(limit=%s, offset=%s, source=%r) "
+                         "failed: %s", limit, offset, source, exc)
             RAG_DB_ERRORS.labels(op="list").inc()
             raise
         return [
@@ -138,21 +183,34 @@ class PgVectorStore:
         except (ValueError, AttributeError):
             return 0
 
-    async def search(self, query_vec: Sequence[float], k: int = 3) -> list[SearchHit]:
+    async def search(
+        self,
+        query_vec: Sequence[float],
+        k: int = 3,
+        sources: Sequence[str] | None = None,
+    ) -> list[SearchHit]:
+        """Nearest-k chunks. When ``sources`` is given, restrict to those
+        source_paths so retrieval is scoped to specific indexed documents."""
         pool = await self._pool_or_connect()
-        sql = """
+        src_filter = "WHERE source_path = ANY($3::text[])" if sources else ""
+        sql = f"""
             SELECT id, source_path, chunk_idx, content, metadata,
                    embedding <=> $1::vector AS distance
               FROM chunks
+             {src_filter}
              ORDER BY embedding <=> $1::vector
              LIMIT $2
         """
+        args = [_vec_literal(query_vec), k]
+        if sources:
+            args.append(list(sources))
         with RAG_QUERY_SECONDS.time():
             try:
                 async with pool.acquire() as conn:
-                    rows = await conn.fetch(sql, _vec_literal(query_vec), k)
+                    rows = await conn.fetch(sql, *args)
             except Exception as exc:
-                logger.error("rag: search failed (k=%d): %s", k, exc)
+                logger.error("rag: search failed (k=%d, sources=%s): %s",
+                             k, list(sources) if sources else None, exc)
                 RAG_DB_ERRORS.labels(op="search").inc()
                 raise
         return [

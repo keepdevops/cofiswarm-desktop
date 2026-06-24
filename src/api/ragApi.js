@@ -17,8 +17,19 @@ export async function ragIngestJob(jobId) {
   return res.json();
 }
 
-export async function ragIngestList() {
-  const res = await fetch(`${RAG_INGEST_BASE}/documents`);
+/**
+ * List indexed documents. The store can hold thousands of sources, so callers
+ * page via limit/offset and narrow with a `source` substring filter (applied
+ * server-side across the whole store). Returns {documents, total, limit,
+ * offset, source}.
+ */
+export async function ragIngestList({ limit, offset, source } = {}) {
+  const params = new URLSearchParams();
+  if (limit != null) params.set('limit', String(limit));
+  if (offset != null) params.set('offset', String(offset));
+  if (source) params.set('source', source);
+  const qs = params.toString();
+  const res = await fetch(`${RAG_INGEST_BASE}/documents${qs ? `?${qs}` : ''}`);
   if (!res.ok) throw new Error(`list failed (${res.status})`);
   return res.json();
 }

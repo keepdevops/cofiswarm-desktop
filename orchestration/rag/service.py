@@ -4,7 +4,8 @@ Endpoints (all return JSON, all allow CORS *):
     GET    /health                    — pgvector reachability + embedder name
     POST   /ingest                    — multipart upload, returns {job_id}
     GET    /jobs/{id}                 — job status / chunk count / error
-    GET    /documents                 — list source_paths in the store
+    GET    /documents[?limit=&offset=&source=] — list source_paths
+                                        (paged newest-first; source= substring filter)
     DELETE /documents?source=...      — remove all chunks for one source
 
 Re-uses orchestration/rag/{chunker,embed,store}.py verbatim — no logic fork.
@@ -44,6 +45,19 @@ def _pick_embedder(name: str):
     if name == "hash":
         return HashEmbedder()
     raise web.HTTPBadRequest(reason=f"unknown embedder: {name}")
+
+
+def _parse_int(raw: str | None, *, default: int | None, minimum: int) -> int | None:
+    """Parse a query-string int, rejecting malformed/out-of-range values loudly."""
+    if raw is None or raw == "":
+        return default
+    try:
+        val = int(raw)
+    except (TypeError, ValueError):
+        raise web.HTTPBadRequest(reason=f"expected integer, got {raw!r}")
+    if val < minimum:
+        raise web.HTTPBadRequest(reason=f"value {val} below minimum {minimum}")
+    return val
 
 
 def _safe_name(filename: str) -> str:
@@ -202,9 +216,12 @@ async def handle_retrieve(request: web.Request) -> web.Response:
     if not query:
         raise web.HTTPBadRequest(reason="'query' required")
     k = max(1, int(body.get("k", 3)))
+    raw_sources = body.get("sources")
+    sources = [s for s in raw_sources if isinstance(s, str) and s.strip()] \
+        if isinstance(raw_sources, list) else None
     try:
         hits = await retrieve(query, embedder=request.app["embedder"],
-                              store=request.app["store"], k=k)
+                              store=request.app["store"], k=k, sources=sources or None)
     except Exception as exc:
         logger.error("retrieve: failed query=%r: %s", query[:60], exc)
         raise web.HTTPInternalServerError(reason=str(exc))
@@ -224,8 +241,13 @@ async def handle_documents(request: web.Request) -> web.Response:
             raise web.HTTPBadRequest(reason="missing ?source=")
         removed = await store.delete_source(src)
         return web.json_response({"source_path": src, "removed": removed})
-    docs = await store.list_sources()
-    return web.json_response({"documents": docs})
+    limit = _parse_int(request.query.get("limit"), default=None, minimum=1)
+    offset = _parse_int(request.query.get("offset"), default=0, minimum=0) or 0
+    source = (request.query.get("source") or "").strip() or None
+    docs = await store.list_sources(limit=limit, offset=offset, source=source)
+    total = await store.count_sources(source=source)
+    return web.json_response({"documents": docs, "total": total,
+                              "limit": limit, "offset": offset, "source": source})
 
 
 def make_app(embedder_name: str = "hash") -> web.Application:
