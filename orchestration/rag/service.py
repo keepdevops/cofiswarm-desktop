@@ -228,6 +228,20 @@ async def handle_documents(request: web.Request) -> web.Response:
     return web.json_response({"documents": docs})
 
 
+async def handle_chunks(request: web.Request) -> web.Response:
+    """GET /documents/chunks?source=...&limit=N — chunk text for UI preview."""
+    store: PgVectorStore = request.app["store"]
+    src = request.query.get("source", "").strip()
+    if not src:
+        raise web.HTTPBadRequest(reason="missing ?source=")
+    try:
+        limit = max(1, min(500, int(request.query.get("limit", 200))))
+    except (TypeError, ValueError):
+        raise web.HTTPBadRequest(reason="'limit' must be an integer")
+    chunks = await store.list_chunks(src, limit=limit)
+    return web.json_response({"source_path": src, "chunks": chunks})
+
+
 def make_app(embedder_name: str = "hash") -> web.Application:
     app = web.Application(middlewares=[cors_mw], client_max_size=MAX_UPLOAD_BYTES)
     app["store"] = PgVectorStore()
@@ -239,6 +253,7 @@ def make_app(embedder_name: str = "hash") -> web.Application:
     app.router.add_post("/ingest", handle_ingest)
     app.router.add_get("/jobs/{job_id}", handle_job)
     app.router.add_get("/documents", handle_documents)
+    app.router.add_get("/documents/chunks", handle_chunks)
     app.router.add_delete("/documents", handle_documents)
     app.router.add_post("/retrieve", handle_retrieve)
 

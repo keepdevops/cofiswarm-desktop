@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Button from './Button';
+import RagChunkPreview from './RagChunkPreview';
 import { ragIngestList, ragIngestDelete } from '../api/swarmApi';
 import { fmtTime } from './ragAdminFormat';
 
 export default function RagManagePanel({ refreshToken = 0 }) {
   const [docs, setDocs] = useState([]);
   const [docsError, setDocsError] = useState(null);
+  const [expanded, setExpanded] = useState(null);
   const mountedRef = useRef(true);
   useEffect(() => () => { mountedRef.current = false; }, []);
 
@@ -52,16 +54,34 @@ export default function RagManagePanel({ refreshToken = 0 }) {
           </thead>
           <tbody>
             {docs.map(d => (
-              <tr key={d.source_path}>
-                <td title={d.source_path} style={{ wordBreak: 'break-all' }}>{d.source_path}</td>
-                <td>{d.chunks}</td>
-                <td>{fmtTime(d.latest)}</td>
-                <td>
-                  <Button variant="outline-error" size="xs" onClick={() => onDelete(d.source_path)}>
-                    DELETE
-                  </Button>
-                </td>
-              </tr>
+              <React.Fragment key={d.source_path}>
+                <tr>
+                  <td title={d.source_path} style={{ wordBreak: 'break-all' }}>{d.source_path}</td>
+                  <td>{d.chunks}</td>
+                  <td>{fmtTime(d.latest)}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => setExpanded(
+                        expanded === d.source_path ? null : d.source_path,
+                      )}
+                    >
+                      {expanded === d.source_path ? 'HIDE' : 'VIEW'}
+                    </Button>
+                    <Button variant="outline-error" size="xs" onClick={() => onDelete(d.source_path)}>
+                      DELETE
+                    </Button>
+                  </td>
+                </tr>
+                {expanded === d.source_path && (
+                  <tr>
+                    <td colSpan={4}>
+                      <RagChunkPreview source={d.source_path} />
+                    </td>
+                  </tr>
+                )}
+              </React.Fragment>
             ))}
           </tbody>
         </table>

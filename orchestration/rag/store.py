@@ -121,6 +121,34 @@ class PgVectorStore:
             for r in rows
         ]
 
+    async def list_chunks(
+        self, source_path: str, limit: int = 200,
+    ) -> list[dict[str, Any]]:
+        """Return chunk text for one source, ordered by chunk_idx.
+
+        For UI preview only — capped at `limit` rows so a huge source can't
+        flood the response.
+        """
+        pool = await self._pool_or_connect()
+        sql = """
+            SELECT chunk_idx, content
+              FROM chunks
+             WHERE source_path = $1
+             ORDER BY chunk_idx
+             LIMIT $2
+        """
+        try:
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(sql, source_path, limit)
+        except Exception as exc:
+            logger.error("rag: list_chunks(%s) failed: %s", source_path, exc)
+            RAG_DB_ERRORS.labels(op="list_chunks").inc()
+            raise
+        return [
+            {"chunk_idx": int(r["chunk_idx"]), "content": r["content"]}
+            for r in rows
+        ]
+
     async def delete_source(self, source_path: str) -> int:
         """Delete all chunks for one source_path. Returns rows removed."""
         pool = await self._pool_or_connect()

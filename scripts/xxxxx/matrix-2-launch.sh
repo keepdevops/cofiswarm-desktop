@@ -67,6 +67,15 @@ bash "$ROOT/scripts/rag-docker-compose.sh" wait
 echo "Starting RAG ingest sidecar..."
 RAG_DSN="${RAG_DSN:-postgresql://matrix:matrix@127.0.0.1:5433/matrix_rag}"
 RAG_INGEST_EMBEDDER="${RAG_INGEST_EMBEDDER:-mlx}"
+# Kill any stale sidecar on port 8001 so the freshest code always runs.
+# Otherwise the new process fails to bind and /health passes against the
+# old binary, silently serving stale routes.
+STALE_RAG=$(lsof -ti tcp:8001 2>/dev/null)
+if [[ -n "$STALE_RAG" ]]; then
+  echo "  Stopping stale RAG sidecar (pid=$STALE_RAG)..."
+  kill $STALE_RAG 2>/dev/null
+  sleep 0.5
+fi
 cd "$ROOT"
 RAG_DSN="$RAG_DSN" python -m orchestration.rag.service \
   --port 8001 \

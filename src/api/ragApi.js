@@ -23,6 +23,14 @@ export async function ragIngestList() {
   return res.json();
 }
 
+export async function ragIngestChunks(sourcePath, limit = 200) {
+  const url = `${RAG_INGEST_BASE}/documents/chunks`
+    + `?source=${encodeURIComponent(sourcePath)}&limit=${encodeURIComponent(limit)}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`chunks failed (${res.status})`);
+  return res.json();
+}
+
 export async function ragIngestDelete(sourcePath) {
   const url = `${RAG_INGEST_BASE}/documents?source=${encodeURIComponent(sourcePath)}`;
   const res = await fetch(url, { method: 'DELETE' });
