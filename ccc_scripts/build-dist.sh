@@ -4,13 +4,26 @@
 # One command; the result runs via `node bin/matrix.mjs` (see dist/INSTALL.md).
 #
 # Usage:
-#   bash scripts/build-dist.sh                 # build dist/
-#   bash scripts/build-dist.sh --release-tarball  # also emit dist/matrix-<plat>.tar.gz (+ .sha256)
+#   bash scripts/build-dist.sh                  # build dist/
+#   bash scripts/build-dist.sh --dist-tarball   # also emit matrix-<plat>-dist.tar.gz (the shippable distribution)
+#   bash scripts/build-dist.sh --release-tarball # also emit dist/matrix-<plat>.tar.gz (binaries only; legacy)
+# Both flags may be combined.
 set -euo pipefail
 
 # Repo root — robust to where this script is invoked from.
 ROOT="$(cd "$(dirname "$0")" && while [ ! -f package.json ] && [ "$PWD" != / ]; do cd ..; done && pwd)"
 cd "$ROOT"
+
+# ── options ──────────────────────────────────────────────────────────────────
+RELEASE_TARBALL=0   # binaries-only matrix-<plat>.tar.gz (legacy postinstall fetch)
+DIST_TARBALL=0      # self-contained tarball of the whole dist/ tree (the deliverable)
+for arg in "$@"; do
+  case "$arg" in
+    --release-tarball) RELEASE_TARBALL=1 ;;
+    --dist-tarball)    DIST_TARBALL=1 ;;
+    *) echo "[build-dist] unknown option: $arg (expected --dist-tarball / --release-tarball)" >&2; exit 2 ;;
+  esac
+done
 
 VERSION="$(node -p "require('./package.json').version" 2>/dev/null || echo dev)"
 echo "[build-dist] Cofiswarm/Matrix v${VERSION} — compiling distribution into dist/"
@@ -46,9 +59,25 @@ for b in coordinator proxy matrix_config_service; do
 done
 chmod +x "$ROOT/dist/bin/"* 2>/dev/null || true
 
+# Optional: emit the self-contained distribution tarball — the actual deliverable.
+# Packs the whole dist/ tree so it extracts to dist/ (matching dist/INSTALL.md's
+# `cd dist`). Excludes the machine-specific venv (install.sh rebuilds it) and any
+# sibling tarballs left in dist/ from a previous run.
+if [ "$DIST_TARBALL" = 1 ]; then
+  PLAT="$(node -p 'process.platform + "-" + process.arch')"
+  TAR="$ROOT/matrix-${PLAT}-dist.tar.gz"
+  tar -czf "$TAR" -C "$ROOT" \
+    --exclude='dist/python/.venv' \
+    --exclude='dist/matrix-*.tar.gz' \
+    --exclude='dist/matrix-*.tar.gz.sha256' \
+    dist
+  ( cd "$(dirname "$TAR")" && shasum -a 256 "$(basename "$TAR")" > "$(basename "$TAR").sha256" )
+  echo "[build-dist] dist tarball: $TAR (+ .sha256)"
+fi
+
 # Optional: emit the binary tarball that scripts/postinstall.mjs expects (for a
 # GitHub release). Extracted with --strip-components=1, so wrap in a top dir.
-if [ "${1:-}" = "--release-tarball" ]; then
+if [ "$RELEASE_TARBALL" = 1 ]; then
   PLAT="$(node -p 'process.platform + "-" + process.arch')"
   TAR="$ROOT/dist/matrix-${PLAT}.tar.gz"
   TMP="$(mktemp -d)"; mkdir -p "$TMP/matrix-${PLAT}/bin"
@@ -61,3 +90,4 @@ fi
 
 echo "[build-dist] done — dist/ is ready.  Set up + run:  cd dist && bash install.sh && node matrix.mjs"
 echo "[build-dist] (install.sh handles chmod + the optional Python venv; use --no-python to skip it)"
+echo "[build-dist] (re-run with --dist-tarball to emit the shippable matrix-<plat>-dist.tar.gz)"

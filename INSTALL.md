@@ -4,8 +4,8 @@ Step-by-step setup for a fresh macOS (Apple Silicon) or Linux (x64 / arm64) box.
 
 There are two ways to install. Pick one:
 
-- **[Path A — End user (npm)](#path-a--end-user-npm)** — fastest. Installs the
-  published package with prebuilt binaries. Use this if you just want to *run*
+- **[Path A — End user (tarball)](#path-a--end-user-tarball)** — fastest. Extract
+  the prebuilt distributive tarball and run it. Use this if you just want to *run*
   the swarm.
 - **[Path B — From source (developers)](#path-b--from-source-developers)** — clone
   the repo, build the C++ binaries yourself, and run the full dev stack. Use this
@@ -21,7 +21,7 @@ There are two ways to install. Pick one:
 | Linux | `x64`, `arm64` | C++ + llama.cpp; MLX is Apple-Silicon only |
 
 > Intel macOS (`x64`) and 32-bit targets are **not** supported — the CLI refuses
-> to run and `postinstall` skips the binary download.
+> to run.
 
 ---
 
@@ -53,33 +53,42 @@ on disk before the swarm can answer prompts — see
 
 ---
 
-## Path A — End user (npm)
+## Path A — End user (tarball)
 
-### 1. Install the package globally
+### 1. Get the distribution
+
+You receive a self-contained `matrix-<platform>-dist.tar.gz` (built via
+`ccc_scripts/build-dist.sh --dist-tarball`). It bundles the C++ binaries
+(`proxy`, `coordinator`), the web UI, the Python sidecars, config, and its own
+`INSTALL.md`. Extract it and `cd` into the `dist/` tree:
 
 ```bash
-npm i -g @keepdevops/matrix
+tar -xzf matrix-darwin-arm64-dist.tar.gz   # or matrix-linux-x64-dist / matrix-linux-arm64-dist
+cd dist
 ```
 
-`postinstall` automatically downloads the platform-matched C++ binaries
-(`proxy`, `coordinator`) from the GitHub Release and builds a Python venv for the
-orchestration + RAG sidecars from the bundled `requirements.txt`.
-
-> If the venv can't be built, `matrix` still runs **C++-only** (orchestrate modes
-> and RAG disabled). To skip the binary download entirely (e.g. CI):
-> `MATRIX_SKIP_POSTINSTALL=1 npm i -g @keepdevops/matrix`.
-
-### 2. Launch
+### 2. Set up
 
 ```bash
-matrix
+bash install.sh
+```
+
+`install.sh` makes the binaries executable and builds a Python venv for the
+orchestration + RAG sidecars from the bundled `requirements.txt`. Add
+`--no-python` to run **C++-only** (orchestrate modes and RAG disabled).
+
+### 3. Activate your license, then launch
+
+```bash
+node matrix.mjs activate <your-license-key>
+node matrix.mjs
 ```
 
 This starts the proxy (`:3002`), coordinator (`:8000`), React UI (`:3000`), and —
 when the venv and Docker are available — the orchestrate (`:3003`) and
 rag-ingest (`:8001`) sidecars.
 
-### 3. Open the UI
+### 4. Open the UI
 
 Open <http://localhost:3000>, then:
 
@@ -88,9 +97,9 @@ CONFIGURE → choose engine + agents → LAUNCH SWARM
 → wait for ONLINE → type a prompt → BROADCAST (Cmd+Enter)
 ```
 
-### 4. Stop
+### 5. Stop
 
-`Ctrl+C` in the terminal running `matrix`.
+`Ctrl+C` in the terminal running `node matrix.mjs`.
 
 Skip ahead to [Step 5: Models & inference server](#step-5-models--inference-server)
 if the swarm reports no model.
@@ -113,7 +122,8 @@ npm install
 ```
 
 This installs the React/CRA toolchain and runs `postinstall` (patch-package +
-binary fetch). It does **not** build the C++ binaries from source — do that next.
+Python venv setup). It does **not** build the C++ binaries from source — do that
+next.
 
 ### 3. Build the C++ production binaries
 
