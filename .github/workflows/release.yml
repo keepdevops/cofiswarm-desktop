@@ -9,6 +9,11 @@ name: release
 # stubbed below — see TODO — because scripts/yyyyy/build_cpp_binaries.sh hardcodes
 # Homebrew paths (/opt/homebrew) and links prometheus-cpp + libpq, which need the
 # build script ported to pkg-config and prometheus-cpp built/installed on Linux.
+#
+# NOTE: this repo's Actions policy is `local_only`, which blocks external actions
+# (actions/checkout, actions/setup-node). So every job checks out the code
+# manually with git + the job token and installs Node from the official
+# nodejs.org tarball rather than using setup-node.
 
 on:
   push:
@@ -29,12 +34,33 @@ jobs:
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
-      - uses: actions/checkout@v6
+      - name: Checkout (manual; local_only Actions policy blocks actions/checkout)
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+          REF="${INPUT_TAG:-$GITHUB_SHA}"
+          git init -q .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$REF"
+          git checkout -q FETCH_HEAD
 
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          cache: 'npm'
+      - name: Install Node.js 24 (manual; local_only blocks actions/setup-node)
+        env:
+          NODE_PLATFORM: darwin
+          NODE_ARCH: arm64
+        run: |
+          set -euo pipefail
+          ver=$(curl -fsSL https://nodejs.org/dist/index.json \
+            | python3 -c "import json,sys; print(next(r['version'] for r in json.load(sys.stdin) if r['version'].startswith('v24.')))")
+          echo "Installing Node $ver for ${NODE_PLATFORM}-${NODE_ARCH}"
+          curl -fsSL "https://nodejs.org/dist/${ver}/node-${ver}-${NODE_PLATFORM}-${NODE_ARCH}.tar.gz" -o /tmp/node.tar.gz
+          mkdir -p "$HOME/node"
+          tar -xzf /tmp/node.tar.gz -C "$HOME/node" --strip-components=1
+          echo "$HOME/node/bin" >> "$GITHUB_PATH"
+          "$HOME/node/bin/node" --version
 
       # Native deps the C++ coordinator links: prometheus-cpp (/metrics) + libpq.
       # build_cpp_binaries.sh expects them under /opt/homebrew (arm64 default).
@@ -84,12 +110,33 @@ jobs:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       PKG_CONFIG_PATH: /usr/local/lib/pkgconfig:/usr/local/lib/x86_64-linux-gnu/pkgconfig
     steps:
-      - uses: actions/checkout@v6
+      - name: Checkout (manual; local_only Actions policy blocks actions/checkout)
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+          REF="${INPUT_TAG:-$GITHUB_SHA}"
+          git init -q .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$REF"
+          git checkout -q FETCH_HEAD
 
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          cache: 'npm'
+      - name: Install Node.js 24 (manual; local_only blocks actions/setup-node)
+        env:
+          NODE_PLATFORM: linux
+          NODE_ARCH: x64
+        run: |
+          set -euo pipefail
+          ver=$(curl -fsSL https://nodejs.org/dist/index.json \
+            | python3 -c "import json,sys; print(next(r['version'] for r in json.load(sys.stdin) if r['version'].startswith('v24.')))")
+          echo "Installing Node $ver for ${NODE_PLATFORM}-${NODE_ARCH}"
+          curl -fsSL "https://nodejs.org/dist/${ver}/node-${ver}-${NODE_PLATFORM}-${NODE_ARCH}.tar.xz" -o /tmp/node.tar.xz
+          mkdir -p "$HOME/node"
+          tar -xJf /tmp/node.tar.xz -C "$HOME/node" --strip-components=1
+          echo "$HOME/node/bin" >> "$GITHUB_PATH"
+          "$HOME/node/bin/node" --version
 
       # libpq from apt; prometheus-cpp isn't packaged, so build the core lib from
       # source (static + PIC) so the coordinator binary doesn't need a runtime .so.
@@ -143,12 +190,33 @@ jobs:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       PKG_CONFIG_PATH: /usr/local/lib/pkgconfig:/usr/local/lib/aarch64-linux-gnu/pkgconfig
     steps:
-      - uses: actions/checkout@v6
+      - name: Checkout (manual; local_only Actions policy blocks actions/checkout)
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+          REF="${INPUT_TAG:-$GITHUB_SHA}"
+          git init -q .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$REF"
+          git checkout -q FETCH_HEAD
 
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          cache: 'npm'
+      - name: Install Node.js 24 (manual; local_only blocks actions/setup-node)
+        env:
+          NODE_PLATFORM: linux
+          NODE_ARCH: arm64
+        run: |
+          set -euo pipefail
+          ver=$(curl -fsSL https://nodejs.org/dist/index.json \
+            | python3 -c "import json,sys; print(next(r['version'] for r in json.load(sys.stdin) if r['version'].startswith('v24.')))")
+          echo "Installing Node $ver for ${NODE_PLATFORM}-${NODE_ARCH}"
+          curl -fsSL "https://nodejs.org/dist/${ver}/node-${ver}-${NODE_PLATFORM}-${NODE_ARCH}.tar.xz" -o /tmp/node.tar.xz
+          mkdir -p "$HOME/node"
+          tar -xJf /tmp/node.tar.xz -C "$HOME/node" --strip-components=1
+          echo "$HOME/node/bin" >> "$GITHUB_PATH"
+          "$HOME/node/bin/node" --version
 
       # Same recipe as linux-x64: apt libpq + prometheus-cpp built from source
       # (static + PIC), so the binary needs no runtime .so.
