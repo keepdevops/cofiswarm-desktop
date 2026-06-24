@@ -139,6 +139,13 @@ def run_launch() -> int:
     env_overlay = _source_env_file(REPO / "scripts" / "matrix-env.sh")
     env.update(env_overlay)
 
+    # The proxy/coordinator read swarm-config.json, config/ and agent_logs/ from
+    # MATRIX_PROJECT_ROOT. Without it they fall back to argv[0]'s directory, which
+    # is the (parked) binary dir (e.g. zzzzzz/) and has no project data — so
+    # /api/swarm-config 500s. Project data lives at REPO (also the spawn cwd), so
+    # pin it there unless the operator has set it explicitly.
+    env.setdefault("MATRIX_PROJECT_ROOT", str(REPO))
+
     # Directory holding the coordinator/proxy binaries. Defaults to the repo
     # root; MATRIX_BIN_DIR (e.g. exported from matrix-env.sh) overrides it so
     # the stack can run a parked build such as zzzzzz/. Relative paths resolve

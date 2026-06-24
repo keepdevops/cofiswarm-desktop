@@ -36,12 +36,17 @@ _RAG_BASE = (
 )
 
 
-async def _fetch_rag_chunks(query: str, k: int = 3) -> list[dict[str, Any]]:
+async def _fetch_rag_chunks(
+    query: str, k: int = 3, sources: list[str] | None = None,
+) -> list[dict[str, Any]]:
     """Call the RAG ingest service /retrieve and return chunk dicts."""
     url = f"{_RAG_BASE}/retrieve"
+    payload: dict[str, Any] = {"query": query, "k": k}
+    if sources:
+        payload["sources"] = list(sources)
     try:
         async with aiohttp.ClientSession() as s:
-            async with s.post(url, json={"query": query, "k": k}, timeout=aiohttp.ClientTimeout(total=10)) as r:
+            async with s.post(url, json=payload, timeout=aiohttp.ClientTimeout(total=10)) as r:
                 if r.status != 200:
                     logger.error("rag retrieve HTTP %d from %s", r.status, url)
                     return []
@@ -63,7 +68,10 @@ async def _rag_context_for(body: dict[str, Any], prompt: str) -> list[dict[str, 
         return []
     k = int(body.get("rag_top_k") or 3)
     min_score = float(body.get("rag_min_score", 1.0))
-    chunks = await _fetch_rag_chunks(prompt, k=k)
+    raw_sources = body.get("rag_sources")
+    sources = [s for s in raw_sources if isinstance(s, str) and s.strip()] \
+        if isinstance(raw_sources, list) else None
+    chunks = await _fetch_rag_chunks(prompt, k=k, sources=sources or None)
     return [c for c in chunks if float(c.get("distance", 0.0)) <= min_score]
 
 

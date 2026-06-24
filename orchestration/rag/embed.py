@@ -74,6 +74,11 @@ class MLXEmbedder(Embedder):
     def _ensure_loaded(self) -> None:
         if self._model is not None:
             return
+        # mlx-embedding-models pulls weights via huggingface_hub, which logs
+        # every probe request through httpx at INFO — including the harmless
+        # `additional_chat_templates` 404 for BGE. Quiet that request log so it
+        # doesn't flood logs/rag-autoindex.log / rag-sidecar.log on every load.
+        logging.getLogger("httpx").setLevel(logging.WARNING)
         try:
             from mlx_embedding_models.embedding import EmbeddingModel
         except ImportError as exc:
