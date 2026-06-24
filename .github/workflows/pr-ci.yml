@@ -1,0 +1,50 @@
+name: pr-ci
+
+# Lightweight checks for pull requests. Scoped to what is reliably reproducible
+# on GitHub-hosted runners:
+#   - the reorg-affected Python tests (pure stdlib + pytest; mlx is mocked, so no
+#     Apple-Silicon-only deps are needed)
+#   - the production UI docker image build (caught a stale post-reorg COPY path)
+# The full pytest suite is intentionally NOT run here: many modules import mlx /
+# mlx-lm, which have no Linux wheels, so a broad collect would fail for
+# environmental reasons unrelated to the change under review.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  python-tests:
+    name: reorg-affected python tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install pytest
+        run: python -m pip install --upgrade pip pytest
+
+      # These four files broke when the reorg moved scripts/ -> ccc_scripts/ and
+      # config/ -> ccc_config/. They mock mlx_lm and stub orchestration, so they
+      # need nothing beyond pytest.
+      - name: Run reorg-affected tests
+        run: |
+          python -m pytest -q \
+            ccc_code/cpp/yyyyy/tests/test_brewctl_rag.py \
+            ccc_code/cpp/yyyyy/tests/test_build_swarm_config.py \
+            ccc_code/cpp/yyyyy/tests/test_gguf_to_mlx.py \
+            ccc_code/cpp/yyyyy/tests/test_migrate_swarm_config.py
+
+  ui-docker-build:
+    name: production UI docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      # Build only (no push). Validates the production Dockerfile + compose
+      # context resolve against the reorged ccc_* layout.
+      - name: Build production UI image
+        run: docker compose -f ccc_docker/production/docker-compose.prod.yml build
