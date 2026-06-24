@@ -22,4 +22,24 @@ module.exports = {
     paths.appHtml = ui('public', 'index.html');
     return paths;
   },
+  // react-scripts' createJestConfig hardcodes `<rootDir>/src` literals for
+  // roots/testMatch/collectCoverageFrom/setupFilesAfterEnv and ignores the
+  // relocated `paths.appSrc` above — so `craco test` looks for ./src at the
+  // repo root and fails validation. Remap those literals onto ccc_ui/src.
+  jest: {
+    configure: (jestConfig) => {
+      const remap = (s) =>
+        typeof s === 'string'
+          ? s
+              .replace('<rootDir>/src', '<rootDir>/ccc_ui/src')
+              .replace(/^src\//, 'ccc_ui/src/')
+              .replace(/^!src\//, '!ccc_ui/src/')
+          : s;
+      jestConfig.roots = (jestConfig.roots || []).map(remap);
+      jestConfig.testMatch = (jestConfig.testMatch || []).map(remap);
+      jestConfig.collectCoverageFrom = (jestConfig.collectCoverageFrom || []).map(remap);
+      jestConfig.setupFilesAfterEnv = (jestConfig.setupFilesAfterEnv || []).map(remap);
+      return jestConfig;
+    },
+  },
 };
