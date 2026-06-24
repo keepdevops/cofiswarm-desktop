@@ -106,7 +106,10 @@ if(EXISTS "${PY_INCLUDE}/Python.h" AND EXISTS "${PY_LIB}")
 
   add_library(matrix_mlx_generate_lib STATIC
     src/mlx_embed_generate.cpp
-    src/mlx_model_registry.cpp)
+    src/model_registry.cpp                       # MS-68: unified registry (was mlx_model_registry.cpp)
+    src/model_registry_embed.cpp                 # MATRIX_MLX_EMBED in-process generation
+    src/model_registry_prompt_cache.cpp          # MS-68 2c′-B
+    src/model_registry_prompt_cache_codegen.cpp) # #291: pure codegen
 
   target_include_directories(matrix_mlx_generate_lib PUBLIC src "${PY_INCLUDE}")
   target_compile_definitions(matrix_mlx_generate_lib PUBLIC MATRIX_MLX_EMBED=1)

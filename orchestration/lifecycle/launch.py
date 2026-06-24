@@ -175,7 +175,7 @@ def run_launch() -> int:
     proxy_bin = bin_dir / "proxy"
     if not proxy_bin.is_file() or not os.access(proxy_bin, os.X_OK):
         logger.error("proxy binary missing or not executable: %s", proxy_bin)
-        print(f"FATAL: {proxy_bin} not found — run scripts/build_cpp_binaries.sh")
+        print(f"FATAL: {proxy_bin} not found — run 'npm run build:bin'")
         return 2
 
     # Auto-rebuild proxy if any C++ source is newer than the binary.
