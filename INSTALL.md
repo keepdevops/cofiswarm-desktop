@@ -1,0 +1,239 @@
+# Installing Matrix Swarm on a New Machine
+
+Step-by-step setup for a fresh macOS (Apple Silicon) or Linux (x64 / arm64) box.
+
+There are two ways to install. Pick one:
+
+- **[Path A — End user (npm)](#path-a--end-user-npm)** — fastest. Installs the
+  published package with prebuilt binaries. Use this if you just want to *run*
+  the swarm.
+- **[Path B — From source (developers)](#path-b--from-source-developers)** — clone
+  the repo, build the C++ binaries yourself, and run the full dev stack. Use this
+  if you want to modify the code.
+
+---
+
+## Supported platforms
+
+| OS | Arch | Notes |
+|---|---|---|
+| macOS | `arm64` (Apple Silicon) | Full support, incl. MLX backends |
+| Linux | `x64`, `arm64` | C++ + llama.cpp; MLX is Apple-Silicon only |
+
+> Intel macOS (`x64`) and 32-bit targets are **not** supported — the CLI refuses
+> to run and `postinstall` skips the binary download.
+
+---
+
+## Prerequisites
+
+Install these first. The exact versions matter for the binaries to load.
+
+| Tool | Version | Why | Install |
+|---|---|---|---|
+| **Node.js** | ≥ 18 | CLI launcher, React UI, proxy/coordinator orchestration | `brew install node` / [nodejs.org](https://nodejs.org) |
+| **npm** | ≥ 9 | Package install | ships with Node |
+| **Python** | ≥ 3.10 | `brewctl`, orchestration sidecars, RAG pipeline | `brew install python` |
+| **Docker** | any recent | pgvector container for RAG (optional but recommended) | [docker.com](https://www.docker.com) |
+| **C++17 toolchain (clang)** | — | **Path B only** — builds `coordinator` + `proxy` | `xcode-select --install` (macOS) / `apt install build-essential` (Linux) |
+| **MLX** (`mlx-lm`) | — | **Apple Silicon only**, optional — MLX inference backends | `pip install mlx-lm` |
+
+Verify the basics:
+
+```bash
+node -v        # v18+ (e.g. v25.x)
+npm -v         # 9+
+python3 --version   # 3.10+
+docker --version    # optional, for RAG
+```
+
+You also need a local **inference server** and at least one **GGUF / MLX model**
+on disk before the swarm can answer prompts — see
+[Step 5: Models & inference server](#step-5-models--inference-server).
+
+---
+
+## Path A — End user (npm)
+
+### 1. Install the package globally
+
+```bash
+npm i -g @keepdevops/matrix
+```
+
+`postinstall` automatically downloads the platform-matched C++ binaries
+(`proxy`, `coordinator`) from the GitHub Release and builds a Python venv for the
+orchestration + RAG sidecars from the bundled `requirements.txt`.
+
+> If the venv can't be built, `matrix` still runs **C++-only** (orchestrate modes
+> and RAG disabled). To skip the binary download entirely (e.g. CI):
+> `MATRIX_SKIP_POSTINSTALL=1 npm i -g @keepdevops/matrix`.
+
+### 2. Launch
+
+```bash
+matrix
+```
+
+This starts the proxy (`:3002`), coordinator (`:8000`), React UI (`:3000`), and —
+when the venv and Docker are available — the orchestrate (`:3003`) and
+rag-ingest (`:8001`) sidecars.
+
+### 3. Open the UI
+
+Open <http://localhost:3000>, then:
+
+```
+CONFIGURE → choose engine + agents → LAUNCH SWARM
+→ wait for ONLINE → type a prompt → BROADCAST (Cmd+Enter)
+```
+
+### 4. Stop
+
+`Ctrl+C` in the terminal running `matrix`.
+
+Skip ahead to [Step 5: Models & inference server](#step-5-models--inference-server)
+if the swarm reports no model.
+
+---
+
+## Path B — From source (developers)
+
+### 1. Clone the repo
+
+```bash
+git clone https://github.com/keepdevops/cofiswarmdev.git
+cd cofiswarmdev
+```
+
+### 2. Install Node dependencies
+
+```bash
+npm install
+```
+
+This installs the React/CRA toolchain and runs `postinstall` (patch-package +
+binary fetch). It does **not** build the C++ binaries from source — do that next.
+
+### 3. Build the C++ production binaries
+
+Builds `coordinator` + `proxy` (and the modes static lib + config service):
+
+```bash
+npm run build:bin
+```
+
+Requires the clang toolchain from the prerequisites. C++ **unit-test** binaries
+are built separately and only when needed.
+
+> **macOS gotcha:** if `proxy` dies on launch with *"Code Signature Invalid"*,
+> ad-hoc sign it: `codesign --force --sign - dist/bin/proxy` (same for
+> `coordinator`).
+
+### 4. Set up the Python orchestration / RAG venv (optional)
+
+Needed for orchestrate modes and the RAG pipeline:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r ccc_inf/orchestration/requirements.txt
+# Apple Silicon, for MLX backends:
+pip install mlx-lm
+```
+
+### 5. Pre-flight check
+
+Verify ports, binaries, and models are in place:
+
+```bash
+python3 ccc_scripts/brewctl check
+```
+
+### 6. Launch the stack
+
+```bash
+# Full stack — pgvector (Docker) + RAG sidecar + proxy + UI
+python3 ccc_scripts/brewctl up
+
+# …or proxy + UI only (no pgvector, no RAG sidecar)
+python3 ccc_scripts/brewctl launch
+```
+
+| Service | Port |
+|---|---|
+| React UI | `:3000` |
+| proxy | `:3002` |
+| orchestrate sidecar | `:3003` |
+| coordinator (C++) | `:8000` |
+| rag-ingest sidecar | `:8001` |
+| pgvector (Docker) | `:5433` |
+
+### 7. Open the UI
+
+<http://localhost:3000> → **CONFIGURE → LAUNCH SWARM → BROADCAST**.
+
+### 8. Stop
+
+```bash
+python3 ccc_scripts/brewctl shutdown    # stop UI/proxy/coordinator/workers
+python3 ccc_scripts/brewctl down --full # also stop the pgvector container
+```
+
+---
+
+## Step 5: Models & inference server
+
+The swarm dispatches to **local** inference backends — nothing runs until a model
+and server are present. The proxy spawns `llama-server` / MLX backends lazily on
+the first request.
+
+1. **Place model files** (default location):
+
+   ```
+   /Users/Shared/llama/models/...
+   ```
+
+2. **Point at your `llama-server` binary** (from a working llama.cpp build):
+
+   ```bash
+   export MATRIX_LLAMA_SERVER=/path/to/llama.cpp/build/bin/llama-server
+   ```
+
+   > The default `/Users/Shared/llama/llama-server` is often a broken/dangling
+   > build — set `MATRIX_LLAMA_SERVER` explicitly to a known-good binary.
+
+3. **Apple Silicon (MLX):** with `mlx-lm` installed, MLX routes are handled
+   natively by the C++ coordinator — no separate Python process needed.
+
+4. Re-run `python3 ccc_scripts/brewctl check` to confirm the models are detected.
+
+---
+
+## Verify the install
+
+Once the stack is up, send a prompt from the UI, or hit the API directly:
+
+```bash
+curl -s -X POST http://localhost:3002/api/architect \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"Write a hello-world in Python"}'
+```
+
+A healthy response is `{ "agents": { ... }, "final": ..., "meta": ... }`. The
+first request loads the model, so it can take ~30s on a cold start.
+
+---
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `matrix` / proxy refuses to run on Intel mac | Unsupported platform — use Apple Silicon or Linux. |
+| Proxy exits *"Code Signature Invalid"* (macOS) | `codesign --force --sign - dist/bin/proxy` |
+| `/api/architect` hangs | Too many stale llama/RAG procs overloading the box — `brewctl down` then `brewctl up`; keep router `max_select` low. |
+| RAG / pgvector errors | Ensure Docker is running; `python3 ccc_scripts/brewctl rag health`. |
+| No model found | Set `MATRIX_LLAMA_SERVER` and place models under `/Users/Shared/llama/models`. |
+
+For a deeper prerequisites walkthrough and tuning guide, see
+[`docs/xxxxx/SETUP.md`](docs/xxxxx/SETUP.md).

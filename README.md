@@ -178,15 +178,21 @@ it with Matrix Swarm for parallel planning + deep execution.
 - **RAG (opt-in)** — pgvector-backed retrieval injects relevant codebase
   chunks into the prompt before dispatch. Per-agent targeting, a coordinator
   hook for the C++ path, and a `brewctl rag` CLI for indexing and querying.
-- **One-command distribution** — `bash scripts/build-dist.sh` compiles a complete
+- **One-command distribution** — `bash ccc_scripts/build-dist.sh` compiles a complete
   `dist/` (web UI + native C++ binaries + bundled Python sidecars + config +
-  `INSTALL.md`); `node bin/matrix.mjs` then runs the whole stack — coordinator,
+  `INSTALL.md`); `node ccc_scripts/bin/matrix.mjs` then runs the whole stack — coordinator,
   proxy, UI, and the orchestrate + RAG-ingest Python sidecars (the latter from a
   venv built on install, or it runs C++-only). `npm i -g @keepdevops/matrix` ships
   the same layout. Install/run details: `dist/INSTALL.md`.
 - **Integration test suite** — `bash tests/run.sh` runs ~30 end-to-end tests
   against a coordinator wired to mock agents (no real models needed). Covers
   every mode, streaming, breaker, presets, retry/skip, prompt editing.
+
+## Installation
+
+New machine? Follow the step-by-step guide in **[INSTALL.md](INSTALL.md)** — it
+covers both the end-user npm install (`npm i -g @keepdevops/matrix`) and the
+from-source developer setup (build binaries + `brewctl up`).
 
 ## Requirements
 
@@ -197,35 +203,36 @@ it with Matrix Swarm for parallel planning + deep execution.
 - **For LLAMA**: `llama-server` from llama.cpp on `PATH`.
 - **For MLX**: `pip install mlx-lm` (Apple Silicon only). MLX routes are handled natively by the C++ coordinator — no separate Python process required.
 - **For vLLM**: Docker Desktop with Model Runner enabled (shared OpenAI-compatible endpoint on port 12434).
-- **For RAG**: Docker Desktop for the pgvector container (`docker compose -f docker/pgvector/docker-compose.yml up -d`).
+- **For RAG**: Docker Desktop for the pgvector container (`docker compose -f ccc_docker/pgvector/docker-compose.yml up -d`).
 - **Distribution (`npm i -g @keepdevops/matrix`)**: the published package bundles the C++ binaries (`dist/bin/`, fetched per-platform on install) **and** the Python sidecars (`dist/python/`); `postinstall` builds a venv from `dist/python/requirements.txt` and `matrix` launches the orchestrate (:3003) + rag-ingest (:8001) sidecars alongside the coordinator/proxy. The orchestrate modes + MLX RAG embedder require **macOS/arm64 + Python 3** (mlx is Apple-Silicon only), and RAG needs the pgvector container. If the venv can't be built, `matrix` runs C++-only with orchestrate modes + RAG disabled.
 - **GGUF / MLX model files on disk.** Agent profiles reference models via `${MATRIX_MODEL_DIR}/...` (defaults to `/Users/Shared/llama/models` via `scripts/matrix-env.sh`). Override with `export MATRIX_MODEL_DIR=/your/path`, or set per-agent in the UI.
 
-See **[docs/SETUP.md](docs/SETUP.md)** for a full prerequisites walkthrough and troubleshooting guide.
+See **[INSTALL.md](INSTALL.md)** for step-by-step new-machine setup, or
+**[docs/xxxxx/SETUP.md](docs/xxxxx/SETUP.md)** for a full prerequisites walkthrough and troubleshooting guide.
 
 ## Quick start
 
 ```bash
 # 1. Build the C++ production binaries (coordinator + proxy; modes → build/libmatrix_modes.a; matrix_config_service)
-bash scripts/build_cpp_binaries.sh
+npm run build:bin    # wraps ccc_scripts/yyyyy/build_cpp_binaries.sh
 #    (C++ unit-test binaries are built separately — and only when you need them — via:)
-#    bash scripts/build_cpp_tests.sh
+#    bash ccc_scripts/yyyyy/build_cpp_tests.sh
 
 # 2. (optional) load env defaults
-source scripts/matrix-env.sh
+source ccc_scripts/matrix-env.sh
 
 # 3. Pre-flight check (ports, binaries, models)
-python3 scripts/brewctl check
+python3 ccc_scripts/brewctl check
 
 # 4. Launch — starts proxy (:3002) and React UI (:3000)
-python3 scripts/brewctl launch
+python3 ccc_scripts/brewctl launch
 
 # 5. Open http://localhost:3000
 #    → CONFIGURE → choose engine + agents → LAUNCH SWARM
 #    → wait for ONLINE → type prompt → BROADCAST (Cmd+Enter)
 
 # 6. Stop everything
-python3 scripts/brewctl shutdown
+python3 ccc_scripts/brewctl shutdown
 ```
 
 The coordinator listens on `:8000` once **LAUNCH SWARM** has been clicked in
@@ -243,9 +250,9 @@ want to validate or restructure a config file outside the main React UI, or
 before deploying to a new machine.
 
 ```bash
-bash scripts/open-swarmconfig-editor.sh
+bash ccc_scripts/open-swarmconfig-editor.sh
 # or open directly
-open tools/swarmconfig-editor.html
+open ccc_ui/tools/swarmconfig-editor.html
 ```
 
 **Validation enforced before export:**
@@ -284,11 +291,11 @@ normalised and saved as `swarm-config.validated.json`.
 |---|---|
 | `npm start` | React dev server on `:3000` |
 | `npm run build` | Production React build |
-| `npm run build:bin` | Build C++ coordinator + proxy (`scripts/build_cpp_binaries.sh`) |
+| `npm run build:bin` | Build C++ coordinator + proxy (`ccc_scripts/yyyyy/build_cpp_binaries.sh`) |
 | `npm run stage:dist` | Bundle for npm publish (`scripts/stage-dist.sh`) |
 | `npm test` | Run the component test suite once (no watch) |
 
-Lifecycle (check / launch / shutdown) is handled by `python3 scripts/brewctl` — see [brewctl quickstart](#brewctl-quickstart).
+Lifecycle (check / launch / shutdown) is handled by `python3 ccc_scripts/brewctl` — see [brewctl quickstart](#brewctl-quickstart).
 
 ## UI cheat sheet
 
@@ -338,38 +345,49 @@ Lifecycle (check / launch / shutdown) is handled by `python3 scripts/brewctl` �
 
 ## Repository layout
 
+The repo is grouped into `ccc_*` buckets (UI / code / infra / config / docker /
+scripts / test):
+
 ```
-src/                React UI (App, components, hooks, api)
-  ├─ components/    Agent cards, modals, metrics, roster, RAG admin, …
-  ├─ layouts/       Brewlate layout (Cofiswarm)
-  └─ editor/        Visual layout editor (flow/freeform/grid) with persistence
-cpp_core/src/       C++ coordinator + proxy + modes (flat/pipeline/cascade/router)
-backends/           Python InferenceBackend ABC + per-engine adapters
-                    (llama_cpp, mlx, vllm)
-orchestration/      Python control plane
-  ├─ manager.py     SwarmFactory: loads config/agents/*.json (Pydantic)
-  ├─ mlx_coordinator/  Python MLX coordinator (DEPRECATED — use C++ native /api/mlx/* on :3002)
-  │                    inference, session management, service helpers
-  ├─ modes/         Plugin modes: flat/pipeline/cascade/router +
-  │                 speculative/map_reduce/critic_debate/tree_of_thought
-  ├─ telemetry/     structlog JSON logging + Prometheus /metrics
-  └─ rag/           pgvector chunker / embedder / store / retrieve
-config/
+ccc_ui/             React UI + browser tooling
+  ├─ src/           App, components, hooks, api, layouts, editor
+  ├─ public/        CRA static assets + index.html
+  └─ tools/         Standalone swarmconfig-editor.html
+ccc_code/cpp/       C++ sources
+  ├─ yyyyy/cpp_core/src/   coordinator + proxy + modes (flat/pipeline/cascade/router)
+  ├─ observer/      Observer process
+  └─ zmq-bridge/    ZMQ bus bridge
+ccc_inf/            Python control plane (infra)
+  ├─ backends/      InferenceBackend ABC + per-engine adapters (llama_cpp, mlx, vllm)
+  └─ orchestration/
+      ├─ manager.py     SwarmFactory: loads ccc_config/agents/*.json (Pydantic)
+      ├─ mlx_coordinator/  Python MLX coordinator (DEPRECATED — use C++ native /api/mlx/*)
+      ├─ modes/         Plugin modes: flat/pipeline/cascade/router + …
+      ├─ lifecycle/     Process lifecycle helpers
+      ├─ telemetry/     structlog JSON logging + Prometheus /metrics
+      └─ rag/           pgvector chunker / embedder / store / retrieve
+ccc_config/
   ├─ system_cluster.yaml   Global infra (ports, modes, presets)
-  └─ agents/*.json         One file per agent (split from swarm-config.json)
-docker/pgvector/    docker-compose for Postgres+pgvector (RAG)
-scripts/
-  ├─ brewctl              Unified Python CLI (check/launch/shutdown/rag)
-  ├─ build_cpp_binaries.sh  C++ production build — coordinator/proxy/config_service
-  ├─ build_cpp_tests.sh     C++ unit-test binaries (built separately from production)
-  ├─ build_swarm_config.py  Merge config/agents/*.json → swarm-config.json
-  ├─ migrate_swarm_config.py  Split legacy swarm-config.json → config/agents/
+  └─ agents/*.json         One file per agent (13; built → swarm-config.json)
+ccc_docker/
+  ├─ pgvector/      docker-compose for Postgres+pgvector (RAG)
+  └─ production/    Production container assets
+ccc_scripts/
+  ├─ brewctl              Unified Python CLI (check/launch/shutdown/up/down/rag)
+  ├─ bin/matrix.mjs       npm CLI launcher (`matrix`)
+  ├─ yyyyy/build_cpp_binaries.sh  C++ production build (via `npm run build:bin`)
+  ├─ yyyyy/build_cpp_tests.sh     C++ unit-test binaries (built separately)
+  ├─ build_swarm_config.py  Merge ccc_config/agents/*.json → swarm-config.json
+  ├─ migrate_swarm_config.py  Split legacy swarm-config.json → ccc_config/agents/
   └─ rag-docker-compose.sh  pgvector stack wrapper (up/down/psql/nuke/…)
+ccc_test/           Test scripts + standalone harnesses
+craco.config.js     CRA override — relocates the app to ccc_ui/ (incl. jest paths)
+swarm-config.json   Generated merged agent config
 docs/               Documentation
-  ├─ SETUP.md       Prerequisites, build, first-run walkthrough
   ├─ HELP.md        Quick-reference: controls, modes, agents, issues
-  ├─ USER_MANUAL.md End-to-end usage guide
-  └─ CAPABILITIES.md  Full API, SSE events, env vars, internals reference
+  ├─ CAPABILITIES.md  Full API, SSE events, env vars, internals reference
+  └─ xxxxx/         SETUP.md (prerequisites/build) + USER_MANUAL.md (usage guide)
+```
 public/             CRA static assets, models.json fallback
 tools/              Standalone swarm-config guardrailed editor (HTML)
 swarm-config*.json  Pre-tuned agent/model layouts read by the C++ coordinator
@@ -380,13 +398,13 @@ production/         Optional nginx UI (not required for dev)
 
 ```bash
 # Pre-flight: verify ports, binaries, and models
-python3 scripts/brewctl check
+python3 ccc_scripts/brewctl check
 
 # Start proxy (:3002) and React UI (:3000)
-python3 scripts/brewctl launch
+python3 ccc_scripts/brewctl launch
 
 # Stop everything
-python3 scripts/brewctl shutdown
+python3 ccc_scripts/brewctl shutdown
 ```
 
 **RAG (requires Docker + pgvector):**
@@ -396,17 +414,17 @@ python3 scripts/brewctl shutdown
 bash scripts/rag-docker-compose.sh up
 
 # Index a directory (auto-runs on `brewctl launch` when container is running)
-python3 scripts/brewctl rag index ./cpp_core --embedder hash
+python3 ccc_scripts/brewctl rag index ./ccc_code/cpp --embedder hash
 
 # Index multiple directories
-python3 scripts/brewctl rag index ./cpp_core ./orchestration --embedder hash
+python3 ccc_scripts/brewctl rag index ./ccc_code/cpp ./ccc_inf/orchestration --embedder hash
 
 # Query the index
-python3 scripts/brewctl rag query "kv router" --embedder hash
-python3 scripts/brewctl rag query "session management" --top-k 5 --embedder hash
+python3 ccc_scripts/brewctl rag query "kv router" --embedder hash
+python3 ccc_scripts/brewctl rag query "session management" --top-k 5 --embedder hash
 
 # Re-index after code changes
-python3 scripts/brewctl rag index . --embedder hash --force
+python3 ccc_scripts/brewctl rag index . --embedder hash --force
 ```
 
 `scripts/rag-docker-compose.sh` wraps the pgvector stack with subcommands:
@@ -422,8 +440,8 @@ Tests: `pytest tests/modes tests/telemetry tests/rag`.
 When `swarm-config.json` carries a top-level `"rag"` block with `"enabled": true`,
 the C++ coordinator injects retrieved context into every dispatch:
 
-1. Embeds the prompt using the hash embedder (`cpp_core/src/rag_embed.cpp`,
-   byte-matched against `orchestration/rag/embed.py:HashEmbedder`).
+1. Embeds the prompt using the hash embedder (`ccc_code/cpp/yyyyy/cpp_core/src/rag_embed.cpp`,
+   byte-matched against `ccc_inf/orchestration/rag/embed.py:HashEmbedder`).
 2. Runs a cosine-distance ANN query against the `chunks` table in pgvector.
 3. Prepends a `<context source="rag">…</context>` block to the prompt before
    mode dispatch.
@@ -491,7 +509,7 @@ Set `MATRIX_SOURCE_CONFIG` to make mode/preset/prompt edits survive a UI redeplo
 
 ```bash
 export MATRIX_SOURCE_CONFIG=/path/to/swarm-config.json
-python3 scripts/brewctl launch
+python3 ccc_scripts/brewctl launch
 ```
 
 ## Tests
@@ -534,9 +552,10 @@ isolated ports and runs the real coordinator binary — no real models needed.
 
 ## Documentation
 
-- **[docs/SETUP.md](docs/SETUP.md)** — prerequisites, build steps, model paths, first-run walkthrough, and troubleshooting.
+- **[INSTALL.md](INSTALL.md)** — step-by-step install for a new machine (npm end-user + from-source dev paths).
+- **[docs/xxxxx/SETUP.md](docs/xxxxx/SETUP.md)** — prerequisites, build steps, model paths, first-run walkthrough, and troubleshooting.
 - **[docs/HELP.md](docs/HELP.md)** — quick-reference: UI controls, modes, agent roles, common issues.
-- **[docs/USER_MANUAL.md](docs/USER_MANUAL.md)** — end-to-end usage guide: configuring swarms, orchestration modes, conversation threads, presets, RAG, layouts, metrics, resilience, and best practices.
+- **[docs/xxxxx/USER_MANUAL.md](docs/xxxxx/USER_MANUAL.md)** — end-to-end usage guide: configuring swarms, orchestration modes, conversation threads, presets, RAG, layouts, metrics, resilience, and best practices.
 - **[docs/CAPABILITIES.md](docs/CAPABILITIES.md)** — full API reference: every endpoint, SSE event taxonomy, env vars, circuit breaker constants, MLX coordinator, session management, layouts, and RAG internals.
 - **In-app help (?)** — quick-start, UI controls, agent roles, and tips without leaving the browser.
 
