@@ -12,10 +12,15 @@ export function useAgentHealth({ online }) {
     let cancelled = false;
     const poll = async () => {
       try {
-        const res = await fetch(`${API_BASE}/agents/health`);
+        // Coordinator exposes this as /api/health/agents (proxied through API_BASE).
+        const res = await fetch(`${API_BASE}/health/agents`);
         if (res.ok) {
           const data = await res.json();
-          if (!cancelled && data && typeof data === 'object') setByName(data);
+          if (!cancelled && data && typeof data === 'object') {
+            // Drop the __config metadata key so it isn't rendered as an agent row.
+            const { __config, ...byAgent } = data;
+            setByName(byAgent);
+          }
         }
       } catch (err) {
         console.error('[useAgentHealth] fetch failed:', err);

@@ -5,8 +5,8 @@ import RagIngestPanel from './RagIngestPanel';
 import RagManagePanel from './RagManagePanel';
 
 const TABS = [
-  ['ingest', 'Upload'],
-  ['manage', 'Indexed'],
+  ['ingest', 'Upload local file'],
+  ['manage', 'Browse RAG database'],
 ];
 
 function RagAdmin({ onClose }) {
@@ -67,7 +67,11 @@ function RagAdmin({ onClose }) {
             ))}
           </div>
           {tab === 'ingest' && (
-            <RagIngestPanel ingestOk={health.ok} onIndexed={onIndexed} />
+            <RagIngestPanel
+              ingestOk={health.ok}
+              onIndexed={onIndexed}
+              onBrowseDb={() => setTab('manage')}
+            />
           )}
           {tab === 'manage' && (
             <RagManagePanel refreshToken={refreshToken} />

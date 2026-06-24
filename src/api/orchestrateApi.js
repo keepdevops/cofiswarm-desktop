@@ -32,6 +32,8 @@ export async function submitOrchestrate(mode, prompt, params = {}, opts = {}) {
     if (opts.ragTopK) body.rag_top_k = opts.ragTopK;
     if (typeof opts.ragMinScore === 'number') body.rag_min_score = opts.ragMinScore;
     if (opts.ragRerank) body.rag_rerank = true;
+    if (Array.isArray(opts.ragSources) && opts.ragSources.length > 0)
+      body.rag_sources = opts.ragSources;
   }
   let res;
   try {

@@ -37,10 +37,13 @@ export const MLX_API_BASE = normalizeMlxApiBase();
 
 /**
  * Base URL for the RAG ingest sidecar (orchestration/rag/service.py).
- * Default: http://localhost:8001 — set REACT_APP_RAG_INGEST_BASE to override.
+ * Default: http://127.0.0.1:8001 — set REACT_APP_RAG_INGEST_BASE to override.
+ * NB: use the literal IPv4 loopback, not "localhost". The sidecar binds
+ * 127.0.0.1 (IPv4) only, but macOS resolves "localhost" to ::1 (IPv6) first,
+ * so a "localhost" fetch is refused and the document list comes back empty.
  */
 export const RAG_INGEST_BASE = (process.env.REACT_APP_RAG_INGEST_BASE
-  || 'http://localhost:8001').replace(/\/+$/, '');
+  || 'http://127.0.0.1:8001').replace(/\/+$/, '');
 
 /** Concurrent callers await one in-flight request (App + CONFIGURE + panels). */
 const inflight = new Map();

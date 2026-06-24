@@ -15,6 +15,17 @@ constexpr const char* kSearchSql =
     " ORDER BY embedding <=> $1::vector "
     " LIMIT $2";
 
+// Variant scoped to specific source_paths. $3 is a newline-joined list parsed
+// into a text[] (filesystem paths never contain newlines), mirroring the
+// `sources` filter in orchestration/rag/store.py.
+constexpr const char* kSearchScopedSql =
+    "SELECT id, source_path, chunk_idx, content, "
+    "       embedding <=> $1::vector AS distance "
+    "  FROM chunks "
+    " WHERE source_path = ANY(string_to_array($3, E'\\n')) "
+    " ORDER BY embedding <=> $1::vector "
+    " LIMIT $2";
+
 std::vector<Hit> retrieve(const Settings& s, const std::string& query) {
     std::vector<Hit> hits;
     if (!s.enabled || query.empty()) return hits;
@@ -36,9 +47,17 @@ std::vector<Hit> retrieve(const Settings& s, const std::string& query) {
     std::lock_guard<std::mutex> lock(c.mu);
     if (!rag_conn::ensure_open_locked(c, s.dsn)) return hits;
 
-    const char* params[2] = { lit.c_str(), k.c_str() };
+    // Scope to specific source_paths when the user picked documents.
+    std::string joined;
+    for (size_t i = 0; i < s.sources.size(); ++i) {
+        if (i) joined += '\n';
+        joined += s.sources[i];
+    }
+    const bool scoped = !s.sources.empty();
+    const char* params[3] = { lit.c_str(), k.c_str(), joined.c_str() };
     PGresult* res = PQexecParams(
-        c.pg, kSearchSql, 2, nullptr, params, nullptr, nullptr, 0);
+        c.pg, scoped ? kSearchScopedSql : kSearchSql,
+        scoped ? 3 : 2, nullptr, params, nullptr, nullptr, 0);
     if (!res || PQresultStatus(res) != PGRES_TUPLES_OK) {
         std::cerr << "❌ [rag] search failed: "
                   << (res ? PQresultErrorMessage(res) : "no result") << std::endl;

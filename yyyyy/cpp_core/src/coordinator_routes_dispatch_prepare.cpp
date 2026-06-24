@@ -27,6 +27,11 @@ DispatchRequest dispatch_parse_request(const json& body) {
         for (const auto& a : body["rag_agents"])
             if (a.is_string()) r.rag_agents.insert(a.get<std::string>());
     }
+    if (body.contains("rag_sources") && body["rag_sources"].is_array()) {
+        for (const auto& src : body["rag_sources"])
+            if (src.is_string() && !src.get<std::string>().empty())
+                r.rag_sources.push_back(src.get<std::string>());
+    }
     r.kv_pressure = body.value("kv_pressure", 0.0);
     if (r.session_id.empty()) r.session_id = session_new_id("sess");
     r.run_id = session_new_id("run");
@@ -42,6 +47,7 @@ RagResult dispatch_build_rag(const DispatchRequest& req, CoordinatorState& st) {
     if (req.rag_top_k > 0) rag_s.top_k = std::min(req.rag_top_k, 20);
     if (req.rag_min_score >= 0.0 && req.rag_min_score <= 1.0)
         rag_s.min_score = req.rag_min_score;
+    rag_s.sources = req.rag_sources;  // scope retrieval to user-picked documents
 
     if (!rag_s.enabled) {
         result.rag_meta = {{"requested", true}, {"used", false},
@@ -83,6 +89,7 @@ RagResult dispatch_build_rag(const DispatchRequest& req, CoordinatorState& st) {
     result.rag_meta = {{"requested", true}, {"used", !hits.empty()},
                        {"top_k", rag_s.top_k}, {"min_score", rag_s.min_score},
                        {"reranked", req.rag_rerank}, {"hits", sources}};
+    if (!req.rag_sources.empty()) result.rag_meta["scoped_sources"] = req.rag_sources;
     if (!req.rag_agents.empty()) result.rag_meta["targeted_agents"] = rag_agents_arr;
 
     // Record RAG trajectory for distillation pipeline

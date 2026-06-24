@@ -1,5 +1,7 @@
 import React from 'react';
 import RagControlsPanel from './RagControlsPanel';
+import RagFilePicker from './RagFilePicker';
+import Button from './Button';
 import ModeParamControls from './ModeParamControls';
 import PromptInputActions from './PromptInputActions';
 import QualityPassSelector from './QualityPassSelector';
@@ -32,6 +34,7 @@ function PromptInput({
     ragTopK, setRagTopK, ragMinScore, setRagMinScore,
     selectedRagAgents, setSelectedRagAgents,
     textareaRef, modeParamFields, handleSubmit, handleKeyDown,
+    showRagPicker, setShowRagPicker, insertRagRef,
   } = usePromptInput({ onSubmit, loading, disabled, externalPrompt, externalTemperature, onPromptConsumed, activeAgents, activeMode, useRag });
 
   return (
@@ -70,6 +73,19 @@ function PromptInput({
           selectedRagAgents={selectedRagAgents} setSelectedRagAgents={setSelectedRagAgents}
           activeAgents={activeAgents} loading={loading} disabled={disabled}
         />
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => setShowRagPicker(true)}
+          disabled={loading || disabled}
+          title="Browse files indexed in the RAG database and insert a reference into the prompt"
+        >
+          RAG DOC
+        </Button>
+        {showRagPicker && (
+          <RagFilePicker onSelect={insertRagRef} onClose={() => setShowRagPicker(false)} />
+        )}
         {budgetExhausted && (
           <span style={{ fontSize: '0.72rem', color: 'var(--color-danger, #ef4444)', alignSelf: 'center' }}
                 title="Token budget exhausted — reset to continue">

@@ -46,6 +46,9 @@ export function buildStreamCallbacks({
     onRouting(data) {  // MS-161 Phase C: surface streamed backend-routing decisions
       if (data && typeof data === 'object') setLastMeta(prev => ({ ...(prev || {}), routing: data }));
     },
+    onRag(data) {  // RAG context meta (top_k/min_score/hits/scoped_sources) for the streamed broadcast
+      if (data && typeof data === 'object') setLastMeta(prev => ({ ...(prev || {}), rag: data }));
+    },
     onTes(tes) {  // MS-72: stream TES into sparkline history
       onTes?.(tes);
     },

@@ -3,12 +3,27 @@ import Button from './Button';
 import { fmtBytes } from './ragAdminFormat';
 import useRagIngestPanel from './useRagIngestPanel';
 
-export default function RagIngestPanel({ ingestOk, onIndexed }) {
+export default function RagIngestPanel({ ingestOk, onIndexed, onBrowseDb }) {
   const { uploads, busy, fileRef, onPick, onFiles } = useRagIngestPanel({ onIndexed });
 
   return (
     <div className="help-section">
-      <h3>Upload</h3>
+      <h3>Upload a local file into the RAG database</h3>
+      <div style={{ marginBottom: '0.6rem', opacity: 0.75, fontSize: '0.85rem' }}>
+        Picking a file opens your computer to add a <em>new</em> file to the database.
+        To see files already in the database,{' '}
+        <button
+          type="button"
+          onClick={onBrowseDb}
+          style={{
+            background: 'none', border: 'none', padding: 0,
+            color: '#58a6ff', cursor: 'pointer', textDecoration: 'underline',
+            font: 'inherit',
+          }}
+        >
+          browse the RAG database
+        </button>.
+      </div>
       <div
         onDragOver={e => { e.preventDefault(); }}
         onDrop={e => {
@@ -31,7 +46,7 @@ export default function RagIngestPanel({ ingestOk, onIndexed }) {
           onChange={e => onFiles(e.target.files)}
         />
         <Button variant="primary" size="sm" onClick={onPick} disabled={busy || !ingestOk}>
-          CHOOSE FILES
+          CHOOSE LOCAL FILE TO UPLOAD
         </Button>
         <div style={{ marginTop: '0.4rem', opacity: 0.7, fontSize: '0.85rem' }}>
           or drop files here · max 25 MB · text/code allowlist

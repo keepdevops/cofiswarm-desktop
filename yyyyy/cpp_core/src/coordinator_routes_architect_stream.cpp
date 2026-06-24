@@ -3,6 +3,7 @@
 #include "coordinator_routes_architect_stream_modes.h"
 #include "coordinator_routes_architect_persist.h"
 #include "coordinator_routes_architect_stream_parse.h"
+#include "coordinator_routes_dispatch_prepare.h"
 #include "session_context.h"
 #include "token_ledger.h"
 #include "token_budget_hierarchy.h"
@@ -40,6 +41,27 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
             effective_prompt = cont.prompt;
         }
 
+        // RAG retrieval parity with /api/architect: when use_rag is set, retrieve
+        // context (honoring rag_top_k/rag_min_score and rag_sources scoping),
+        // prepend it to the prompt, and stash the meta to emit as a `rag` SSE
+        // event so the UI's RAG sources panel + scoped badge populate. Retrieval
+        // failures are logged and degrade to no context (never fail the stream).
+        json rag_meta = json::object();
+        try {
+            DispatchRequest rreq = dispatch_parse_request(json::parse(req.body));
+            if (rreq.use_rag) {
+                rreq.effective_prompt = effective_prompt;
+                RagResult rr = dispatch_build_rag(rreq, st);
+                effective_prompt = rr.effective_prompt;
+                // rag_agents targeting returns the block separately; inject it
+                // globally here so streamed runs still receive the context.
+                if (!rr.rag_block.empty()) effective_prompt = rr.rag_block + effective_prompt;
+                rag_meta = rr.rag_meta;
+            }
+        } catch (const std::exception& e) {
+            std::cerr << "⚠️ [stream] RAG retrieval skipped: " << e.what() << std::endl;
+        }
+
         const std::string mode_name = modes::active();
         json cfg_for_mode;
         {
@@ -62,6 +84,7 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
         auto parent_run_id_snap = std::make_shared<std::string>(sreq.parent_run_id);
         auto temperature_snap   = std::make_shared<double>(sreq.temperature);
         auto user_prompt_snap   = std::make_shared<std::string>(sreq.user_prompt);
+        auto rag_meta_snap      = std::make_shared<json>(std::move(rag_meta));
         // MS-161 Phase C: KV pressure for routing (optional; absent in stream body → 0).
         double kv_pressure = 0.0;
         try {
@@ -93,7 +116,7 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
         res.set_chunked_content_provider("text/event-stream",
             [agents_snap, prompt_snap, user_prompt_snap, cfg_snap, mode_snap, cancel,
              session_id_snap, run_id_snap, parent_run_id_snap, temperature_snap,
-             kv_pressure_snap, &st]
+             kv_pressure_snap, rag_meta_snap, &st]
             (size_t /*offset*/, httplib::DataSink& sink) -> bool {
                 session_context::set(*session_id_snap);
 
@@ -150,6 +173,11 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
                         sink.write(frame.data(), frame.size());
                     }
                 });
+
+                // Surface RAG context meta (top_k/min_score/hits/scoped_sources)
+                // so the UI's RAG sources panel + scoped badge populate.
+                if (!rag_meta_snap->empty())
+                    write_event("rag", rag_meta_snap->dump());
 
                 std::string synth_name;
                 if (cfg_snap->contains("synthesizer")

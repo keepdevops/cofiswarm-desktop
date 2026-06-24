@@ -20,6 +20,7 @@ struct DispatchRequest {
     int         rag_top_k        = 0;
     double      rag_min_score    = -1.0;
     std::unordered_set<std::string> rag_agents;
+    std::vector<std::string> rag_sources;  // scope retrieval to these source_paths
     std::string effective_prompt;
     json        compaction       = json::object();
     double      kv_pressure      = 0.0;  // 0–1; sent by frontend from kvReadings

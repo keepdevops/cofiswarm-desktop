@@ -8,6 +8,7 @@ function RagSources({ rag }) {
   const hits = Array.isArray(rag.hits) ? rag.hits : [];
   const used = !!rag.used;
   const reason = typeof rag.reason === 'string' ? rag.reason : '';
+  const scoped = Array.isArray(rag.scoped_sources) ? rag.scoped_sources : [];
 
   return (
     <section
@@ -19,6 +20,23 @@ function RagSources({ rag }) {
         <span className="final-answer-panel__label">
           RAG SOURCES{hits.length > 0 ? ` (${hits.length})` : ''}
         </span>
+        {scoped.length > 0 && (
+          <span
+            aria-label={`Retrieval scoped to ${scoped.length} document(s)`}
+            title={scoped.join('\n')}
+            style={{
+              marginLeft: '0.5rem',
+              padding: '0.05rem 0.4rem',
+              borderRadius: '999px',
+              fontSize: '0.72rem',
+              background: 'rgba(88,166,255,0.15)',
+              border: '1px solid #58a6ff',
+              color: '#58a6ff',
+            }}
+          >
+            ⦿ scoped to {scoped.length} doc{scoped.length === 1 ? '' : 's'}
+          </span>
+        )}
       </header>
       {!used && (
         <div style={{ padding: '0.5rem 0.75rem', opacity: 0.8 }}>
