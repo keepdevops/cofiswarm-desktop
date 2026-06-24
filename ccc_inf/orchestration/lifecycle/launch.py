@@ -277,6 +277,12 @@ def run_launch() -> int:
     with pid_file.open("a") as f:
         f.write(f"{files_pid}\n")
 
+    # Bring up the model engines now so a headless `brewctl up` is fully usable
+    # without the UI. Idempotent + non-fatal: see _configure.configure_engines.
+    from ._configure import configure_engines
+    proxy_port = int(env.get("MATRIX_PROXY_PORT", "3002"))
+    configure_engines(REPO, proxy_port)
+
     print("Starting UI (npm start) ...")
     npm = shutil.which("npm") or "npm"
     ui_pid = _spawn([npm, "start"], logs / "ui.log", env)

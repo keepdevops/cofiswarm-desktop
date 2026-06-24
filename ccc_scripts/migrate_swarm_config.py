@@ -21,7 +21,7 @@ logger = logging.getLogger("migrate_swarm_config")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_SOURCE = REPO_ROOT / "swarm-config.json"
-DEFAULT_OUT_DIR = REPO_ROOT / "config" / "agents"
+DEFAULT_OUT_DIR = REPO_ROOT / "ccc_config" / "agents"
 
 REQUIRED_FIELDS = {"name", "model", "system_prompt", "context", "max_tokens"}
 
