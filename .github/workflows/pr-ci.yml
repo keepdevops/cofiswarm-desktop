@@ -1,0 +1,78 @@
+name: pr-ci
+
+# Lightweight checks for pull requests. Scoped to what is reliably reproducible
+# on GitHub-hosted runners:
+#   - the reorg-affected Python tests (pure stdlib + pytest; mlx is mocked, so no
+#     Apple-Silicon-only deps are needed)
+#   - the production UI docker image build (caught a stale post-reorg COPY path)
+# The full pytest suite is intentionally NOT run here: many modules import mlx /
+# mlx-lm, which have no Linux wheels, so a broad collect would fail for
+# environmental reasons unrelated to the change under review.
+#
+# NOTE: this repo's Actions policy is `local_only`, which blocks external
+# actions (actions/checkout, actions/setup-python). So every job checks out the
+# code manually with git + the job token and uses the runner's preinstalled
+# python3 / docker rather than setup-* actions.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  python-tests:
+    name: reorg-affected python tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (manual; local_only Actions policy blocks actions/checkout)
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          SHA="${HEAD_SHA:-$GITHUB_SHA}"
+          git init -q .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      # ubuntu-latest's system python is externally-managed (PEP 668), so install
+      # into a venv rather than --break-system-packages.
+      - name: Set up pytest in a venv
+        run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          .venv/bin/python -m pip install -q --upgrade pip pytest
+
+      # These four files broke when the reorg moved scripts/ -> ccc_scripts/ and
+      # config/ -> ccc_config/. They mock mlx_lm and stub orchestration, so they
+      # need nothing beyond pytest.
+      - name: Run reorg-affected tests
+        run: |
+          .venv/bin/python -m pytest -q \
+            ccc_code/cpp/yyyyy/tests/test_brewctl_rag.py \
+            ccc_code/cpp/yyyyy/tests/test_build_swarm_config.py \
+            ccc_code/cpp/yyyyy/tests/test_gguf_to_mlx.py \
+            ccc_code/cpp/yyyyy/tests/test_migrate_swarm_config.py
+
+  ui-docker-build:
+    name: production UI docker build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (manual; local_only Actions policy blocks actions/checkout)
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          SHA="${HEAD_SHA:-$GITHUB_SHA}"
+          git init -q .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      # docker + compose are preinstalled on ubuntu-latest. Build only (no push);
+      # validates the production Dockerfile + compose context against the ccc_* layout.
+      - name: Build production UI image
+        run: docker compose -f ccc_docker/production/docker-compose.prod.yml build

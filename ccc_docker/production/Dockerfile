@@ -1,16 +1,19 @@
 # Production: static React app behind nginx; API proxied to host Matrix proxy :3002
-# Build (from repo root): docker compose -f production/docker-compose.prod.yml build
-# Run:  see production/docker-compose.prod.yml
+# Build (from repo root): docker compose -f ccc_docker/production/docker-compose.prod.yml build
+# Run:  see ccc_docker/production/docker-compose.prod.yml
 
 FROM node:24-alpine AS build
 
 WORKDIR /app
 
+# --ignore-scripts skips the postinstall binary download (ccc_scripts/postinstall.mjs);
+# the static UI build only needs node_modules, not the platform binaries.
 COPY package.json package-lock.json* ./
-RUN npm ci
+RUN npm ci --ignore-scripts
 
-COPY public ./public
-COPY src ./src
+# craco build relocates appSrc/appPublic into ccc_ui/ (see craco.config.js).
+COPY craco.config.js ./
+COPY ccc_ui ./ccc_ui
 
 # Same-origin API via nginx → host proxy (set at build for CRA embed)
 ARG REACT_APP_API_BASE=/api
@@ -22,7 +25,7 @@ RUN npm run build
 
 FROM nginx:1.27-alpine
 
-COPY production/nginx.conf /etc/nginx/conf.d/default.conf
+COPY ccc_docker/production/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/build /usr/share/nginx/html
 
 RUN chown -R nginx:nginx /usr/share/nginx/html && \

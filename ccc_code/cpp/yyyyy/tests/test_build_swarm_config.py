@@ -11,13 +11,13 @@ from unittest.mock import patch
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "ccc_scripts"))
 import build_swarm_config  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "scripts" / "build_swarm_config.py"
-AGENTS_DIR = ROOT / "config" / "agents"
-COORD_FILE = ROOT / "config" / "coordinator.json"
+ROOT = Path(__file__).resolve().parents[4]
+SCRIPT = ROOT / "ccc_scripts" / "build_swarm_config.py"
+AGENTS_DIR = ROOT / "ccc_config" / "agents"
+COORD_FILE = ROOT / "ccc_config" / "coordinator.json"
 
 
 def run_generator(root: Path) -> subprocess.CompletedProcess:
@@ -31,16 +31,16 @@ def run_generator(root: Path) -> subprocess.CompletedProcess:
 
 @pytest.fixture
 def staged_repo(tmp_path: Path) -> Path:
-    """Copy config/ + scripts/ into tmp_path so the generator runs in isolation."""
-    (tmp_path / "config").mkdir()
-    (tmp_path / "config" / "agents").mkdir()
-    (tmp_path / "scripts").mkdir()
-    (tmp_path / "public").mkdir()
+    """Copy ccc_config/ + ccc_scripts/ into tmp_path so the generator runs in isolation."""
+    (tmp_path / "ccc_config").mkdir()
+    (tmp_path / "ccc_config" / "agents").mkdir()
+    (tmp_path / "ccc_scripts").mkdir()
+    (tmp_path / "ccc_ui" / "public").mkdir(parents=True)
 
     for src in AGENTS_DIR.glob("*.json"):
-        (tmp_path / "config" / "agents" / src.name).write_text(src.read_text())
-    (tmp_path / "config" / "coordinator.json").write_text(COORD_FILE.read_text())
-    (tmp_path / "scripts" / "build_swarm_config.py").write_text(SCRIPT.read_text())
+        (tmp_path / "ccc_config" / "agents" / src.name).write_text(src.read_text())
+    (tmp_path / "ccc_config" / "coordinator.json").write_text(COORD_FILE.read_text())
+    (tmp_path / "ccc_scripts" / "build_swarm_config.py").write_text(SCRIPT.read_text())
     return tmp_path
 
 
@@ -57,8 +57,8 @@ def test_generator_produces_expected_structure(staged_repo: Path) -> None:
         assert "agent_id" not in agent
         assert "name" in agent
 
-    # public/ copy is byte-identical.
-    assert (staged_repo / "public" / "swarm-config.json").read_bytes() == \
+    # ccc_ui/public/ copy is byte-identical.
+    assert (staged_repo / "ccc_ui" / "public" / "swarm-config.json").read_bytes() == \
         (staged_repo / "swarm-config.json").read_bytes()
 
 
@@ -70,7 +70,7 @@ def test_generator_output_is_deterministic(staged_repo: Path) -> None:
 
 
 def test_generator_fails_on_agent_missing_name(staged_repo: Path) -> None:
-    bad = staged_repo / "config" / "agents" / "broken.json"
+    bad = staged_repo / "ccc_config" / "agents" / "broken.json"
     bad.write_text(json.dumps({"agent_id": "broken", "engine": "llama"}))
     result = run_generator(staged_repo)
     assert result.returncode != 0
@@ -78,7 +78,7 @@ def test_generator_fails_on_agent_missing_name(staged_repo: Path) -> None:
 
 
 def test_generator_fails_when_agents_dir_empty(staged_repo: Path) -> None:
-    for f in (staged_repo / "config" / "agents").glob("*.json"):
+    for f in (staged_repo / "ccc_config" / "agents").glob("*.json"):
         f.unlink()
     result = run_generator(staged_repo)
     assert result.returncode != 0

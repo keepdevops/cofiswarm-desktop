@@ -1,14 +1,14 @@
 # Production UI only (nginx static build). Start the C++ proxy + coordinator on the host
-# (GPU / llama-server) per scripts/launch_matrix.sh, then from repo root:
-#   docker compose -f production/docker-compose.prod.yml up -d
+# (GPU / llama-server) via `ccc_scripts/brewctl up`, then from repo root:
+#   docker compose -f ccc_docker/production/docker-compose.prod.yml up -d
 #
 # UI: http://localhost (port 80). API requests go to host:3002 via host.docker.internal.
 
 services:
   swarm-ui:
     build:
-      context: ..
-      dockerfile: production/Dockerfile
+      context: ../..
+      dockerfile: ccc_docker/production/Dockerfile
       args:
         REACT_APP_API_BASE: /api
     container_name: swarm-matrix-ui

@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 # Make the scripts directory importable.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "ccc_scripts"))
 from migrate_swarm_config import slugify, split_agents  # noqa: E402
 
 
