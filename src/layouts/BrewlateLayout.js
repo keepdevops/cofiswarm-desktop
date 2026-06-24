@@ -17,7 +17,7 @@ export default function BrewlateLayout({
   kvReadings, kvFetchFailed, hostMemory,
   responses, agentErrors, finalAnswer, loading, error, history, lastMeta,
   currentSession, backend, switchBackend,
-  showHistory, showHelp, showConverter, showRagAdmin, showCachePanel,
+  showHistory, showHelp, showConverter, showRagAdmin, ragAdminTab, showCachePanel,
   cacheStatus, useRag, flatPickAgent, excludedBreaker, stageOutputs, budgetExhausted,
   qualityPassTarget, onQualityPassTargetChange, onForked,
   warningsByMode, memoryPressure, theme,
@@ -105,7 +105,7 @@ export default function BrewlateLayout({
         showConverter={showConverter} onOpenConverter={onOpenConverter}
         showHelp={showHelp} onCloseHelp={onCloseHelp}
         activeAgents={activeAgents}
-        showRagAdmin={showRagAdmin} onCloseRagAdmin={onCloseRagAdmin}
+        showRagAdmin={showRagAdmin} ragAdminTab={ragAdminTab} onCloseRagAdmin={onCloseRagAdmin}
         showCachePanel={showCachePanel} onCloseCachePanel={onCloseCachePanel}
         leftPopout={leftPopout} setLeftPopout={setLeftPopout}
       />

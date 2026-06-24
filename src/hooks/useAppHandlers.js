@@ -4,7 +4,7 @@ import { clearKvCache } from '../api/swarmApi';
 export function useAppHandlers({
   checkStatus, refreshAgents, loadHistory, showToast,
   setShowConfig, setShowConverter, setShowHistory,
-  setShowHelp, setShowRagAdmin, setShowCachePanel,
+  setShowHelp, setShowRagAdmin, setRagAdminTab, setShowCachePanel,
   setDeployPending, setCacheStatus,
   handleSubmit,
 }) {
@@ -13,7 +13,11 @@ export function useAppHandlers({
   const handleToggleConfig   = useCallback(() => { setShowConverter(false); setShowConfig(v => !v); }, [setShowConverter, setShowConfig]);
   const handleToggleHistory  = useCallback(() => setShowHistory(v => !v), [setShowHistory]);
   const handleOpenConverter  = useCallback(() => setShowConverter(v => !v), [setShowConverter]);
-  const handleOpenRagAdmin   = useCallback(() => setShowRagAdmin(true), [setShowRagAdmin]);
+  const handleOpenRagAdmin   = useCallback((tab) => {
+    // Callers may deep-link to a sub-tab ('manage'); plain clicks pass an event, not a string.
+    if (typeof tab === 'string') setRagAdminTab(tab);
+    setShowRagAdmin(true);
+  }, [setShowRagAdmin, setRagAdminTab]);
   const handleOpenCachePanel = useCallback(() => setShowCachePanel(true), [setShowCachePanel]);
   const handleOpenHelp       = useCallback(() => setShowHelp(true), [setShowHelp]);
 

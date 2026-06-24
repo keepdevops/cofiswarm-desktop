@@ -6,6 +6,7 @@ export function useAppState({ error, showToast, activeMode, modeWarnings, memory
   const [showHelp, setShowHelp]             = useState(false);
   const [showConverter, setShowConverter]   = useState(false);
   const [showRagAdmin, setShowRagAdmin]     = useState(false);
+  const [ragAdminTab, setRagAdminTab]       = useState('ingest');
   const [showCachePanel, setShowCachePanel] = useState(false);
   const [cacheStatus, setCacheStatus]       = useState('idle');
   const [useRag, setUseRag]                 = useState(false);
@@ -34,6 +35,7 @@ export function useAppState({ error, showToast, activeMode, modeWarnings, memory
     showHelp, setShowHelp,
     showConverter, setShowConverter,
     showRagAdmin, setShowRagAdmin,
+    ragAdminTab, setRagAdminTab,
     showCachePanel, setShowCachePanel,
     cacheStatus, setCacheStatus,
     useRag, setUseRag,

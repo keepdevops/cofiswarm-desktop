@@ -9,9 +9,11 @@ const TABS = [
   ['manage', 'Indexed'],
 ];
 
-function RagAdmin({ onClose }) {
+function RagAdmin({ onClose, initialTab = 'ingest' }) {
   const [health, setHealth] = useState({ loading: true });
-  const [tab, setTab] = useState('ingest');
+  const [tab, setTab] = useState(
+    TABS.some(([id]) => id === initialTab) ? initialTab : 'ingest',
+  );
   const [refreshToken, setRefreshToken] = useState(0);
 
   useEffect(() => {

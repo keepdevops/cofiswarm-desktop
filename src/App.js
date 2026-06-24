@@ -40,7 +40,8 @@ function App() {
     memoryPressure,
     showConfig, setShowConfig, deployPending, setDeployPending,
     showHelp, setShowHelp, showConverter, setShowConverter,
-    showRagAdmin, setShowRagAdmin, showCachePanel, setShowCachePanel,
+    showRagAdmin, setShowRagAdmin, ragAdminTab, setRagAdminTab,
+    showCachePanel, setShowCachePanel,
     cacheStatus, setCacheStatus, useRag, setUseRag, warningsByModeWithMemory,
   } = useAppCoreState({ showToast });
 
@@ -83,7 +84,7 @@ function App() {
   } = useAppHandlers({
     checkStatus, refreshAgents, loadHistory, showToast,
     setShowConfig, setShowConverter, setShowHistory,
-    setShowHelp, setShowRagAdmin, setShowCachePanel,
+    setShowHelp, setShowRagAdmin, setRagAdminTab, setShowCachePanel,
     setDeployPending, setCacheStatus, handleSubmit,
   });
 
@@ -101,7 +102,7 @@ function App() {
     responses, agentErrors, finalAnswer, loading, error, history, lastMeta,
     currentSession, backend, switchBackend,
     showConfig, showHistory, showConfigPanel, deployPending,
-    showHelp, showConverter, showRagAdmin, showCachePanel, cacheStatus, useRag,
+    showHelp, showConverter, showRagAdmin, ragAdminTab, showCachePanel, cacheStatus, useRag,
     flatPickAgent, excludedBreaker, stageOutputs,
     warningsByModeWithMemory, memoryPressure, theme, layout,
     pendingPrompt, selectedPrompt, selectedTemperature,

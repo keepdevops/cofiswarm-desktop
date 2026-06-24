@@ -18,6 +18,7 @@ export default function BrewOverlays({
   onCloseHelp,
   activeAgents,
   showRagAdmin,
+  ragAdminTab,
   onCloseRagAdmin,
   showCachePanel,
   onCloseCachePanel,
@@ -54,7 +55,7 @@ export default function BrewOverlays({
       )}
 
       {showHelp && <HelpModal onClose={onCloseHelp} agents={activeAgents} />}
-      {showRagAdmin && <RagAdmin onClose={onCloseRagAdmin} />}
+      {showRagAdmin && <RagAdmin onClose={onCloseRagAdmin} initialTab={ragAdminTab} />}
       {showCachePanel && <CachePanel onClose={onCloseCachePanel} />}
       {leftPopout && (
         <BrewAgentPopout
