@@ -22,8 +22,15 @@ export default function useRagDocuments(source = '', refreshToken = 0) {
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [debouncedSource, setDebouncedSource] = useState(source);
+  // Set true on (re)mount, not just at useRef init: React 18 StrictMode mounts,
+  // runs cleanup (flipping this false), then remounts. Without re-arming here the
+  // ref stays false, so every async guard below drops its result and the list
+  // hangs on "Loading…" forever (dev only — StrictMode double-invoke).
   const mountedRef = useRef(true);
-  useEffect(() => () => { mountedRef.current = false; }, []);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSource(source), FILTER_DEBOUNCE_MS);
