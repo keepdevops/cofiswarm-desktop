@@ -55,10 +55,10 @@ find "$DIST/python" -type f \( -name 'test_*.py' -o -name '*_test.py' \) -delete
 # matrix.mjs resolves pkgRoot = <its dir>/..  then loads <pkgRoot>/dist/*, so it
 # must sit at the ROOT of dist/ (NOT dist/bin/) for the standalone tree to run.
 # license.mjs (imported) + pubkey.pem (read at <here>/pubkey.pem) travel with it.
-cp "$ROOT/bin/matrix.mjs"           "$DIST/matrix.mjs"
-cp "$ROOT/bin/license.mjs"          "$DIST/license.mjs"
-cp "$ROOT/bin/matrix-uninstall.mjs" "$DIST/matrix-uninstall.mjs"
-cp "$ROOT/bin/pubkey.pem"           "$DIST/pubkey.pem"
+cp "$ROOT/ccc_scripts/bin/matrix.mjs"           "$DIST/matrix.mjs"
+cp "$ROOT/ccc_scripts/bin/license.mjs"          "$DIST/license.mjs"
+cp "$ROOT/ccc_scripts/bin/matrix-uninstall.mjs" "$DIST/matrix-uninstall.mjs"
+cp "$ROOT/ccc_scripts/bin/pubkey.pem"           "$DIST/pubkey.pem"
 
 # One-command installer for the standalone dist/ (chmod + venv + preflight).
 cp "$ROOT/ccc_scripts/dist-install.sh"  "$DIST/install.sh"

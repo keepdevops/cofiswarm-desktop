@@ -70,7 +70,7 @@ def load_agents(agents_dir: Path) -> list[dict]:
 
 
 def build(root: Path) -> dict:
-    coord = load_json(root / "config" / "coordinator.json")
+    coord = load_json(root / "ccc_config" / "coordinator.json")
     out: dict = {
         "agents": load_agents(root / "ccc_config" / "agents"),
         "coordinator": coord.get("coordinator", {}),
@@ -93,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     out_file = root / "swarm-config.json"
     out_file.write_text(payload)
     log.info("wrote %s (%d agents)", out_file.relative_to(root), len(config["agents"]))
-    public_out = root / "public" / "swarm-config.json"
+    public_out = root / "ccc_ui" / "public" / "swarm-config.json"
     if public_out.parent.is_dir():
         shutil.copyfile(out_file, public_out)
         log.info("copied -> %s", public_out.relative_to(root))

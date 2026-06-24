@@ -16,15 +16,18 @@ VERSION="$(node -p "require('./package.json').version" 2>/dev/null || echo dev)"
 echo "[build-dist] Cofiswarm/Matrix v${VERSION} — compiling distribution into dist/"
 
 # ── 1/4  Web UI ──────────────────────────────────────────────────────────────
-echo "[build-dist] 1/4  building web UI (react-scripts build)…"
-REACT_APP_VERSION="$VERSION" npx --no-install react-scripts build
+echo "[build-dist] 1/4  building web UI (craco build)…"
+# craco (not bare react-scripts) — craco.config.js remaps CRA's src/+public/ to
+# the post-reorg ccc_ui/ tree, which react-scripts wouldn't find.
+REACT_APP_VERSION="$VERSION" npx --no-install craco build
 
 # ── 2/4  Native C++ binaries ─────────────────────────────────────────────────
 # build_cpp_binaries.sh derives ROOT from its own dir/.. — run it from a temp
 # subdir of the yyyyy tree so ROOT lands on yyyyy and the outputs go there
 # (leaving the repo-root binaries untouched).
 echo "[build-dist] 2/4  building C++ binaries (MATRIX_MLX_NATIVE_COORD=1)…"
-CPP_TREE="$ROOT/yyyyy"
+# Post-reorg the cpp tree lives under ccc_code/cpp/yyyyy (was $ROOT/yyyyy).
+CPP_TREE="$ROOT/ccc_code/cpp/yyyyy"
 BUILD_TMP="$CPP_TREE/_distbuild"
 mkdir -p "$BUILD_TMP"
 cp "$ROOT/ccc_scripts/yyyyy/build_cpp_binaries.sh" "$BUILD_TMP/"

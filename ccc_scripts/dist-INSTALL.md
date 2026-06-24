@@ -102,5 +102,5 @@ Environment overrides: `MATRIX_PROXY_PORT`, `MATRIX_COORDINATOR_PORT`, `MATRIX_U
 Press `Ctrl-C` to stop all of them.
 
 ## Rebuilding this distribution
-From a source checkout: `bash scripts/build-dist.sh` recompiles `dist/` (web + C++ +
+From a source checkout: `bash ccc_scripts/build-dist.sh` recompiles `dist/` (web + C++ +
 Python + config + this file). See that script for details.
