@@ -39,7 +39,6 @@ After purchase you receive a key; activate it once:
 
 ```bash
 node matrix.mjs activate <your-license-key>   # stores it at ~/.matrix/license.key
-# (npm install exposes the same as: matrix activate <key>)
 # (or set MATRIX_LICENSE=<key> in the environment)
 ```
 
@@ -53,13 +52,8 @@ directory. Purchase / support: **bret@coficube.com**.
 
 ## Install
 
-### Option A — via npm (recommended)
-```bash
-npm i -g @keepdevops/matrix     # postinstall fetches the platform binaries + builds the venv
-matrix                          # starts everything
-```
+Run this `dist/` tree directly — everything it needs is bundled here.
 
-### Option B — run this dist/ directly
 ```bash
 cd dist
 
@@ -103,4 +97,5 @@ Press `Ctrl-C` to stop all of them.
 
 ## Rebuilding this distribution
 From a source checkout: `bash ccc_scripts/build-dist.sh` recompiles `dist/` (web + C++ +
-Python + config + this file). See that script for details.
+Python + config + this file). Add `--dist-tarball` to also emit the shippable
+`matrix-<plat>-dist.tar.gz` (+ `.sha256`). See that script for details.

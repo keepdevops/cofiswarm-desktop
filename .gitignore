@@ -2,6 +2,9 @@
 node_modules/
 build/
 dist/
+# Shippable distribution tarball emitted at repo root by build-dist.sh --dist-tarball
+matrix-*-dist.tar.gz
+matrix-*-dist.tar.gz.sha256
 _unused/
 unused/
 bkup*
