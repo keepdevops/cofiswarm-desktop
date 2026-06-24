@@ -1,4 +1,3 @@
-
 #!/bin/bash
 
 REQUIRED_ENV="mlx-env"
