@@ -52,7 +52,7 @@ jobs:
       # Builds web + C++ binaries + stages dist/, then emits
       # dist/matrix-darwin-arm64.tar.gz (+ .sha256).
       - name: Build release tarball
-        run: bash scripts/build-dist.sh --release-tarball
+        run: bash ccc_scripts/build-dist.sh --release-tarball
 
       - name: Verify artifacts
         run: |
@@ -113,7 +113,7 @@ jobs:
           MATRIX_SKIP_POSTINSTALL: '1'
 
       - name: Build release tarball
-        run: bash scripts/build-dist.sh --release-tarball
+        run: bash ccc_scripts/build-dist.sh --release-tarball
 
       - name: Verify artifacts
         run: |
@@ -172,7 +172,7 @@ jobs:
           MATRIX_SKIP_POSTINSTALL: '1'
 
       - name: Build release tarball
-        run: bash scripts/build-dist.sh --release-tarball
+        run: bash ccc_scripts/build-dist.sh --release-tarball
 
       - name: Verify artifacts
         run: |

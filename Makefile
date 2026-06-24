@@ -7,4 +7,4 @@
 # condition. REMOTE_REQUIRE=0 (default) runs the harness without a live
 # coordinator; REMOTE_REQUIRE=1 additionally requires a reachable coordinator.
 observer-zmq-parity:
-	@bash scripts/observer_zmq_parity.sh
+	@bash ccc_scripts/observer_zmq_parity.sh
