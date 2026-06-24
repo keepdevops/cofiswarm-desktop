@@ -16,7 +16,7 @@ import pytest
 
 import importlib.util
 
-SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+SCRIPTS = Path(__file__).resolve().parents[4] / "ccc_scripts"
 
 # brewctl has no .py extension; load it by file path.
 # Stub heavy orchestration imports before the module executes.
