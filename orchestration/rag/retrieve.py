@@ -14,7 +14,8 @@ logger = logging.getLogger(__name__)
 
 
 class _Searchable(Protocol):
-    async def search(self, query_vec: Sequence[float], k: int = 3) -> list[SearchHit]: ...
+    async def search(self, query_vec: Sequence[float], k: int = 3,
+                     sources: Sequence[str] | None = None) -> list[SearchHit]: ...
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,7 @@ async def retrieve(
     embedder: Embedder,
     store: _Searchable,
     k: int = 3,
+    sources: Sequence[str] | None = None,
 ) -> list[RetrievedChunk]:
     if not query.strip():
         logger.error("rag: retrieve called with empty query")
@@ -41,7 +43,7 @@ async def retrieve(
         logger.error("rag: embed for query failed: %s", exc)
         raise
 
-    hits = await store.search(vec, k=k)
+    hits = await store.search(vec, k=k, sources=sources)
     RAG_CHUNKS_RETURNED.observe(len(hits))
     return [
         RetrievedChunk(
