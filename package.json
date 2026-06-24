@@ -1,7 +1,7 @@
 {
   "name": "@keepdevops/matrix",
   "version": "2.1.4",
-  "description": "Matrix UI + proxy + coordinator stack \u2014 npx-installable on macOS and Linux.",
+  "description": "Matrix UI + proxy + coordinator stack — npx-installable on macOS and Linux.",
   "license": "LicenseRef-Coficube-Proprietary",
   "author": "Bret Kuhne <keepdevops@gmail.com> (Coficube)",
   "repository": {
@@ -21,14 +21,14 @@
     "agents"
   ],
   "bin": {
-    "matrix": "bin/matrix.mjs"
+    "matrix": "ccc_scripts/bin/matrix.mjs"
   },
   "files": [
-    "bin/",
+    "ccc_scripts/bin/",
     "dist/web/",
     "dist/config/",
     "dist/python/",
-    "scripts/postinstall.mjs",
+    "ccc_scripts/postinstall.mjs",
     "README.md",
     "LICENSE.md",
     "legal/"
@@ -46,15 +46,15 @@
     "npm": ">=9.0.0"
   },
   "scripts": {
-    "prestart": "node scripts/ensure-react-scripts-patch.mjs",
-    "start": "NODE_NO_WARNINGS=1 REACT_APP_VERSION=$npm_package_version react-scripts start",
-    "build": "REACT_APP_VERSION=$npm_package_version react-scripts build",
-    "test": "react-scripts test --watchAll=false",
-    "build:bin": "d=yyyyy/_distbuild && mkdir -p \"$d\" && cp scripts/yyyyy/build_cpp_binaries.sh \"$d/\" && ( cd \"$d\" && bash build_cpp_binaries.sh ); rm -rf \"$d\"",
-    "stage:dist": "bash scripts/xxxxx/stage-dist.sh",
+    "prestart": "node ccc_scripts/ensure-react-scripts-patch.mjs",
+    "start": "NODE_NO_WARNINGS=1 REACT_APP_VERSION=$npm_package_version craco start",
+    "build": "REACT_APP_VERSION=$npm_package_version craco build",
+    "test": "craco test --watchAll=false",
+    "build:bin": "d=ccc_code/cpp/yyyyy/_distbuild && mkdir -p \"$d\" && cp ccc_scripts/yyyyy/build_cpp_binaries.sh \"$d/\" && ( cd \"$d\" && bash build_cpp_binaries.sh ); rm -rf \"$d\"",
+    "stage:dist": "bash ccc_scripts/xxxxx/stage-dist.sh",
     "prepack": "npm run build && npm run stage:dist",
     "prepublishOnly": "echo 'Publishing to npm is disabled for this project.' && exit 1",
-    "postinstall": "(patch-package || true) && node scripts/postinstall.mjs"
+    "postinstall": "(patch-package || true) && node ccc_scripts/postinstall.mjs"
   },
   "devDependencies": {
     "@codemirror/lang-cpp": "^6.0.3",
@@ -71,6 +71,7 @@
     "@codemirror/lang-sql": "^6.10.0",
     "@codemirror/lang-xml": "^6.1.0",
     "@codemirror/view": "^6.35.0",
+    "@craco/craco": "^7.1.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
