@@ -23,7 +23,7 @@ dist/
 |---|---|---|
 | **Node ≥ 18** | running `matrix.mjs` + serving the UI | required |
 | **C++ binaries** | coordinator + proxy | shipped in `dist/bin/` — macOS **arm64** or Linux **x64/arm64** |
-| **`libpq`** (Postgres client) | the coordinator links it | **Linux:** `sudo apt install libpq5` (Debian/Ubuntu) or `sudo dnf install libpq` (Fedora/RHEL). macOS: `brew install libpq`. Required at load time even if RAG is unused. (prometheus-cpp is statically linked — no separate install.) |
+| **`libpq`, `zeromq`, `prometheus-cpp`** | the coordinator dynamically links all three | macOS: `brew install libpq zeromq prometheus-cpp`. **Linux:** `sudo apt install libpq5 libzmq5 libprometheus-cpp-dev` (Debian/Ubuntu) or the Fedora/RHEL equivalents (`libpq`, `zeromq`, `prometheus-cpp`). All required at coordinator **load time** even if RAG/metrics are unused — a missing one fails with *"dyld: Library not loaded"*. (`proxy` + `matrix_config_service` link only system libs.) |
 | **`llama-server`** (llama.cpp) on `PATH` | LLAMA agents | required for GGUF model agents |
 | **GGUF / MLX model files** on disk | the agents | set `MATRIX_MODEL_DIR` (default `/Users/Shared/llama/models`) |
 | **Python ≥ 3.10** | orchestrate modes (map_reduce/speculative/critic_debate/tree_of_thought) + RAG | optional; `mlx` requires macOS/arm64 |
