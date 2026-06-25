@@ -41,6 +41,21 @@ export async function ragIngestDelete(sourcePath) {
   return res.json();
 }
 
+/**
+ * Atomically delete chunks for many sources in a single request. The server
+ * removes them in one statement, so it's all-or-nothing. Returns
+ * {sources, removed} where `removed` is the total chunk count deleted.
+ */
+export async function ragIngestBatchDelete(sourcePaths) {
+  const res = await fetch(`${RAG_INGEST_BASE}/documents/batch-delete`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sources: sourcePaths }),
+  });
+  if (!res.ok) throw new Error(`batch delete failed (${res.status})`);
+  return res.json();
+}
+
 export async function ragIngestHealth() {
   try {
     const res = await fetch(`${RAG_INGEST_BASE}/health`);

@@ -271,6 +271,25 @@ async def handle_documents(request: web.Request) -> web.Response:
                               "limit": limit, "offset": offset, "source": source})
 
 
+async def handle_documents_batch_delete(request: web.Request) -> web.Response:
+    """Atomically delete chunks for many sources in one request.
+    Body: {"sources": ["src1", "src2", ...]}. Returns {sources, removed}."""
+    store: PgVectorStore = request.app["store"]
+    try:
+        body = await request.json()
+    except Exception as exc:
+        logger.error("batch-delete: invalid JSON body: %s", exc)
+        raise web.HTTPBadRequest(reason="invalid JSON body")
+    raw = body.get("sources") if isinstance(body, dict) else None
+    if not isinstance(raw, list):
+        raise web.HTTPBadRequest(reason="missing or invalid 'sources' list")
+    sources = [s for s in raw if isinstance(s, str) and s.strip()]
+    if not sources:
+        raise web.HTTPBadRequest(reason="'sources' must be a non-empty list of strings")
+    removed = await store.delete_sources(sources)
+    return web.json_response({"sources": sources, "removed": removed})
+
+
 def make_app(embedder_name: str = "hash") -> web.Application:
     app = web.Application(middlewares=[cors_mw], client_max_size=MAX_UPLOAD_BYTES)
     app["store"] = PgVectorStore()
@@ -283,6 +302,7 @@ def make_app(embedder_name: str = "hash") -> web.Application:
     app.router.add_get("/jobs/{job_id}", handle_job)
     app.router.add_get("/documents", handle_documents)
     app.router.add_delete("/documents", handle_documents)
+    app.router.add_post("/documents/batch-delete", handle_documents_batch_delete)
     app.router.add_post("/retrieve", handle_retrieve)
 
     async def _migrate(app_: web.Application) -> None:
