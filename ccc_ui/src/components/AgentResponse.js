@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Button from './Button';
 import AgentEditorModal from './AgentEditorModal';
 import AgentMarkdown from './AgentMarkdown';
+import FlyingCoficubes from './FlyingCoficubes';
 
 const AgentResponse = React.memo(function AgentResponse({
   name, response, color = '#00ff41', loading = false, port, model, engine,
@@ -81,11 +82,7 @@ const AgentResponse = React.memo(function AgentResponse({
               <span className="agent-error-msg">{agentError}</span>
             </div>
           ) : loading ? (
-            <div className="loading-spinner">
-              <span className="spinner-dot">.</span>
-              <span className="spinner-dot">.</span>
-              <span className="spinner-dot">.</span>
-            </div>
+            <FlyingCoficubes />
           ) : response ? (
             <AgentMarkdown text={response} />
           ) : (

@@ -102,6 +102,32 @@ class PgVectorStore:
             RAG_DB_ERRORS.labels(op="upsert").inc()
             raise
 
+    async def find_source_by_hash(
+        self, content_hash: str, exclude_path: str | None = None,
+    ) -> str | None:
+        """Return an existing source_path whose chunks carry ``content_hash``
+        in their metadata, or None. ``exclude_path`` skips the caller's own
+        path so re-uploading the same file (idempotent path-keyed update) is
+        not mistaken for a cross-path duplicate. Backs content dedup at ingest.
+        """
+        if not content_hash:
+            return None
+        pool = await self._pool_or_connect()
+        sql = "SELECT source_path FROM chunks WHERE metadata ->> 'content_hash' = $1"
+        args: list[Any] = [content_hash]
+        if exclude_path is not None:
+            args.append(exclude_path)
+            sql += f" AND source_path <> ${len(args)}"
+        sql += " LIMIT 1"
+        try:
+            async with pool.acquire() as conn:
+                return await conn.fetchval(sql, *args)
+        except Exception as exc:
+            logger.error("rag: find_source_by_hash(%s) failed: %s",
+                         content_hash[:12], exc)
+            RAG_DB_ERRORS.labels(op="hash_lookup").inc()
+            raise
+
     async def count_sources(self, source: str | None = None) -> int:
         """Number of distinct source_paths, optionally filtered by substring."""
         pool = await self._pool_or_connect()

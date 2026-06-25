@@ -30,6 +30,7 @@ class Job:
     status: JobStatus = "queued"
     chunks: int = 0
     error: str | None = None
+    duplicate_of: str | None = None
     started: float = field(default_factory=time.time)
     finished: float | None = None
 
@@ -40,6 +41,7 @@ class Job:
             "status": self.status,
             "chunks": self.chunks,
             "error": self.error,
+            "duplicate_of": self.duplicate_of,
             "started": self.started,
             "finished": self.finished,
         }

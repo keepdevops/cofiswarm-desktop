@@ -142,7 +142,8 @@ body[data-layout="brewlate"] {
   display: flex;
   align-items: center;
   gap: 0;
-  padding: 0 1.25rem;
+  /* left padding clears the fixed CofiCube badge (see CofiCubeBadge.css) */
+  padding: 0 1.25rem 0 var(--coficube-badge-clearance, 3.25rem);
   background: var(--brew-panel);
   border-bottom: 1px solid var(--brew-border);
   height: var(--brew-header-h);

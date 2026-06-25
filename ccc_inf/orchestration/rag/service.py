@@ -17,6 +17,7 @@ CLAUDE.md §2: validation + loud errors. CLAUDE.md §1: keep this file under
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import re
@@ -26,6 +27,7 @@ from aiohttp import web
 
 from orchestration.rag import chunk_text
 from orchestration.rag.embed import HashEmbedder, MLXEmbedder
+from orchestration.rag.migrate import apply_migrations
 from orchestration.rag.retrieve import retrieve
 from orchestration.rag.service_jobs import JobRegistry
 from orchestration.rag.store import PgVectorStore, UpsertRow
@@ -96,11 +98,27 @@ async def cors_mw(request: web.Request, handler: Any) -> web.StreamResponse:
 
 async def _embed_and_upsert(
     source_path: str, text: str, embedder, store: PgVectorStore,
-) -> int:
+) -> tuple[int, str | None]:
+    """Embed + upsert the document's chunks.
+
+    Returns ``(chunks_written, duplicate_of)``. Content dedup: if byte-identical
+    content already exists under a *different* source_path, skip embedding and
+    upsert entirely and return ``(0, that_path)``. Re-uploading the same
+    source_path is excluded from the check, so path-keyed idempotent updates
+    still re-embed in place. The sha256 is stamped into each chunk's metadata
+    so future uploads can detect this document as their duplicate.
+    """
+    content_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    dup_of = await store.find_source_by_hash(content_hash, exclude_path=source_path)
+    if dup_of is not None:
+        logger.info("rag-ingest: %s is a content duplicate of %s — skipping embed",
+                    source_path, dup_of)
+        return 0, dup_of
+
     chunks = chunk_text(source_path, text)
     if not chunks:
         logger.error("rag-ingest: %s produced 0 chunks", source_path)
-        return 0
+        return 0, None
     vecs = await embedder.embed([c.content for c in chunks])
     rows = [
         UpsertRow(
@@ -108,11 +126,11 @@ async def _embed_and_upsert(
             chunk_idx=c.chunk_idx,
             content=c.content,
             embedding=v,
-            metadata=c.metadata,
+            metadata={**c.metadata, "content_hash": content_hash},
         )
         for c, v in zip(chunks, vecs)
     ]
-    return await store.upsert_chunks(rows)
+    return await store.upsert_chunks(rows), None
 
 
 async def handle_health(request: web.Request) -> web.Response:
@@ -162,7 +180,10 @@ async def handle_ingest(request: web.Request) -> web.Response:
     job = await registry.create(source_path)
 
     async def work() -> int:
-        return await _embed_and_upsert(source_path, text, embedder, store)
+        count, dup_of = await _embed_and_upsert(source_path, text, embedder, store)
+        if dup_of is not None:
+            job.duplicate_of = dup_of
+        return count
 
     # Fire-and-forget; status flows through the registry.
     request.app.loop.create_task(registry.run(job, work))
@@ -263,6 +284,12 @@ def make_app(embedder_name: str = "hash") -> web.Application:
     app.router.add_get("/documents", handle_documents)
     app.router.add_delete("/documents", handle_documents)
     app.router.add_post("/retrieve", handle_retrieve)
+
+    async def _migrate(app_: web.Application) -> None:
+        # Bring the schema up to date on every boot (idempotent), so existing
+        # pgvector volumes pick up new migrations the initdb mount never reruns.
+        await apply_migrations(app_["store"])
+    app.on_startup.append(_migrate)
 
     async def _cleanup(app_: web.Application) -> None:
         await app_["store"].close()

@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import CodeOutputPanel from '../components/CodeOutputPanel';
-import { SkeletonAgentCard } from '../components/Skeleton';
 import { extractCodeBlock } from '../utils/codeExtractor';
 import BrewAgentPopout from './BrewAgentPopout';
 import BrewAgentGridRow from './BrewAgentGridRow';
@@ -18,7 +17,6 @@ function BrewAgentGrid({
   compact = false,
   onSaveCode = null,
 }) {
-  const isInitialLoad = loading && Object.keys(responses).length === 0;
   const [popout, setPopout] = useState(null);
 
   const programmerResp      = responses.programmer;
@@ -36,23 +34,21 @@ function BrewAgentGrid({
   return (
     <>
       <div className={`brew-agent-cards brew-agent-cards--runtime${compact ? ' brew-agent-cards--compact' : ''}`}>
-        {isInitialLoad
-          ? activeAgents.map(({ name }) => <SkeletonAgentCard key={name} />)
-          : activeAgents.map(agent => (
-              <BrewAgentGridRow
-                key={agent.name}
-                agent={agent}
-                response={responses[agent.name]}
-                err={agentErrors[agent.name]}
-                timings={timings[agent.name]}
-                loading={loading}
-                flatPickMode={flatPickMode}
-                pickedFlatAgent={pickedFlatAgent}
-                onPickFlatAgent={onPickFlatAgent}
-                rolesByName={rolesByName}
-                onPopout={setPopout}
-              />
-            ))}
+        {activeAgents.map(agent => (
+          <BrewAgentGridRow
+            key={agent.name}
+            agent={agent}
+            response={responses[agent.name]}
+            err={agentErrors[agent.name]}
+            timings={timings[agent.name]}
+            loading={loading}
+            flatPickMode={flatPickMode}
+            pickedFlatAgent={pickedFlatAgent}
+            onPickFlatAgent={onPickFlatAgent}
+            rolesByName={rolesByName}
+            onPopout={setPopout}
+          />
+        ))}
       </div>
 
       {(programmerResp || (loading && programmerInRoster)) && (

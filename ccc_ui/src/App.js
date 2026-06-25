@@ -26,6 +26,7 @@ import { useAgentHealth } from './hooks/useAgentHealth';
 
 import { LAYOUTS } from './layouts/registry';
 import BrewlateLayout from './layouts/BrewlateLayout';
+import CofiCubeBadge from './components/CofiCubeBadge';
 
 function App() {
   const showToast = useToast();
@@ -119,7 +120,12 @@ function App() {
   });
 
   const Layout = LAYOUTS[layout]?.component ?? BrewlateLayout;
-  return <Layout {...layoutProps} />;
+  return (
+    <>
+      <Layout {...layoutProps} />
+      <CofiCubeBadge />
+    </>
+  );
 }
 
 export default App;

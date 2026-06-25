@@ -2,6 +2,7 @@ import React from 'react';
 import BrewAgentCard, { modelShortName } from './BrewAgentCard';
 import AgentMarkdown from '../components/AgentMarkdown';
 import CodeOutputPanel from '../components/CodeOutputPanel';
+import FlyingCoficubes from '../components/FlyingCoficubes';
 import { extractCodeBlock, hasExtractableCode } from '../utils/codeExtractor';
 
 const ENGINE_LABELS = { llama: 'LLAMA', mlx: 'MLX', vllm: 'vLLM', docker: 'DOCKER' };
@@ -65,9 +66,7 @@ export default function BrewAgentGridRow({
         </div>
       ) : loading && !response ? (
         <div className="brew-agent-response brew-agent-response--loading">
-          <span className="brew-agent-response-dot">.</span>
-          <span className="brew-agent-response-dot">.</span>
-          <span className="brew-agent-response-dot">.</span>
+          <FlyingCoficubes />
         </div>
       ) : response ? (
         <>
