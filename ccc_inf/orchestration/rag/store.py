@@ -209,6 +209,27 @@ class PgVectorStore:
         except (ValueError, AttributeError):
             return 0
 
+    async def delete_sources(self, source_paths: Sequence[str]) -> int:
+        """Atomically delete all chunks for many source_paths in one
+        statement. Returns total rows removed. No-op (0) on empty input."""
+        paths = [p for p in source_paths if isinstance(p, str) and p.strip()]
+        if not paths:
+            return 0
+        pool = await self._pool_or_connect()
+        try:
+            async with pool.acquire() as conn:
+                tag = await conn.execute(
+                    "DELETE FROM chunks WHERE source_path = ANY($1::text[])", paths,
+                )
+        except Exception as exc:
+            logger.error("rag: delete_sources(%d paths) failed: %s", len(paths), exc)
+            RAG_DB_ERRORS.labels(op="delete").inc()
+            raise
+        try:
+            return int(tag.rsplit(" ", 1)[-1])
+        except (ValueError, AttributeError):
+            return 0
+
     async def search(
         self,
         query_vec: Sequence[float],

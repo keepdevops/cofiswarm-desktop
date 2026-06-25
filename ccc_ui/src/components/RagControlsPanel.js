@@ -6,6 +6,7 @@ export default function RagControlsPanel({
   ragTopK, setRagTopK, ragMinScore, setRagMinScore,
   ragRerank, setRagRerank,
   selectedRagAgents, setSelectedRagAgents, activeAgents,
+  saveToRag = true, setSaveToRag,
   loading, disabled,
 }) {
   const ragDown = !ragHealth.loading && !ragHealth.ok;
@@ -44,6 +45,18 @@ export default function RagControlsPanel({
           disabled={loading || disabled || ragDown}
         />
         {' '}Use RAG context
+      </label>
+      <label
+        className="rag-toggle"
+        title="When on, this session's per-agent results are saved into the RAG store (agent:// keyed). Turn off to keep results out of RAG."
+      >
+        <input
+          type="checkbox"
+          checked={saveToRag}
+          onChange={(e) => setSaveToRag?.(e.target.checked)}
+          disabled={loading || disabled}
+        />
+        {' '}Save results to RAG
       </label>
       {useRag && (
         <details className="rag-options" style={{ marginLeft: '0.5rem' }}>

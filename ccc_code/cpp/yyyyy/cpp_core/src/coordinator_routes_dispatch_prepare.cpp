@@ -23,6 +23,7 @@ DispatchRequest dispatch_parse_request(const json& body) {
     r.rag_top_k       = body.value("rag_top_k", 0);
     r.rag_min_score   = body.value("rag_min_score", -1.0);
     r.rag_rerank      = body.value("rag_rerank", false);
+    r.save_to_rag     = body.value("save_to_rag", true);
     if (body.contains("rag_agents") && body["rag_agents"].is_array()) {
         for (const auto& a : body["rag_agents"])
             if (a.is_string()) r.rag_agents.insert(a.get<std::string>());

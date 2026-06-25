@@ -57,6 +57,36 @@ async def _fetch_rag_chunks(
         return []
 
 
+async def _ingest_agent_responses(
+    session_id: str, agent_text: dict[str, str],
+) -> None:
+    """Feed each agent's session response into the RAG store (agent:// keyed).
+
+    Non-fatal: ingest failures are logged and never affect the orchestration
+    result. Skips empty session ids / responses. Mirrors the C++ coordinator's
+    ``ingest_agent_responses`` so both dispatch paths ground RAG only in
+    in-session agent generation.
+    """
+    if not session_id:
+        return
+    url = f"{_RAG_BASE}/ingest-agent"
+    async with aiohttp.ClientSession() as s:
+        for agent_id, text in agent_text.items():
+            if not text or not text.strip():
+                continue
+            payload = {"session_id": session_id, "agent_id": agent_id, "response": text}
+            try:
+                async with s.post(
+                    url, json=payload, timeout=aiohttp.ClientTimeout(total=30),
+                ) as r:
+                    if r.status != 200:
+                        logger.error("rag ingest-agent HTTP %d for %s/%s",
+                                     r.status, session_id, agent_id)
+            except Exception as exc:
+                logger.error("rag ingest-agent failed (non-fatal) %s/%s: %s",
+                             session_id, agent_id, exc)
+
+
 async def _rag_context_for(body: dict[str, Any], prompt: str) -> list[dict[str, Any]]:
     """Retrieve top-k RAG chunks for a request, filtered by min_score.
 
@@ -107,6 +137,7 @@ async def handle_orchestrate(request: web.Request) -> web.Response:
         raise web.HTTPServiceUnavailable(reason=mem_err)
 
     session_id = (body.get("session_id") or "").strip() or str(uuid.uuid4())
+    save_to_rag = bool(body.get("save_to_rag", True))
     params: dict[str, Any] = body.get("params") or {}
 
     # Retrieve top-k chunks (filtered by min_score) and inject into params so the
@@ -124,10 +155,13 @@ async def handle_orchestrate(request: web.Request) -> web.Response:
             request_id=session_id,
         )
         parts: list[str] = []
+        agent_text: dict[str, str] = {}  # agent_id → accumulated response text
         meta: dict[str, Any] = {}
         async for event in mode.execute(ctx, prompt):
             if event.kind == "token":
                 parts.append(event.text)
+                if event.agent_id:
+                    agent_text[event.agent_id] = agent_text.get(event.agent_id, "") + event.text
             elif event.kind == "result" and event.meta:
                 meta = dict(event.meta)
             elif event.kind == "error":
@@ -136,6 +170,9 @@ async def handle_orchestrate(request: web.Request) -> web.Response:
     except Exception as exc:
         logger.error("orchestrate: mode=%s session=%s failed: %s", mode_id, session_id, exc)
         raise web.HTTPInternalServerError(reason=str(exc))
+
+    if save_to_rag:
+        await _ingest_agent_responses(session_id, agent_text)
 
     rag_context = params.get("rag_context") or []
     if rag_context:
@@ -174,6 +211,7 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
         raise web.HTTPServiceUnavailable(reason=mem_err)
 
     session_id = (body.get("session_id") or "").strip() or str(uuid.uuid4())
+    save_to_rag = bool(body.get("save_to_rag", True))
     params: dict[str, Any] = body.get("params") or {}
 
     rag_chunks = await _rag_context_for(body, prompt)
@@ -192,6 +230,7 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
         await resp.write(f"event: {event}\ndata: {data}\n\n".encode())
 
     result_parts: list[str] = []
+    agent_text: dict[str, str] = {}     # agent_id → accumulated response text
     final_meta: dict[str, Any] = {}
     token_counts: dict[str, int] = {}   # agent_id → word-approximate token count
     agent_elapsed: dict[str, float] = {}  # agent_id → accumulated ms
@@ -210,6 +249,9 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
                 if event.agent_id:
                     token_counts[event.agent_id] = (
                         token_counts.get(event.agent_id, 0) + len(event.text.split())
+                    )
+                    agent_text[event.agent_id] = (
+                        agent_text.get(event.agent_id, "") + event.text
                     )
                 await send("token", json.dumps(
                     {"agent_id": event.agent_id, "text": event.text}))
@@ -238,6 +280,9 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
                      mode_id, session_id, exc)
         await send("error", json.dumps({"agent_id": None, "error": str(exc)}))
         return resp
+
+    if save_to_rag:
+        await _ingest_agent_responses(session_id, agent_text)
 
     rag_context = params.get("rag_context") or []
     if rag_context:

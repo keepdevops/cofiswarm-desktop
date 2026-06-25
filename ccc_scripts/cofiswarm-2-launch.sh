@@ -14,4 +14,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 # llama.cpp-master ships its dylibs alongside the binary, so it loads cleanly.
 export MATRIX_LLAMA_SERVER="${MATRIX_LLAMA_SERVER:-/Users/Shared/llama/llama.cpp-master/build/bin/llama-server}"
 
-./brewctl up
+# History-only RAG: feed the store solely via live /ingest-agent (agent://…)
+# and the sessions backfill. --no-index keeps the repo from being crawled, so
+# application source files never leak into the vector store. To deliberately
+# index a directory, run `./brewctl up --index-path DIR` by hand instead.
+./brewctl up --no-index

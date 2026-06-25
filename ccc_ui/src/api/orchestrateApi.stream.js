@@ -30,6 +30,8 @@ export function submitOrchestrateStream(mode, prompt, params = {}, opts = {}, ca
     if (Array.isArray(opts.ragSources) && opts.ragSources.length > 0)
       body.rag_sources = opts.ragSources;
   }
+  // Per-session opt-out of RAG ingest (independent of use_rag retrieval).
+  if (opts.saveToRag === false) body.save_to_rag = false;
 
   (async () => {
     let res;

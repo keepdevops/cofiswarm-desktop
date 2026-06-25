@@ -152,10 +152,16 @@ def run_up(no_rag: bool = False, no_index: bool = False, index_path: Path | None
         rc = _sidecar_up()
         if rc != 0:
             return rc
-        if not no_index:
-            target = index_path or REPO
-            print(f"Auto-indexing {target} in background ...")
-            _auto_index(target)
+        # History-only by default: the RAG is fed live via /ingest-agent
+        # (keyed agent://…) and the sessions backfill. We do NOT crawl the
+        # repo for source files unless a directory is explicitly requested
+        # via --index-path, so application code never leaks into the store.
+        if not no_index and index_path is not None:
+            print(f"Auto-indexing {index_path} in background ...")
+            _auto_index(index_path)
+        else:
+            print("Skipping filesystem auto-index (session/chat history only); "
+                  "pass --index-path DIR to index a directory.")
     return run_launch()
 
 

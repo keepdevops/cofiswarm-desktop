@@ -21,7 +21,7 @@ export function usePromptInput({
   const [temperature, setTemperature] = useState(0.2);
   const {
     ragTopK, setRagTopK, ragMinScore, setRagMinScore,
-    selectedRagAgents, setSelectedRagAgents,
+    selectedRagAgents, setSelectedRagAgents, saveToRag, setSaveToRag,
   } = usePromptInputRag();
 
   const [showRagPicker, setShowRagPicker] = useState(false);
@@ -76,7 +76,9 @@ export function usePromptInput({
         }
         : {};
       const modeOpts = buildModeOpts(activeMode, activeAgents);
-      onSubmit(prompt.trim(), temperature, { ...ragOpts, ...modeOpts, ...opts });
+      // saveToRag is independent of useRag: a user can withhold a session's
+      // results from RAG whether or not they retrieved context for it.
+      onSubmit(prompt.trim(), temperature, { saveToRag, ...ragOpts, ...modeOpts, ...opts });
     }
   };
 
@@ -89,7 +91,7 @@ export function usePromptInput({
   return {
     ragHealth, prompt, setPrompt, temperature, setTemperature,
     ragTopK, setRagTopK, ragMinScore, setRagMinScore,
-    selectedRagAgents, setSelectedRagAgents,
+    selectedRagAgents, setSelectedRagAgents, saveToRag, setSaveToRag,
     textareaRef, modeParamFields, handleSubmit, handleKeyDown, submitPrompt,
     showRagPicker, setShowRagPicker, insertRagRef,
   };
