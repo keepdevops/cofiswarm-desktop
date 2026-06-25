@@ -200,3 +200,51 @@ def test_content_dedup_skips_identical_under_new_path():
         assert again > 0 and dup is None
 
     asyncio.run(run())
+
+
+# ---------------------------------------------------------------------------
+# History-only ingest guard — app files can't re-enter the store
+# ---------------------------------------------------------------------------
+
+def _row(source_path: str) -> UpsertRow:
+    return UpsertRow(source_path=source_path, chunk_idx=0,
+                     content="x", embedding=[0.0] * 4, metadata={})
+
+
+def test_is_history_path_distinguishes_agent_keys():
+    from orchestration.rag.store import is_history_path
+    assert is_history_path("agent://s1/foreman")
+    assert not is_history_path("/Users/caribou/cofiswarmdev/ccc_ui/src/App.js")
+    assert not is_history_path("README.md")
+    assert not is_history_path(None)
+
+
+def test_guard_drops_file_paths_by_default(monkeypatch):
+    from orchestration.rag.store import PgVectorStore
+    monkeypatch.delenv("RAG_ALLOW_FILE_INGEST", raising=False)
+    rows = [_row("agent://s1/foreman"), _row("src/App.js"), _row("README.md")]
+    kept = PgVectorStore._guard_history_only(rows)
+    assert [r.source_path for r in kept] == ["agent://s1/foreman"]
+
+
+def test_guard_allows_files_when_override_set(monkeypatch):
+    from orchestration.rag.store import PgVectorStore
+    monkeypatch.setenv("RAG_ALLOW_FILE_INGEST", "1")
+    rows = [_row("agent://s1/foreman"), _row("src/App.js")]
+    kept = PgVectorStore._guard_history_only(rows)
+    assert [r.source_path for r in kept] == ["agent://s1/foreman", "src/App.js"]
+
+
+def test_upsert_chunks_skips_pool_when_all_blocked(monkeypatch):
+    # All-file batch must short-circuit to 0 without ever touching the pool.
+    from orchestration.rag.store import PgVectorStore
+    monkeypatch.delenv("RAG_ALLOW_FILE_INGEST", raising=False)
+
+    store = PgVectorStore()
+
+    async def _boom():
+        raise AssertionError("_pool_or_connect must not be called")
+
+    store._pool_or_connect = _boom  # type: ignore[assignment]
+    written = asyncio.run(store.upsert_chunks([_row("src/App.js")]))
+    assert written == 0

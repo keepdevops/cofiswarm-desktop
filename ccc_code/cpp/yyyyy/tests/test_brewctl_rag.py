@@ -82,6 +82,23 @@ def _run(coro):
         loop.close()
 
 
+def test_index_blocked_when_file_ingest_disabled(tmp_path):
+    # History-only guard: _index is a no-op unless RAG_ALLOW_FILE_INGEST is set.
+    (tmp_path / "main.py").write_text("print('hello')")
+    store = MagicMock()
+    store.upsert_chunks = AsyncMock(return_value=0)
+    embedder = MagicMock()
+    embedder.embed = AsyncMock(return_value=[])
+
+    with patch.object(brewctl, "file_ingest_allowed", return_value=False), \
+         patch.object(brewctl, "chunk_text", return_value=[]) as mock_chunk:
+        total = _run(brewctl._index(tmp_path, embedder, store))
+
+    assert total == 0
+    mock_chunk.assert_not_called()
+    embedder.embed.assert_not_awaited()
+
+
 def test_index_includes_python_files(tmp_path):
     (tmp_path / "main.py").write_text("print('hello')")
     store = MagicMock()
