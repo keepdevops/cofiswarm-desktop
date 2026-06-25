@@ -113,6 +113,33 @@ async def _delete(source_path: str, store: PgVectorStore) -> None:
     print(f"deleted {removed} chunks for {source_path}")
 
 
+async def _purge_files(store: PgVectorStore, *, apply: bool) -> int:
+    """Remove every chunk whose source_path is NOT session/chat history.
+
+    History is keyed ``agent://<session_id>/<agent_id>`` (live /ingest-agent
+    + the sessions backfill). Anything else is a filesystem-indexed source
+    file that should not be in a history-only store. Dry-run unless --apply.
+    """
+    rows = await store.list_sources()
+    targets = [r["source_path"] for r in rows
+               if not str(r["source_path"]).startswith("agent://")]
+    if not targets:
+        print("nothing to purge: every source is agent:// history")
+        return 0
+    chunks = sum(int(r["chunks"]) for r in rows
+                 if not str(r["source_path"]).startswith("agent://"))
+    print(f"{'PURGE' if apply else 'WOULD PURGE'} "
+          f"{len(targets)} non-history sources ({chunks} chunks):")
+    for sp in targets:
+        print(f"  {sp}")
+    if not apply:
+        print("\ndry run — re-run with --apply to delete")
+        return 0
+    removed = await store.delete_sources(targets)
+    print(f"\ndeleted {removed} chunks across {len(targets)} sources")
+    return 0
+
+
 async def _health(store: PgVectorStore) -> int:
     try:
         pool = await store._pool_or_connect()
@@ -184,6 +211,12 @@ def main() -> int:
     dele = rag_sub.add_parser("delete", help="Remove all chunks for one source_path")
     dele.add_argument("source_path")
 
+    purge = rag_sub.add_parser(
+        "purge-files",
+        help="Delete all non-history chunks (keeps only agent:// sources)")
+    purge.add_argument("--apply", action="store_true",
+                       help="Actually delete (default: dry run)")
+
     rag_sub.add_parser("health", help="Probe pgvector connectivity")
 
     args = p.parse_args()
@@ -217,6 +250,8 @@ def main() -> int:
                 await _sources(store)
             elif args.rag_cmd == "delete":
                 await _delete(args.source_path, store)
+            elif args.rag_cmd == "purge-files":
+                rc["code"] = await _purge_files(store, apply=args.apply)
             elif args.rag_cmd == "health":
                 rc["code"] = await _health(store)
         finally:
