@@ -39,7 +39,9 @@ from orchestration.lifecycle import (  # noqa: E402
 )
 from orchestration.rag import chunk_text, retrieve  # noqa: E402
 from orchestration.rag.embed import HashEmbedder, MLXEmbedder  # noqa: E402
-from orchestration.rag.store import PgVectorStore, UpsertRow  # noqa: E402
+from orchestration.rag.store import (  # noqa: E402
+    PgVectorStore, UpsertRow, file_ingest_allowed,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
 logger = logging.getLogger("brewctl")
@@ -57,6 +59,11 @@ def _pick_embedder(name: str):
 
 
 async def _index(path: Path, embedder, store: PgVectorStore) -> int:
+    if not file_ingest_allowed():
+        logger.error(
+            "filesystem indexing is disabled (history-only RAG); "
+            "set RAG_ALLOW_FILE_INGEST=1 to index %s", path)
+        return 0
     files = [p for p in path.rglob("*")
              if p.is_file() and p.suffix.lower() in INDEXABLE
              and "node_modules" not in p.parts and "build" not in p.parts]
@@ -188,7 +195,8 @@ def main() -> int:
     up.add_argument("--no-index", action="store_true",
                     help="Skip auto-indexing the repo on startup.")
     up.add_argument("--index-path", type=Path, default=None,
-                    help="Directory to auto-index (default: repo root).")
+                    help="Directory to auto-index (requires "
+                         "RAG_ALLOW_FILE_INGEST=1; off by default).")
 
     dn = sub.add_parser("down", help="Stop UI/proxy/coordinator/workers/sidecar")
     dn.add_argument("--full", action="store_true",
@@ -197,7 +205,9 @@ def main() -> int:
     rag = sub.add_parser("rag", help="RAG / pgvector ops")
     rag_sub = rag.add_subparsers(dest="rag_cmd", required=True)
 
-    idx = rag_sub.add_parser("index", help="Index a directory")
+    idx = rag_sub.add_parser(
+        "index",
+        help="Index a directory (requires RAG_ALLOW_FILE_INGEST=1)")
     idx.add_argument("path", type=Path)
     idx.add_argument("--embedder", choices=["hash", "mlx"], default=rag_embedder())
 

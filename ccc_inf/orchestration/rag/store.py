@@ -18,6 +18,25 @@ DEFAULT_DSN = os.environ.get(
 )
 
 
+# Session/chat history is keyed agent://<session>/<agent>. The store is
+# history-only by default: anything else (filesystem-indexed source files) is
+# refused at ingest so application code can never re-enter the vector store.
+# Set RAG_ALLOW_FILE_INGEST=1 to deliberately index a directory.
+HISTORY_PREFIXES = ("agent://",)
+
+
+def file_ingest_allowed() -> bool:
+    """True when non-history (filesystem) ingestion is explicitly enabled."""
+    return os.environ.get("RAG_ALLOW_FILE_INGEST", "").strip().lower() in {
+        "1", "true", "yes", "on",
+    }
+
+
+def is_history_path(source_path: object) -> bool:
+    """True when source_path is a session/chat history key (agent://…)."""
+    return isinstance(source_path, str) and source_path.startswith(HISTORY_PREFIXES)
+
+
 @dataclass(frozen=True)
 class UpsertRow:
     source_path: str
@@ -78,6 +97,9 @@ class PgVectorStore:
     async def upsert_chunks(self, rows: Sequence[UpsertRow]) -> int:
         if not rows:
             return 0
+        rows = self._guard_history_only(rows)
+        if not rows:
+            return 0
         pool = await self._pool_or_connect()
         payload = [
             (r.source_path, r.chunk_idx, r.content, _vec_literal(r.embedding),
@@ -101,6 +123,29 @@ class PgVectorStore:
             logger.error("rag: upsert of %d rows failed: %s", len(rows), exc)
             RAG_DB_ERRORS.labels(op="upsert").inc()
             raise
+
+    @staticmethod
+    def _guard_history_only(rows: Sequence[UpsertRow]) -> list[UpsertRow]:
+        """Drop any non-history rows unless file ingest is explicitly enabled.
+
+        This is the unbypassable chokepoint for both /ingest-agent and
+        ``brewctl rag index``: keeps the store history-only by default and
+        logs loudly (CLAUDE.md §2) when source files are refused."""
+        rows = list(rows)
+        if file_ingest_allowed():
+            return rows
+        kept = [r for r in rows if is_history_path(r.source_path)]
+        blocked = len(rows) - len(kept)
+        if blocked:
+            paths = sorted({r.source_path for r in rows
+                            if not is_history_path(r.source_path)})
+            shown = ", ".join(paths[:5]) + (" …" if len(paths) > 5 else "")
+            logger.error(
+                "rag: refused %d non-history chunk(s) from %d source(s) "
+                "(history-only; set RAG_ALLOW_FILE_INGEST=1 to override): %s",
+                blocked, len(paths), shown)
+            RAG_DB_ERRORS.labels(op="ingest_guard").inc()
+        return kept
 
     async def find_source_by_hash(
         self, content_hash: str, exclude_path: str | None = None,
