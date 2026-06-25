@@ -20,10 +20,6 @@ jest.mock('../components/CodeOutputPanel', () => function MockCodeOutputPanel({
     </div>
   );
 });
-jest.mock('../components/Skeleton', () => ({
-  SkeletonAgentCard: () => <div data-testid="skeleton" />,
-}));
-
 describe('BrewAgentGrid code generation UI', () => {
   const agents = [
     { name: 'programmer', model: '/m/coder.gguf', port: 8080 },
