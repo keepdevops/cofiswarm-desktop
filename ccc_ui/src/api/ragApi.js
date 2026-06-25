@@ -1,22 +1,5 @@
 import { RAG_INGEST_BASE } from './base';
 
-export async function ragIngestUpload(file) {
-  const fd = new FormData();
-  fd.append('file', file);
-  const res = await fetch(`${RAG_INGEST_BASE}/ingest`, { method: 'POST', body: fd });
-  if (!res.ok) {
-    const msg = await res.text();
-    throw new Error(`ingest failed (${res.status}): ${msg}`);
-  }
-  return res.json();
-}
-
-export async function ragIngestJob(jobId) {
-  const res = await fetch(`${RAG_INGEST_BASE}/jobs/${encodeURIComponent(jobId)}`);
-  if (!res.ok) throw new Error(`job lookup failed (${res.status})`);
-  return res.json();
-}
-
 /**
  * List indexed documents. The store can hold thousands of sources, so callers
  * page via limit/offset and narrow with a `source` substring filter (applied

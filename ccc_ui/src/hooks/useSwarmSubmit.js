@@ -26,7 +26,7 @@ export function useSwarmSubmit({
         prompt,
         orchestrateMode: opts.orchestrateMode,
         orchestrateParams: opts.orchestrateParams,
-        ragOpts: { useRag: opts.useRag, ragTopK: opts.ragTopK, ragMinScore: opts.ragMinScore, ragSources: opts.ragSources },
+        ragOpts: { useRag: opts.useRag, ragTopK: opts.ragTopK, ragMinScore: opts.ragMinScore, ragSources: opts.ragSources, saveToRag: opts.saveToRag },
         wallStart,
         cancelRef,
         setResponses, setAgentErrors, setFinalAnswer, setLastMeta, setLoading, setError,

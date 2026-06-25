@@ -32,7 +32,7 @@ function PromptInput({
   const {
     ragHealth, prompt, setPrompt, temperature, setTemperature,
     ragTopK, setRagTopK, ragMinScore, setRagMinScore,
-    selectedRagAgents, setSelectedRagAgents,
+    selectedRagAgents, setSelectedRagAgents, saveToRag, setSaveToRag,
     textareaRef, modeParamFields, handleSubmit, handleKeyDown,
     showRagPicker, setShowRagPicker, insertRagRef,
   } = usePromptInput({ onSubmit, loading, disabled, externalPrompt, externalTemperature, onPromptConsumed, activeAgents, activeMode, useRag });
@@ -71,6 +71,7 @@ function PromptInput({
           ragTopK={ragTopK} setRagTopK={setRagTopK}
           ragMinScore={ragMinScore} setRagMinScore={setRagMinScore}
           selectedRagAgents={selectedRagAgents} setSelectedRagAgents={setSelectedRagAgents}
+          saveToRag={saveToRag} setSaveToRag={setSaveToRag}
           activeAgents={activeAgents} loading={loading} disabled={disabled}
         />
         <Button

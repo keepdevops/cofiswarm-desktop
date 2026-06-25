@@ -184,19 +184,19 @@ def test_content_dedup_skips_identical_under_new_path():
         text = "def alpha():\n    return 1\n"
 
         # First ingest writes chunks and stamps the content hash.
-        first, dup = await _embed_and_upsert("upload://a.py", text, emb, store)
+        first, dup = await _embed_and_upsert("agent://s1/foreman", text, emb, store)
         assert first > 0 and dup is None
         assert all("content_hash" in r.metadata for r in store.rows)
 
-        # Same bytes under a different name: skipped, points at the original.
+        # Same bytes under a different agent: skipped, points at the original.
         before = len(store.rows)
-        second, dup = await _embed_and_upsert("upload://copy.py", text, emb, store)
+        second, dup = await _embed_and_upsert("agent://s1/critic", text, emb, store)
         assert second == 0
-        assert dup == "upload://a.py"
+        assert dup == "agent://s1/foreman"
         assert len(store.rows) == before  # nothing new written
 
-        # Re-uploading the SAME path is not a cross-path dup → re-embeds in place.
-        again, dup = await _embed_and_upsert("upload://a.py", text, emb, store)
+        # Re-running the SAME agent is not a cross-path dup → re-embeds in place.
+        again, dup = await _embed_and_upsert("agent://s1/foreman", text, emb, store)
         assert again > 0 and dup is None
 
     asyncio.run(run())

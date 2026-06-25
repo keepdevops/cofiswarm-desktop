@@ -25,6 +25,7 @@ struct DispatchRequest {
     json        compaction       = json::object();
     double      kv_pressure      = 0.0;  // 0–1; sent by frontend from kvReadings
     bool        rag_rerank       = false;
+    bool        save_to_rag      = true;  // per-session opt-out of RAG ingest
 };
 
 struct RagResult {

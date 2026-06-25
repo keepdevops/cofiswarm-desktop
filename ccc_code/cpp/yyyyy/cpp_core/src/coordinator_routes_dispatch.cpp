@@ -239,6 +239,11 @@ void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState
             // Assemble and record RL trajectory + async quality webhook
             dispatch_post::record_trajectory(st, envelope, dreq, mode_name, ms);
 
+            // Feed agent responses into RAG (agent:// keyed) — session-only ingest.
+            // Gated by the per-session save_to_rag flag (default true).
+            if (dreq.save_to_rag)
+                dispatch_post::ingest_agent_responses(envelope, dreq);
+
             // RSS History event (no-op unless rss.enabled).
             rss_generator::publish(rss_generator::Category::History,
                 "Dispatch: " + mode_name,

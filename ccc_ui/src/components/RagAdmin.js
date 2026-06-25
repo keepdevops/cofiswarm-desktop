@@ -1,18 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Button from './Button';
 import { ragIngestHealth } from '../api/swarmApi';
-import RagIngestPanel from './RagIngestPanel';
 import RagManagePanel from './RagManagePanel';
-
-const TABS = [
-  ['ingest', 'Upload local file'],
-  ['manage', 'Browse RAG database'],
-];
 
 function RagAdmin({ onClose }) {
   const [health, setHealth] = useState({ loading: true });
-  const [tab, setTab] = useState('ingest');
-  const [refreshToken, setRefreshToken] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -21,10 +13,6 @@ function RagAdmin({ onClose }) {
       if (!cancelled) setHealth({ loading: false, ...h });
     })();
     return () => { cancelled = true; };
-  }, []);
-
-  const onIndexed = useCallback(() => {
-    setRefreshToken(t => t + 1);
   }, []);
 
   const statusColor = health.loading ? '#888' : health.ok ? '#3fb950' : '#f85149';
@@ -54,28 +42,11 @@ function RagAdmin({ onClose }) {
           <Button variant="ghost" size="xs" className="help-close" onClick={onClose}>✕</Button>
         </div>
         <div className="help-body">
-          <div className="brew-right-tabs" style={{ marginBottom: '0.75rem' }}>
-            {TABS.map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className={`brew-right-tab${tab === id ? ' active' : ''}`}
-                onClick={() => setTab(id)}
-              >
-                {label}
-              </button>
-            ))}
+          <div style={{ marginBottom: '0.75rem', opacity: 0.75, fontSize: '0.85rem' }}>
+            The RAG database is populated only by agent responses generated during
+            sessions. Browse and remove indexed sources below.
           </div>
-          {tab === 'ingest' && (
-            <RagIngestPanel
-              ingestOk={health.ok}
-              onIndexed={onIndexed}
-              onBrowseDb={() => setTab('manage')}
-            />
-          )}
-          {tab === 'manage' && (
-            <RagManagePanel refreshToken={refreshToken} />
-          )}
+          <RagManagePanel refreshToken={0} />
         </div>
       </div>
     </div>

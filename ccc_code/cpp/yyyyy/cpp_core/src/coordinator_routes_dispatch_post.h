@@ -7,6 +7,7 @@
 #include "kv_auto_clear.h"
 #include "rl_trajectory_logger.h"
 #include <cmath>
+#include <cstdlib>
 #include <iostream>
 #include <map>
 #include <string>
@@ -156,6 +157,47 @@ inline void record_trajectory(CoordinatorState& st, const json& envelope,
             } catch (const std::exception& e) {
                 std::cerr << "⚠️ [dispatch] quality webhook failed: "
                           << e.what() << std::endl;
+            }
+        }).detach();
+    }
+}
+
+// Feed each agent's response into the RAG store, keyed `agent://<session>/<id>`.
+// This is the *only* source of RAG ingest now — the store is grounded purely in
+// prior in-session agent generation, never uploaded files. Fire-and-forget per
+// response (like the distillation webhook); failures are logged, never block
+// dispatch. Skips runs with no session_id, and empty / non-string outputs.
+inline void ingest_agent_responses(const json& envelope,
+                                   const DispatchRequest& dreq) {
+    if (dreq.session_id.empty()) return;
+    if (!envelope.contains("agents") || !envelope["agents"].is_object()) return;
+
+    static const std::string url = []() {
+        const char* env = std::getenv("RAG_INGEST_AGENT_URL");
+        return std::string((env && *env) ? env
+                                         : "http://127.0.0.1:8001/ingest-agent");
+    }();
+
+    for (const auto& [agent_id, val] : envelope["agents"].items()) {
+        if (!val.is_string()) continue;
+        const std::string text = val.get<std::string>();
+        if (text.empty()) continue;
+        nlohmann::json payload = {
+            {"session_id", dreq.session_id},
+            {"agent_id",   agent_id},
+            {"response",   text},
+        };
+        std::string body = payload.dump();
+        std::string aid = agent_id;
+        std::thread([body = std::move(body), aid]() {
+            try {
+                int status = distillation_push::post_jsonl(url, body);
+                if (status < 200 || status >= 300)
+                    std::cerr << "⚠️ [dispatch] rag ingest agent=" << aid
+                              << " HTTP " << status << std::endl;
+            } catch (const std::exception& e) {
+                std::cerr << "⚠️ [dispatch] rag ingest failed agent=" << aid
+                          << ": " << e.what() << std::endl;
             }
         }).detach();
     }

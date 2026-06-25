@@ -2,18 +2,18 @@
 
 Endpoints (all return JSON, all allow CORS *):
     GET    /health                    — pgvector reachability + embedder name
-    POST   /ingest                    — multipart upload, returns {job_id}
-    GET    /jobs/{id}                 — job status / chunk count / error
+    POST   /ingest-agent              — embed one agent's session response
     GET    /documents[?limit=&offset=&source=] — list source_paths
                                         (paged newest-first; source= substring filter)
     DELETE /documents?source=...      — remove all chunks for one source
 
-Re-uses orchestration/rag/{chunker,embed,store}.py verbatim — no logic fork.
-Source-path scheme for uploaded files is `upload://<safe-filename>` so we
-never leak filesystem layout and never path-traverse on delete.
+The store is fed *only* by in-session agent responses (no file uploads). Each
+response is keyed `agent://<session_id>/<agent_id>` so the existing content-hash
+dedup, source listing and delete-by-source all keep working unchanged.
 
-CLAUDE.md §2: validation + loud errors. CLAUDE.md §1: keep this file under
-300 LOC — job registry already split into service_jobs.py.
+Re-uses orchestration/rag/{chunker,embed,store}.py verbatim — no logic fork.
+
+CLAUDE.md §2: validation + loud errors. CLAUDE.md §1: keep this file under 300 LOC.
 """
 from __future__ import annotations
 
@@ -29,16 +29,14 @@ from orchestration.rag import chunk_text
 from orchestration.rag.embed import HashEmbedder, MLXEmbedder
 from orchestration.rag.migrate import apply_migrations
 from orchestration.rag.retrieve import retrieve
-from orchestration.rag.service_jobs import JobRegistry
 from orchestration.rag.store import PgVectorStore, UpsertRow
 
 logger = logging.getLogger(__name__)
 
-MAX_UPLOAD_BYTES = int(os.environ.get("RAG_INGEST_MAX_BYTES", 25 * 1024 * 1024))
-ALLOWED_EXTS = {".md", ".txt", ".py", ".js", ".jsx", ".ts", ".tsx",
-                ".cpp", ".cc", ".cxx", ".c", ".h", ".hpp",
-                ".yaml", ".yml", ".json"}
-SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9._-]")
+# Hard cap on a single ingest body. Agent responses are text, so this is a
+# loud guard against a runaway generation rather than a typical limit.
+MAX_BODY_BYTES = int(os.environ.get("RAG_INGEST_MAX_BYTES", 4 * 1024 * 1024))
+SAFE_SEG_RE = re.compile(r"[^A-Za-z0-9._-]")
 
 
 def _pick_embedder(name: str):
@@ -62,18 +60,12 @@ def _parse_int(raw: str | None, *, default: int | None, minimum: int) -> int | N
     return val
 
 
-def _safe_name(filename: str) -> str:
-    base = os.path.basename(filename or "").strip()
-    if not base:
-        raise web.HTTPBadRequest(reason="missing filename")
-    cleaned = SAFE_NAME_RE.sub("_", base)[:200]
-    if not cleaned or cleaned.startswith("."):
-        raise web.HTTPBadRequest(reason="invalid filename")
-    ext = os.path.splitext(cleaned)[1].lower()
-    if ext not in ALLOWED_EXTS:
-        raise web.HTTPBadRequest(
-            reason=f"extension {ext!r} not in allowlist",
-        )
+def _safe_segment(raw: str, *, field: str) -> str:
+    """Sanitize a source_path segment (session/agent id) so the `agent://`
+    scheme can never be broken or path-traversed. Rejects empty loudly."""
+    cleaned = SAFE_SEG_RE.sub("_", (raw or "").strip())[:120]
+    if not cleaned:
+        raise web.HTTPBadRequest(reason=f"'{field}' is empty after sanitizing")
     return cleaned
 
 
@@ -149,54 +141,44 @@ async def handle_health(request: web.Request) -> web.Response:
         )
 
 
-async def handle_ingest(request: web.Request) -> web.Response:
-    reader = await request.multipart()
-    field = await reader.next()
-    if field is None or field.name != "file":
-        raise web.HTTPBadRequest(reason="expected multipart field 'file'")
-    safe = _safe_name(field.filename or "")
-    source_path = f"upload://{safe}"
+async def handle_ingest_agent(request: web.Request) -> web.Response:
+    """POST /ingest-agent — embed one agent's in-session response.
 
-    # Stream into memory with a hard cap.
-    buf = bytearray()
-    while True:
-        chunk = await field.read_chunk(size=64 * 1024)
-        if not chunk:
-            break
-        buf.extend(chunk)
-        if len(buf) > MAX_UPLOAD_BYTES:
-            raise web.HTTPRequestEntityTooLarge(
-                max_size=MAX_UPLOAD_BYTES, actual_size=len(buf),
-            )
+    Body: {"session_id": str, "agent_id": str, "response": str}. The text is
+    chunked + embedded synchronously (the caller fires this off the request
+    path) and keyed `agent://<session_id>/<agent_id>`. Re-running the same
+    agent in the same session overwrites that source in place; an identical
+    response already stored under another key is deduped via content hash.
+    """
     try:
-        text = buf.decode("utf-8", errors="replace")
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise ValueError(f"expected JSON object, got {type(body).__name__}")
     except Exception as exc:
-        logger.error("rag-ingest: decode %s failed: %s", source_path, exc)
-        raise web.HTTPBadRequest(reason="file is not valid text")
+        logger.error("ingest-agent: invalid JSON: %s", exc)
+        raise web.HTTPBadRequest(reason="invalid JSON body")
 
-    registry: JobRegistry = request.app["jobs"]
+    session_id = _safe_segment(body.get("session_id", ""), field="session_id")
+    agent_id = _safe_segment(body.get("agent_id", ""), field="agent_id")
+    response = body.get("response")
+    if not isinstance(response, str) or not response.strip():
+        raise web.HTTPBadRequest(reason="'response' must be a non-empty string")
+    if len(response.encode("utf-8")) > MAX_BODY_BYTES:
+        raise web.HTTPRequestEntityTooLarge(
+            max_size=MAX_BODY_BYTES, actual_size=len(response.encode("utf-8")),
+        )
+
+    source_path = f"agent://{session_id}/{agent_id}"
     store: PgVectorStore = request.app["store"]
     embedder = request.app["embedder"]
-    job = await registry.create(source_path)
-
-    async def work() -> int:
-        count, dup_of = await _embed_and_upsert(source_path, text, embedder, store)
-        if dup_of is not None:
-            job.duplicate_of = dup_of
-        return count
-
-    # Fire-and-forget; status flows through the registry.
-    request.app.loop.create_task(registry.run(job, work))
-    return web.json_response({"job_id": job.id, "source_path": source_path})
-
-
-async def handle_job(request: web.Request) -> web.Response:
-    job_id = request.match_info["job_id"]
-    registry: JobRegistry = request.app["jobs"]
-    job = await registry.get(job_id)
-    if job is None:
-        raise web.HTTPNotFound(reason=f"unknown job {job_id}")
-    return web.json_response(job.to_dict())
+    try:
+        count, dup_of = await _embed_and_upsert(source_path, response, embedder, store)
+    except Exception as exc:
+        logger.error("ingest-agent: embed/upsert %s failed: %s", source_path, exc)
+        raise web.HTTPInternalServerError(reason=f"ingest error: {exc}")
+    return web.json_response(
+        {"source_path": source_path, "chunks": count, "duplicate_of": dup_of}
+    )
 
 
 async def handle_embed(request: web.Request) -> web.Response:
@@ -291,15 +273,13 @@ async def handle_documents_batch_delete(request: web.Request) -> web.Response:
 
 
 def make_app(embedder_name: str = "hash") -> web.Application:
-    app = web.Application(middlewares=[cors_mw], client_max_size=MAX_UPLOAD_BYTES)
+    app = web.Application(middlewares=[cors_mw], client_max_size=MAX_BODY_BYTES)
     app["store"] = PgVectorStore()
     app["embedder"] = _pick_embedder(embedder_name)
     app["embedder_name"] = embedder_name
-    app["jobs"] = JobRegistry()
     app.router.add_get("/health", handle_health)
     app.router.add_post("/embed", handle_embed)
-    app.router.add_post("/ingest", handle_ingest)
-    app.router.add_get("/jobs/{job_id}", handle_job)
+    app.router.add_post("/ingest-agent", handle_ingest_agent)
     app.router.add_get("/documents", handle_documents)
     app.router.add_delete("/documents", handle_documents)
     app.router.add_post("/documents/batch-delete", handle_documents_batch_delete)

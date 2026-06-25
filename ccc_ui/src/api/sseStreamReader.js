@@ -18,6 +18,9 @@ export function buildStreamBody(prompt, temperature, opts = {}, extra = {}) {
   if (typeof opts.kvPressure === 'number' && Number.isFinite(opts.kvPressure))
     body.kv_pressure = opts.kvPressure;
   if (opts.ragRerank) body.rag_rerank = true;
+  // Per-session opt-out of RAG ingest. Server defaults to true, so only send
+  // the flag when the user has explicitly disabled saving.
+  if (opts.saveToRag === false) body.save_to_rag = false;
   return body;
 }
 
