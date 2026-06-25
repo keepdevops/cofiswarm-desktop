@@ -1,0 +1,18 @@
+:root {
+  /* badge box height; width follows the image aspect ratio */
+  --coficube-badge-h: 40px;
+  --coficube-badge-left: var(--space-sm, 8px);
+  /* header left-padding so its content starts just right of the badge */
+  --coficube-badge-clearance: calc(var(--coficube-badge-left) + var(--coficube-badge-h) + 0.5rem);
+}
+
+.coficube-badge {
+  position: fixed;
+  top: calc((var(--brew-header-h, 52px) - var(--coficube-badge-h)) / 2);
+  left: var(--coficube-badge-left);
+  width: auto;
+  height: var(--coficube-badge-h);
+  z-index: var(--z-overlay, 2147483647);
+  pointer-events: none;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.4));
+}
