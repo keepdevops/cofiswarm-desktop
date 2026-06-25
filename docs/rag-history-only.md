@@ -1,0 +1,62 @@
+# RAG: History-Only Ingestion Policy
+
+The RAG / pgvector store holds **session/chat history only** — agent responses
+keyed `agent://<session_id>/<agent_id>`. Application source files (`.js`, `.py`,
+`.md`, …) must never enter the vector store, so retrieval surfaces past agent
+work, not the codebase.
+
+## How history gets in
+
+- **Live** — the coordinator/orchestrate dispatch paths POST agent responses to
+  `/ingest-agent` (sidecar :8001), keyed `agent://<session>/<agent>`.
+- **Backfill** — `ccc_scripts/rag-backfill-sessions.py` replays responses from
+  `sessions.json` (sessions that ran before the wiring existed, or with the
+  per-session "Save results to RAG" toggle off). Dry-run by default; `--apply`
+  to ingest. Idempotent: content-hash dedup + re-key in place, so re-running
+  never duplicates.
+
+## Enforcement (defense in depth)
+
+1. **Launch default** — `brewctl up` no longer crawls the repo. Filesystem
+   indexing happens only when `--index-path DIR` is passed
+   (`ccc_inf/orchestration/lifecycle/full.py`).
+2. **Launch script** — `cofiswarm-2-launch.sh` calls `brewctl up --no-index`,
+   asserted by a test so a regression fails CI.
+3. **Store guard (unbypassable)** — `PgVectorStore.upsert_chunks`
+   (`ccc_inf/orchestration/rag/store.py`) is the single chokepoint for both
+   `/ingest-agent` and `brewctl rag index`. It drops any row whose
+   `source_path` is not `agent://…` and logs the refusal (CLAUDE.md §2),
+   short-circuiting without touching the DB when nothing remains.
+
+## Escape hatch
+
+Filesystem indexing is **opt-in** via an explicit env var:
+
+```sh
+RAG_ALLOW_FILE_INGEST=1 brewctl rag index path/to/dir
+RAG_ALLOW_FILE_INGEST=1 brewctl up --index-path path/to/dir
+```
+
+Without `RAG_ALLOW_FILE_INGEST` set to a truthy value (`1`/`true`/`yes`/`on`),
+`brewctl rag index` is a no-op and the store guard refuses non-history rows.
+
+## Operations
+
+```sh
+brewctl rag sources                  # list ingested sources (should be all agent://)
+brewctl rag purge-files              # dry-run: list non-history sources
+brewctl rag purge-files --apply      # delete every chunk whose source_path is not agent://
+brewctl rag health                   # probe pgvector connectivity
+```
+
+`purge-files` is the cleanup for a store that predates this policy (or any
+accidental file ingest). It keeps `agent://…` history and removes everything
+else.
+
+## Tests
+
+- `ccc_code/cpp/yyyyy/tests/rag/test_rag.py` — store guard: file paths dropped by
+  default, kept under override, pool never touched when all rows blocked.
+- `ccc_code/cpp/yyyyy/tests/test_brewctl_rag.py` — `_index` no-op when ingest
+  disabled, `purge-files` dry-run/apply/no-op paths, and the launch script's
+  `--no-index` invocation.
