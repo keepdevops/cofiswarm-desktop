@@ -48,6 +48,26 @@ with patch.dict(sys.modules, {
 
 
 # ---------------------------------------------------------------------------
+# cofiswarm-2-launch.sh — must launch history-only (no repo crawl)
+# ---------------------------------------------------------------------------
+
+import re
+
+LAUNCH_SH = SCRIPTS / "cofiswarm-2-launch.sh"
+
+
+def test_launch_script_runs_brewctl_up_with_no_index():
+    text = LAUNCH_SH.read_text()
+    up_lines = [ln.strip() for ln in text.splitlines()
+                if re.search(r"\bbrewctl\b.*\bup\b", ln)
+                and not ln.lstrip().startswith("#")]
+    assert up_lines, "launch script no longer invokes 'brewctl up'"
+    # Every brewctl-up invocation must keep the repo out of the RAG.
+    for ln in up_lines:
+        assert "--no-index" in ln, f"brewctl up missing --no-index: {ln!r}"
+
+
+# ---------------------------------------------------------------------------
 # _pick_embedder
 # ---------------------------------------------------------------------------
 
