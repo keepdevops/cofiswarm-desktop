@@ -269,3 +269,61 @@ def test_sources_handles_null_latest(capsys):
     _run(brewctl._sources(store))
     out = capsys.readouterr().out
     assert "-" in out  # null timestamp renders as dash
+
+
+# ---------------------------------------------------------------------------
+# _purge_files — keep only agent:// history, drop filesystem sources
+# ---------------------------------------------------------------------------
+
+_MIXED_SOURCES = [
+    {"chunks": 4, "latest": "2026-06-25T10:00:00", "source_path": "src/foo.py"},
+    {"chunks": 1, "latest": "2026-06-25T11:00:00",
+     "source_path": "agent://warm1/architect"},
+    {"chunks": 2, "latest": "2026-06-25T12:00:00", "source_path": "README.md"},
+]
+
+
+def test_purge_files_dry_run_lists_but_does_not_delete(capsys):
+    store = MagicMock()
+    store.list_sources = AsyncMock(return_value=list(_MIXED_SOURCES))
+    store.delete_sources = AsyncMock(return_value=0)
+
+    rc = _run(brewctl._purge_files(store, apply=False))
+
+    out = capsys.readouterr().out
+    assert rc == 0
+    store.delete_sources.assert_not_awaited()
+    assert "WOULD PURGE" in out
+    assert "2 non-history sources" in out  # foo.py + README.md
+    assert "6 chunks" in out               # 4 + 2
+    assert "src/foo.py" in out
+    assert "README.md" in out
+    assert "agent://warm1/architect" not in out  # history is kept
+    assert "dry run" in out.lower()
+
+
+def test_purge_files_apply_deletes_only_non_history():
+    store = MagicMock()
+    store.list_sources = AsyncMock(return_value=list(_MIXED_SOURCES))
+    store.delete_sources = AsyncMock(return_value=6)
+
+    rc = _run(brewctl._purge_files(store, apply=True))
+
+    assert rc == 0
+    store.delete_sources.assert_awaited_once_with(["src/foo.py", "README.md"])
+
+
+def test_purge_files_noop_when_all_history(capsys):
+    store = MagicMock()
+    store.list_sources = AsyncMock(return_value=[
+        {"chunks": 1, "latest": "2026-06-25T10:00:00",
+         "source_path": "agent://warm1/architect"},
+    ])
+    store.delete_sources = AsyncMock(return_value=0)
+
+    rc = _run(brewctl._purge_files(store, apply=True))
+
+    out = capsys.readouterr().out
+    assert rc == 0
+    store.delete_sources.assert_not_awaited()
+    assert "nothing to purge" in out.lower()
