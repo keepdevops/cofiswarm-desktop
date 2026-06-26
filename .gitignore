@@ -29,8 +29,15 @@ matrix_config_service
 swarm_config_store_test
 rag_embed_test
 code_fence_normalize_test
-# Compiled C++ test binaries (built by scripts/build_cpp_binaries.sh)
-/test_*
+# Compiled C++ test binaries (built by scripts/build_cpp_binaries.sh).
+# Match at any depth — a root-anchored /test_* let xxxxx/test_* get committed.
+test_[a-z]*
+!test_*.py
+!test_*.sh
+!test_*.cpp
+!test_*.h
+# Parked / stray local binary dirs (e.g. an alternate MATRIX_BIN_DIR build)
+zzzzzz/
 
 # IDE / tooling
 .clangd

@@ -50,7 +50,7 @@
     "start": "NODE_NO_WARNINGS=1 REACT_APP_VERSION=$npm_package_version craco start",
     "build": "REACT_APP_VERSION=$npm_package_version craco build",
     "test": "craco test --watchAll=false",
-    "build:bin": "d=ccc_code/cpp/yyyyy/_distbuild && mkdir -p \"$d\" && cp ccc_scripts/yyyyy/build_cpp_binaries.sh \"$d/\" && ( cd \"$d\" && bash build_cpp_binaries.sh ); rm -rf \"$d\"",
+    "build:bin": "d=ccc_code/cpp/yyyyy/_distbuild && mkdir -p \"$d\" && cp ccc_scripts/yyyyy/build_cpp_binaries.sh \"$d/\" && ( cd \"$d\" && bash build_cpp_binaries.sh ) && rm -rf \"$d\" && bash ccc_scripts/yyyyy/install_cpp_binaries.sh",
     "stage:dist": "bash ccc_scripts/xxxxx/stage-dist.sh",
     "prepack": "npm run build && npm run stage:dist",
     "prepublishOnly": "echo 'Publishing to npm is disabled for this project.' && exit 1",
