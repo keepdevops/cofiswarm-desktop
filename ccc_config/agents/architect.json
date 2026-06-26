@@ -1,15 +1,10 @@
 {
   "agent_id": "architect",
-  "context": 1024,
-  "ctx_cap": 6144,
+  "context": 4096,
+  "ctx_cap": 16384,
   "description": "Designs system architecture, module boundaries, and technical roadmaps",
   "engine": "llama",
-  "extra_args": [
-    "--cache-type-k",
-    "q4_0",
-    "--cache-type-v",
-    "q8_0"
-  ],
+  "extra_args": [],
   "flash_attn": true,
   "gpu_layers": 99,
   "max_tokens": 2048,

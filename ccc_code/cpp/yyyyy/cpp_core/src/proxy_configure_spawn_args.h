@@ -38,8 +38,17 @@ inline std::vector<std::string> build_llama_args(const PortGroup& g,
     };
     if (g.flash_attn) {
         args.push_back("--flash-attn"); args.push_back("on");
-        args.push_back("--cache-type-k"); args.push_back("q8_0");
-        args.push_back("--cache-type-v"); args.push_back("q8_0");
+        // Only emit the default KV cache type when extra_args doesn't already
+        // set one. Appending it unconditionally produced a duplicate
+        // --cache-type-k flag where the extra_args value silently won (e.g.
+        // q4_0), corrupting generation. Let extra_args override cleanly.
+        bool ct_override = false;
+        for (const auto& ea : g.extra_args)
+            if (ea == "--cache-type-k" || ea == "--cache-type-v") { ct_override = true; break; }
+        if (!ct_override) {
+            args.push_back("--cache-type-k"); args.push_back("q8_0");
+            args.push_back("--cache-type-v"); args.push_back("q8_0");
+        }
     }
     if (g.n_batch > 0) {
         args.push_back("--batch-size");

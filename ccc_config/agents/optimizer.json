@@ -1,18 +1,13 @@
 {
   "agent_id": "optimizer",
-  "context": 1024,
-  "ctx_cap": 6144,
+  "context": 4096,
+  "ctx_cap": 16384,
   "description": "Profiles and improves performance, complexity, and resource usage",
   "engine": "llama",
-  "extra_args": [
-    "--cache-type-k",
-    "q4_0",
-    "--cache-type-v",
-    "q8_0"
-  ],
+  "extra_args": [],
   "flash_attn": true,
   "gpu_layers": 99,
-  "max_tokens": 2048,
+  "max_tokens": 1024,
   "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
   "name": "optimizer",
   "port": 8086,

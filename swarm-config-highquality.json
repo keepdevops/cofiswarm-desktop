@@ -5,12 +5,7 @@
       "ctx_cap": 6144,
       "description": "Designs system architecture, module boundaries, and technical roadmaps",
       "engine": "llama",
-      "extra_args": [
-        "--cache-type-k",
-        "q4_0",
-        "--cache-type-v",
-        "q8_0"
-      ],
+      "extra_args": [],
       "flash_attn": true,
       "gpu_layers": 99,
       "max_tokens": 2048,
@@ -30,12 +25,7 @@
       "ctx_cap": 6144,
       "description": "Profiles and improves performance, complexity, and resource usage",
       "engine": "llama",
-      "extra_args": [
-        "--cache-type-k",
-        "q4_0",
-        "--cache-type-v",
-        "q8_0"
-      ],
+      "extra_args": [],
       "flash_attn": true,
       "gpu_layers": 99,
       "max_tokens": 2048,
@@ -55,12 +45,7 @@
       "ctx_cap": 6144,
       "description": "Merges multiple agent outputs into a single coherent response",
       "engine": "llama",
-      "extra_args": [
-        "--cache-type-k",
-        "q4_0",
-        "--cache-type-v",
-        "q8_0"
-      ],
+      "extra_args": [],
       "flash_attn": true,
       "gpu_layers": 99,
       "max_tokens": 1536,
@@ -99,12 +84,7 @@
       "ctx_cap": 6144,
       "description": "Identifies vulnerabilities and hardens code against attacks",
       "engine": "llama",
-      "extra_args": [
-        "--cache-type-k",
-        "q4_0",
-        "--cache-type-v",
-        "q8_0"
-      ],
+      "extra_args": [],
       "flash_attn": true,
       "gpu_layers": 99,
       "max_tokens": 1024,
@@ -124,12 +104,7 @@
       "ctx_cap": 6144,
       "description": "Writes complete, production-ready implementation code",
       "engine": "llama",
-      "extra_args": [
-        "--cache-type-k",
-        "q4_0",
-        "--cache-type-v",
-        "q8_0"
-      ],
+      "extra_args": [],
       "flash_attn": true,
       "gpu_layers": 99,
       "max_tokens": 2048,
@@ -148,12 +123,7 @@
       "ctx_cap": 6144,
       "description": "Finds and fixes bugs, traces errors, and isolates root causes",
       "engine": "llama",
-      "extra_args": [
-        "--cache-type-k",
-        "q4_0",
-        "--cache-type-v",
-        "q8_0"
-      ],
+      "extra_args": [],
       "flash_attn": true,
       "gpu_layers": 99,
       "max_tokens": 1024,
@@ -172,12 +142,7 @@
       "ctx_cap": 6144,
       "description": "Designs schemas, queries, and data layer patterns",
       "engine": "llama",
-      "extra_args": [
-        "--cache-type-k",
-        "q4_0",
-        "--cache-type-v",
-        "q8_0"
-      ],
+      "extra_args": [],
       "flash_attn": true,
       "gpu_layers": 99,
       "max_tokens": 1024,
