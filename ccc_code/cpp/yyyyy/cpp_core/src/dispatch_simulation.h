@@ -17,9 +17,12 @@ namespace dispatch_simulation {
 struct SimResult {
     int    estimated_tokens    = 0;
     double estimated_tes       = 0.0;
-    bool   would_overrun       = false;
+    bool   would_overrun       = false;   // total estimate exceeds token budget
+    bool   would_exceed_context = false;  // a prompt exceeds an agent's slot ctx
     int    effective_max_select = 0;
-    nlohmann::json agent_estimates; // { name: { allocated, expected_tokens } }
+    nlohmann::json agent_estimates; // { name: { allocated, expected_tokens,
+                                    //          prompt_tokens, context_window,
+                                    //          prompt_overflow, gen_truncated } }
 };
 
 /// Estimate dispatch cost from request parameters + config.
@@ -56,7 +59,23 @@ inline SimResult simulate(
         int out_toks = (a.max_output_tokens > 0 ? a.max_output_tokens : a.max_tokens) * 3 / 10;
         int agent_est = prompt_toks + out_toks;
         int alloc = resolve_budget(budget, mode_name, a.name);
-        estimates[a.name] = {{"allocated", alloc}, {"expected_tokens", agent_est}};
+        // Per-slot context fit: the prompt itself must fit the agent's context
+        // window or llama-server rejects the request outright ("exceeds the
+        // available context size"). context_window mirrors per-slot n_ctx for
+        // uniform, uncapped server groups. prompt_overflow = hard reject;
+        // gen_truncated = prompt fits but generation will be cut short.
+        int  ctx            = a.context_window;
+        bool prompt_overflow = (ctx > 0 && prompt_toks > ctx);
+        bool gen_truncated   = (ctx > 0 && prompt_toks + out_toks > ctx);
+        if (prompt_overflow) r.would_exceed_context = true;
+        estimates[a.name] = {
+            {"allocated",       alloc},
+            {"expected_tokens", agent_est},
+            {"prompt_tokens",   prompt_toks},
+            {"context_window",  ctx},
+            {"prompt_overflow", prompt_overflow},
+            {"gen_truncated",   gen_truncated},
+        };
         total_est += agent_est;
     }
 

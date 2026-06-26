@@ -44,6 +44,7 @@ inline void register_coordinator_routes_simulate(httplib::Server& svr,
             {"estimated_tokens",    sim.estimated_tokens},
             {"estimated_tes",       sim.estimated_tes},
             {"would_overrun",       sim.would_overrun},
+            {"would_exceed_context", sim.would_exceed_context},
             {"effective_max_select", sim.effective_max_select},
             {"agent_estimates",     sim.agent_estimates},
         }).dump(), "application/json");

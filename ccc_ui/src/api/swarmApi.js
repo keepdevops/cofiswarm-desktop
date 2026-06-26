@@ -11,5 +11,6 @@ export * from './agentsApi';
 export * from './configApi';
 export * from './configureApi';
 export * from './orchestrateApi';
+export * from './simulateApi';
 // Direct re-exports for modesApi symbols — webpack HMR loses nested re-export chains
 export { fetchModes, fetchActiveMode, setActiveMode, fetchModeAgents, setModeAgents } from './modesApi';

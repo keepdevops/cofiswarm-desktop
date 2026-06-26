@@ -4,8 +4,10 @@ import RagFilePicker from './RagFilePicker';
 import Button from './Button';
 import ModeParamControls from './ModeParamControls';
 import PromptInputActions from './PromptInputActions';
+import PreflightBadge from './PreflightBadge';
 import QualityPassSelector from './QualityPassSelector';
 import { usePromptInput } from './usePromptInput';
+import { usePromptPreflight } from '../hooks/usePromptPreflight';
 
 function PromptInput({
   onSubmit,
@@ -36,6 +38,12 @@ function PromptInput({
     textareaRef, modeParamFields, handleSubmit, handleKeyDown,
     showRagPicker, setShowRagPicker, insertRagRef,
   } = usePromptInput({ onSubmit, loading, disabled, externalPrompt, externalTemperature, onPromptConsumed, activeAgents, activeMode, useRag });
+
+  // Pre-flight: scan the prompt against the active swarm before Send so the
+  // user sees token cost / context-overflow warnings without dispatching.
+  // Paused while a run is in flight to avoid noise on a locked input.
+  const { preflight, checking: preflightChecking, error: preflightError } =
+    usePromptPreflight(prompt, { enabled: !loading && !disabled });
 
   return (
     <form className="prompt-input" onSubmit={handleSubmit}>
@@ -93,6 +101,9 @@ function PromptInput({
             Budget exhausted
           </span>
         )}
+        <PreflightBadge
+          preflight={preflight} checking={preflightChecking} error={preflightError}
+        />
         {activeAgents.length > 0 && onQualityPass && (
           <QualityPassSelector
             activeAgents={activeAgents} value={qualityPassTarget}
