@@ -23,6 +23,10 @@ export function usePromptPreflight(prompt, { enabled = true } = {}) {
   useEffect(() => {
     const text = (prompt || '').trim();
     if (!enabled || text.length < MIN_CHARS) {
+      // Abort any in-flight simulate too: when a run starts (enabled → false)
+      // a request dispatched just before would otherwise resolve and
+      // repopulate `preflight`, re-showing the badge during the run.
+      abortRef.current?.abort();
       setPreflight(null);
       setChecking(false);
       setError(null);

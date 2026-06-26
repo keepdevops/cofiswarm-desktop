@@ -43,3 +43,35 @@ test('does not scan while disabled (run in flight)', () => {
   act(() => { jest.advanceTimersByTime(1000); });
   expect(global.fetch).not.toHaveBeenCalled();
 });
+
+test('aborts an in-flight scan when disabled mid-run — no stale repopulate', async () => {
+  // A request whose resolution we control, so we can model a server response
+  // that arrives AFTER the run starts. It rejects with AbortError if aborted.
+  let deliverLateResponse;
+  global.fetch = jest.fn((url, { signal }) => new Promise((resolve, reject) => {
+    deliverLateResponse = () => resolve({
+      ok: true, status: 200,
+      json: async () => ({ estimated_tokens: 99, agent_estimates: {} }),
+    });
+    signal.addEventListener('abort', () => {
+      reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+    });
+  }));
+
+  const { result, rerender } = renderHook(
+    ({ enabled }) => usePromptPreflight('design an auth service', { enabled }),
+    { initialProps: { enabled: true } },
+  );
+  // Debounce fires → request dispatched and in flight (not yet resolved).
+  act(() => { jest.advanceTimersByTime(500); });
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+
+  // A run starts (enabled → false): this must abort the in-flight request.
+  await act(async () => { rerender({ enabled: false }); });
+  // The server response lands late — without the abort it would repopulate
+  // `preflight` and re-show the badge during the run.
+  await act(async () => { deliverLateResponse(); });
+
+  expect(result.current.preflight).toBeNull();
+  expect(result.current.checking).toBe(false);
+});
