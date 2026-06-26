@@ -12,6 +12,20 @@
 
 void proxy_configure_spawn_coordinator(const std::string& proj) {
     setenv("MATRIX_SOURCE_CONFIG", (proj + "/swarm-config.json").c_str(), 1);
+
+    // Free the coordinator port before spawning the new instance. launch.py starts
+    // a BARE `coordinator` (no --config, reads swarm-config.json); the configure-time
+    // cleanup only `pkill`s `coordinator --config`, so the bare one survives and
+    // double-binds the port via SO_REUSEPORT — the kernel then routes some requests
+    // to it, and it probes the default (now-dead) ports ("agent X port N not
+    // responding", 0 agents answer). Killing by port catches it regardless of argv.
+    std::string kill_cmd = "lsof -ti:" + std::to_string(g_env.coordinator_port) +
+                           " | xargs kill -9 2>/dev/null";
+    if (system(kill_cmd.c_str()) == -1)
+        std::cerr << "[Configure] Warning: failed to run coordinator-port cleanup ("
+                  << kill_cmd << ")\n";
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));  // let port unbind
+
     spawn_detached(proj + "/coordinator", {"--config", g_env.active_config_path},
                    proj + "/agent_logs/coordinator.log");
 

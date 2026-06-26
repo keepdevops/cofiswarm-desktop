@@ -203,19 +203,24 @@ def run_launch() -> int:
     if _bus_enabled(env):
         _start_zmq_broker(REPO, bin_dir, logs, env, pid_file)
 
+    # The coordinator is spawned exclusively by /api/configure
+    # (proxy_configure_spawn_coordinator), which binds it to the active config and
+    # owns its lifecycle. We deliberately do NOT pre-spawn a bare coordinator here:
+    # a no-config instance reads swarm-config.json and double-binds :8000 via
+    # SO_REUSEPORT alongside the configure-spawned --config one, so the kernel
+    # routes some requests to it and it probes the default (now-dead) ports. We
+    # still clear any stale coordinator from a previous run so configure starts
+    # clean, and warn early if the binary is missing.
     coord_bin = bin_dir / "coordinator"
     if coord_bin.is_file() and os.access(coord_bin, os.X_OK):
         stale_coord = lsof_pids_on_port(int(env.get("MATRIX_COORDINATOR_PORT", "8000")))
         if stale_coord:
             print(f"Stopping stale coordinator (pid={stale_coord}) ...")
             survivors = kill_pids(stale_coord)
-            if not survivors:
-                time.sleep(0.5)
-        print("Starting coordinator ...")
-        coord_pid = _spawn([str(coord_bin)], logs / "coordinator.log", env)
-        with pid_file.open("a") as f:
-            f.write(f"{coord_pid}\n")
-        time.sleep(1.0)  # coordinator must bind :8000 before proxy starts forwarding
+            if survivors:
+                logger.error("stale coordinator pids still alive after kill: %s", survivors)
+            else:
+                time.sleep(0.5)  # let :8000 unbind before configure respawns
     else:
         logger.warning("coordinator binary missing — MLX and inference routes unavailable")
 
