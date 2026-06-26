@@ -1,0 +1,116 @@
+"""Engine configuration — POST swarm-config.json to the proxy's /api/configure.
+
+`brewctl up` starts the control plane (coordinator/proxy/sidecars/UI) but the
+model engines (one llama-server / MLX backend per port group) are only spawned
+when something POSTs the agent config to /api/configure. The UI normally does
+this on load; doing it here means a headless `brewctl up` brings the engines up
+too. The call is made idempotent — if every port group already reports healthy
+we skip it, since repeated reconfigures can wedge the coordinator.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+logger = logging.getLogger(__name__)
+
+# /api/configure spawns engines and blocks until they pass health checks, which
+# can take a while for the larger GGUFs on a cold model cache.
+_CONFIGURE_TIMEOUT_S = 300
+_PROXY_READY_TIMEOUT_S = 30
+
+
+def _get_json(url: str, timeout: float) -> dict | None:
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as resp:
+            return json.loads(resp.read().decode())
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        logger.debug("GET %s failed: %s", url, exc)
+        return None
+
+
+def _wait_for_proxy(base: str, deadline_loops: int) -> bool:
+    """Poll /api/version until the proxy answers (1s between attempts)."""
+    import time
+    for _ in range(deadline_loops):
+        if _get_json(f"{base}/api/version", timeout=2) is not None:
+            return True
+        time.sleep(1)
+    return False
+
+
+def _already_healthy(base: str) -> bool:
+    status = _get_json(f"{base}/api/configure/status", timeout=3)
+    if not status or status.get("active"):
+        return False
+    ports = status.get("ports")
+    if not isinstance(ports, dict) or not ports:
+        return False
+    return all(state == "ready" for state in ports.values())
+
+
+def configure_engines(repo: Path, proxy_port: int) -> bool:
+    """Bring up the model engines via /api/configure. Returns True on success.
+
+    Failures are logged loudly and surfaced to the operator but are non-fatal to
+    the launch — the control plane is already up and the UI can retry.
+    """
+    base = f"http://127.0.0.1:{proxy_port}"
+    config_path = repo / "swarm-config.json"
+
+    if not config_path.is_file():
+        logger.error("swarm-config.json not found at %s — skipping engine configure", config_path)
+        print(f"WARNING: {config_path} missing — engines NOT started (UI can configure later).")
+        return False
+
+    print("Waiting for proxy before configuring engines ...")
+    if not _wait_for_proxy(base, _PROXY_READY_TIMEOUT_S):
+        logger.error("proxy at %s did not become ready within %ds", base, _PROXY_READY_TIMEOUT_S)
+        print("WARNING: proxy not ready — engines NOT started (UI can configure later).")
+        return False
+
+    if _already_healthy(base):
+        print("Engines already configured and healthy — skipping configure.")
+        return True
+
+    try:
+        body = config_path.read_bytes()
+        parsed = json.loads(body)
+    except (OSError, ValueError) as exc:
+        logger.error("reading/parsing %s failed: %s", config_path, exc)
+        print(f"WARNING: could not read {config_path} ({exc}) — engines NOT started.")
+        return False
+
+    if not isinstance(parsed.get("agents"), list) or not parsed["agents"]:
+        logger.error("swarm-config.json has no non-empty 'agents' array — cannot configure")
+        print("WARNING: swarm-config.json missing 'agents' — engines NOT started.")
+        return False
+
+    print("Configuring model engines (spawning + health-checking, may take a minute) ...")
+    req = urllib.request.Request(
+        f"{base}/api/configure",
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=_CONFIGURE_TIMEOUT_S) as resp:
+            result = json.loads(resp.read().decode())
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode(errors="replace")[:300]
+        logger.error("/api/configure returned HTTP %s: %s", exc.code, detail)
+        print(f"WARNING: engine configure failed (HTTP {exc.code}: {detail}).")
+        return False
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        logger.error("/api/configure request failed: %s", exc)
+        print(f"WARNING: engine configure failed ({exc}).")
+        return False
+
+    servers = result.get("servers", [])
+    for s in servers:
+        print(f"  engine :{s.get('port')} [{', '.join(s.get('agents', []))}] -> {s.get('model')}")
+    print(f"Engines configured: {len(servers)} port group(s) ready.")
+    return True
