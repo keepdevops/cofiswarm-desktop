@@ -87,9 +87,9 @@
     },
     {
       "name": "foreman",
-      "port": 8082,
-      "server_group": "llama3b",
-      "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "port": 8084,
+      "server_group": "foreman2b",
+      "model": "/Users/Shared/llama/models/small/gemma-2-2b-it-Q4_K_M.gguf",
       "context": 4096,
       "gpu_layers": 99,
       "read_timeout_secs": 120,
