@@ -6,6 +6,7 @@ import BrewSessionTab from './BrewSessionTab';
 import BrewAgentsTab from './BrewAgentsTab';
 import BrewBroadcastTab from './BrewBroadcastTab';
 import BrewRagTab from './BrewRagTab';
+import BrewFilesTab from './BrewFilesTab';
 import BrewMonitorPopout from './BrewMonitorPopout';
 
 const RIGHT_TABS = [
@@ -14,6 +15,7 @@ const RIGHT_TABS = [
   ['modes',    'Modes'],
   ['brewcast', 'Live'],
   ['rag',      'RAG'],
+  ['files',    'Files'],
 ];
 
 export default function BrewRightPanel({
@@ -25,6 +27,7 @@ export default function BrewRightPanel({
   agents,
   broadcast,
   rag,
+  files,
   rolesByName,
   monitor,
 }) {
@@ -80,6 +83,7 @@ export default function BrewRightPanel({
           )}
           {rightTab === 'brewcast' && <BrewBroadcastTab {...broadcast} rolesByName={rolesByName} />}
           {rightTab === 'rag' && <BrewRagTab {...rag} />}
+          {rightTab === 'files' && <BrewFilesTab {...files} />}
         </div>
       )}
     </div>

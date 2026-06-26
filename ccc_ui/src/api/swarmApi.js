@@ -3,6 +3,7 @@
  * domain modules below. Import from here or directly from the sub-module.
  */
 export * from './ragApi';
+export * from './filesApi';
 export * from './streamApi';
 // Direct re-exports for streamApi symbols that go through a nested chain
 export { submitPromptStream, submitPromptStreamMlx } from './streamApi.stream';

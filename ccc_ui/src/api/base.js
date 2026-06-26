@@ -45,6 +45,16 @@ export const MLX_API_BASE = normalizeMlxApiBase();
 export const RAG_INGEST_BASE = (process.env.REACT_APP_RAG_INGEST_BASE
   || 'http://127.0.0.1:8001').replace(/\/+$/, '');
 
+/**
+ * Base URL for the session file workspace sidecar (orchestration/files/service.py).
+ * Default: http://127.0.0.1:8002 — set REACT_APP_FILES_BASE to override.
+ * NB: use the literal IPv4 loopback, not "localhost" — the sidecar binds
+ * 127.0.0.1 (IPv4) only, but macOS resolves "localhost" to ::1 (IPv6) first,
+ * so a "localhost" fetch is refused.
+ */
+export const FILES_BASE = (process.env.REACT_APP_FILES_BASE
+  || 'http://127.0.0.1:8002').replace(/\/+$/, '');
+
 /** Concurrent callers await one in-flight request (App + CONFIGURE + panels). */
 const inflight = new Map();
 export function coalesce(key, fn) {

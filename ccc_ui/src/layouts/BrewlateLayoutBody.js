@@ -58,6 +58,7 @@ export default function BrewlateLayoutBody({
             activeMode, flatPickAgent, onPickFlatAgent, onSaveCode,
           }}
           rag={{ useRag, onUseRagChange, activeAgents, loading, online, lastMeta, onOpenRagAdmin }}
+          files={{ sessionId: currentSession?.sessionId }}
         />
       )}
     </div>
