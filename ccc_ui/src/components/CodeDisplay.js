@@ -12,12 +12,14 @@ const CodeDisplay = ({
   isPartial = false,
   autoScroll = true,
   onAutoScrollChange = null,
+  sessionId = null,
+  filePath = null,
 }) => {
   const {
     language, isEditable, setIsEditable, editedCode, setEditedCode,
-    copyFeedback, fileInputRef, editorWrapRef,
-    handleCopy, handleSave, handleFileOpen, toggleAutoScroll,
-  } = useCodeDisplay({ initialCode, code: controlledCode, language: rawLanguage, isStreaming, autoScroll, onAutoScrollChange });
+    copyFeedback, saveFeedback, fileInputRef, editorWrapRef,
+    handleCopy, handleSave, handleSaveToWorkspace, handleFileOpen, toggleAutoScroll,
+  } = useCodeDisplay({ initialCode, code: controlledCode, language: rawLanguage, isStreaming, autoScroll, onAutoScrollChange, sessionId, filePath });
 
   return (
     <div className={`code-display-container${isStreaming ? ' code-display-container--streaming' : ''}`}>
@@ -44,6 +46,11 @@ const CodeDisplay = ({
             {copyFeedback === 'COPIED!' ? '✅ ' : '📋 '}{copyFeedback}
           </Button>
           <Button variant="ghost" size="xs" onClick={handleSave}>💾 SAVE</Button>
+          {sessionId && (
+            <Button variant="ghost" size="xs" onClick={handleSaveToWorkspace} disabled={isStreaming}>
+              🗂 {saveFeedback}
+            </Button>
+          )}
           <Button variant="ghost" size="xs" onClick={() => fileInputRef.current?.click()}>📂 OPEN</Button>
         </div>
       </header>

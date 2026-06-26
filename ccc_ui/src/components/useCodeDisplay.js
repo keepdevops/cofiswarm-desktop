@@ -1,12 +1,15 @@
 import { useState, useRef, useEffect } from 'react';
 import { normalizeLanguage } from '../utils/codeExtractor';
+import { writeFile } from '../api/filesApi';
 
-export function useCodeDisplay({ initialCode, code: controlledCode, language: rawLanguage, isStreaming, autoScroll, onAutoScrollChange }) {
+export function useCodeDisplay({ initialCode, code: controlledCode, language: rawLanguage, isStreaming, autoScroll, onAutoScrollChange, sessionId, filePath }) {
   const [isEditable, setIsEditable] = useState(false);
   const [editedCode, setEditedCode] = useState(controlledCode ?? initialCode ?? '');
   const [copyFeedback, setCopyFeedback] = useState('COPY');
+  const [saveFeedback, setSaveFeedback] = useState('SAVE TO WS');
   const fileInputRef = useRef(null);
   const copyTimerRef = useRef(null);
+  const saveTimerRef = useRef(null);
   const editorWrapRef = useRef(null);
 
   const language = normalizeLanguage(rawLanguage);
@@ -53,6 +56,30 @@ export function useCodeDisplay({ initialCode, code: controlledCode, language: ra
     URL.revokeObjectURL(url);
   };
 
+  // Server-backed save into the active session's workspace (the :8002 sidecar).
+  // Distinct from handleSave above, which downloads a local copy via the browser.
+  // Reuses `filePath` when the content came from the FileTree; otherwise prompts
+  // for a workspace-relative path. All failures are surfaced, never silent.
+  const handleSaveToWorkspace = async () => {
+    if (!sessionId) return;
+    const extMap = { python: 'py', javascript: 'js', cpp: 'cpp', rust: 'rs', json: 'json' };
+    const suggested = filePath || `untitled.${extMap[language] || 'txt'}`;
+    // eslint-disable-next-line no-alert
+    const target = window.prompt('Save to workspace path:', suggested);
+    if (!target) return;
+    setSaveFeedback('SAVING…');
+    try {
+      await writeFile({ sessionId, path: target, content: editedCode });
+      setSaveFeedback('SAVED!');
+    } catch (err) {
+      console.error('[CodeDisplay] workspace save failed:', err);
+      setSaveFeedback('FAILED');
+    } finally {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(() => setSaveFeedback('SAVE TO WS'), 2000);
+    }
+  };
+
   const handleFileOpen = (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -71,7 +98,7 @@ export function useCodeDisplay({ initialCode, code: controlledCode, language: ra
 
   return {
     language, isEditable, setIsEditable, editedCode, setEditedCode,
-    copyFeedback, fileInputRef, editorWrapRef,
-    handleCopy, handleSave, handleFileOpen, toggleAutoScroll,
+    copyFeedback, saveFeedback, fileInputRef, editorWrapRef,
+    handleCopy, handleSave, handleSaveToWorkspace, handleFileOpen, toggleAutoScroll,
   };
 }
