@@ -45,11 +45,26 @@ void register_proxy_routes(httplib::Server& svr, const std::string& proj_root) {
 
     svr.Get("/api/swarm-config", [&cors, &proj_root](const httplib::Request&, httplib::Response& res) {
         cors(res);
+        // Serve the ACTIVE config the coordinator is actually running so the UI
+        // reflects the live agent roster and ports (the real architect port,
+        // etc.). The static swarm-config.json is only the default profile; once
+        // /api/configure runs a different profile (e.g. highquality), the two
+        // diverge and the UI would otherwise probe stale ports. Fall back to the
+        // default file when no configure has run yet.
+        const std::string fallback = proj_root + "/swarm-config.json";
         try {
-            res.set_content(proxy_read_file_text(proj_root + "/swarm-config.json"), "application/json");
+            res.set_content(proxy_read_file_text(g_env.active_config_path), "application/json");
         } catch (const std::exception& e) {
-            res.status = 500;
-            res.set_content(json{{"error", e.what()}}.dump(), "application/json");
+            std::cerr << "[swarm-config] active config unavailable ("
+                      << e.what() << "); serving default " << fallback << "\n";
+            try {
+                res.set_content(proxy_read_file_text(fallback), "application/json");
+            } catch (const std::exception& e2) {
+                std::cerr << "[swarm-config] default config also unreadable: "
+                          << e2.what() << "\n";
+                res.status = 500;
+                res.set_content(json{{"error", e2.what()}}.dump(), "application/json");
+            }
         }
     });
 
