@@ -42,11 +42,18 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
   const hostMemoryRef = useRef(hostMemory);
   useEffect(() => { hostMemoryRef.current = hostMemory; }, [hostMemory]);
 
+  // Bounded auto-retry: the proxy may still be warming up when the UI mounts
+  // (brewctl up races the UI ahead of /api/swarm-config). Silently re-fetch a
+  // few times with backoff before surfacing the manual RETRY screen.
+  const AUTO_RETRY_MAX = 5;
+  const autoAttemptRef = useRef(0);
+
   // A manual edit reverts to the custom profile — drop any auto-fit note.
   useEffect(() => { if (activeProfile === PROFILE_CUSTOM) setProfileFit(null); }, [activeProfile]);
 
   useEffect(() => {
     let cancelled = false;
+    let retryTimer = null;
     setLoadError('');
     const activeAgentsPromise = fetchAgents().catch(e => {
       console.error('useBrewConfig fetchAgents failed:', e);
@@ -69,9 +76,22 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
         const defaultProfile = liveUsedGb !== null && liveUsedGb > RAM_WARN_GB
           ? PROFILE_SAFE : (liveAgents.length > 0 ? PROFILE_CUSTOM : PROFILE_SAFE);
         setActiveProfile(defaultProfile);
+        autoAttemptRef.current = 0;
       })
-      .catch(e => { if (!cancelled) setLoadError(e.message); });
-    return () => { cancelled = true; };
+      .catch(e => {
+        if (cancelled) return;
+        if (autoAttemptRef.current < AUTO_RETRY_MAX) {
+          const attempt = ++autoAttemptRef.current;
+          const delayMs = Math.min(1000 * 2 ** (attempt - 1), 8000);
+          console.error(`useBrewConfig load failed (attempt ${attempt}/${AUTO_RETRY_MAX}), retrying in ${delayMs}ms:`, e);
+          retryTimer = setTimeout(() => { if (!cancelled) setLoadRetries(r => r + 1); }, delayMs);
+        } else {
+          console.error('useBrewConfig load failed after auto-retries:', e);
+          autoAttemptRef.current = 0;
+          setLoadError(e.message);
+        }
+      });
+    return () => { cancelled = true; if (retryTimer) clearTimeout(retryTimer); };
   }, [loadRetries]);
 
   const engineModels = useMemo(() => models.filter(m => m.backend === engine), [models, engine]);
