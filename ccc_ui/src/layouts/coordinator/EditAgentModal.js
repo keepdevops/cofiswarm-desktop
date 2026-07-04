@@ -1,0 +1,80 @@
+import React, { useState, useEffect } from 'react';
+import { MODELS, BACKENDS } from './coordinatorData';
+
+/**
+ * Edit Agent modal — name, model, role/prompt, inference backend. `agent` is
+ * the draft being edited (null when closed). Validates that a name is present
+ * before committing; invalid saves surface an inline error rather than failing
+ * silently.
+ */
+export default function EditAgentModal({ agent, onSave, onCancel }) {
+  const [draft, setDraft] = useState(agent);
+  const [error, setError] = useState('');
+
+  useEffect(() => { setDraft(agent); setError(''); }, [agent]);
+
+  if (!agent || !draft) return null;
+
+  const set = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }));
+
+  const handleSave = () => {
+    if (!draft.name.trim()) { setError('Agent name is required.'); return; }
+    onSave(draft);
+  };
+
+  return (
+    <div className="cf-modal-backdrop" onClick={onCancel}>
+      <div className="cf-modal" role="dialog" aria-modal="true"
+        aria-label="Edit agent" onClick={(e) => e.stopPropagation()}>
+        <h2 className="cf-modal__title">Edit Agent</h2>
+
+        <label className="cf-field">
+          <span className="cf-field__label">Agent Name</span>
+          <input className="cf-input" value={draft.name} onChange={set('name')} />
+        </label>
+
+        <label className="cf-field">
+          <span className="cf-field__label">Model</span>
+          <select className="cf-input cf-select" value={draft.model} onChange={set('model')}>
+            {MODELS.map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
+        </label>
+
+        <label className="cf-field">
+          <span className="cf-field__label">Role / Prompt</span>
+          <textarea className="cf-input cf-textarea" rows={3}
+            value={draft.role} onChange={set('role')} />
+        </label>
+
+        <fieldset className="cf-field cf-backends">
+          <legend className="cf-field__label">Inference Backend</legend>
+          <div className="cf-backends__row">
+            {BACKENDS.map((b) => (
+              <label key={b.id} className="cf-backend">
+                <input
+                  type="radio"
+                  name="cf-backend"
+                  checked={draft.backend === b.id}
+                  onChange={() => setDraft((d) => ({ ...d, backend: b.id }))}
+                />
+                <span className={`cf-radio cf-radio--sm${draft.backend === b.id ? ' cf-radio--on' : ''}`} />
+                {b.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        {error && <p className="cf-modal__error">{error}</p>}
+
+        <div className="cf-modal__actions">
+          <button type="button" className="cf-btn cf-btn--ghost" onClick={onCancel}>
+            Cancel
+          </button>
+          <button type="button" className="cf-btn cf-btn--primary" onClick={handleSave}>
+            Save Changes
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

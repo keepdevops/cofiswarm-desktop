@@ -1,0 +1,154 @@
+import React, { useState, useCallback } from 'react';
+import AgentGraph from './AgentGraph';
+import EditAgentModal from './EditAgentModal';
+import { DEFAULT_AGENTS, DEFAULT_EDGES } from './coordinatorData';
+
+let seq = 100;
+const nextId = () => `n${seq++}`;
+
+/**
+ * Step 2 — "Configure Agents". Left: synced roster list with edit/delete.
+ * Right: the draggable execution graph with add-node / add-edge / reset. Owns
+ * the transient interaction state (selection, edge-linking, edit draft); the
+ * agents + edges themselves live in the parent so the Workspace can read them.
+ */
+export default function ConfigureAgents({
+  patternName, agents, edges, setAgents, setEdges, onBack, onLaunch,
+}) {
+  const [selectedId, setSelectedId] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [addEdgeMode, setAddEdgeMode] = useState(false);
+  const [pendingEdgeFrom, setPendingEdgeFrom] = useState(null);
+
+  const moveNode = useCallback((id, x, y) => {
+    setAgents((list) => list.map((a) => (a.id === id ? { ...a, x, y } : a)));
+  }, [setAgents]);
+
+  const deleteAgent = useCallback((id) => {
+    setAgents((list) => list.filter((a) => a.id !== id));
+    setEdges((list) => list.filter((e) => e.from !== id && e.to !== id));
+    setSelectedId((cur) => (cur === id ? null : cur));
+  }, [setAgents, setEdges]);
+
+  const addNode = useCallback(() => {
+    const id = nextId();
+    setAgents((list) => [...list, {
+      id, name: `Agent ${list.length + 1}`, model: 'claude-3-5-sonnet',
+      role: 'New agent role', backend: 'mlx',
+      x: 60 + (list.length % 4) * 260, y: 40 + Math.floor(list.length / 4) * 190,
+    }]);
+    setSelectedId(id);
+  }, [setAgents]);
+
+  const deleteEdge = useCallback((id) => {
+    setEdges((list) => list.filter((e) => e.id !== id));
+  }, [setEdges]);
+
+  const onNodeEdgeClick = useCallback((id) => {
+    if (!pendingEdgeFrom) { setPendingEdgeFrom(id); return; }
+    if (pendingEdgeFrom !== id) {
+      setEdges((list) => {
+        const dup = list.some((e) => e.from === pendingEdgeFrom && e.to === id);
+        return dup ? list : [...list, { id: `e${seq++}`, from: pendingEdgeFrom, to: id }];
+      });
+    }
+    setPendingEdgeFrom(null);
+    setAddEdgeMode(false);
+  }, [pendingEdgeFrom, setEdges]);
+
+  const toggleAddEdge = useCallback(() => {
+    setAddEdgeMode((v) => !v);
+    setPendingEdgeFrom(null);
+  }, []);
+
+  const resetGraph = useCallback(() => {
+    setAgents(DEFAULT_AGENTS.map((a) => ({ ...a })));
+    setEdges(DEFAULT_EDGES.map((e) => ({ ...e })));
+    setSelectedId(null);
+    setAddEdgeMode(false);
+    setPendingEdgeFrom(null);
+  }, [setAgents, setEdges]);
+
+  const saveAgent = useCallback((draft) => {
+    setAgents((list) => list.map((a) => (a.id === draft.id ? draft : a)));
+    setEditing(null);
+  }, [setAgents]);
+
+  return (
+    <div className="cf-screen cf-configure">
+      <div className="cf-configure__top">
+        <div>
+          <h1 className="cf-configure__title">
+            Configure Agents <span className="cf-pill">{patternName}</span>
+          </h1>
+          <p className="cf-configure__sub">
+            Add, edit, delete, and connect agents. The graph shows execution flow.
+          </p>
+        </div>
+        <div className="cf-configure__actions">
+          <button type="button" className="cf-btn cf-btn--ghost" onClick={onBack}>
+            <span aria-hidden="true">‹</span> Back to Patterns
+          </button>
+          <button type="button" className="cf-btn cf-btn--light" onClick={onLaunch}>
+            Launch Workspace <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="cf-configure__grid">
+        <aside className="cf-roster">
+          <div className="cf-roster__head">
+            <h2 className="cf-roster__title">Agents in Workflow</h2>
+            <span className="cf-roster__synced">Synced with graph</span>
+          </div>
+          <ul className="cf-roster__list">
+            {agents.map((a) => (
+              <li key={a.id} className="cf-roster__item">
+                <div className="cf-roster__meta">
+                  <span className="cf-roster__name">{a.name}</span>
+                  <span className="cf-roster__model">{a.model}</span>
+                </div>
+                <div className="cf-roster__btns">
+                  <button type="button" className="cf-link" onClick={() => setEditing(a)}>
+                    ✎ Edit
+                  </button>
+                  <button type="button" className="cf-trash" aria-label={`Delete ${a.name}`}
+                    onClick={() => deleteAgent(a.id)}>🗑</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="cf-roster__hint">
+            ⓘ Add / delete nodes from the graph on the right. List stays in sync.
+          </p>
+        </aside>
+
+        <section className="cf-graph">
+          <div className="cf-graph__head">
+            <h2 className="cf-graph__title">🕸 Agent Execution Graph</h2>
+            <div className="cf-graph__tools">
+              <button type="button"
+                className={`cf-btn cf-btn--ghost cf-btn--sm${addEdgeMode ? ' cf-btn--on' : ''}`}
+                onClick={toggleAddEdge}>🔗 Add Edge</button>
+              <button type="button" className="cf-btn cf-btn--ghost cf-btn--sm" onClick={addNode}>
+                + Add Node</button>
+              <button type="button" className="cf-btn cf-btn--warn cf-btn--sm" onClick={resetGraph}>
+                ↺ Reset Graph</button>
+            </div>
+          </div>
+          <AgentGraph
+            agents={agents} edges={edges} selectedId={selectedId}
+            onSelect={setSelectedId} onMove={moveNode} onDeleteEdge={deleteEdge}
+            addEdgeMode={addEdgeMode} pendingEdgeFrom={pendingEdgeFrom}
+            onNodeEdgeClick={onNodeEdgeClick}
+          />
+          <p className="cf-graph__legend">
+            Drag nodes • Select node to show delete button • Click edge to delete it • Use “Add Edge” mode
+          </p>
+        </section>
+      </div>
+
+      <EditAgentModal agent={editing} onSave={saveAgent} onCancel={() => setEditing(null)} />
+    </div>
+  );
+}
