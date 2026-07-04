@@ -6,7 +6,15 @@ export function buildStreamCallbacks({
   onTes,
   resolve, reject,
 }) {
+  // Cascade/pipeline stream the synthesizer's combined answer as ordinary
+  // `token` events tagged with its agent name, announced by a `synthesis_start`
+  // event. Capture that name so onDone can promote its output to `final`
+  // (the coordinator never emits a distinct `final` event).
+  let synthAgent = null;
   return {
+    onSynthesisStart(agent) {
+      if (agent) synthAgent = agent;
+    },
     onToken(agent, delta) {
       if (assembled[agent]) assembled[agent].push(delta);
       else assembled[agent] = [delta];
@@ -64,7 +72,12 @@ export function buildStreamCallbacks({
       cancelRef.current = null;
       const agents = {};
       for (const k of Object.keys(assembled)) agents[k] = assembled[k].join('');
-      resolve({ agents, final: null, meta: null });
+      // Promote the synthesizer's streamed output to the final answer so the
+      // session panel shows it and cascade/pipeline don't false-warn "ran
+      // without synthesis". null when no synthesizer ran (router/flat).
+      const final = synthAgent && agents[synthAgent] ? agents[synthAgent] : null;
+      if (final) setFinalAnswer(final);
+      resolve({ agents, final, meta: null });
     },
     onError(agent, message) {
       console.error('[useSwarm] stream error:', agent, message);

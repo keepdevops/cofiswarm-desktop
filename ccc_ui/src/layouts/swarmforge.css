@@ -1,0 +1,167 @@
+/* SwarmForge dashboard-first layout — uses shared design tokens from brewlate.css */
+.layout-swarmforge {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--color-bg-base);
+  color: var(--color-text-body);
+  overflow: hidden;
+}
+
+.swf-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Full-width Configure overlay — the header CONFIGURE button swaps the 3-pane
+   dashboard for the edge-to-edge roster so agent editing has room. Reuses the
+   brew-body/brew-panel shell (grid + flex scroll) that the roster relies on;
+   these two props just size it to fill the SwarmForge flex column. */
+.swf-config-overlay {
+  flex: 1;
+  min-height: 0;
+}
+
+.swf-columns {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.swf-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--color-bg-elevated);
+}
+
+.swf-col--left,
+.swf-col--right {
+  flex: 0 0 auto;
+  background: var(--color-bg-surface);
+}
+
+.swf-col--center {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: var(--color-bg-base);
+}
+
+.swf-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-deep);
+}
+
+.swf-col-title {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.swf-collapse-btn {
+  background: transparent;
+  border: 1px solid var(--color-border-subtle);
+  color: var(--color-text-muted);
+  border-radius: 4px;
+  cursor: pointer;
+  padding: 0 0.4rem;
+  line-height: 1.4;
+}
+.swf-collapse-btn:hover {
+  color: var(--color-text-primary);
+  border-color: var(--color-border-emphasis);
+}
+
+.swf-col-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Draggable dividers */
+.swf-divider {
+  flex: 0 0 5px;
+  cursor: col-resize;
+  background: var(--color-border-subtle);
+  transition: background 0.12s ease;
+}
+.swf-divider:hover,
+.swf-divider:active {
+  background: var(--color-primary);
+}
+
+/* Center canvas */
+.swf-canvas-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0.55rem 0.9rem;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-deep);
+}
+.swf-canvas-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.swf-canvas-sub {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+}
+.swf-canvas-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.75rem;
+}
+
+.swf-empty {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2rem;
+  color: var(--color-text-hint);
+  font-size: 0.85rem;
+}
+
+/* Bottom status bar */
+.swf-statusbar {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  padding: 0.4rem 0.9rem;
+  border-top: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-deep);
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+}
+.swf-status-item strong { color: var(--color-text-body); }
+.swf-status-item--err strong { color: var(--color-error); }
+.swf-status-item--live { color: var(--color-success); }
+.swf-status-sep {
+  width: 1px;
+  height: 0.9rem;
+  background: var(--color-border-subtle);
+}
+.swf-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-text-dim);
+}
+.swf-status-dot.online {
+  background: var(--color-success);
+  box-shadow: 0 0 6px var(--color-success);
+}

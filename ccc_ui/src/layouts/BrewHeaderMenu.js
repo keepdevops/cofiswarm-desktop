@@ -1,17 +1,20 @@
 import React from 'react';
-import { THEMES } from './registry';
+import { THEMES, LAYOUTS } from './registry';
 
 export default function BrewHeaderMenu({
   showMenu,
   setShowMenu,
   theme,
+  layout,
   onOpenConverter,
   onOpenRagAdmin,
   onOpenCachePanel,
   onOpenHelp,
   onSetTheme,
+  onSetLayout,
 }) {
   const themeEntries  = Object.entries(THEMES);
+  const layoutEntries = Object.entries(LAYOUTS);
 
   return (
     <div className="brew-header-menu-wrap">
@@ -43,6 +46,18 @@ export default function BrewHeaderMenu({
             onClick={() => { onOpenHelp?.(); setShowMenu(false); }}>
             Help (?)
           </button>
+          {onSetLayout && layoutEntries.length > 1 && (
+            <>
+              <div className="brew-header-dropdown-label">Layout</div>
+              {layoutEntries.map(([id, { label }]) => (
+                <button key={id} type="button"
+                  className={`brew-header-dropdown-item${layout === id ? ' active' : ''}`}
+                  onClick={() => { onSetLayout?.(id); setShowMenu(false); }}>
+                  {label}
+                </button>
+              ))}
+            </>
+          )}
           <div className="brew-header-dropdown-label">Theme</div>
           {themeEntries.map(([id, { label }]) => (
             <button key={id} type="button"

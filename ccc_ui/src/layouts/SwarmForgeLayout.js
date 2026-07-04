@@ -1,0 +1,181 @@
+import React, { useMemo, useCallback, useState, useEffect } from 'react';
+import './brewlate.css';
+import './brewlate-themes.css';
+import './swarmforge.css';
+import { useDeploy } from '../components/SwarmConfig.deploy';
+import { useBrewlateLayout } from './useBrewlateLayout';
+import { useBrewConfig } from './useBrewConfig';
+import { useResizablePanels } from './useResizablePanels';
+import BrewHeader from './BrewHeader';
+import BrewConfigPanel from './BrewConfigPanel';
+import BrewConfigUnavailable from './BrewConfigUnavailable';
+import BrewHistoryDropdown from './BrewHistoryDropdown';
+import BrewOverlays from './BrewOverlays';
+import SwarmForgeBody from './SwarmForgeBody';
+
+/**
+ * SwarmForge — dashboard-first alternate layout. Same prop contract as
+ * BrewlateLayout, but presents Configure / Live orchestration / Context as
+ * three persistent, resizable panels instead of a full-screen swap.
+ */
+export default function SwarmForgeLayout(props) {
+  const {
+    online, activeAgents, modes, activeMode,
+    kvReadings, kvFetchFailed, hostMemory,
+    responses, agentErrors, finalAnswer, loading, error, history, lastMeta,
+    currentSession, backend, switchBackend,
+    showHistory, showHelp, showConverter, showRagAdmin, showCachePanel,
+    cacheStatus, useRag, flatPickAgent, excludedBreaker, stageOutputs,
+    qualityPassTarget, onQualityPassTargetChange,
+    warningsByMode, memoryPressure, theme, layout,
+    pendingPrompt, selectedPrompt, selectedTemperature,
+    onModeChange, onClearCache, onToggleHistory,
+    onOpenConverter, onOpenRagAdmin, onOpenCachePanel, onOpenHelp,
+    onCloseHelp, onCloseRagAdmin, onCloseCachePanel,
+    onSetTheme, onSetLayout, onDeployed,
+    onHistorySelect, onSubmit, onQualityPass, onPromptConsumed,
+    onFollowUp, onClearSession, onSwitchSession,
+    onSaveCode, onPickFlatAgent, onSendBestContinue, onUseRagChange,
+    onExpandProgrammer,
+  } = props;
+
+  const {
+    setDeployed, rightTab, setRightTab,
+    showMonitor, setShowMonitor, showAgentsPopout, setShowAgentsPopout,
+    leftPopout, setLeftPopout,
+  } = useBrewlateLayout({ online, activeAgents, loading, lastMeta });
+
+  const panels = useResizablePanels();
+
+  // Full-width Configure overlay (Option A): the header CONFIGURE button opens
+  // the real BrewConfigPanel edge-to-edge so the agent roster + Role Editor get
+  // the room they need; SESSION returns to the 3-pane dashboard.
+  const [showConfig, setShowConfig] = useState(false);
+
+  // Land on the dashboard once a launch completes.
+  useEffect(() => {
+    if (online && activeAgents.length > 0) setShowConfig(false);
+  }, [online, activeAgents.length]);
+
+  const handleDeployedInternal = useCallback(() => {
+    setDeployed(true);
+    setShowConfig(false);
+    onDeployed?.();
+  }, [setDeployed, onDeployed]);
+
+  const { status, statusMsg, logTail, agentStatuses, deploy, reset } =
+    useDeploy({ onDeployed: handleDeployedInternal });
+
+  const brewConfig = useBrewConfig({ online, activeAgents, hostMemory, activeMode });
+  const {
+    roles, setRoles, models, roleModels, editingAgent, setEditingAgent,
+    loadError, setLoadRetries, invalidateModelsCache,
+  } = brewConfig;
+  const rolesByName = useMemo(
+    () => Object.fromEntries(roles.map(r => [r.name, r])),
+    [roles],
+  );
+
+  const configExtras = {
+    status, statusMsg, logTail, agentStatuses, deploy, reset,
+    showAgentsPopout, setShowAgentsPopout, setLeftPopout,
+    online, activeAgents, kvReadings, kvFetchFailed, excludedBreaker,
+    cacheStatus, onClearCache, responses, agentErrors, lastMeta,
+  };
+
+  const right = {
+    deployed: true, rightTab, onTabChange: setRightTab,
+    preview: {
+      rosterPct: brewConfig.rosterPct, serverLayout: brewConfig.serverLayout,
+      configLines: brewConfig.configLines, engine: brewConfig.engine,
+    },
+    rolesByName,
+    monitor: {
+      showMonitor, setShowMonitor, online, kvReadings, kvFetchFailed,
+      activeAgents, engine: brewConfig.engine, excludedBreaker,
+      cacheStatus, onClearCache,
+    },
+    session: {
+      history, currentSession, responses, finalAnswer, loading, error, pendingPrompt,
+      lastMeta, stageOutputs, excludedBreaker, selectedPrompt, selectedTemperature,
+      useRag, backend, online, activeAgents, activeMode, onSubmit, onFollowUp,
+      onClearSession, onSwitchSession, onQualityPass, onPromptConsumed, onSaveCode,
+      qualityPassTarget, onQualityPassTargetChange,
+      onUseRagChange, switchBackend, onExpandProgrammer,
+    },
+    agents: {
+      activeAgents, responses, agentErrors, loading, lastMeta, activeMode,
+      flatPickAgent, onPickFlatAgent, onSaveCode, onSendBestContinue,
+    },
+    broadcast: {
+      activeAgents, responses, agentErrors, loading, lastMeta, stageOutputs,
+      activeMode, flatPickAgent, onPickFlatAgent, onSaveCode,
+    },
+    rag: { useRag, onUseRagChange, activeAgents, loading, online, lastMeta, onOpenRagAdmin },
+    files: { sessionId: currentSession?.sessionId },
+  };
+
+  if (loadError) {
+    return (
+      <BrewConfigUnavailable
+        onRetry={() => { invalidateModelsCache(); setLoadRetries(r => r + 1); }}
+      />
+    );
+  }
+
+  return (
+    <div className="layout-swarmforge">
+      <BrewHeader
+        online={online} activeAgents={activeAgents} modes={modes} activeMode={activeMode}
+        warningsByMode={warningsByMode} kvReadings={kvReadings} kvFetchFailed={kvFetchFailed}
+        memoryPressure={memoryPressure} cacheStatus={cacheStatus} historyCount={history.length}
+        deployed={!showConfig} theme={theme} layout={layout}
+        onModeChange={onModeChange} onClearCache={onClearCache} onToggleHistory={onToggleHistory}
+        onOpenConverter={onOpenConverter} onOpenRagAdmin={onOpenRagAdmin}
+        onOpenCachePanel={onOpenCachePanel} onOpenHelp={onOpenHelp}
+        onSetTheme={onSetTheme} onSetLayout={onSetLayout}
+        onShowConfigure={() => setShowConfig(true)}
+        onShowSession={() => setShowConfig(false)}
+      />
+
+      {showHistory && history.length > 0 && (
+        <BrewHistoryDropdown history={history} onHistorySelect={onHistorySelect} />
+      )}
+
+      {showConfig ? (
+        <div className="brew-body brew-body--full swf-config-overlay">
+          <BrewConfigPanel {...brewConfig} {...configExtras} />
+        </div>
+      ) : (
+        <SwarmForgeBody
+          panels={panels}
+          brewConfig={brewConfig}
+          configExtras={configExtras}
+          right={right}
+          activeAgents={activeAgents}
+          responses={responses}
+          agentErrors={agentErrors}
+          loading={loading}
+          lastMeta={lastMeta}
+          activeMode={activeMode}
+          flatPickAgent={flatPickAgent}
+          onPickFlatAgent={onPickFlatAgent}
+          onSaveCode={onSaveCode}
+          online={online}
+          rolesByName={rolesByName}
+        />
+      )}
+
+      <BrewOverlays
+        editingAgent={editingAgent} setEditingAgent={setEditingAgent} setRoles={setRoles}
+        models={models} roleModels={roleModels}
+        showConverter={showConverter} onOpenConverter={onOpenConverter}
+        showHelp={showHelp} onCloseHelp={onCloseHelp}
+        activeAgents={activeAgents}
+        showRagAdmin={showRagAdmin} onCloseRagAdmin={onCloseRagAdmin}
+        showCachePanel={showCachePanel} onCloseCachePanel={onCloseCachePanel}
+        leftPopout={leftPopout} setLeftPopout={setLeftPopout}
+      />
+    </div>
+  );
+}
