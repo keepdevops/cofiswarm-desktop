@@ -50,6 +50,27 @@ test('a newly added node can be connected with Add Edge', () => {
   expect(edgeCount(container)).toBe(1);
 });
 
+test('selecting a node reveals a ✕ that deletes the agent in the graph', () => {
+  const { container } = render(<Harness />);
+  expect(container.querySelector('.cf-node__del')).toBeNull(); // nothing selected yet
+
+  const [alpha] = nodes(container);
+  fireEvent.pointerDown(alpha); // select it
+  const del = container.querySelector('.cf-node__del');
+  expect(del).not.toBeNull();
+
+  fireEvent.click(del);
+  expect(nodes(container)).toHaveLength(1);
+  expect(rosterItems(container)).toHaveLength(1);
+});
+
+test('Delete key removes the selected node', () => {
+  const { container } = render(<Harness />);
+  fireEvent.pointerDown(nodes(container)[0]); // select
+  fireEvent.keyDown(window, { key: 'Delete' });
+  expect(nodes(container)).toHaveLength(1);
+});
+
 test('deleting an agent removes its node, roster row, and connected edges', () => {
   const { container } = render(<Harness />);
   addNode(); // "Agent 3"

@@ -53,6 +53,15 @@ body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
 .cf-node:active { cursor: grabbing; }
 .cf-node--active { outline: 2px solid #fff; outline-offset: 2px; }
 .cf-node--linking { outline: 2px solid var(--color-warn); outline-offset: 2px; }
+/* Delete button on the selected node. */
+.cf-node__del {
+  position: absolute; top: -9px; right: -9px;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--color-error); color: #fff; border: 2px solid var(--color-bg-void);
+  font-size: 11px; line-height: 1; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.cf-node__del:hover { filter: brightness(1.15); }
 /* Connection handle — drag from it to another node to draw an edge. */
 .cf-node__handle {
   position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%);

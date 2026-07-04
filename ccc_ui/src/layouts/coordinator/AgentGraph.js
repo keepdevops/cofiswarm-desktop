@@ -38,7 +38,7 @@ function edgePath(a, b) {
 }
 
 export default function AgentGraph({
-  agents, edges, selectedId, onSelect, onMove, onDeleteEdge,
+  agents, edges, selectedId, onSelect, onMove, onDeleteEdge, onDeleteNode,
   addEdgeMode, pendingEdgeFrom, onNodeEdgeClick, onAreaClick, onConnect,
 }) {
   const areaRef = useRef(null);
@@ -93,10 +93,14 @@ export default function AgentGraph({
     onSelect(agent.id);
     const p = toContent(e.clientX, e.clientY);
     drag.current = { id: agent.id, dx: p.x - agent.x, dy: p.y - agent.y };
-    try {
-      e.target.setPointerCapture(e.pointerId);
-    } catch (err) {
-      console.error('AgentGraph: setPointerCapture failed:', err);
+    // Pointer capture keeps drag events flowing if the cursor outruns the node;
+    // it's a progressive enhancement (absent in jsdom), so feature-detect it.
+    if (typeof e.target.setPointerCapture === 'function') {
+      try {
+        e.target.setPointerCapture(e.pointerId);
+      } catch (err) {
+        console.error('AgentGraph: setPointerCapture failed:', err);
+      }
     }
   }, [addEdgeMode, onNodeEdgeClick, onSelect, toContent]);
 
@@ -118,6 +122,19 @@ export default function AgentGraph({
     onMove(drag.current.id, Math.max(0, p.x - drag.current.dx), Math.max(0, p.y - drag.current.dy));
     force((n) => n + 1);
   }, [connecting, onMove, toContent]);
+
+  // Delete key removes the selected node (ignored while typing in a field).
+  useEffect(() => {
+    if (!selectedId || !onDeleteNode) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 'Delete') return;
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      onDeleteNode(selectedId);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedId, onDeleteNode]);
 
   const onPointerUp = useCallback((e) => {
     if (connecting) {
@@ -148,9 +165,9 @@ export default function AgentGraph({
       >
         <svg className="cf-graph-svg" width={content.w} height={content.h} aria-hidden="true">
           <defs>
-            <marker id="cf-arrow" viewBox="0 0 10 10" refX="9" refY="5"
-              markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-              <path d="M0 0 L10 5 L0 10 z" fill="var(--color-text-muted)" />
+            <marker id="cf-arrow" viewBox="0 0 10 10" refX="8.5" refY="5"
+              markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="var(--cf-blue)" />
             </marker>
           </defs>
           {edges.map((edge) => {
@@ -186,6 +203,16 @@ export default function AgentGraph({
               onClick={(e) => e.stopPropagation()}
             >
               {agent.name}
+              {active && onDeleteNode && (
+                <button
+                  type="button"
+                  className="cf-node__del"
+                  title="Delete agent"
+                  aria-label={`Remove ${agent.name} node`}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => { e.stopPropagation(); onDeleteNode(agent.id); }}
+                >✕</button>
+              )}
               <span
                 className="cf-node__handle"
                 title="Drag to another node to connect"

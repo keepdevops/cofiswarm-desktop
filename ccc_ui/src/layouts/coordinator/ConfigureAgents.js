@@ -180,10 +180,10 @@ export default function ConfigureAgents({
             onSelect={setSelectedId} onMove={moveNode} onDeleteEdge={deleteEdge}
             addEdgeMode={addEdgeMode} pendingEdgeFrom={pendingEdgeFrom}
             onNodeEdgeClick={onNodeEdgeClick} onAreaClick={onAreaClick}
-            onConnect={connect}
+            onConnect={connect} onDeleteNode={deleteAgent}
           />
           <p className="cf-graph__legend">
-            Drag nodes to move • Drag a node’s ○ handle onto another to connect • Click an edge to delete it • Or use “Add Edge”
+            Drag nodes to move • Drag a node’s ○ handle onto another to connect • Select a node then ✕ (or Delete) to remove it • Click an edge to delete it
           </p>
         </section>
       </div>
