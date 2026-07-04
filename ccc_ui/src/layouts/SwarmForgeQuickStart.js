@@ -59,10 +59,10 @@ export default function SwarmForgeQuickStart({
       </button>
 
       <div className="swf-qs-mode">
-        <div className="swf-qs-mode-label">Mode</div>
+        <div className="swf-qs-mode-label">Coordinator</div>
         <ModeSelector
           modes={modes} active={activeMode} onChange={onModeChange}
-          warningsByMode={warningsByMode} />
+          warningsByMode={warningsByMode} labelPrefix="COORDINATOR" />
         {modeDesc && <p className="swf-qs-mode-desc">{modeDesc}</p>}
       </div>
 

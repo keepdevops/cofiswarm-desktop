@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Button from './Button';
 
-function ModeSelector({ modes, active, onChange, disabled, warningsByMode = {} }) {
+function ModeSelector({ modes, active, onChange, disabled, warningsByMode = {}, labelPrefix = 'MODE' }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
 
@@ -36,7 +36,7 @@ function ModeSelector({ modes, active, onChange, disabled, warningsByMode = {} }
         {activeWarnings.length > 0 && (
           <span style={{ marginRight: '0.3em', color: 'var(--color-warn)' }}>⚠</span>
         )}
-        MODE: {activeLabel.toUpperCase()} ▾
+        {labelPrefix}: {activeLabel.toUpperCase()} ▾
       </Button>
       {open && hasModes && (
         <div className="mode-popover" role="menu" aria-label="Orchestration modes">

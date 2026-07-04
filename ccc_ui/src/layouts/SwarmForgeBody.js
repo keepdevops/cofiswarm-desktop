@@ -14,7 +14,7 @@ function StatusBar({ online, activeAgents, activeMode, agentErrors, lastMeta, lo
       <span className={`swf-status-dot${online ? ' online' : ''}`} />
       <span className="swf-status-item">{online ? 'ONLINE' : 'OFFLINE'}</span>
       <span className="swf-status-sep" />
-      <span className="swf-status-item">Mode: <strong>{activeMode || '—'}</strong></span>
+      <span className="swf-status-item">Coordinator: <strong>{activeMode || '—'}</strong></span>
       <span className="swf-status-item">Agents: <strong>{activeAgents.length}</strong></span>
       <span className="swf-status-item">
         Wall: <strong>{typeof wallMs === 'number' ? `${(wallMs / 1000).toFixed(1)}s` : '—'}</strong>
