@@ -24,6 +24,8 @@ export default function SwarmForgeQuickStart({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [presetsOpen, setPresetsOpen] = useState(true);
 
+  const modeDesc = modes?.find(m => m.name === activeMode)?.description;
+
   const estGb = riskEstimate?.totalRamGb ?? 0;
   const budgetGb = riskEstimate?.ramTotalGb ?? 36;
   const band = riskEstimate?.band || { id: 'low', label: 'LOW' };
@@ -61,6 +63,7 @@ export default function SwarmForgeQuickStart({
         <ModeSelector
           modes={modes} active={activeMode} onChange={onModeChange}
           warningsByMode={warningsByMode} />
+        {modeDesc && <p className="swf-qs-mode-desc">{modeDesc}</p>}
       </div>
 
       <button type="button" className="swf-qs-section-head"
