@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef } from 'react';
 import AgentGraph from './AgentGraph';
 import EditAgentModal from './EditAgentModal';
+import ResizableColumns from './ResizableColumns';
 
 let seq = 100;
 const nextId = () => `n${seq++}`;
@@ -133,7 +134,8 @@ export default function ConfigureAgents({
         </p>
       )}
 
-      <div className="cf-configure__grid">
+      <ResizableColumns
+        left={(
         <aside className="cf-roster">
           <div className="cf-roster__head">
             <h2 className="cf-roster__title">Agents in Workflow</h2>
@@ -162,7 +164,8 @@ export default function ConfigureAgents({
             ⓘ Add agents here or from the graph on the right — the list and graph stay in sync.
           </p>
         </aside>
-
+        )}
+        right={(
         <section className="cf-graph">
           <div className="cf-graph__head">
             <h2 className="cf-graph__title">🕸 Agent Execution Graph</h2>
@@ -188,7 +191,8 @@ export default function ConfigureAgents({
             Drag nodes to move • Drag a node’s ○ handle onto another to connect • Select a node then ✕ (or Delete) to remove it • Click an edge to delete it
           </p>
         </section>
-      </div>
+        )}
+      />
 
       <EditAgentModal agent={editing} models={models} onSave={saveAgent} onCancel={() => setEditing(null)} />
     </div>
