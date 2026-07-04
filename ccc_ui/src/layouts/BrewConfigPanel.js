@@ -14,6 +14,7 @@ export default function BrewConfigPanel({
   showAgentsPopout, setShowAgentsPopout, setLeftPopout,
   online, activeAgents, kvReadings, kvFetchFailed, excludedBreaker,
   cacheStatus, onClearCache, responses, agentErrors, lastMeta,
+  extraSections,
 }) {
   return (
     <div className="brew-panel brew-panel--left">
@@ -49,6 +50,8 @@ export default function BrewConfigPanel({
         {(canDeploy || online) && (
           <BrewResourcePopout riskEstimate={riskEstimate} roles={roles} selected={selected} />
         )}
+
+        {extraSections}
 
         <div className="brew-left-footer">
           <DeployProgress status={status} statusMsg={statusMsg} logTail={logTail} />
