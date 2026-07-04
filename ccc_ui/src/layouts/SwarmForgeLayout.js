@@ -56,6 +56,23 @@ export default function SwarmForgeLayout(props) {
   // the room they need; SESSION returns to the 3-pane dashboard.
   const [showConfig, setShowConfig] = useState(false);
 
+  // The Configure overlay behaves like a modal route: opening pushes a browser
+  // history entry so the Back button (and the header SESSION button) closes it
+  // and returns to the dashboard, instead of navigating away from the app.
+  const openConfig = useCallback(() => {
+    if (!window.history.state?.swfConfig) window.history.pushState({ swfConfig: true }, '');
+    setShowConfig(true);
+  }, []);
+  const closeConfig = useCallback(() => {
+    if (window.history.state?.swfConfig) window.history.back(); // → popstate closes it
+    else setShowConfig(false);
+  }, []);
+  useEffect(() => {
+    const onPop = () => setShowConfig(false);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
   // Land on the dashboard once a launch completes.
   useEffect(() => {
     if (online && activeAgents.length > 0) setShowConfig(false);
@@ -139,8 +156,8 @@ export default function SwarmForgeLayout(props) {
         onOpenConverter={onOpenConverter} onOpenRagAdmin={onOpenRagAdmin}
         onOpenCachePanel={onOpenCachePanel} onOpenHelp={onOpenHelp}
         onSetTheme={onSetTheme} onSetLayout={onSetLayout}
-        onShowConfigure={() => setShowConfig(true)}
-        onShowSession={() => setShowConfig(false)}
+        onShowConfigure={openConfig}
+        onShowSession={closeConfig}
       />
 
       {showHistory && history.length > 0 && (
@@ -160,7 +177,7 @@ export default function SwarmForgeLayout(props) {
           configExtras={configExtras}
           right={right}
           actions={{
-            onConfigure: () => setShowConfig(true),
+            onConfigure: openConfig,
             onToggleHistory,
             onOpenRagAdmin,
             onOpenHelp,
