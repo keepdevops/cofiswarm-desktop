@@ -42,6 +42,7 @@ body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
 .cf-graph-svg { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
 .cf-edge { fill: none; stroke: var(--color-text-muted); stroke-width: 2; pointer-events: stroke; cursor: pointer; }
 .cf-edge:hover { stroke: var(--color-error); }
+.cf-edge--preview { stroke: var(--cf-blue); stroke-width: 2.5; stroke-dasharray: 6 5; pointer-events: none; }
 .cf-node {
   position: absolute; display: flex; align-items: center; justify-content: center;
   padding: 0 var(--space-md); text-align: center;
@@ -52,6 +53,14 @@ body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
 .cf-node:active { cursor: grabbing; }
 .cf-node--active { outline: 2px solid #fff; outline-offset: 2px; }
 .cf-node--linking { outline: 2px solid var(--color-warn); outline-offset: 2px; }
+/* Connection handle — drag from it to another node to draw an edge. */
+.cf-node__handle {
+  position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%);
+  width: 14px; height: 14px; border-radius: 50%;
+  background: #fff; border: 2px solid var(--cf-blue);
+  cursor: crosshair; opacity: 0; transition: opacity var(--transition-fast);
+}
+.cf-node:hover .cf-node__handle, .cf-node--linking .cf-node__handle { opacity: 1; }
 .cf-graph-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--color-text-dim); }
 .cf-link-hint { position: absolute; left: 50%; top: var(--space-md); transform: translateX(-50%); background: var(--color-accent-active); color: var(--color-text-body); border: 1px solid var(--cf-blue); border-radius: 999px; padding: 6px 16px; font-size: var(--font-size-xs); pointer-events: none; white-space: nowrap; }
 

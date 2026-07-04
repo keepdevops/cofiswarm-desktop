@@ -35,36 +35,44 @@ export default function ConfigureAgents({
     setSelectedId((cur) => (cur === id ? null : cur));
   }, [setAgents, setEdges]);
 
+  // Add an agent, then open the editor so it can be named/modelled immediately
+  // rather than left as a placeholder.
   const addNode = useCallback(() => {
     const id = nextId();
-    setAgents((list) => [...list, {
-      id, name: `Agent ${list.length + 1}`, model: 'claude-3-5-sonnet',
+    const agent = {
+      id, name: `Agent ${agents.length + 1}`, model: models?.[0] || 'claude-3-5-sonnet',
       role: 'New agent role', backend: 'mlx',
-      x: 60 + (list.length % 4) * 260, y: 40 + Math.floor(list.length / 4) * 190,
-    }]);
+      x: 60 + (agents.length % 4) * 260, y: 40 + Math.floor(agents.length / 4) * 190,
+    };
+    setAgents((list) => [...list, agent]);
     setSelectedId(id);
-  }, [setAgents]);
+    setEditing(agent);
+  }, [setAgents, agents.length, models]);
 
   const deleteEdge = useCallback((id) => {
     setEdges((list) => list.filter((e) => e.id !== id));
   }, [setEdges]);
 
+  // Add a directed edge, rejecting self-loops and duplicates. Shared by the
+  // two-click Add Edge mode and drag-to-connect.
+  const connect = useCallback((from, to) => {
+    if (!from || !to || from === to) return;
+    setEdges((list) => (
+      list.some((e) => e.from === from && e.to === to)
+        ? list
+        : [...list, { id: `e${seq++}`, from, to }]
+    ));
+  }, [setEdges]);
+
   // Two-click edge creation: the first node picked is the source, the second
   // completes the edge. Stays in add-edge mode afterward so edges can be
-  // chained. Reads the source from the ref to avoid a stale closure. Self-loops
-  // and duplicates are rejected.
+  // chained. Reads the source from the ref to avoid a stale closure.
   const onNodeEdgeClick = useCallback((id) => {
     const from = pendingRef.current;
     if (!from) { setPending(id); return; }
-    if (from !== id) {
-      setEdges((list) => (
-        list.some((e) => e.from === from && e.to === id)
-          ? list
-          : [...list, { id: `e${seq++}`, from, to: id }]
-      ));
-    }
+    connect(from, id);
     setPending(null);
-  }, [setEdges, setPending]);
+  }, [connect, setPending]);
 
   const toggleAddEdge = useCallback(() => {
     setAddEdgeMode((v) => !v);
@@ -172,9 +180,10 @@ export default function ConfigureAgents({
             onSelect={setSelectedId} onMove={moveNode} onDeleteEdge={deleteEdge}
             addEdgeMode={addEdgeMode} pendingEdgeFrom={pendingEdgeFrom}
             onNodeEdgeClick={onNodeEdgeClick} onAreaClick={onAreaClick}
+            onConnect={connect}
           />
           <p className="cf-graph__legend">
-            Drag nodes • Select node to show delete button • Click edge to delete it • Use “Add Edge” mode
+            Drag nodes to move • Drag a node’s ○ handle onto another to connect • Click an edge to delete it • Or use “Add Edge”
           </p>
         </section>
       </div>

@@ -25,6 +25,11 @@ export function computeFit(content, area) {
   };
 }
 
+/** The agent whose node box contains the content-space point, or undefined. */
+export function nodeAt(agents, x, y) {
+  return agents.find((a) => x >= a.x && x <= a.x + NODE_W && y >= a.y && y <= a.y + NODE_H);
+}
+
 function edgePath(a, b) {
   const x1 = a.x + NODE_W / 2, y1 = a.y + NODE_H;
   const x2 = b.x + NODE_W / 2, y2 = b.y;
@@ -34,12 +39,15 @@ function edgePath(a, b) {
 
 export default function AgentGraph({
   agents, edges, selectedId, onSelect, onMove, onDeleteEdge,
-  addEdgeMode, pendingEdgeFrom, onNodeEdgeClick, onAreaClick,
+  addEdgeMode, pendingEdgeFrom, onNodeEdgeClick, onAreaClick, onConnect,
 }) {
   const areaRef = useRef(null);
   const drag = useRef(null);
   const [, force] = useState(0);
   const [area, setArea] = useState({ w: 0, h: 0 });
+  // Live drag-to-connect gesture: { from, x, y } where x/y track the cursor in
+  // content coords for the preview line; null when not connecting.
+  const [connecting, setConnecting] = useState(null);
   const byId = useMemo(() => Object.fromEntries(agents.map((a) => [a.id, a])), [agents]);
 
   // Content bounding box (from 0,0 to the far edge of the rightmost/lowest node).
@@ -92,14 +100,35 @@ export default function AgentGraph({
     }
   }, [addEdgeMode, onNodeEdgeClick, onSelect, toContent]);
 
+  // Start a drag-to-connect from a node's connection handle (bottom-center dot).
+  const onHandleDown = useCallback((e, agent) => {
+    e.stopPropagation();           // don't start a node move
+    if (addEdgeMode) return;       // two-click mode owns clicks; skip drag-connect
+    setConnecting({ from: agent.id, x: agent.x + NODE_W / 2, y: agent.y + NODE_H });
+  }, [addEdgeMode]);
+
   const onPointerMove = useCallback((e) => {
+    if (connecting) {
+      const p = toContent(e.clientX, e.clientY);
+      setConnecting((c) => (c ? { ...c, x: p.x, y: p.y } : c));
+      return;
+    }
     if (!drag.current) return;
     const p = toContent(e.clientX, e.clientY);
     onMove(drag.current.id, Math.max(0, p.x - drag.current.dx), Math.max(0, p.y - drag.current.dy));
     force((n) => n + 1);
-  }, [onMove, toContent]);
+  }, [connecting, onMove, toContent]);
 
-  const onPointerUp = useCallback(() => { drag.current = null; }, []);
+  const onPointerUp = useCallback((e) => {
+    if (connecting) {
+      const p = toContent(e.clientX, e.clientY);
+      const target = nodeAt(agents, p.x, p.y);
+      if (target && target.id !== connecting.from) onConnect?.(connecting.from, target.id);
+      setConnecting(null);
+      return;
+    }
+    drag.current = null;
+  }, [connecting, agents, onConnect, toContent]);
 
   return (
     <div
@@ -137,11 +166,17 @@ export default function AgentGraph({
               />
             );
           })}
+          {connecting && byId[connecting.from] && (
+            <path
+              className="cf-edge cf-edge--preview"
+              d={`M ${byId[connecting.from].x + NODE_W / 2} ${byId[connecting.from].y + NODE_H} L ${connecting.x} ${connecting.y}`}
+            />
+          )}
         </svg>
 
         {agents.map((agent) => {
           const active = selectedId === agent.id;
-          const linkSource = pendingEdgeFrom === agent.id;
+          const linkSource = pendingEdgeFrom === agent.id || connecting?.from === agent.id;
           return (
             <div
               key={agent.id}
@@ -151,6 +186,12 @@ export default function AgentGraph({
               onClick={(e) => e.stopPropagation()}
             >
               {agent.name}
+              <span
+                className="cf-node__handle"
+                title="Drag to another node to connect"
+                onPointerDown={(e) => onHandleDown(e, agent)}
+                onClick={(e) => e.stopPropagation()}
+              />
             </div>
           );
         })}
