@@ -142,15 +142,22 @@ export default function Workspace({
           </div>
         </div>
       ) : (
-        <ul className="cf-agentcards">
-          {roster.map((a) => (
-            <li key={a.id || a.name} className="cf-agentcard">
-              <span className="cf-agentcard__name">{a.name}</span>
-              <span className="cf-agentcard__model">{a.model || a.engine || ''}</span>
-              <span className="cf-agentcard__role">{a.role || a.description || ''}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="cf-agentlist" role="table" aria-label="Agents">
+          <div className="cf-agentlist__head" role="row">
+            <span role="columnheader">Agent</span>
+            <span role="columnheader">Model</span>
+            <span role="columnheader">Role</span>
+          </div>
+          <ul className="cf-agentlist__body">
+            {roster.map((a) => (
+              <li key={a.id || a.name} className="cf-agentlist__row" role="row">
+                <span className="cf-agentlist__name" role="cell">{a.name}</span>
+                <span className="cf-agentlist__model" role="cell">{a.model || a.engine || '—'}</span>
+                <span className="cf-agentlist__role" role="cell">{a.role || a.description || '—'}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );
