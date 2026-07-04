@@ -26,10 +26,10 @@ jest.mock('./layouts/registry', () => ({
     'cvd-light-amber':       { label: '⬡ CVD Light: Achromatopsia' },
   },
   LAYOUTS: {
-    brewlate:  { label: 'Cofiswarm', component: () => null },
+    swarmforge: { label: 'SwarmForge', component: () => null },
     // synthetic second layout — keeps the "valid layout in URL is honoured"
-    // test meaningful even though Cofiswarm is the only real layout.
-    alt:       { label: 'Alt',       component: () => null },
+    // test meaningful even though SwarmForge is the only real layout.
+    alt:        { label: 'Alt',       component: () => null },
   },
 }));
 
@@ -196,16 +196,16 @@ describe('useLayoutPreference — chaos', () => {
     expect(document.body.getAttribute('data-theme')).toBe('dark');
   });
 
-  it('rejects unknown layout — falls back to brewlate default', () => {
+  it('rejects unknown layout — falls back to swarmforge default', () => {
     const { result } = renderHook(() => useLayoutPreference());
     act(() => result.current.setLayout('__invalid_layout__'));
-    expect(result.current.layout).toBe('brewlate');
+    expect(result.current.layout).toBe('swarmforge');
   });
 
-  it('maps legacy layout=default to brewlate', () => {
+  it('maps legacy layout=default to swarmforge', () => {
     window.history.replaceState(null, '', '/?layout=default');
     const { result } = renderHook(() => useLayoutPreference());
-    expect(result.current.layout).toBe('brewlate');
+    expect(result.current.layout).toBe('swarmforge');
   });
 
   it('survives localStorage.setItem throwing', () => {

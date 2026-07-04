@@ -18,7 +18,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 function read(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); }
 
-const layoutSrc    = read('layouts/BrewlateLayout.js');
+const layoutSrc    = read('layouts/SwarmForgeLayout.js');
 const configSrc    = read('layouts/useBrewConfig.js');
 const overlaySrc   = read('layouts/BrewOverlays.js');
 const agentsSrc    = read('layouts/BrewConfigAgentsSection.js');
@@ -55,7 +55,7 @@ describe('BrewConfigUnavailable — coordinator offline UI', () => {
 // ── Retry path wiring ────────────────────────────────────────────────────────
 
 describe('Coordinator offline — retry path wiring', () => {
-  it('BrewlateLayout renders BrewConfigUnavailable when loadError is truthy', () => {
+  it('SwarmForgeLayout renders BrewConfigUnavailable when loadError is truthy', () => {
     expect(layoutSrc).toMatch(/if \(loadError\)/);
     expect(layoutSrc).toMatch(/BrewConfigUnavailable/);
   });

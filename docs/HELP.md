@@ -38,7 +38,7 @@ python3 scripts/brewctl launch
 | **Temperature** | Default 0.20. Keep 0.10–0.25 for code; 0.40–0.70 for brainstorming. |
 | **BROADCAST / Cmd+Enter** | Send prompt under active mode. |
 | **ConversationThread** | Collapsible panel showing the multi-turn session history. Sessions auto-continue after the first BROADCAST. |
-| **Layout switcher** | Brewlate (default), classic, dashboard, terminal, minimal, sidebar — or `?layout=<name>` in the URL. |
+| **Layout** | The UI is the **SwarmForge** dashboard (icon rail + Quick Start + tabbed Orchestration + Configure overlay). `?layout=default` resolves to SwarmForge; build custom dashboards in the visual editor (`/editor`). |
 | **RUN METRICS** | Per-agent ms + token bars below FINAL ANSWER. |
 | **⤢ on a card** | Open that agent's full response in a CodeMirror editor. |
 | **SAVE CODE** | Export all code blocks to a timestamped file. |

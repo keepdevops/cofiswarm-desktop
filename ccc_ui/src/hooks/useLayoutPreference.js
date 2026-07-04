@@ -3,7 +3,7 @@ import { LAYOUTS, THEMES } from '../layouts/registry';
 
 const STORAGE_LAYOUT = 'swarm-matrix-layout';
 const STORAGE_THEME  = 'swarm-matrix-theme';
-const DEFAULT_LAYOUT = 'brewlate';
+const DEFAULT_LAYOUT = 'swarmforge';
 const DEFAULT_THEME  = 'dark';
 
 function readParam(name) {

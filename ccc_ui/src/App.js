@@ -25,7 +25,7 @@ import { useTokenBudget } from './hooks/useTokenBudget';
 import { useAgentHealth } from './hooks/useAgentHealth';
 
 import { LAYOUTS } from './layouts/registry';
-import BrewlateLayout from './layouts/BrewlateLayout';
+import SwarmForgeLayout from './layouts/SwarmForgeLayout';
 import CofiCubeBadge from './components/CofiCubeBadge';
 
 function App() {
@@ -119,7 +119,7 @@ function App() {
     qualityPassTarget, setQualityPassTarget,
   });
 
-  const Layout = LAYOUTS[layout]?.component ?? BrewlateLayout;
+  const Layout = LAYOUTS[layout]?.component ?? SwarmForgeLayout;
   return (
     <>
       <Layout {...layoutProps} />
