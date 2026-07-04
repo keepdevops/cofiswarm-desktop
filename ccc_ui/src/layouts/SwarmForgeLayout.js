@@ -134,6 +134,7 @@ export default function SwarmForgeLayout(props) {
         warningsByMode={warningsByMode} kvReadings={kvReadings} kvFetchFailed={kvFetchFailed}
         memoryPressure={memoryPressure} cacheStatus={cacheStatus} historyCount={history.length}
         deployed={!showConfig} theme={theme} layout={layout}
+        showModeSelector={false}
         onModeChange={onModeChange} onClearCache={onClearCache} onToggleHistory={onToggleHistory}
         onOpenConverter={onOpenConverter} onOpenRagAdmin={onOpenRagAdmin}
         onOpenCachePanel={onOpenCachePanel} onOpenHelp={onOpenHelp}

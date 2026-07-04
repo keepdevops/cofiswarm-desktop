@@ -16,7 +16,7 @@ export default function BrewHeader({
   online, activeAgents, modes, activeMode, warningsByMode,
   kvReadings, kvFetchFailed, memoryPressure, cacheStatus,
   historyCount, deployed, theme, layout,
-  onModeChange, onClearCache, onToggleHistory,
+  onModeChange, onClearCache, onToggleHistory, showModeSelector = true,
   onOpenConverter, onOpenRagAdmin, onOpenCachePanel, onOpenHelp,
   onSetTheme, onSetLayout, onShowConfigure, onShowSession,
 }) {
@@ -53,10 +53,12 @@ export default function BrewHeader({
 
       <div className="brew-header-spacer" />
 
-      <div className="brew-header-mode">
-        <ModeSelector modes={modes} active={activeMode} onChange={onModeChange}
-          disabled={!online} warningsByMode={warningsByMode} />
-      </div>
+      {showModeSelector && (
+        <div className="brew-header-mode">
+          <ModeSelector modes={modes} active={activeMode} onChange={onModeChange}
+            disabled={!online} warningsByMode={warningsByMode} />
+        </div>
+      )}
 
       <KvPressureGauge online={online} readings={kvReadings} fetchFailed={kvFetchFailed} />
 
