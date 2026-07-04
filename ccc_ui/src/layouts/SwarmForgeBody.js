@@ -3,6 +3,7 @@ import BrewRightPanel from './BrewRightPanel';
 import SwarmForgeAgentList from './SwarmForgeAgentList';
 import SwarmForgeIconRail from './SwarmForgeIconRail';
 import SwarmForgeQuickStart from './SwarmForgeQuickStart';
+import { useQuickStartResize } from './useQuickStartResize';
 
 function StatusBar({ online, activeAgents, activeMode, agentErrors, lastMeta, loading }) {
   const wallMs = lastMeta?.wall_ms;
@@ -37,6 +38,7 @@ export default function SwarmForgeBody({
   // Use 'roster' (not 'agents') to avoid colliding with BrewRightPanel's
   // built-in 'agents' → BrewAgentsTab case, which would double-render.
   const [centerTab, setCenterTab] = useState('roster');
+  const { width: qsWidth, startDrag } = useQuickStartResize();
 
   // Click an agent row (or its Edit button) to open the Role Editor.
   const onEditAgent = (name) => {
@@ -67,8 +69,8 @@ export default function SwarmForgeBody({
       <div className="swf-columns">
         <SwarmForgeIconRail {...actions} />
 
-        {/* Quick Start — preset-first launch panel */}
-        <aside className="swf-col swf-col--quickstart">
+        {/* Quick Start — preset-first launch panel (resizable) */}
+        <aside className="swf-col swf-col--quickstart" style={{ width: qsWidth }}>
           <SwarmForgeQuickStart
             brewConfig={brewConfig}
             deploy={configExtras.deploy}
@@ -79,6 +81,9 @@ export default function SwarmForgeBody({
             warningsByMode={warningsByMode}
           />
         </aside>
+
+        <div className="swf-divider" role="separator" aria-orientation="vertical"
+          aria-label="Resize Quick Start panel" onMouseDown={startDrag} />
 
         {/* Center — tabbed Orchestration workspace */}
         <main className="swf-col swf-col--center">
