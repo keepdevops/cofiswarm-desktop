@@ -1,7 +1,9 @@
 import SwarmForgeLayout from './SwarmForgeLayout';
+import CoordinatorLayout from './coordinator/CoordinatorLayout';
 
 export const LAYOUTS = {
   swarmforge: { label: '⬡ SwarmForge', component: SwarmForgeLayout },
+  coordinator: { label: '☕ Coordinator', component: CoordinatorLayout },
 };
 
 /**

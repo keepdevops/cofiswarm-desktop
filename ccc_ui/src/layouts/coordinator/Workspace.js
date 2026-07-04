@@ -1,0 +1,157 @@
+import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+
+/**
+ * Step 3 — "Workspace". A live coordinator session. Prompts are sent through
+ * the app-wide onSubmit (→ POST /architect/stream); per-agent tokens, the
+ * synthesized final answer, loading and errors stream back via props. Falls
+ * back to a self-contained scripted reply when no onSubmit is wired (offline
+ * demo), so the composer always yields visible feedback.
+ */
+export default function Workspace({
+  patternName, agents, online, activeAgents = [],
+  responses, finalAnswer, loading, error, currentSession,
+  onSubmit, onConfigure,
+}) {
+  const [tab, setTab] = useState('session');
+  const [messages, setMessages] = useState([{
+    id: 'greet', from: 'coordinator',
+    text: `Hello! I'm running the ${patternName} architecture. ${agents.length} specialized agents are ready.`,
+  }]);
+  const [draft, setDraft] = useState('');
+  const [awaiting, setAwaiting] = useState(false);
+  const bodyRef = useRef(null);
+
+  // Aggregate the live streaming answer: the synthesized final if present,
+  // otherwise the concatenated per-agent output as it arrives.
+  const liveText = useMemo(() => {
+    if (finalAnswer) return finalAnswer;
+    const entries = Object.entries(responses || {}).filter(([, t]) => t);
+    if (entries.length === 0) return '';
+    if (entries.length === 1) return entries[0][1];
+    return entries.map(([name, t]) => `**${name}**\n${t}`).join('\n\n');
+  }, [finalAnswer, responses]);
+
+  useEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
+  }, [messages, liveText, awaiting]);
+
+  // When a live run settles (loading falls, text or error arrived), commit the
+  // result into the transcript and stop showing the streaming block.
+  useEffect(() => {
+    if (!awaiting || loading) return;
+    const text = error ? `⚠ ${error}` : liveText;
+    if (!text) return;
+    setMessages((m) => [...m, { id: `c${m.length}`, from: 'coordinator', text }]);
+    setAwaiting(false);
+  }, [awaiting, loading, error, liveText]);
+
+  const send = useCallback(() => {
+    const text = draft.trim();
+    if (!text || awaiting) return;
+    setMessages((m) => [...m, { id: `u${m.length}`, from: 'user', text }]);
+    setDraft('');
+    if (typeof onSubmit === 'function') {
+      setAwaiting(true);
+      try {
+        onSubmit(text, 0.7, {});
+      } catch (err) {
+        console.error('Workspace: onSubmit failed:', err);
+        setAwaiting(false);
+        setMessages((m) => [...m, {
+          id: `e${m.length}`, from: 'coordinator',
+          text: `⚠ Failed to reach the coordinator: ${err.message}`,
+        }]);
+      }
+    } else {
+      setMessages((m) => [...m, {
+        id: `c${m.length}`, from: 'coordinator',
+        text: `Routing your request through the ${patternName} pattern across ${agents.length} agents… (offline demo)`,
+      }]);
+    }
+  }, [draft, awaiting, onSubmit, patternName, agents.length]);
+
+  const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
+  const roster = activeAgents.length > 0 ? activeAgents : agents;
+  const liveLabel = online ? '↻ LIVE' : '○ OFFLINE';
+
+  return (
+    <div className="cf-screen cf-workspace">
+      <div className="cf-workspace__top">
+        <div>
+          <h1 className="cf-workspace__title">
+            Workspace <span className={`cf-live${online ? '' : ' cf-live--off'}`}>{liveLabel}</span>
+          </h1>
+          <p className="cf-workspace__sub">{patternName}</p>
+        </div>
+        <div className="cf-configure__actions">
+          <button type="button" className="cf-btn cf-btn--ghost" onClick={onConfigure}>
+            <span aria-hidden="true">‹</span> Configure Pattern
+          </button>
+          <button type="button" className="cf-btn cf-btn--ghost">+ New Session</button>
+        </div>
+      </div>
+
+      <div className="cf-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'session'}
+          className={`cf-tab${tab === 'session' ? ' cf-tab--active' : ''}`}
+          onClick={() => setTab('session')}>💬 Session</button>
+        <button type="button" role="tab" aria-selected={tab === 'agents'}
+          className={`cf-tab${tab === 'agents' ? ' cf-tab--active' : ''}`}
+          onClick={() => setTab('agents')}>👥 Agents <span className="cf-count">{roster.length}</span></button>
+      </div>
+
+      {tab === 'session' ? (
+        <div className="cf-session">
+          <div className="cf-session__head">
+            <div>
+              <h2 className="cf-session__title">Research &amp; Strategy Session</h2>
+              <p className="cf-session__sub">
+                Multi-agent orchestration active
+                {currentSession?.sessionId ? ` · ${String(currentSession.sessionId).slice(0, 8)}` : ''}
+              </p>
+            </div>
+            <span className="cf-context">🧠 Context: 128k</span>
+          </div>
+          <div className="cf-session__body" ref={bodyRef}>
+            {messages.map((m) => (
+              <div key={m.id} className={`cf-msg cf-msg--${m.from}`}>
+                {m.from === 'coordinator' && <span className="cf-msg__avatar">☕</span>}
+                <div className="cf-msg__col">
+                  {m.from === 'coordinator' && <span className="cf-msg__who">Coordinator Team</span>}
+                  <div className="cf-msg__bubble">{m.text}</div>
+                </div>
+              </div>
+            ))}
+            {awaiting && (
+              <div className="cf-msg cf-msg--coordinator">
+                <span className="cf-msg__avatar">☕</span>
+                <div className="cf-msg__col">
+                  <span className="cf-msg__who">Coordinator Team</span>
+                  <div className="cf-msg__bubble">
+                    {liveText || <span className="cf-typing">● ● ●</span>}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="cf-composer">
+            <input className="cf-input cf-composer__input" placeholder="Ask the coordinator team anything…"
+              value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} />
+            <button type="button" className="cf-send" aria-label="Send" disabled={!draft.trim() || awaiting}
+              onClick={send}>➤</button>
+          </div>
+        </div>
+      ) : (
+        <ul className="cf-agentcards">
+          {roster.map((a) => (
+            <li key={a.id || a.name} className="cf-agentcard">
+              <span className="cf-agentcard__name">{a.name}</span>
+              <span className="cf-agentcard__model">{a.model || a.engine || ''}</span>
+              <span className="cf-agentcard__role">{a.role || a.description || ''}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
