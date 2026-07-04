@@ -7,7 +7,8 @@ import Workspace from './Workspace';
 import { useBrewConfig } from '../useBrewConfig';
 import { useDeploy } from '../../components/SwarmConfig.deploy';
 import { useCoordinatorWiring } from './useCoordinatorWiring';
-import { PATTERNS, DEFAULT_EDGES, rolesToAgents } from './coordinatorData';
+import { PATTERNS, rolesToAgents } from './coordinatorData';
+import { patternTopology, PATTERN_CAPTIONS } from './coordinatorTopology';
 
 const STEPS = { PATTERN: 'pattern', CONFIGURE: 'configure', WORKSPACE: 'workspace' };
 
@@ -31,29 +32,51 @@ export default function CoordinatorLayout(props) {
   const [step, setStep] = useState(STEPS.PATTERN);
   const [pattern, setPattern] = useState(null);
   const [agents, setAgents] = useState(() => rolesToAgents(null));
-  const [edges, setEdges] = useState(() => DEFAULT_EDGES.map((e) => ({ ...e })));
+  const [edges, setEdges] = useState([]);
   const [launching, setLaunching] = useState(false);
   const seededRef = useRef(false);
+  const appliedPatternRef = useRef(null);
+
+  // Lay out the roster into the selected pattern's relationship graph: set the
+  // pattern edges and reposition nodes. Called when entering Configure for a
+  // new pattern and by the graph's Reset action. Both setStates stay top-level
+  // (the setAgents updater is pure — positions is captured, not recomputed).
+  const applyTopology = useCallback((patternId, list = agents) => {
+    const { edges: e, positions } = patternTopology(patternId, list);
+    setEdges(e);
+    setAgents((cur) => cur.map((a) => (positions[a.id] ? { ...a, ...positions[a.id] } : a)));
+    appliedPatternRef.current = patternId;
+  }, [agents]);
 
   const brewConfig = useBrewConfig({ online, activeAgents, hostMemory, activeMode });
   const { status: deployStatus, statusMsg, deploy, reset } =
     useDeploy({ onDeployed });
   const { launch } = useCoordinatorWiring({ brewConfig, deploy, onModeChange });
 
-  // Seed the roster from the live swarm roles once they load, but never clobber
-  // edits already in flight (seed exactly once per roles arrival).
+  // Seed the roster from the live swarm roles once they load (exactly once). If
+  // a pattern was already applied (user picked it before roles arrived), relay
+  // the topology onto the live roster so its relationships aren't lost.
   useEffect(() => {
     if (seededRef.current) return;
     if (brewConfig.roles && brewConfig.roles.length > 0) {
-      setAgents(rolesToAgents(brewConfig.roles, brewConfig.roleModels));
+      const seeded = rolesToAgents(brewConfig.roles, brewConfig.roleModels);
+      setAgents(seeded);
       seededRef.current = true;
+      if (pattern && appliedPatternRef.current === pattern) applyTopology(pattern, seeded);
     }
-  }, [brewConfig.roles, brewConfig.roleModels]);
+  }, [brewConfig.roles, brewConfig.roleModels, pattern, applyTopology]);
 
   const patternName = PATTERNS.find((p) => p.id === pattern)?.name ?? 'Orchestrator';
   const modelNames = (brewConfig.models || []).map((m) => m.name).filter(Boolean);
 
-  const goConfigure = useCallback(() => { if (pattern) setStep(STEPS.CONFIGURE); }, [pattern]);
+  // Entering Configure lays out the pattern's relationships — but only when the
+  // pattern changed since the last apply, so returning to an already-configured
+  // graph preserves any edges the user drew or deleted.
+  const goConfigure = useCallback(() => {
+    if (!pattern) return;
+    if (appliedPatternRef.current !== pattern) applyTopology(pattern);
+    setStep(STEPS.CONFIGURE);
+  }, [pattern, applyTopology]);
 
   const handleLaunch = useCallback(async () => {
     setLaunching(true);
@@ -85,6 +108,8 @@ export default function CoordinatorLayout(props) {
           launching={launching}
           deployStatus={deployStatus}
           deployMsg={statusMsg}
+          caption={PATTERN_CAPTIONS[pattern] || ''}
+          onResetGraph={() => applyTopology(pattern)}
           onBack={() => setStep(STEPS.PATTERN)}
           onLaunch={handleLaunch}
         />

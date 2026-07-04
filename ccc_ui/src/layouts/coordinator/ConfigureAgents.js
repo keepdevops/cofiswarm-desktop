@@ -1,7 +1,6 @@
 import React, { useState, useCallback, useRef } from 'react';
 import AgentGraph from './AgentGraph';
 import EditAgentModal from './EditAgentModal';
-import { DEFAULT_AGENTS, DEFAULT_EDGES } from './coordinatorData';
 
 let seq = 100;
 const nextId = () => `n${seq++}`;
@@ -15,6 +14,7 @@ const nextId = () => `n${seq++}`;
 export default function ConfigureAgents({
   patternName, agents, edges, setAgents, setEdges, onBack, onLaunch,
   models, launching = false, deployStatus = 'idle', deployMsg = '',
+  caption = '', onResetGraph,
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -77,13 +77,14 @@ export default function ConfigureAgents({
     setSelectedId(null);
   }, [setPending]);
 
+  // Reset re-applies the selected pattern's relationship graph (edges + layout)
+  // over the current roster, discarding manual edits — see CoordinatorLayout.
   const resetGraph = useCallback(() => {
-    setAgents(DEFAULT_AGENTS.map((a) => ({ ...a })));
-    setEdges(DEFAULT_EDGES.map((e) => ({ ...e })));
+    onResetGraph?.();
     setSelectedId(null);
     setAddEdgeMode(false);
     setPending(null);
-  }, [setAgents, setEdges, setPending]);
+  }, [onResetGraph, setPending]);
 
   const saveAgent = useCallback((draft) => {
     setAgents((list) => list.map((a) => (a.id === draft.id ? draft : a)));
@@ -98,7 +99,9 @@ export default function ConfigureAgents({
             Configure Agents <span className="cf-pill">{patternName}</span>
           </h1>
           <p className="cf-configure__sub">
-            Add, edit, delete, and connect agents. The graph shows execution flow.
+            {caption
+              ? `${caption} Add, edit, and draw relationships to customize.`
+              : 'Add, edit, delete, and connect agents. The graph shows execution flow.'}
           </p>
         </div>
         <div className="cf-configure__actions">
@@ -159,8 +162,9 @@ export default function ConfigureAgents({
                 onClick={toggleAddEdge}>🔗 Add Edge</button>
               <button type="button" className="cf-btn cf-btn--ghost cf-btn--sm" onClick={addNode}>
                 + Add Node</button>
-              <button type="button" className="cf-btn cf-btn--warn cf-btn--sm" onClick={resetGraph}>
-                ↺ Reset Graph</button>
+              <button type="button" className="cf-btn cf-btn--warn cf-btn--sm" onClick={resetGraph}
+                title="Re-apply the pattern's default relationships">
+                ↺ Reset to Pattern</button>
             </div>
           </div>
           <AgentGraph
