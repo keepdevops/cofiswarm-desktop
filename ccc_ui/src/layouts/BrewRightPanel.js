@@ -9,7 +9,7 @@ import BrewRagTab from './BrewRagTab';
 import BrewFilesTab from './BrewFilesTab';
 import BrewMonitorPopout from './BrewMonitorPopout';
 
-const RIGHT_TABS = [
+export const RIGHT_TABS = [
   ['session',  'Session'],
   ['agents',   'Agents'],
   ['modes',    'Modes'],
@@ -30,6 +30,7 @@ export default function BrewRightPanel({
   files,
   rolesByName,
   monitor,
+  tabs = RIGHT_TABS,
 }) {
   return (
     <div className="brew-panel brew-panel--right">
@@ -65,7 +66,7 @@ export default function BrewRightPanel({
       ) : (
         <div className="brew-chat-panel">
           <div className="brew-right-tabs">
-            {RIGHT_TABS.map(([id, label]) => (
+            {tabs.map(([id, label]) => (
               <button key={id} type="button"
                 className={`brew-right-tab${rightTab === id ? ' active' : ''}`}
                 onClick={() => onTabChange(id)}
