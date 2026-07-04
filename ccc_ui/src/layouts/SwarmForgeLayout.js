@@ -11,11 +11,13 @@ import BrewConfigUnavailable from './BrewConfigUnavailable';
 import BrewHistoryDropdown from './BrewHistoryDropdown';
 import BrewOverlays from './BrewOverlays';
 import { RIGHT_TABS } from './BrewRightPanel';
+import ModeRosterPanel from '../components/ModeRosterPanel';
+import PresetsPanel from '../components/PresetsPanel';
 import SwarmForgeBody from './SwarmForgeBody';
 
-// Agents live in the center Orchestration panel, so drop the redundant
-// Agents tab from the right Context/Session panel.
-const SWF_RIGHT_TABS = RIGHT_TABS.filter(([id]) => id !== 'agents');
+// Orchestration center is runtime-only: Agents live in it (as the roster tab),
+// and Modes config moves into the CONFIGURE overlay. Drop both here.
+const SWF_RIGHT_TABS = RIGHT_TABS.filter(([id]) => id !== 'agents' && id !== 'modes');
 
 /**
  * SwarmForge — dashboard-first alternate layout. Same prop contract as
@@ -146,7 +148,10 @@ export default function SwarmForgeLayout(props) {
 
       {showConfig ? (
         <div className="brew-body brew-body--full swf-config-overlay">
-          <BrewConfigPanel {...brewConfig} {...configExtras} />
+          <BrewConfigPanel
+            {...brewConfig} {...configExtras}
+            extraSections={<><ModeRosterPanel /><PresetsPanel /></>}
+          />
         </div>
       ) : (
         <SwarmForgeBody
