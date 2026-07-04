@@ -95,6 +95,288 @@
   padding: 0;
 }
 
+/* ── Icon rail ─────────────────────────────────────────────── */
+.swf-rail {
+  flex: 0 0 56px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 0;
+  background: var(--color-bg-deep);
+  border-right: 1px solid var(--color-border-subtle);
+}
+.swf-rail-top, .swf-rail-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.swf-rail-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.swf-rail-btn:hover {
+  background: var(--color-primary-hover);
+  color: var(--color-text-primary);
+}
+.swf-rail-btn.active {
+  background: var(--color-primary-tint-sm);
+  color: var(--color-primary-light);
+}
+
+/* ── Quick Start panel ─────────────────────────────────────── */
+.swf-col--quickstart {
+  flex: 0 0 292px;
+  background: var(--color-bg-surface);
+  border-right: 1px solid var(--color-border-subtle);
+  overflow-y: auto;
+}
+.swf-qs { padding: 1rem 1rem 1.5rem; }
+.swf-qs-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-body);
+  margin-bottom: 0.9rem;
+}
+.swf-launch-btn {
+  width: 100%;
+  padding: 0.85rem;
+  border: none;
+  border-radius: 12px;
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: filter 0.12s ease, opacity 0.12s ease;
+}
+.swf-launch-btn:hover:not(:disabled) { filter: brightness(1.08); }
+.swf-launch-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.swf-qs-section-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1.3rem;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--color-text-body);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.swf-chevron { color: var(--color-text-muted); transition: transform 0.15s ease; }
+.swf-chevron.open { transform: rotate(0deg); }
+.swf-chevron:not(.open) { transform: rotate(180deg); }
+
+.swf-preset-list { display: flex; flex-direction: column; gap: 0.3rem; margin-top: 0.6rem; }
+.swf-preset {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-body);
+  font-family: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.swf-preset:hover { background: var(--color-primary-hover); }
+.swf-preset.active {
+  background: var(--color-primary-tint-sm);
+  border-color: var(--color-border-emphasis);
+  color: var(--color-text-primary);
+}
+.swf-preset-tag { font-size: 0.72rem; color: var(--color-text-muted); }
+
+.swf-mem { margin-top: 1.2rem; }
+.swf-mem-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.4rem; }
+.swf-mem-gb { font-size: 0.82rem; font-weight: 600; color: var(--color-text-body); }
+.swf-mem-note { font-size: 0.72rem; color: var(--color-text-muted); }
+.swf-mem-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-bg-void);
+  overflow: hidden;
+}
+.swf-mem-fill { height: 100%; border-radius: 3px; transition: width 0.2s ease; }
+.swf-mem-fill--low    { background: var(--color-success); }
+.swf-mem-fill--medium { background: var(--color-warn); }
+.swf-mem-fill--high   { background: var(--color-error); }
+
+.swf-qs-divider { height: 1px; background: var(--color-border-subtle); margin: 1.3rem 0; }
+
+.swf-adv-row { display: flex; align-items: center; justify-content: space-between; }
+.swf-adv-label { font-size: 1rem; font-weight: 600; color: var(--color-text-body); }
+.swf-toggle {
+  width: 42px;
+  height: 24px;
+  border-radius: 12px;
+  border: none;
+  background: var(--color-bg-void);
+  cursor: pointer;
+  padding: 2px;
+  transition: background 0.15s ease;
+}
+.swf-toggle.on { background: var(--color-primary); }
+.swf-toggle-knob {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-text-inverse);
+  transition: transform 0.15s ease;
+}
+.swf-toggle.on .swf-toggle-knob { transform: translateX(18px); }
+
+.swf-adv-body { margin-top: 1rem; display: flex; flex-direction: column; gap: 1.1rem; }
+.swf-adv-field-label { font-size: 0.85rem; color: var(--color-text-muted); margin-bottom: 0.45rem; }
+.swf-adv-field-label strong { color: var(--color-primary-light); margin-left: 0.25rem; }
+.swf-engine-seg { display: flex; gap: 0.35rem; }
+.swf-engine-btn {
+  flex: 1;
+  padding: 0.5rem 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+.swf-engine-btn.active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+.swf-slider { width: 100%; accent-color: var(--color-primary); }
+.swf-slider-scale { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--color-text-hint); margin-top: 0.2rem; }
+
+/* ── Orchestration view toggle ─────────────────────────────── */
+.swf-canvas-tools { display: flex; align-items: center; gap: 0.85rem; }
+.swf-view-toggle {
+  display: inline-flex;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.swf-view-btn {
+  padding: 0.25rem 0.7rem;
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.swf-view-btn.active { background: var(--color-primary); color: var(--color-text-inverse); }
+
+/* ── Compact agent list ────────────────────────────────────── */
+.swf-list { display: flex; flex-direction: column; gap: 4px; }
+.swf-row {
+  display: grid;
+  grid-template-columns: 10px 130px minmax(180px, 1.2fr) auto 84px minmax(0, 2fr) auto;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 9px;
+  background: var(--color-bg-elevated);
+}
+.swf-row.clickable { cursor: pointer; }
+.swf-row.clickable:hover { border-color: var(--color-border-emphasis); background: var(--color-primary-hover); }
+.swf-row.picked { border-color: var(--color-primary); }
+.swf-row-dot { width: 8px; height: 8px; border-radius: 50%; }
+.swf-row-dot--ok   { background: var(--color-success); box-shadow: 0 0 5px var(--color-success); }
+.swf-row-dot--run  { background: var(--color-warn); animation: swf-pulse 1s ease-in-out infinite; }
+.swf-row-dot--err  { background: var(--color-error); }
+.swf-row-dot--idle { background: var(--color-text-dim); }
+@keyframes swf-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.swf-row-name {
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.swf-row-meta {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.swf-row-badge {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--color-primary-light);
+  border: 1px solid var(--color-border-emphasis);
+  border-radius: 3px;
+  padding: 0.05rem 0.25rem;
+}
+.swf-row-state { font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
+.swf-row-state--ok   { color: var(--color-success); }
+.swf-row-state--run  { color: var(--color-warn); }
+.swf-row-state--err  { color: var(--color-error); }
+.swf-row-state--idle { color: var(--color-text-hint); }
+.swf-row-preview {
+  font-size: 0.74rem;
+  color: var(--color-text-body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.85;
+}
+.swf-row-actions { display: flex; align-items: center; gap: 0.35rem; justify-self: end; }
+.swf-row-btn {
+  border: 1px solid var(--color-border-subtle);
+  background: transparent;
+  color: var(--color-text-muted);
+  border-radius: 6px;
+  padding: 0.15rem 0.45rem;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.swf-row-btn:hover { color: var(--color-text-primary); border-color: var(--color-border-emphasis); }
+.swf-row-btn--edit { color: var(--color-primary-light); }
+
+/* ── Center card polish (scoped to SwarmForge) ─────────────── */
+.layout-swarmforge .brew-agent-card {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+  background: var(--color-bg-elevated);
+}
+
 /* Draggable dividers */
 .swf-divider {
   flex: 0 0 5px;
