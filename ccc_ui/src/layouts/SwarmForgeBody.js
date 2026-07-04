@@ -56,7 +56,7 @@ export default function SwarmForgeBody({
               aria-label="Collapse configure panel">{collapsed.left ? '›' : '‹'}</button>
           </div>
           {!collapsed.left && (
-            <div className="swf-col-body">
+            <div className="swf-col-body swf-col-body--config brew-body brew-body--full">
               <BrewConfigPanel {...brewConfig} {...configExtras} />
             </div>
           )}
