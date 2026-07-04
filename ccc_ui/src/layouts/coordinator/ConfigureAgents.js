@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useRef } from 'react';
 import AgentGraph from './AgentGraph';
 import EditAgentModal from './EditAgentModal';
-import { DEFAULT_AGENTS, DEFAULT_EDGES } from './coordinatorData';
+import ResizableColumns from './ResizableColumns';
 
 let seq = 100;
 const nextId = () => `n${seq++}`;
@@ -15,6 +15,7 @@ const nextId = () => `n${seq++}`;
 export default function ConfigureAgents({
   patternName, agents, edges, setAgents, setEdges, onBack, onLaunch,
   models, launching = false, deployStatus = 'idle', deployMsg = '',
+  caption = '', onResetGraph,
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -35,36 +36,44 @@ export default function ConfigureAgents({
     setSelectedId((cur) => (cur === id ? null : cur));
   }, [setAgents, setEdges]);
 
+  // Add an agent, then open the editor so it can be named/modelled immediately
+  // rather than left as a placeholder.
   const addNode = useCallback(() => {
     const id = nextId();
-    setAgents((list) => [...list, {
-      id, name: `Agent ${list.length + 1}`, model: 'claude-3-5-sonnet',
+    const agent = {
+      id, name: `Agent ${agents.length + 1}`, model: models?.[0] || 'claude-3-5-sonnet',
       role: 'New agent role', backend: 'mlx',
-      x: 60 + (list.length % 4) * 260, y: 40 + Math.floor(list.length / 4) * 190,
-    }]);
+      x: 60 + (agents.length % 4) * 260, y: 40 + Math.floor(agents.length / 4) * 190,
+    };
+    setAgents((list) => [...list, agent]);
     setSelectedId(id);
-  }, [setAgents]);
+    setEditing(agent);
+  }, [setAgents, agents.length, models]);
 
   const deleteEdge = useCallback((id) => {
     setEdges((list) => list.filter((e) => e.id !== id));
   }, [setEdges]);
 
+  // Add a directed edge, rejecting self-loops and duplicates. Shared by the
+  // two-click Add Edge mode and drag-to-connect.
+  const connect = useCallback((from, to) => {
+    if (!from || !to || from === to) return;
+    setEdges((list) => (
+      list.some((e) => e.from === from && e.to === to)
+        ? list
+        : [...list, { id: `e${seq++}`, from, to }]
+    ));
+  }, [setEdges]);
+
   // Two-click edge creation: the first node picked is the source, the second
   // completes the edge. Stays in add-edge mode afterward so edges can be
-  // chained. Reads the source from the ref to avoid a stale closure. Self-loops
-  // and duplicates are rejected.
+  // chained. Reads the source from the ref to avoid a stale closure.
   const onNodeEdgeClick = useCallback((id) => {
     const from = pendingRef.current;
     if (!from) { setPending(id); return; }
-    if (from !== id) {
-      setEdges((list) => (
-        list.some((e) => e.from === from && e.to === id)
-          ? list
-          : [...list, { id: `e${seq++}`, from, to: id }]
-      ));
-    }
+    connect(from, id);
     setPending(null);
-  }, [setEdges, setPending]);
+  }, [connect, setPending]);
 
   const toggleAddEdge = useCallback(() => {
     setAddEdgeMode((v) => !v);
@@ -77,13 +86,14 @@ export default function ConfigureAgents({
     setSelectedId(null);
   }, [setPending]);
 
+  // Reset re-applies the selected pattern's relationship graph (edges + layout)
+  // over the current roster, discarding manual edits — see CoordinatorLayout.
   const resetGraph = useCallback(() => {
-    setAgents(DEFAULT_AGENTS.map((a) => ({ ...a })));
-    setEdges(DEFAULT_EDGES.map((e) => ({ ...e })));
+    onResetGraph?.();
     setSelectedId(null);
     setAddEdgeMode(false);
     setPending(null);
-  }, [setAgents, setEdges, setPending]);
+  }, [onResetGraph, setPending]);
 
   const saveAgent = useCallback((draft) => {
     setAgents((list) => list.map((a) => (a.id === draft.id ? draft : a)));
@@ -98,7 +108,9 @@ export default function ConfigureAgents({
             Configure Agents <span className="cf-pill">{patternName}</span>
           </h1>
           <p className="cf-configure__sub">
-            Add, edit, delete, and connect agents. The graph shows execution flow.
+            {caption
+              ? `${caption} Add, edit, and draw relationships to customize.`
+              : 'Add, edit, delete, and connect agents. The graph shows execution flow.'}
           </p>
         </div>
         <div className="cf-configure__actions">
@@ -122,12 +134,15 @@ export default function ConfigureAgents({
         </p>
       )}
 
-      <div className="cf-configure__grid">
+      <ResizableColumns
+        left={(
         <aside className="cf-roster">
           <div className="cf-roster__head">
             <h2 className="cf-roster__title">Agents in Workflow</h2>
             <span className="cf-roster__synced">Synced with graph</span>
           </div>
+          <button type="button" className="cf-btn cf-btn--ghost cf-btn--sm cf-roster__add"
+            onClick={addNode}>+ Add Agent</button>
           <ul className="cf-roster__list">
             {agents.map((a) => (
               <li key={a.id} className="cf-roster__item">
@@ -146,10 +161,11 @@ export default function ConfigureAgents({
             ))}
           </ul>
           <p className="cf-roster__hint">
-            ⓘ Add / delete nodes from the graph on the right. List stays in sync.
+            ⓘ Add agents here or from the graph on the right — the list and graph stay in sync.
           </p>
         </aside>
-
+        )}
+        right={(
         <section className="cf-graph">
           <div className="cf-graph__head">
             <h2 className="cf-graph__title">🕸 Agent Execution Graph</h2>
@@ -159,8 +175,9 @@ export default function ConfigureAgents({
                 onClick={toggleAddEdge}>🔗 Add Edge</button>
               <button type="button" className="cf-btn cf-btn--ghost cf-btn--sm" onClick={addNode}>
                 + Add Node</button>
-              <button type="button" className="cf-btn cf-btn--warn cf-btn--sm" onClick={resetGraph}>
-                ↺ Reset Graph</button>
+              <button type="button" className="cf-btn cf-btn--warn cf-btn--sm" onClick={resetGraph}
+                title="Re-apply the pattern's default relationships">
+                ↺ Reset to Pattern</button>
             </div>
           </div>
           <AgentGraph
@@ -168,12 +185,14 @@ export default function ConfigureAgents({
             onSelect={setSelectedId} onMove={moveNode} onDeleteEdge={deleteEdge}
             addEdgeMode={addEdgeMode} pendingEdgeFrom={pendingEdgeFrom}
             onNodeEdgeClick={onNodeEdgeClick} onAreaClick={onAreaClick}
+            onConnect={connect} onDeleteNode={deleteAgent}
           />
           <p className="cf-graph__legend">
-            Drag nodes • Select node to show delete button • Click edge to delete it • Use “Add Edge” mode
+            Drag nodes to move • Drag a node’s ○ handle onto another to connect • Select a node then ✕ (or Delete) to remove it • Click an edge to delete it
           </p>
         </section>
-      </div>
+        )}
+      />
 
       <EditAgentModal agent={editing} models={models} onSave={saveAgent} onCancel={() => setEditing(null)} />
     </div>

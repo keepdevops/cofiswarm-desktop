@@ -38,6 +38,18 @@ test('+ Add Node adds a node to the graph and a synced roster row', () => {
   expect(screen.getAllByText('Agent 3').length).toBeGreaterThanOrEqual(2);
 });
 
+test('“Add Agent” in the Agents-in-Workflow panel adds a synced agent', () => {
+  const { container } = render(<Harness />);
+  expect(rosterItems(container)).toHaveLength(2);
+  expect(nodes(container)).toHaveLength(2);
+
+  fireEvent.click(screen.getByRole('button', { name: /Add Agent/i }));
+
+  expect(rosterItems(container)).toHaveLength(3); // roster grew
+  expect(nodes(container)).toHaveLength(3);       // graph stays in sync
+  expect(screen.queryByText('Edit Agent')).not.toBeNull(); // editor opens for it
+});
+
 test('a newly added node can be connected with Add Edge', () => {
   const { container } = render(<Harness />);
   addNode(); // -> third node
@@ -48,6 +60,27 @@ test('a newly added node can be connected with Add Edge', () => {
   fireEvent.pointerDown(all[0]);   // Alpha as source
   fireEvent.pointerDown(newNode);  // new node as target
   expect(edgeCount(container)).toBe(1);
+});
+
+test('selecting a node reveals a ✕ that deletes the agent in the graph', () => {
+  const { container } = render(<Harness />);
+  expect(container.querySelector('.cf-node__del')).toBeNull(); // nothing selected yet
+
+  const [alpha] = nodes(container);
+  fireEvent.pointerDown(alpha); // select it
+  const del = container.querySelector('.cf-node__del');
+  expect(del).not.toBeNull();
+
+  fireEvent.click(del);
+  expect(nodes(container)).toHaveLength(1);
+  expect(rosterItems(container)).toHaveLength(1);
+});
+
+test('Delete key removes the selected node', () => {
+  const { container } = render(<Harness />);
+  fireEvent.pointerDown(nodes(container)[0]); // select
+  fireEvent.keyDown(window, { key: 'Delete' });
+  expect(nodes(container)).toHaveLength(1);
 });
 
 test('deleting an agent removes its node, roster row, and connected edges', () => {
