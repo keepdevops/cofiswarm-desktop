@@ -38,7 +38,8 @@ body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
 
 .cf-graph-area { position: relative; height: 520px; background: var(--color-bg-void); border: 1px solid var(--cf-card-border); border-radius: 12px; overflow: auto; }
 .cf-graph-area--linking { cursor: crosshair; }
-.cf-graph-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.cf-graph-canvas { position: absolute; }
+.cf-graph-svg { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
 .cf-edge { fill: none; stroke: var(--color-text-muted); stroke-width: 2; pointer-events: stroke; cursor: pointer; }
 .cf-edge:hover { stroke: var(--color-error); }
 .cf-node {

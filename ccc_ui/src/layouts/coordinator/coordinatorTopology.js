@@ -28,9 +28,20 @@ export const PATTERN_CAPTIONS = {
   reflective: 'Agents loop: generate → critique → improve, then repeat.',
 };
 
+// Column count that keeps a row of `n` items roughly as wide as it is tall,
+// so long rosters wrap into a balanced grid instead of one huge line.
+const gridCols = (n) => Math.max(1, Math.ceil(Math.sqrt(n)));
+
 function chain(ids) {
+  const cols = Math.max(4, gridCols(ids.length));
   const positions = {};
-  ids.forEach((id, i) => { positions[id] = at(PADX + i * COL, 220); });
+  ids.forEach((id, i) => {
+    const r = Math.floor(i / cols);
+    const c = i % cols;
+    // Serpentine so consecutive agents stay adjacent when the chain wraps.
+    const col = r % 2 === 0 ? c : (cols - 1 - c);
+    positions[id] = at(PADX + col * COL, PADY + r * ROW);
+  });
   const edges = ids.slice(1).map((id, i) => mk(ids[i], id));
   return { edges, positions };
 }
@@ -40,11 +51,17 @@ function star(ids, { vertical } = {}) {
   const positions = {};
   const edges = workers.map((w) => mk(root, w));
   if (vertical) {
-    positions[root] = at(PADX, PADY + Math.max(0, workers.length - 1) * 55);
-    workers.forEach((w, i) => { positions[w] = at(PADX + 300, PADY + i * 110); });
+    const rows = Math.max(4, gridCols(workers.length));
+    positions[root] = at(PADX, PADY + Math.max(0, rows - 1) * 55);
+    workers.forEach((w, i) => {
+      positions[w] = at(PADX + 300 + Math.floor(i / rows) * COL, PADY + (i % rows) * 110);
+    });
   } else {
-    positions[root] = at(centerX(workers.length), PADY);
-    workers.forEach((w, i) => { positions[w] = at(PADX + i * COL, PADY + ROW + 30); });
+    const cols = Math.max(3, gridCols(workers.length));
+    positions[root] = at(centerX(Math.min(cols, workers.length)), PADY);
+    workers.forEach((w, i) => {
+      positions[w] = at(PADX + (i % cols) * COL, PADY + ROW + 30 + Math.floor(i / cols) * ROW);
+    });
   }
   return { edges, positions };
 }

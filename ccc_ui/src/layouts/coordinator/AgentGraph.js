@@ -1,10 +1,29 @@
-import React, { useRef, useState, useCallback } from 'react';
+import React, { useRef, useState, useCallback, useEffect, useMemo } from 'react';
 import { NODE_W, NODE_H } from './coordinatorData';
 
 // Lightweight draggable execution graph. Nodes are absolutely-positioned
-// blocks; edges are SVG paths drawn between node anchor points. No external
-// flow library (xyflow is not a dependency) — pointer events handle dragging,
-// selection, and edge creation.
+// blocks; edges are SVG paths between node anchors. The whole graph is laid out
+// in a fixed content coordinate space, then uniformly scaled to fit the visible
+// window so every node stays on screen regardless of roster size. No external
+// flow library (xyflow is not a dependency).
+
+const PAD = 30; // content padding around the node bounding box
+
+/**
+ * Shrink-to-fit transform for the graph: returns the uniform scale (never above
+ * 1:1) that makes the `content` box fit inside the `area`, plus the offsets that
+ * center it. Zero-sized inputs fall back to an untransformed 1:1 view.
+ */
+export function computeFit(content, area) {
+  const scale = (content.w && content.h && area.w && area.h)
+    ? Math.min(1, area.w / content.w, area.h / content.h)
+    : 1;
+  return {
+    scale,
+    offsetX: Math.max(0, (area.w - content.w * scale) / 2),
+    offsetY: Math.max(0, (area.h - content.h * scale) / 2),
+  };
+}
 
 function edgePath(a, b) {
   const x1 = a.x + NODE_W / 2, y1 = a.y + NODE_H;
@@ -20,35 +39,65 @@ export default function AgentGraph({
   const areaRef = useRef(null);
   const drag = useRef(null);
   const [, force] = useState(0);
-  const byId = Object.fromEntries(agents.map((a) => [a.id, a]));
+  const [area, setArea] = useState({ w: 0, h: 0 });
+  const byId = useMemo(() => Object.fromEntries(agents.map((a) => [a.id, a])), [agents]);
+
+  // Content bounding box (from 0,0 to the far edge of the rightmost/lowest node).
+  const content = useMemo(() => {
+    let w = 0, h = 0;
+    agents.forEach((a) => { w = Math.max(w, a.x + NODE_W); h = Math.max(h, a.y + NODE_H); });
+    return { w: w + PAD, h: h + PAD };
+  }, [agents]);
+
+  // Track the visible area so the graph can be scaled to fit it.
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!el) return undefined;
+    const update = () => setArea({ w: el.clientWidth, h: el.clientHeight });
+    update();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(update);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    // Fallback for environments without ResizeObserver (e.g. jsdom).
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+
+  // Shrink-to-fit: never enlarge past 1:1, but scale down so the full graph is
+  // visible without scrolling.
+  const { scale, offsetX, offsetY } = computeFit(content, area);
+
+  // Map a screen point into content coordinates (undo centering, scroll, scale).
+  const toContent = useCallback((clientX, clientY) => {
+    const el = areaRef.current;
+    const rect = el.getBoundingClientRect();
+    return {
+      x: (clientX - rect.left - offsetX + el.scrollLeft) / scale,
+      y: (clientY - rect.top - offsetY + el.scrollTop) / scale,
+    };
+  }, [offsetX, offsetY, scale]);
 
   const onPointerDown = useCallback((e, agent) => {
     if (addEdgeMode) { onNodeEdgeClick(agent.id); return; }
     e.stopPropagation();
     onSelect(agent.id);
-    const el = areaRef.current;
-    const rect = el.getBoundingClientRect();
-    drag.current = {
-      id: agent.id,
-      dx: e.clientX - rect.left + el.scrollLeft - agent.x,
-      dy: e.clientY - rect.top + el.scrollTop - agent.y,
-    };
+    const p = toContent(e.clientX, e.clientY);
+    drag.current = { id: agent.id, dx: p.x - agent.x, dy: p.y - agent.y };
     try {
       e.target.setPointerCapture(e.pointerId);
     } catch (err) {
       console.error('AgentGraph: setPointerCapture failed:', err);
     }
-  }, [addEdgeMode, onNodeEdgeClick, onSelect]);
+  }, [addEdgeMode, onNodeEdgeClick, onSelect, toContent]);
 
   const onPointerMove = useCallback((e) => {
     if (!drag.current) return;
-    const el = areaRef.current;
-    const rect = el.getBoundingClientRect();
-    const x = Math.max(0, e.clientX - rect.left + el.scrollLeft - drag.current.dx);
-    const y = Math.max(0, e.clientY - rect.top + el.scrollTop - drag.current.dy);
-    onMove(drag.current.id, x, y);
+    const p = toContent(e.clientX, e.clientY);
+    onMove(drag.current.id, Math.max(0, p.x - drag.current.dx), Math.max(0, p.y - drag.current.dy));
     force((n) => n + 1);
-  }, [onMove]);
+  }, [onMove, toContent]);
 
   const onPointerUp = useCallback(() => { drag.current = null; }, []);
 
@@ -60,43 +109,52 @@ export default function AgentGraph({
       onPointerUp={onPointerUp}
       onClick={onAreaClick || (() => onSelect(null))}
     >
-      <svg className="cf-graph-svg" aria-hidden="true">
-        <defs>
-          <marker id="cf-arrow" viewBox="0 0 10 10" refX="9" refY="5"
-            markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M0 0 L10 5 L0 10 z" fill="var(--color-text-muted)" />
-          </marker>
-        </defs>
-        {edges.map((edge) => {
-          const a = byId[edge.from], b = byId[edge.to];
-          if (!a || !b) return null;
+      <div
+        className="cf-graph-canvas"
+        style={{
+          position: 'absolute', left: offsetX, top: offsetY,
+          width: content.w, height: content.h,
+          transform: `scale(${scale})`, transformOrigin: 'top left',
+        }}
+      >
+        <svg className="cf-graph-svg" width={content.w} height={content.h} aria-hidden="true">
+          <defs>
+            <marker id="cf-arrow" viewBox="0 0 10 10" refX="9" refY="5"
+              markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="var(--color-text-muted)" />
+            </marker>
+          </defs>
+          {edges.map((edge) => {
+            const a = byId[edge.from], b = byId[edge.to];
+            if (!a || !b) return null;
+            return (
+              <path
+                key={edge.id}
+                className="cf-edge"
+                d={edgePath(a, b)}
+                markerEnd="url(#cf-arrow)"
+                onClick={(e) => { e.stopPropagation(); onDeleteEdge(edge.id); }}
+              />
+            );
+          })}
+        </svg>
+
+        {agents.map((agent) => {
+          const active = selectedId === agent.id;
+          const linkSource = pendingEdgeFrom === agent.id;
           return (
-            <path
-              key={edge.id}
-              className="cf-edge"
-              d={edgePath(a, b)}
-              markerEnd="url(#cf-arrow)"
-              onClick={(e) => { e.stopPropagation(); onDeleteEdge(edge.id); }}
-            />
+            <div
+              key={agent.id}
+              className={`cf-node${active ? ' cf-node--active' : ''}${linkSource ? ' cf-node--linking' : ''}`}
+              style={{ left: agent.x, top: agent.y, width: NODE_W, height: NODE_H }}
+              onPointerDown={(e) => onPointerDown(e, agent)}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {agent.name}
+            </div>
           );
         })}
-      </svg>
-
-      {agents.map((agent) => {
-        const active = selectedId === agent.id;
-        const linkSource = pendingEdgeFrom === agent.id;
-        return (
-          <div
-            key={agent.id}
-            className={`cf-node${active ? ' cf-node--active' : ''}${linkSource ? ' cf-node--linking' : ''}`}
-            style={{ left: agent.x, top: agent.y, width: NODE_W, height: NODE_H }}
-            onPointerDown={(e) => onPointerDown(e, agent)}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {agent.name}
-          </div>
-        );
-      })}
+      </div>
 
       {agents.length === 0 && (
         <p className="cf-graph-empty">No agents yet — use “+ Add Node”.</p>
