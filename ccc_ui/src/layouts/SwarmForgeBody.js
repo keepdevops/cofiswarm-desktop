@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import BrewRightPanel from './BrewRightPanel';
-import BrewAgentGrid from './BrewAgentGrid';
 import SwarmForgeAgentList from './SwarmForgeAgentList';
 import SwarmForgeIconRail from './SwarmForgeIconRail';
 import SwarmForgeQuickStart from './SwarmForgeQuickStart';
@@ -26,27 +25,41 @@ function StatusBar({ online, activeAgents, activeMode, agentErrors, lastMeta, lo
   );
 }
 
-function Divider({ side, onMouseDown }) {
-  return (
-    <div className="swf-divider" role="separator" aria-orientation="vertical"
-      aria-label={`Resize ${side} panel`} onMouseDown={onMouseDown} />
-  );
-}
-
 export default function SwarmForgeBody({
-  panels, brewConfig, configExtras, right, actions,
+  brewConfig, configExtras, right, actions,
   activeAgents, responses, agentErrors, loading, lastMeta, activeMode,
-  flatPickAgent, onPickFlatAgent, onSaveCode, online, rolesByName,
+  flatPickAgent, onPickFlatAgent, online, rolesByName,
 }) {
-  const { widths, collapsed, startDrag, toggle } = panels;
-  const rightW = collapsed.right ? 40 : widths.right;
-  const [view, setView] = useState('list');
+  // The center is a single tabbed workspace: Agents (live list) + the former
+  // Session menu items (Session/Modes/Live/RAG/Files). Local tab state keeps
+  // the default on Agents instead of auto-switching mid-run.
+  // Use 'roster' (not 'agents') to avoid colliding with BrewRightPanel's
+  // built-in 'agents' → BrewAgentsTab case, which would double-render.
+  const [centerTab, setCenterTab] = useState('roster');
 
-  // Click an agent card (or its Edit button) to open the Role Editor.
+  // Click an agent row (or its Edit button) to open the Role Editor.
   const onEditAgent = (name) => {
     const role = rolesByName[name];
     if (role) brewConfig.setEditingAgent(role);
   };
+
+  const centerTabs = [['roster', 'Agents'], ...(right.tabs || [])];
+  const agentsNode = activeAgents.length === 0 ? (
+    <div className="swf-empty">Launch a swarm from Quick Start to see live agent activity.</div>
+  ) : (
+    <SwarmForgeAgentList
+      activeAgents={activeAgents}
+      responses={responses}
+      agentErrors={agentErrors}
+      loading={loading}
+      timings={lastMeta?.timings || {}}
+      flatPickMode={activeMode === 'flat'}
+      pickedFlatAgent={flatPickAgent}
+      onPickFlatAgent={onPickFlatAgent}
+      rolesByName={rolesByName}
+      onEditAgent={onEditAgent}
+    />
+  );
 
   return (
     <div className="swf-shell">
@@ -62,69 +75,17 @@ export default function SwarmForgeBody({
           />
         </aside>
 
-        {/* Center — Live orchestration */}
+        {/* Center — tabbed Orchestration workspace */}
         <main className="swf-col swf-col--center">
-          <div className="swf-canvas-head">
-            <span className="swf-canvas-title">Orchestration · {activeMode || '—'}</span>
-            <div className="swf-canvas-tools">
-              <div className="swf-view-toggle" role="group" aria-label="Orchestration view">
-                <button type="button" className={`swf-view-btn${view === 'list' ? ' active' : ''}`}
-                  onClick={() => setView('list')} aria-pressed={view === 'list'}>List</button>
-                <button type="button" className={`swf-view-btn${view === 'grid' ? ' active' : ''}`}
-                  onClick={() => setView('grid')} aria-pressed={view === 'grid'}>Grid</button>
-              </div>
-              <span className="swf-canvas-sub">{activeAgents.length} agents live</span>
-            </div>
-          </div>
-          <div className="swf-canvas-body">
-            {activeAgents.length === 0 ? (
-              <div className="swf-empty">Launch a swarm from Quick Start to see live agent activity.</div>
-            ) : view === 'list' ? (
-              <SwarmForgeAgentList
-                activeAgents={activeAgents}
-                responses={responses}
-                agentErrors={agentErrors}
-                loading={loading}
-                timings={lastMeta?.timings || {}}
-                flatPickMode={activeMode === 'flat'}
-                pickedFlatAgent={flatPickAgent}
-                onPickFlatAgent={onPickFlatAgent}
-                rolesByName={rolesByName}
-                onEditAgent={onEditAgent}
-              />
-            ) : (
-              <BrewAgentGrid
-                activeAgents={activeAgents}
-                responses={responses}
-                agentErrors={agentErrors}
-                loading={loading}
-                timings={lastMeta?.timings || {}}
-                flatPickMode={activeMode === 'flat'}
-                pickedFlatAgent={flatPickAgent}
-                onPickFlatAgent={onPickFlatAgent}
-                rolesByName={rolesByName}
-                onSaveCode={onSaveCode}
-                onEditAgent={onEditAgent}
-              />
-            )}
-          </div>
+          <BrewRightPanel
+            {...right}
+            title={`Orchestration · ${activeMode || '—'}`}
+            tabs={centerTabs}
+            rightTab={centerTab}
+            onTabChange={setCenterTab}
+            extraTabs={[{ id: 'roster', node: agentsNode }]}
+          />
         </main>
-
-        {!collapsed.right && <Divider side="right" onMouseDown={startDrag('right')} />}
-
-        {/* Right — Context / Details */}
-        <aside className="swf-col swf-col--right" style={{ width: rightW }}>
-          <div className="swf-col-head">
-            <button className="swf-collapse-btn" onClick={() => toggle('right')}
-              aria-label="Collapse context panel">{collapsed.right ? '‹' : '›'}</button>
-            <span className="swf-col-title">{collapsed.right ? 'ℹ' : 'Context'}</span>
-          </div>
-          {!collapsed.right && (
-            <div className="swf-col-body">
-              <BrewRightPanel {...right} />
-            </div>
-          )}
-        </aside>
       </div>
 
       <StatusBar

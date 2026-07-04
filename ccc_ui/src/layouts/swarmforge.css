@@ -49,6 +49,8 @@
   min-width: 0;
   background: var(--color-bg-base);
 }
+/* The center hosts the tabbed BrewRightPanel; let it fill the column. */
+.swf-col--center > .brew-panel { flex: 1 1 auto; min-height: 0; width: 100%; }
 
 .swf-col-head {
   display: flex;
@@ -273,28 +275,6 @@
 }
 .swf-slider { width: 100%; accent-color: var(--color-primary); }
 .swf-slider-scale { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--color-text-hint); margin-top: 0.2rem; }
-
-/* ── Orchestration view toggle ─────────────────────────────── */
-.swf-canvas-tools { display: flex; align-items: center; gap: 0.85rem; }
-.swf-view-toggle {
-  display: inline-flex;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  overflow: hidden;
-}
-.swf-view-btn {
-  padding: 0.25rem 0.7rem;
-  border: none;
-  background: transparent;
-  color: var(--color-text-muted);
-  font-family: inherit;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.swf-view-btn.active { background: var(--color-primary); color: var(--color-text-inverse); }
 
 /* ── Compact agent list ────────────────────────────────────── */
 .swf-list { display: flex; flex-direction: column; gap: 4px; }

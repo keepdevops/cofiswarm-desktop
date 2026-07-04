@@ -5,7 +5,6 @@ import './swarmforge.css';
 import { useDeploy } from '../components/SwarmConfig.deploy';
 import { useBrewlateLayout } from './useBrewlateLayout';
 import { useBrewConfig } from './useBrewConfig';
-import { useResizablePanels } from './useResizablePanels';
 import BrewHeader from './BrewHeader';
 import BrewConfigPanel from './BrewConfigPanel';
 import BrewConfigUnavailable from './BrewConfigUnavailable';
@@ -49,8 +48,6 @@ export default function SwarmForgeLayout(props) {
     showMonitor, setShowMonitor, showAgentsPopout, setShowAgentsPopout,
     leftPopout, setLeftPopout,
   } = useBrewlateLayout({ online, activeAgents, loading, lastMeta });
-
-  const panels = useResizablePanels();
 
   // Full-width Configure overlay (Option A): the header CONFIGURE button opens
   // the real BrewConfigPanel edge-to-edge so the agent roster + Role Editor get
@@ -153,7 +150,6 @@ export default function SwarmForgeLayout(props) {
         </div>
       ) : (
         <SwarmForgeBody
-          panels={panels}
           brewConfig={brewConfig}
           configExtras={configExtras}
           right={right}
