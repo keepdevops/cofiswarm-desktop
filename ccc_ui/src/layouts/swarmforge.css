@@ -175,6 +175,10 @@
 }
 .swf-qs-mode .mode-selector { width: 100%; }
 .swf-qs-mode .mode-button { width: 100%; justify-content: space-between; }
+/* Open the popover toward the center (left-anchored) and fit the panel, so long
+   mode descriptions wrap to the right instead of clipping off the left edge. */
+.swf-qs-mode .mode-popover { left: 0; right: auto; min-width: 0; width: 100%; }
+.swf-qs-mode .mode-option-desc { white-space: normal; }
 .swf-qs-mode-desc {
   margin: 0.4rem 0 0;
   font-size: 0.74rem;
