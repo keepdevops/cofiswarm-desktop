@@ -20,9 +20,9 @@ import SwarmForgeBody from './SwarmForgeBody';
 const SWF_RIGHT_TABS = RIGHT_TABS.filter(([id]) => id !== 'agents' && id !== 'modes');
 
 /**
- * SwarmForge — dashboard-first alternate layout. Same prop contract as
- * BrewlateLayout, but presents Configure / Live orchestration / Context as
- * three persistent, resizable panels instead of a full-screen swap.
+ * SwarmForge — the app's dashboard-first layout: an icon rail + Quick Start
+ * launch panel, a tabbed Orchestration workspace, and a full-width Configure
+ * overlay. Fed the app-wide layout prop bag (see useAppLayoutProps).
  */
 export default function SwarmForgeLayout(props) {
   const {

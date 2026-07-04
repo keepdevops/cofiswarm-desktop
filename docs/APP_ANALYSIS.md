@@ -33,11 +33,13 @@ Observed live from `:3000` (UI) and `:3002` (`/api/*`):
   `llama-server` process). These are 8081–8083, **not** the README's vLLM 8080–8083.
 - **RAG**: enabled, `embedder: mlx`, `top_k: 3`, `min_score: 0.0`.
 - **Host**: ~36 GB unified memory (20.8 GB free at observation), `source: host`.
-- **UI shell**: Brewlate layout with five tabs — **Session · Agents · Modes ·
-  Live · RAG** — header controls: ONLINE status, MODE, KV gauge, HISTORY(0),
-  CLEAR KV, CONFIGURE, theme toggle, MONITOR. Session tab has a prompt box with
-  Temperature slider (0.20), "Use RAG context" toggle, QP target dropdown,
-  LLAMA/MLX engine toggle, SUBMIT PROMPT and REFINE buttons.
+- **UI shell**: SwarmForge dashboard — icon rail + resizable Quick Start panel
+  (LAUNCH, Mode selector, presets, memory bar, Advanced) + a tabbed Orchestration
+  workspace (**Agents · Session · Live · RAG · Files · Monitor**) + a full-width
+  Configure overlay (agent roster, per-mode roster, presets). Header controls:
+  ONLINE status, RAM, KV gauge, HISTORY, CLEAR KV, CONFIGURE, theme toggle. The
+  Session tab has a prompt box with Temperature slider (0.20), "Use RAG context"
+  toggle, QP target dropdown, LLAMA/MLX engine toggle, SUBMIT PROMPT and REFINE.
 
 > The sections below describe full product capabilities. Where the README claims
 > more than the live deploy shows (16 agents, three engines), the running
@@ -172,9 +174,9 @@ placeholders, expanded at load time, **failing loudly** on any unresolved var.
 - **Live metrics & Monitor popout** — KV-cache pressure per port, Unified
   Memory gauge, MLX per-port Q/W/D pressure, opt-in RSS event feeds
   (model load/evict, token-regulation).
-- **Five+ UI layouts** — **Brewlate** (default), plus classic, dashboard,
-  terminal, minimal, sidebar; selectable via `?layout=`. Visual layout editor
-  (flow / freeform / grid) with localStorage persistence.
+- **SwarmForge layout** — the single built-in UI layout (`?layout=default`
+  resolves to it). Visual layout editor (flow / freeform / grid) lets power users
+  build custom dashboards with localStorage persistence.
 - **CodeMirror response viewer** — multi-language auto-detect, edit, copy,
   full-screen expand per card.
 - **Auto code extraction** — the `programmer` agent's first code block is pulled
@@ -193,7 +195,7 @@ placeholders, expanded at load time, **failing loudly** on any unresolved var.
 
 - **Frontend**: ~259 source `.js` files in `src/` with ~47 test files.
   Organised into `api/` (23 typed API clients), `components/`, `layouts/`
-  (Brewlate + alternates), `hooks/` (~45 React hooks for state/streaming/
+  (SwarmForge + shared Brew* panels), `hooks/` (~45 React hooks for state/streaming/
   polling), `utils/`, `config/` (Zod-style schemas), `themes/`, `styles/`.
 - **Backend orchestration**: ~32 Python files in `orchestration/` + `backends/`.
 - **Native binaries**: `proxy`, `coordinator` (committed pre-built); C++ test

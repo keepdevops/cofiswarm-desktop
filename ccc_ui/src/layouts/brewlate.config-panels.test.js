@@ -215,11 +215,11 @@ describe('Layout persistence — localStorage and URL', () => {
     expect(persistSrc).toMatch(/readStorage\(STORAGE_LAYOUT\)/);
   });
 
-  it('default layout is brewlate', () => {
-    expect(persistSrc).toMatch(/DEFAULT_LAYOUT = 'brewlate'/);
+  it('default layout is swarmforge', () => {
+    expect(persistSrc).toMatch(/DEFAULT_LAYOUT = 'swarmforge'/);
   });
 
-  it("normalises legacy 'default' id to brewlate", () => {
+  it("normalises legacy 'default' id to swarmforge", () => {
     expect(persistSrc).toMatch(/id === 'default'\) return DEFAULT_LAYOUT/);
   });
 

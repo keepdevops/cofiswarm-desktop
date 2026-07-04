@@ -249,48 +249,31 @@ Hit metadata appears in `meta.rag` in the response envelope.
 
 ## 10. UI layouts
 
-Select a layout via the **layout switcher** in the header or append `?layout=<name>` to the URL:
+The UI runs the **SwarmForge** layout. `?layout=default` and `?layout=swarmforge` both resolve to it; the choice persists in the URL across reloads. The **visual layout editor** (`/editor`) lets power users arrange custom dashboards in flow, freeform, or grid modes with localStorage persistence.
 
-| Layout | Description |
-|---|---|
-| `brewlate` | **Default** — rose-gold configure + runtime (single-screen). |
-| `classic` | Legacy Matrix card grid. |
-| `dashboard` | Metrics strip promoted above the grid. |
-| `terminal` | Dense monospace; more agents visible at once. |
-| `minimal` | Single-column stripped view; low-resolution / embedded use. |
-| `sidebar` | Agent roster sidebar left, content right. |
+### SwarmForge panel map
 
-`?layout=default` resolves to `brewlate`.
+SwarmForge is a dashboard: a slim **icon rail**, a resizable **Quick Start** panel, a tabbed **Orchestration** workspace, and a full-width **Configure** overlay.
 
-The layout persists in the URL across reloads. The **visual layout editor** (`/editor`) lets power users arrange custom dashboards in flow, freeform, or grid modes with localStorage persistence.
-
-### Brewlatte panel map
-
-The `brewlate` layout is a single-screen shell split into a **left configure column** and a **right panel**:
-
-| Area | Panel | Trigger / Default |
-|------|-------|-------------------|
-| Left — header actions | **MONITOR** popout | Click `MONITOR` button (shown when deployable or online) |
-| Left — header actions | **BUDGETS** popout | Click `BUDGETS` button (per-agent token budgets) |
-| Left — configure | Engine pills (LLAMA / MLX / vLLM) | Always visible |
-| Left — configure | Profile dropdown (Safe / Balanced / Max / Mixed / Custom) | Always visible |
-| Left — configure | Agent card list | Always visible; checkbox + model select per agent |
-| Left — configure | Resource / Risk card | Shown when `canDeploy \|\| online` |
-| Left — footer | **DeployProgress** bar | Visible during `deploying` or `error` status |
-| Left — footer | **Brew** button | Always visible; disabled until ≥1 agent + model selected |
-| Right (pre-deploy) | **Live Preview** — server layout table | Default until swarm deploys |
-| Right (pre-deploy) | **VllmPanel** — Docker server controls | Shown when `engine === 'vllm'` |
-| Right (pre-deploy) | Mode roster + Presets | Always in preview |
-| Right (deployed) — tabs | **Session** — conversation, code output, RAG sources, metrics | Default after deploy; auto-returns after dispatch |
-| Right (deployed) — tabs | **Agents** — agent grid + compare variants | Manual |
-| Right (deployed) — tabs | **Modes** — mode roster + presets | Manual |
-| Right (deployed) — tabs | **Live** (brewcast) — real-time agent grid + pipeline stages | Auto-activates while `loading` |
-| Right (deployed) — tabs | **RAG** — ingest controls | Manual |
-| Overlays | Edit Role modal (Basic / Advanced / Tools tabs) | Click ✏ on any agent card |
+| Area | Panel | Notes |
+|------|-------|-------|
+| Icon rail | Dashboard · Configure · History · RAG · Help | Vertical nav, far left |
+| Quick Start | **LAUNCH SWARM** | Deploys the selected roster |
+| Quick Start | **Mode** selector + description | flat / cascade / pipeline / router (+ Python modes) |
+| Quick Start | **Choose Preset** | Coding Swarm / Review Pipeline / Research Mode / Custom (mapped to Safe/Balanced/Max/Mixed profiles) |
+| Quick Start | **Memory** bar + Advanced (engine, agent count) | Risk-coded RAM estimate |
+| Orchestration — tabs | **Agents** | Live agent list; click a row (or its Edit) to open the Role Editor |
+| Orchestration — tabs | **Session** | Prompt box, FINAL ANSWER, code output, RAG sources, metrics |
+| Orchestration — tabs | **Live** (brewcast) | Real-time agent stream + pipeline stages |
+| Orchestration — tabs | **RAG** | Ingest controls |
+| Orchestration — tabs | **Files** | Session file workspace |
+| Orchestration — tabs | **Monitor** | KV cache, per-port pressure, Unified Memory, MLX pressure |
+| Configure overlay | Agent roster + **PER-MODE ROSTER** + **PRESETS** + LAUNCH | Opened by the header **CONFIGURE** button |
+| Overlays | Role Editor (Basic / Advanced / Tools) | Click a card/row's **Edit** |
 | Overlays | Help, RAG Admin, Cache, Converter | Header utilities menu |
-| Overlays | Agent response popout | Click ⤢ on any runtime card |
+| Status bar | Online · Mode · Agents · Wall · Errors | Bottom of the screen |
 
-**Keyboard navigation:** agent cards support Enter/Space; all popouts close on Escape; BUDGETS and MONITOR triggers expose `aria-expanded`.
+**Keyboard navigation:** agent rows/cards support Enter/Space; overlays close on Escape.
 
 ---
 

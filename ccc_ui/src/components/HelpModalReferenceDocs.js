@@ -33,8 +33,8 @@ export default function HelpModalReferenceDocs() {
       <div className="help-section">
         <h3>UI Layouts</h3>
         <dl>
-          <dt>Layout switcher</dt>
-          <dd>Select a layout from the header switcher or append <code>?layout=&lt;name&gt;</code> to the URL. The layout is <strong>Cofiswarm</strong> (rose-gold configure + runtime, <code>?layout=brewlate</code>); <code>?layout=default</code> also resolves to Cofiswarm. The layout persists in the URL across reloads.</dd>
+          <dt>Layout</dt>
+          <dd>The UI runs the <strong>SwarmForge</strong> layout (<code>?layout=swarmforge</code>); <code>?layout=default</code> also resolves to SwarmForge. The layout persists in the URL across reloads.</dd>
         </dl>
       </div>
 
