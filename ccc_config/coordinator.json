@@ -12,6 +12,22 @@
         "synthesis_policy": "summary"
       }
     },
+    "presets": {
+      "core-router": {
+        "mode": "router",
+        "agents": ["architect", "programmer", "reviewer"],
+        "max_select": 2
+      },
+      "core-cascade": {
+        "mode": "cascade",
+        "agents": ["architect", "programmer", "security"],
+        "synthesizer": "synthesis"
+      },
+      "core-pipeline": {
+        "mode": "pipeline",
+        "agents": ["architect", "programmer", "reviewer"]
+      }
+    },
     "port": 8000,
     "profiles": {
       "balanced": {
