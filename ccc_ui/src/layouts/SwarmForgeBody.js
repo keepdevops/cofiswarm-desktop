@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import BrewRightPanel from './BrewRightPanel';
+import BrewMonitorStats from './BrewMonitorStats';
 import SwarmForgeAgentList from './SwarmForgeAgentList';
 import SwarmForgeIconRail from './SwarmForgeIconRail';
 import SwarmForgeQuickStart from './SwarmForgeQuickStart';
@@ -46,7 +47,7 @@ export default function SwarmForgeBody({
     if (role) brewConfig.setEditingAgent(role);
   };
 
-  const centerTabs = [['roster', 'Agents'], ...(right.tabs || [])];
+  const centerTabs = [['roster', 'Agents'], ...(right.tabs || []), ['monitor', 'Monitor']];
   const agentsNode = activeAgents.length === 0 ? (
     <div className="swf-empty">Launch a swarm from Quick Start to see live agent activity.</div>
   ) : (
@@ -89,11 +90,15 @@ export default function SwarmForgeBody({
         <main className="swf-col swf-col--center">
           <BrewRightPanel
             {...right}
+            monitor={undefined}
             title={`Orchestration · ${activeMode || '—'}`}
             tabs={centerTabs}
             rightTab={centerTab}
             onTabChange={setCenterTab}
-            extraTabs={[{ id: 'roster', node: agentsNode }]}
+            extraTabs={[
+              { id: 'roster', node: agentsNode },
+              { id: 'monitor', node: <BrewMonitorStats {...right.monitor} /> },
+            ]}
           />
         </main>
       </div>
