@@ -26,7 +26,7 @@ export default function CoordinatorLayout(props) {
   const {
     online, activeAgents = [], hostMemory, activeMode, onModeChange, onDeployed,
     responses, finalAnswer, loading, error, currentSession, lastMeta,
-    stageOutputs, onSubmit,
+    stageOutputs, onSubmit, onClearSession,
   } = props;
 
   const [step, setStep] = useState(STEPS.PATTERN);
@@ -129,6 +129,7 @@ export default function CoordinatorLayout(props) {
           lastMeta={lastMeta}
           stageOutputs={stageOutputs}
           onSubmit={onSubmit}
+          onClearSession={onClearSession}
           onConfigure={() => setStep(STEPS.CONFIGURE)}
         />
       )}

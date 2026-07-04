@@ -1,5 +1,10 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 
+const greeting = (session, patternName, count) => ({
+  id: `greet-${session}`, from: 'coordinator',
+  text: `Hello! I'm running the ${patternName} architecture. ${count} specialized agents are ready.`,
+});
+
 /**
  * Step 3 — "Workspace". A live coordinator session. Prompts are sent through
  * the app-wide onSubmit (→ POST /architect/stream); per-agent tokens, the
@@ -10,13 +15,11 @@ import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 export default function Workspace({
   patternName, agents, online, activeAgents = [],
   responses, finalAnswer, loading, error, currentSession,
-  onSubmit, onConfigure,
+  onSubmit, onConfigure, onClearSession,
 }) {
   const [tab, setTab] = useState('session');
-  const [messages, setMessages] = useState([{
-    id: 'greet', from: 'coordinator',
-    text: `Hello! I'm running the ${patternName} architecture. ${agents.length} specialized agents are ready.`,
-  }]);
+  const [session, setSession] = useState(1);
+  const [messages, setMessages] = useState(() => [greeting(1, patternName, agents.length)]);
   const [draft, setDraft] = useState('');
   const [awaiting, setAwaiting] = useState(false);
   const bodyRef = useRef(null);
@@ -70,6 +73,18 @@ export default function Workspace({
     }
   }, [draft, awaiting, onSubmit, patternName, agents.length]);
 
+  // Start a fresh session: clear the live coordinator session (so a new
+  // session_id is minted on the next prompt) and reset the transcript.
+  const newSession = useCallback(() => {
+    onClearSession?.();
+    const next = session + 1;
+    setSession(next);
+    setMessages([greeting(next, patternName, agents.length)]);
+    setDraft('');
+    setAwaiting(false);
+    setTab('session');
+  }, [onClearSession, session, patternName, agents.length]);
+
   const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
   const roster = activeAgents.length > 0 ? activeAgents : agents;
   const liveLabel = online ? '↻ LIVE' : '○ OFFLINE';
@@ -87,7 +102,9 @@ export default function Workspace({
           <button type="button" className="cf-btn cf-btn--ghost" onClick={onConfigure}>
             <span aria-hidden="true">‹</span> Configure Pattern
           </button>
-          <button type="button" className="cf-btn cf-btn--ghost">+ New Session</button>
+          <button type="button" className="cf-btn cf-btn--ghost" onClick={newSession}>
+            + New Session
+          </button>
         </div>
       </div>
 
@@ -104,7 +121,9 @@ export default function Workspace({
         <div className="cf-session">
           <div className="cf-session__head">
             <div>
-              <h2 className="cf-session__title">Research &amp; Strategy Session</h2>
+              <h2 className="cf-session__title">
+                Research &amp; Strategy Session{session > 1 ? ` #${session}` : ''}
+              </h2>
               <p className="cf-session__sub">
                 Multi-agent orchestration active
                 {currentSession?.sessionId ? ` · ${String(currentSession.sessionId).slice(0, 8)}` : ''}
