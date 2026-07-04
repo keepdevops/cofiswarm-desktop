@@ -139,6 +139,8 @@ export default function ConfigureAgents({
             <h2 className="cf-roster__title">Agents in Workflow</h2>
             <span className="cf-roster__synced">Synced with graph</span>
           </div>
+          <button type="button" className="cf-btn cf-btn--ghost cf-btn--sm cf-roster__add"
+            onClick={addNode}>+ Add Agent</button>
           <ul className="cf-roster__list">
             {agents.map((a) => (
               <li key={a.id} className="cf-roster__item">
@@ -157,7 +159,7 @@ export default function ConfigureAgents({
             ))}
           </ul>
           <p className="cf-roster__hint">
-            ⓘ Add / delete nodes from the graph on the right. List stays in sync.
+            ⓘ Add agents here or from the graph on the right — the list and graph stay in sync.
           </p>
         </aside>
 

@@ -38,6 +38,18 @@ test('+ Add Node adds a node to the graph and a synced roster row', () => {
   expect(screen.getAllByText('Agent 3').length).toBeGreaterThanOrEqual(2);
 });
 
+test('“Add Agent” in the Agents-in-Workflow panel adds a synced agent', () => {
+  const { container } = render(<Harness />);
+  expect(rosterItems(container)).toHaveLength(2);
+  expect(nodes(container)).toHaveLength(2);
+
+  fireEvent.click(screen.getByRole('button', { name: /Add Agent/i }));
+
+  expect(rosterItems(container)).toHaveLength(3); // roster grew
+  expect(nodes(container)).toHaveLength(3);       // graph stays in sync
+  expect(screen.queryByText('Edit Agent')).not.toBeNull(); // editor opens for it
+});
+
 test('a newly added node can be connected with Add Edge', () => {
   const { container } = render(<Harness />);
   addNode(); // -> third node
