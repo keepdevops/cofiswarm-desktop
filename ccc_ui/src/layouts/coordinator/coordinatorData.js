@@ -68,3 +68,42 @@ export const DEFAULT_EDGES = [
 
 export const NODE_W = 190;
 export const NODE_H = 74;
+
+// Maps each wizard pattern onto a coordinator-registered mode (flat, pipeline,
+// cascade, router — see config/coordinatorSchema.js). The wizard offers a
+// richer taxonomy than the backend implements, so several patterns share a
+// mode; onModeChange is called with the mapped value at launch.
+export const PATTERN_TO_MODE = {
+  orchestrator: 'cascade',
+  fanout: 'flat',
+  hierarchical: 'cascade',
+  pipeline: 'pipeline',
+  router: 'router',
+  swarm: 'flat',
+  debate: 'cascade',
+  reflective: 'pipeline',
+};
+
+const shortModel = (m) => (typeof m === 'string' ? m.split('/').pop() : '');
+
+/**
+ * Projects the live swarm roles + selected model map into the wizard's agent
+ * shape, laid out on a 4-column grid. Falls back to DEFAULT_AGENTS when the
+ * coordinator has no roles yet (offline / warming up).
+ */
+export function rolesToAgents(roles, roleModels = {}) {
+  if (!Array.isArray(roles) || roles.length === 0) {
+    return DEFAULT_AGENTS.map((a) => ({ ...a }));
+  }
+  return roles.map((r, i) => ({
+    id: r.name,
+    name: r.name,
+    model: roleModels[r.name] || r.model || '',
+    role: r.system_prompt || r.description || `${r.name} agent`,
+    backend: r.engine || r.backend || 'mlx',
+    x: 40 + (i % 4) * 260,
+    y: 40 + Math.floor(i / 4) * 190,
+  }));
+}
+
+export { shortModel };

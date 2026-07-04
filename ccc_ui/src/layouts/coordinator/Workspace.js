@@ -1,50 +1,85 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 
 /**
- * Step 3 — "Workspace". A live session view with a Session / Agents tab pair
- * and a chat composer. Self-contained demo state: the coordinator team echoes
- * a scripted acknowledgement so the async send always yields visible feedback.
+ * Step 3 — "Workspace". A live coordinator session. Prompts are sent through
+ * the app-wide onSubmit (→ POST /architect/stream); per-agent tokens, the
+ * synthesized final answer, loading and errors stream back via props. Falls
+ * back to a self-contained scripted reply when no onSubmit is wired (offline
+ * demo), so the composer always yields visible feedback.
  */
-export default function Workspace({ patternName, agents, onConfigure }) {
+export default function Workspace({
+  patternName, agents, online, activeAgents = [],
+  responses, finalAnswer, loading, error, currentSession,
+  onSubmit, onConfigure,
+}) {
   const [tab, setTab] = useState('session');
   const [messages, setMessages] = useState([{
     id: 'greet', from: 'coordinator',
     text: `Hello! I'm running the ${patternName} architecture. ${agents.length} specialized agents are ready.`,
   }]);
   const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
+  const [awaiting, setAwaiting] = useState(false);
   const bodyRef = useRef(null);
+
+  // Aggregate the live streaming answer: the synthesized final if present,
+  // otherwise the concatenated per-agent output as it arrives.
+  const liveText = useMemo(() => {
+    if (finalAnswer) return finalAnswer;
+    const entries = Object.entries(responses || {}).filter(([, t]) => t);
+    if (entries.length === 0) return '';
+    if (entries.length === 1) return entries[0][1];
+    return entries.map(([name, t]) => `**${name}**\n${t}`).join('\n\n');
+  }, [finalAnswer, responses]);
 
   useEffect(() => {
     if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
-  }, [messages]);
+  }, [messages, liveText, awaiting]);
+
+  // When a live run settles (loading falls, text or error arrived), commit the
+  // result into the transcript and stop showing the streaming block.
+  useEffect(() => {
+    if (!awaiting || loading) return;
+    const text = error ? `⚠ ${error}` : liveText;
+    if (!text) return;
+    setMessages((m) => [...m, { id: `c${m.length}`, from: 'coordinator', text }]);
+    setAwaiting(false);
+  }, [awaiting, loading, error, liveText]);
 
   const send = useCallback(() => {
     const text = draft.trim();
-    if (!text || sending) return;
-    setSending(true);
+    if (!text || awaiting) return;
     setMessages((m) => [...m, { id: `u${m.length}`, from: 'user', text }]);
     setDraft('');
-    try {
+    if (typeof onSubmit === 'function') {
+      setAwaiting(true);
+      try {
+        onSubmit(text, 0.7, {});
+      } catch (err) {
+        console.error('Workspace: onSubmit failed:', err);
+        setAwaiting(false);
+        setMessages((m) => [...m, {
+          id: `e${m.length}`, from: 'coordinator',
+          text: `⚠ Failed to reach the coordinator: ${err.message}`,
+        }]);
+      }
+    } else {
       setMessages((m) => [...m, {
         id: `c${m.length}`, from: 'coordinator',
-        text: `Routing your request through the ${patternName} pattern across ${agents.length} agents…`,
+        text: `Routing your request through the ${patternName} pattern across ${agents.length} agents… (offline demo)`,
       }]);
-    } catch (err) {
-      console.error('Workspace: failed to append coordinator reply:', err);
-    } finally {
-      setSending(false);
     }
-  }, [draft, sending, patternName, agents.length]);
+  }, [draft, awaiting, onSubmit, patternName, agents.length]);
 
   const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
+  const roster = activeAgents.length > 0 ? activeAgents : agents;
+  const liveLabel = online ? '↻ LIVE' : '○ OFFLINE';
 
   return (
     <div className="cf-screen cf-workspace">
       <div className="cf-workspace__top">
         <div>
           <h1 className="cf-workspace__title">
-            Workspace <span className="cf-live">↻ LIVE</span>
+            Workspace <span className={`cf-live${online ? '' : ' cf-live--off'}`}>{liveLabel}</span>
           </h1>
           <p className="cf-workspace__sub">{patternName}</p>
         </div>
@@ -62,7 +97,7 @@ export default function Workspace({ patternName, agents, onConfigure }) {
           onClick={() => setTab('session')}>💬 Session</button>
         <button type="button" role="tab" aria-selected={tab === 'agents'}
           className={`cf-tab${tab === 'agents' ? ' cf-tab--active' : ''}`}
-          onClick={() => setTab('agents')}>👥 Agents <span className="cf-count">{agents.length}</span></button>
+          onClick={() => setTab('agents')}>👥 Agents <span className="cf-count">{roster.length}</span></button>
       </div>
 
       {tab === 'session' ? (
@@ -70,7 +105,10 @@ export default function Workspace({ patternName, agents, onConfigure }) {
           <div className="cf-session__head">
             <div>
               <h2 className="cf-session__title">Research &amp; Strategy Session</h2>
-              <p className="cf-session__sub">Multi-agent orchestration active</p>
+              <p className="cf-session__sub">
+                Multi-agent orchestration active
+                {currentSession?.sessionId ? ` · ${String(currentSession.sessionId).slice(0, 8)}` : ''}
+              </p>
             </div>
             <span className="cf-context">🧠 Context: 128k</span>
           </div>
@@ -84,21 +122,32 @@ export default function Workspace({ patternName, agents, onConfigure }) {
                 </div>
               </div>
             ))}
+            {awaiting && (
+              <div className="cf-msg cf-msg--coordinator">
+                <span className="cf-msg__avatar">☕</span>
+                <div className="cf-msg__col">
+                  <span className="cf-msg__who">Coordinator Team</span>
+                  <div className="cf-msg__bubble">
+                    {liveText || <span className="cf-typing">● ● ●</span>}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
           <div className="cf-composer">
             <input className="cf-input cf-composer__input" placeholder="Ask the coordinator team anything…"
               value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} />
-            <button type="button" className="cf-send" aria-label="Send" disabled={!draft.trim() || sending}
+            <button type="button" className="cf-send" aria-label="Send" disabled={!draft.trim() || awaiting}
               onClick={send}>➤</button>
           </div>
         </div>
       ) : (
         <ul className="cf-agentcards">
-          {agents.map((a) => (
-            <li key={a.id} className="cf-agentcard">
+          {roster.map((a) => (
+            <li key={a.id || a.name} className="cf-agentcard">
               <span className="cf-agentcard__name">{a.name}</span>
-              <span className="cf-agentcard__model">{a.model}</span>
-              <span className="cf-agentcard__role">{a.role}</span>
+              <span className="cf-agentcard__model">{a.model || a.engine || ''}</span>
+              <span className="cf-agentcard__role">{a.role || a.description || ''}</span>
             </li>
           ))}
         </ul>

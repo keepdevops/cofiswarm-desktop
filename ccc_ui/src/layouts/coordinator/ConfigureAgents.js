@@ -14,6 +14,7 @@ const nextId = () => `n${seq++}`;
  */
 export default function ConfigureAgents({
   patternName, agents, edges, setAgents, setEdges, onBack, onLaunch,
+  models, launching = false, deployStatus = 'idle', deployMsg = '',
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -89,11 +90,22 @@ export default function ConfigureAgents({
           <button type="button" className="cf-btn cf-btn--ghost" onClick={onBack}>
             <span aria-hidden="true">‹</span> Back to Patterns
           </button>
-          <button type="button" className="cf-btn cf-btn--light" onClick={onLaunch}>
-            Launch Workspace <span aria-hidden="true">→</span>
+          <button type="button" className="cf-btn cf-btn--light" onClick={onLaunch}
+            disabled={launching || agents.length === 0}>
+            {launching || deployStatus === 'deploying'
+              ? 'Launching…'
+              : <>Launch Workspace <span aria-hidden="true">→</span></>}
           </button>
         </div>
       </div>
+
+      {(launching || deployMsg) && (
+        <p className={`cf-deploy-status${deployStatus === 'error' ? ' cf-deploy-status--error' : ''}`}>
+          {deployStatus === 'error'
+            ? `Launch error: ${deployMsg}`
+            : deployMsg || 'Configuring the swarm…'}
+        </p>
+      )}
 
       <div className="cf-configure__grid">
         <aside className="cf-roster">
@@ -148,7 +160,7 @@ export default function ConfigureAgents({
         </section>
       </div>
 
-      <EditAgentModal agent={editing} onSave={saveAgent} onCancel={() => setEditing(null)} />
+      <EditAgentModal agent={editing} models={models} onSave={saveAgent} onCancel={() => setEditing(null)} />
     </div>
   );
 }

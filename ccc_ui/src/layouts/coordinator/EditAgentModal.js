@@ -7,13 +7,19 @@ import { MODELS, BACKENDS } from './coordinatorData';
  * before committing; invalid saves surface an inline error rather than failing
  * silently.
  */
-export default function EditAgentModal({ agent, onSave, onCancel }) {
+export default function EditAgentModal({ agent, models, onSave, onCancel }) {
   const [draft, setDraft] = useState(agent);
   const [error, setError] = useState('');
 
   useEffect(() => { setDraft(agent); setError(''); }, [agent]);
 
   if (!agent || !draft) return null;
+
+  // Prefer the live model catalogue; fall back to the static list. Always keep
+  // the agent's current model selectable even if it's absent from the catalogue.
+  const base = (models && models.length > 0) ? models : MODELS;
+  const options = draft.model && !base.includes(draft.model)
+    ? [draft.model, ...base] : base;
 
   const set = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }));
 
@@ -36,7 +42,7 @@ export default function EditAgentModal({ agent, onSave, onCancel }) {
         <label className="cf-field">
           <span className="cf-field__label">Model</span>
           <select className="cf-input cf-select" value={draft.model} onChange={set('model')}>
-            {MODELS.map((m) => <option key={m} value={m}>{m}</option>)}
+            {options.map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
         </label>
 
