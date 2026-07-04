@@ -1,7 +1,9 @@
 import BrewlateLayout  from './BrewlateLayout';
+import SwarmForgeLayout from './SwarmForgeLayout';
 
 export const LAYOUTS = {
-  brewlate:  { label: '✦ Cofiswarm', component: BrewlateLayout },
+  brewlate:   { label: '✦ Cofiswarm', component: BrewlateLayout },
+  swarmforge: { label: '⬡ SwarmForge', component: SwarmForgeLayout },
 };
 
 /**

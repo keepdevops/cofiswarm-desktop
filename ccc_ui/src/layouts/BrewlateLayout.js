@@ -20,12 +20,12 @@ export default function BrewlateLayout({
   showHistory, showHelp, showConverter, showRagAdmin, showCachePanel,
   cacheStatus, useRag, flatPickAgent, excludedBreaker, stageOutputs, budgetExhausted,
   qualityPassTarget, onQualityPassTargetChange, onForked,
-  warningsByMode, memoryPressure, theme,
+  warningsByMode, memoryPressure, theme, layout,
   pendingPrompt, selectedPrompt, selectedTemperature,
   onModeChange, onClearCache, onToggleHistory,
   onOpenConverter, onOpenRagAdmin, onOpenCachePanel, onOpenHelp,
   onCloseHelp, onCloseRagAdmin, onCloseCachePanel,
-  onSetTheme, onDeployed,
+  onSetTheme, onSetLayout, onDeployed,
   onHistorySelect, onSubmit, onQualityPass, onPromptConsumed,
   onFollowUp, onClearSession, onSwitchSession,
   onSaveCode, onPickFlatAgent, onSendBestContinue, onUseRagChange,
@@ -62,11 +62,11 @@ export default function BrewlateLayout({
         online={online} activeAgents={activeAgents} modes={modes} activeMode={activeMode}
         warningsByMode={warningsByMode} kvReadings={kvReadings} kvFetchFailed={kvFetchFailed}
         memoryPressure={memoryPressure} cacheStatus={cacheStatus} historyCount={history.length}
-        deployed={deployed} theme={theme}
+        deployed={deployed} theme={theme} layout={layout}
         onModeChange={onModeChange} onClearCache={onClearCache} onToggleHistory={onToggleHistory}
         onOpenConverter={onOpenConverter} onOpenRagAdmin={onOpenRagAdmin}
         onOpenCachePanel={onOpenCachePanel} onOpenHelp={onOpenHelp}
-        onSetTheme={onSetTheme}
+        onSetTheme={onSetTheme} onSetLayout={onSetLayout}
         onShowConfigure={() => setDeployed(false)}
         onShowSession={() => setDeployed(true)}
       />

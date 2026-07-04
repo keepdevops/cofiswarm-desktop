@@ -15,10 +15,10 @@ function runningEngines(agents) {
 export default function BrewHeader({
   online, activeAgents, modes, activeMode, warningsByMode,
   kvReadings, kvFetchFailed, memoryPressure, cacheStatus,
-  historyCount, deployed, theme,
+  historyCount, deployed, theme, layout,
   onModeChange, onClearCache, onToggleHistory,
   onOpenConverter, onOpenRagAdmin, onOpenCachePanel, onOpenHelp,
-  onSetTheme, onShowConfigure, onShowSession,
+  onSetTheme, onSetLayout, onShowConfigure, onShowSession,
 }) {
   const engines = useMemo(() => runningEngines(activeAgents), [activeAgents]);
   const [showMenu, setShowMenu] = useState(false);
@@ -87,10 +87,10 @@ export default function BrewHeader({
 
       <BrewHeaderMenu
         showMenu={showMenu} setShowMenu={setShowMenu}
-        theme={theme}
+        theme={theme} layout={layout}
         onOpenConverter={onOpenConverter} onOpenRagAdmin={onOpenRagAdmin}
         onOpenCachePanel={onOpenCachePanel} onOpenHelp={onOpenHelp}
-        onSetTheme={onSetTheme}
+        onSetTheme={onSetTheme} onSetLayout={onSetLayout}
       />
     </header>
   );

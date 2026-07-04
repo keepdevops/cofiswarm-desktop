@@ -73,7 +73,8 @@ describe('Coordinator offline — retry path wiring', () => {
   it('useBrewConfig has cancellation guard to prevent state updates after unmount', () => {
     expect(configSrc).toMatch(/let cancelled = false/);
     expect(configSrc).toMatch(/if \(cancelled\) return/);
-    expect(configSrc).toMatch(/return \(\) => \{ cancelled = true; \}/);
+    // Cleanup sets the flag and also tears down the pending retry timer.
+    expect(configSrc).toMatch(/return \(\) => \{ cancelled = true;/);
   });
 });
 
@@ -126,9 +127,10 @@ describe('BrewAgentGridRow — error display', () => {
     expect(gridRowSrc).toMatch(/brew-agent-response-error-icon/);
   });
 
-  it('renders loading dots when loading with no response', () => {
+  it('renders a loading indicator when loading with no response', () => {
     expect(gridRowSrc).toMatch(/brew-agent-response--loading/);
-    expect(gridRowSrc).toMatch(/brew-agent-response-dot/);
+    // Loading state renders the FlyingCoficubes animation (replaced the old dots).
+    expect(gridRowSrc).toMatch(/<FlyingCoficubes \/>/);
   });
 
   it('shows popout button on error response', () => {
