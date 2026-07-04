@@ -1,7 +1,9 @@
-import React from 'react';
-import BrewConfigPanel from './BrewConfigPanel';
+import React, { useState } from 'react';
 import BrewRightPanel from './BrewRightPanel';
 import BrewAgentGrid from './BrewAgentGrid';
+import SwarmForgeAgentList from './SwarmForgeAgentList';
+import SwarmForgeIconRail from './SwarmForgeIconRail';
+import SwarmForgeQuickStart from './SwarmForgeQuickStart';
 
 function StatusBar({ online, activeAgents, activeMode, agentErrors, lastMeta, loading }) {
   const wallMs = lastMeta?.wall_ms;
@@ -26,53 +28,70 @@ function StatusBar({ online, activeAgents, activeMode, agentErrors, lastMeta, lo
 
 function Divider({ side, onMouseDown }) {
   return (
-    <div
-      className="swf-divider"
-      role="separator"
-      aria-orientation="vertical"
-      aria-label={`Resize ${side} panel`}
-      onMouseDown={onMouseDown}
-    />
+    <div className="swf-divider" role="separator" aria-orientation="vertical"
+      aria-label={`Resize ${side} panel`} onMouseDown={onMouseDown} />
   );
 }
 
 export default function SwarmForgeBody({
-  panels, brewConfig, configExtras, right,
+  panels, brewConfig, configExtras, right, actions,
   activeAgents, responses, agentErrors, loading, lastMeta, activeMode,
   flatPickAgent, onPickFlatAgent, onSaveCode, online, rolesByName,
 }) {
   const { widths, collapsed, startDrag, toggle } = panels;
-  const leftW = collapsed.left ? 40 : widths.left;
   const rightW = collapsed.right ? 40 : widths.right;
+  const [view, setView] = useState('list');
+
+  // Click an agent card (or its Edit button) to open the Role Editor.
+  const onEditAgent = (name) => {
+    const role = rolesByName[name];
+    if (role) brewConfig.setEditingAgent(role);
+  };
 
   return (
     <div className="swf-shell">
       <div className="swf-columns">
-        {/* Left — Configure */}
-        <aside className="swf-col swf-col--left" style={{ width: leftW }}>
-          <div className="swf-col-head">
-            <span className="swf-col-title">{collapsed.left ? '⚙' : 'Configure'}</span>
-            <button className="swf-collapse-btn" onClick={() => toggle('left')}
-              aria-label="Collapse configure panel">{collapsed.left ? '›' : '‹'}</button>
-          </div>
-          {!collapsed.left && (
-            <div className="swf-col-body swf-col-body--config brew-body brew-body--full">
-              <BrewConfigPanel {...brewConfig} {...configExtras} />
-            </div>
-          )}
-        </aside>
+        <SwarmForgeIconRail {...actions} />
 
-        {!collapsed.left && <Divider side="left" onMouseDown={startDrag('left')} />}
+        {/* Quick Start — preset-first launch panel */}
+        <aside className="swf-col swf-col--quickstart">
+          <SwarmForgeQuickStart
+            brewConfig={brewConfig}
+            deploy={configExtras.deploy}
+            status={configExtras.status}
+          />
+        </aside>
 
         {/* Center — Live orchestration */}
         <main className="swf-col swf-col--center">
           <div className="swf-canvas-head">
             <span className="swf-canvas-title">Orchestration · {activeMode || '—'}</span>
-            <span className="swf-canvas-sub">{activeAgents.length} agents live</span>
+            <div className="swf-canvas-tools">
+              <div className="swf-view-toggle" role="group" aria-label="Orchestration view">
+                <button type="button" className={`swf-view-btn${view === 'list' ? ' active' : ''}`}
+                  onClick={() => setView('list')} aria-pressed={view === 'list'}>List</button>
+                <button type="button" className={`swf-view-btn${view === 'grid' ? ' active' : ''}`}
+                  onClick={() => setView('grid')} aria-pressed={view === 'grid'}>Grid</button>
+              </div>
+              <span className="swf-canvas-sub">{activeAgents.length} agents live</span>
+            </div>
           </div>
           <div className="swf-canvas-body">
             {activeAgents.length === 0 ? (
-              <div className="swf-empty">Launch a swarm from Configure to see live agent activity.</div>
+              <div className="swf-empty">Launch a swarm from Quick Start to see live agent activity.</div>
+            ) : view === 'list' ? (
+              <SwarmForgeAgentList
+                activeAgents={activeAgents}
+                responses={responses}
+                agentErrors={agentErrors}
+                loading={loading}
+                timings={lastMeta?.timings || {}}
+                flatPickMode={activeMode === 'flat'}
+                pickedFlatAgent={flatPickAgent}
+                onPickFlatAgent={onPickFlatAgent}
+                rolesByName={rolesByName}
+                onEditAgent={onEditAgent}
+              />
             ) : (
               <BrewAgentGrid
                 activeAgents={activeAgents}
@@ -85,6 +104,7 @@ export default function SwarmForgeBody({
                 onPickFlatAgent={onPickFlatAgent}
                 rolesByName={rolesByName}
                 onSaveCode={onSaveCode}
+                onEditAgent={onEditAgent}
               />
             )}
           </div>

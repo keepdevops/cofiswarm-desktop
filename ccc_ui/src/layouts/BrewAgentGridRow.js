@@ -27,11 +27,13 @@ export function buildMeta(agent, timings, agentError, loading, hasResponse, ctx)
 export default function BrewAgentGridRow({
   agent, response, err, timings, loading,
   flatPickMode, pickedFlatAgent, onPickFlatAgent,
-  rolesByName, onPopout,
+  rolesByName, onPopout, onEditAgent,
 }) {
   const { name, model } = agent;
   const isPicked  = flatPickMode && pickedFlatAgent === name;
   const isPickable = flatPickMode && response && !loading;
+  // SwarmForge: click the card (or its Edit button) to open the Role Editor.
+  const editHandler = onEditAgent && rolesByName[name] ? () => onEditAgent(name) : undefined;
   const ctx  = rolesByName[name]?.context;
   const meta = buildMeta(agent, timings, err, loading, !!response, ctx);
 
@@ -48,7 +50,8 @@ export default function BrewAgentGridRow({
       meta={meta}
       picked={isPicked}
       pickable={isPickable}
-      onClick={isPickable ? () => onPickFlatAgent(name) : undefined}
+      onClick={isPickable ? () => onPickFlatAgent(name) : editHandler}
+      onEdit={editHandler}
       className="brew-agent-card--runtime"
       hasCode={hasExtractableCode(response)}
     >

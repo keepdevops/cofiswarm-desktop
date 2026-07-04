@@ -152,6 +152,12 @@ export default function SwarmForgeLayout(props) {
           brewConfig={brewConfig}
           configExtras={configExtras}
           right={right}
+          actions={{
+            onConfigure: () => setShowConfig(true),
+            onToggleHistory,
+            onOpenRagAdmin,
+            onOpenHelp,
+          }}
           activeAgents={activeAgents}
           responses={responses}
           agentErrors={agentErrors}

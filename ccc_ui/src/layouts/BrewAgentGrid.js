@@ -16,6 +16,7 @@ function BrewAgentGrid({
   rolesByName = {},
   compact = false,
   onSaveCode = null,
+  onEditAgent = null,
 }) {
   const [popout, setPopout] = useState(null);
 
@@ -47,6 +48,7 @@ function BrewAgentGrid({
             onPickFlatAgent={onPickFlatAgent}
             rolesByName={rolesByName}
             onPopout={setPopout}
+            onEditAgent={onEditAgent}
           />
         ))}
       </div>
