@@ -87,6 +87,14 @@
   overflow: auto;
 }
 
+/* Left column embeds the real BrewConfigPanel; it needs the brew-body grid/
+   height context (like the full-width overlay) or .brew-panel-scroll collapses
+   and the agent roster disappears. brew-panel-scroll owns the scrolling. */
+.swf-col-body--config {
+  overflow: hidden;
+  padding: 0;
+}
+
 /* Draggable dividers */
 .swf-divider {
   flex: 0 0 5px;
