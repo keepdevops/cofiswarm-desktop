@@ -52,6 +52,7 @@ body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
 .cf-node--active { outline: 2px solid #fff; outline-offset: 2px; }
 .cf-node--linking { outline: 2px solid var(--color-warn); outline-offset: 2px; }
 .cf-graph-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--color-text-dim); }
+.cf-link-hint { position: absolute; left: 50%; top: var(--space-md); transform: translateX(-50%); background: var(--color-accent-active); color: var(--color-text-body); border: 1px solid var(--cf-blue); border-radius: 999px; padding: 6px 16px; font-size: var(--font-size-xs); pointer-events: none; white-space: nowrap; }
 
 /* ---- Edit Agent modal ---- */
 .cf-modal-backdrop { position: fixed; inset: 0; background: var(--color-overlay-modal); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: var(--space-lg); }

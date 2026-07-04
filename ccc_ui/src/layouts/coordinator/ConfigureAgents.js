@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import AgentGraph from './AgentGraph';
 import EditAgentModal from './EditAgentModal';
 import { DEFAULT_AGENTS, DEFAULT_EDGES } from './coordinatorData';
@@ -19,7 +19,11 @@ export default function ConfigureAgents({
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
   const [addEdgeMode, setAddEdgeMode] = useState(false);
+  // The pending edge source is mirrored in a ref so the click handler reads the
+  // latest value synchronously; the state copy only drives the node highlight.
   const [pendingEdgeFrom, setPendingEdgeFrom] = useState(null);
+  const pendingRef = useRef(null);
+  const setPending = useCallback((id) => { pendingRef.current = id; setPendingEdgeFrom(id); }, []);
 
   const moveNode = useCallback((id, x, y) => {
     setAgents((list) => list.map((a) => (a.id === id ? { ...a, x, y } : a)));
@@ -45,30 +49,41 @@ export default function ConfigureAgents({
     setEdges((list) => list.filter((e) => e.id !== id));
   }, [setEdges]);
 
+  // Two-click edge creation: the first node picked is the source, the second
+  // completes the edge. Stays in add-edge mode afterward so edges can be
+  // chained. Reads the source from the ref to avoid a stale closure. Self-loops
+  // and duplicates are rejected.
   const onNodeEdgeClick = useCallback((id) => {
-    if (!pendingEdgeFrom) { setPendingEdgeFrom(id); return; }
-    if (pendingEdgeFrom !== id) {
-      setEdges((list) => {
-        const dup = list.some((e) => e.from === pendingEdgeFrom && e.to === id);
-        return dup ? list : [...list, { id: `e${seq++}`, from: pendingEdgeFrom, to: id }];
-      });
+    const from = pendingRef.current;
+    if (!from) { setPending(id); return; }
+    if (from !== id) {
+      setEdges((list) => (
+        list.some((e) => e.from === from && e.to === id)
+          ? list
+          : [...list, { id: `e${seq++}`, from, to: id }]
+      ));
     }
-    setPendingEdgeFrom(null);
-    setAddEdgeMode(false);
-  }, [pendingEdgeFrom, setEdges]);
+    setPending(null);
+  }, [setEdges, setPending]);
 
   const toggleAddEdge = useCallback(() => {
     setAddEdgeMode((v) => !v);
-    setPendingEdgeFrom(null);
-  }, []);
+    setPending(null);
+  }, [setPending]);
+
+  // Clicking empty canvas cancels an in-progress link (and clears selection).
+  const onAreaClick = useCallback(() => {
+    setPending(null);
+    setSelectedId(null);
+  }, [setPending]);
 
   const resetGraph = useCallback(() => {
     setAgents(DEFAULT_AGENTS.map((a) => ({ ...a })));
     setEdges(DEFAULT_EDGES.map((e) => ({ ...e })));
     setSelectedId(null);
     setAddEdgeMode(false);
-    setPendingEdgeFrom(null);
-  }, [setAgents, setEdges]);
+    setPending(null);
+  }, [setAgents, setEdges, setPending]);
 
   const saveAgent = useCallback((draft) => {
     setAgents((list) => list.map((a) => (a.id === draft.id ? draft : a)));
@@ -152,7 +167,7 @@ export default function ConfigureAgents({
             agents={agents} edges={edges} selectedId={selectedId}
             onSelect={setSelectedId} onMove={moveNode} onDeleteEdge={deleteEdge}
             addEdgeMode={addEdgeMode} pendingEdgeFrom={pendingEdgeFrom}
-            onNodeEdgeClick={onNodeEdgeClick}
+            onNodeEdgeClick={onNodeEdgeClick} onAreaClick={onAreaClick}
           />
           <p className="cf-graph__legend">
             Drag nodes • Select node to show delete button • Click edge to delete it • Use “Add Edge” mode

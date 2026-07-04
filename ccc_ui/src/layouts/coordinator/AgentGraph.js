@@ -15,7 +15,7 @@ function edgePath(a, b) {
 
 export default function AgentGraph({
   agents, edges, selectedId, onSelect, onMove, onDeleteEdge,
-  addEdgeMode, pendingEdgeFrom, onNodeEdgeClick,
+  addEdgeMode, pendingEdgeFrom, onNodeEdgeClick, onAreaClick,
 }) {
   const areaRef = useRef(null);
   const drag = useRef(null);
@@ -58,7 +58,7 @@ export default function AgentGraph({
       className={`cf-graph-area${addEdgeMode ? ' cf-graph-area--linking' : ''}`}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onClick={() => onSelect(null)}
+      onClick={onAreaClick || (() => onSelect(null))}
     >
       <svg className="cf-graph-svg" aria-hidden="true">
         <defs>
@@ -100,6 +100,14 @@ export default function AgentGraph({
 
       {agents.length === 0 && (
         <p className="cf-graph-empty">No agents yet — use “+ Add Node”.</p>
+      )}
+
+      {addEdgeMode && (
+        <div className="cf-link-hint">
+          {pendingEdgeFrom
+            ? 'Click a target node to connect · click empty space to cancel'
+            : 'Click a source node to start an edge'}
+        </div>
       )}
     </div>
   );
