@@ -175,6 +175,9 @@ export default function SwarmForgeLayout(props) {
           onSaveCode={onSaveCode}
           online={online}
           rolesByName={rolesByName}
+          modes={modes}
+          onModeChange={onModeChange}
+          warningsByMode={warningsByMode}
         />
       )}
 

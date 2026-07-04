@@ -29,6 +29,7 @@ export default function SwarmForgeBody({
   brewConfig, configExtras, right, actions,
   activeAgents, responses, agentErrors, loading, lastMeta, activeMode,
   flatPickAgent, onPickFlatAgent, online, rolesByName,
+  modes, onModeChange, warningsByMode,
 }) {
   // The center is a single tabbed workspace: Agents (live list) + the former
   // Session menu items (Session/Modes/Live/RAG/Files). Local tab state keeps
@@ -72,6 +73,10 @@ export default function SwarmForgeBody({
             brewConfig={brewConfig}
             deploy={configExtras.deploy}
             status={configExtras.status}
+            modes={modes}
+            activeMode={activeMode}
+            onModeChange={onModeChange}
+            warningsByMode={warningsByMode}
           />
         </aside>
 

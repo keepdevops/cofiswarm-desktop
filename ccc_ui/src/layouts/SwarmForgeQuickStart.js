@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from 'react';
+import ModeSelector from '../components/ModeSelector';
 
 // Mockup preset names mapped to the app's real profiles (Launch actually works).
 const PRESETS = [
@@ -10,7 +11,10 @@ const PRESETS = [
 
 const ENGINES = [['llama', 'LLAMA'], ['mlx', 'MLX'], ['vllm', 'VLLM']];
 
-export default function SwarmForgeQuickStart({ brewConfig, deploy, status }) {
+export default function SwarmForgeQuickStart({
+  brewConfig, deploy, status,
+  modes, activeMode, onModeChange, warningsByMode,
+}) {
   const {
     roles, selected, roleModels, models, engine, serverLayout,
     activeProfile, riskEstimate, canDeploy,
@@ -51,6 +55,13 @@ export default function SwarmForgeQuickStart({ brewConfig, deploy, status }) {
         onClick={onLaunch} disabled={!canDeploy || deploying}>
         {deploying ? 'Launching…' : 'LAUNCH SWARM'}
       </button>
+
+      <div className="swf-qs-mode">
+        <div className="swf-qs-mode-label">Mode</div>
+        <ModeSelector
+          modes={modes} active={activeMode} onChange={onModeChange}
+          warningsByMode={warningsByMode} />
+      </div>
 
       <button type="button" className="swf-qs-section-head"
         aria-expanded={presetsOpen} onClick={() => setPresetsOpen(v => !v)}>
