@@ -11,7 +11,12 @@ import BrewConfigPanel from './BrewConfigPanel';
 import BrewConfigUnavailable from './BrewConfigUnavailable';
 import BrewHistoryDropdown from './BrewHistoryDropdown';
 import BrewOverlays from './BrewOverlays';
+import { RIGHT_TABS } from './BrewRightPanel';
 import SwarmForgeBody from './SwarmForgeBody';
+
+// Agents live in the center Orchestration panel, so drop the redundant
+// Agents tab from the right Context/Session panel.
+const SWF_RIGHT_TABS = RIGHT_TABS.filter(([id]) => id !== 'agents');
 
 /**
  * SwarmForge — dashboard-first alternate layout. Same prop contract as
@@ -84,7 +89,7 @@ export default function SwarmForgeLayout(props) {
   };
 
   const right = {
-    deployed: true, rightTab, onTabChange: setRightTab,
+    deployed: true, rightTab, onTabChange: setRightTab, tabs: SWF_RIGHT_TABS,
     preview: {
       rosterPct: brewConfig.rosterPct, serverLayout: brewConfig.serverLayout,
       configLines: brewConfig.configLines, engine: brewConfig.engine,
