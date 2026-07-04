@@ -1,12 +1,17 @@
 import React from 'react';
 import { Toggle, SliderRow } from './BrewEditRoleModalControls';
 
-const CTX_OPTIONS = [0, 4096, 8192, 16384, 32768];
+const CTX_OPTIONS = [0, 1024, 2048, 4096, 8192, 16384, 32768];
 
 export function BrewBasicTab({
   name, setName, prompt, setPrompt, model, setModel,
   context, setContext, models,
 }) {
+  // Always include the agent's actual context value, even if it's a size not in
+  // the preset list — otherwise the <select> falls back to the first option (0)
+  // and misleadingly shows "0 (default)" for e.g. 1024/2048.
+  const ctxOptions = Array.from(new Set([...CTX_OPTIONS, Number(context) || 0]))
+    .sort((a, b) => a - b);
   return (
     <>
       <div className="brew-modal-field">
@@ -38,7 +43,7 @@ export function BrewBasicTab({
         <label className="brew-modal-label" htmlFor="brew-role-ctx">Context Window</label>
         <select id="brew-role-ctx" className="brew-modal-select"
           value={context} onChange={e => setContext(e.target.value)}>
-          {CTX_OPTIONS.map(v => (
+          {ctxOptions.map(v => (
             <option key={v} value={v}>{v === 0 ? '0 (default)' : v.toLocaleString()}</option>
           ))}
         </select>

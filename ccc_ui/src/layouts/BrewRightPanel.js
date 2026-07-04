@@ -31,11 +31,13 @@ export default function BrewRightPanel({
   rolesByName,
   monitor,
   tabs = RIGHT_TABS,
+  title,
+  extraTabs = [],
 }) {
   return (
     <div className="brew-panel brew-panel--right">
       <div className="brew-panel-header">
-        <span className="brew-panel-title">{deployed ? 'Session' : 'Live Preview'}</span>
+        <span className="brew-panel-title">{title || (deployed ? 'Session' : 'Live Preview')}</span>
         {deployed && monitor && (
           <div className="brew-panel-header-actions">
             <button
@@ -85,6 +87,8 @@ export default function BrewRightPanel({
           {rightTab === 'brewcast' && <BrewBroadcastTab {...broadcast} rolesByName={rolesByName} />}
           {rightTab === 'rag' && <BrewRagTab {...rag} />}
           {rightTab === 'files' && <BrewFilesTab {...files} />}
+          {extraTabs.map(t => (rightTab === t.id
+            ? <React.Fragment key={t.id}>{t.node}</React.Fragment> : null))}
         </div>
       )}
     </div>
