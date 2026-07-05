@@ -26,22 +26,20 @@ body[data-theme="light"] .layout-coordinator {
   padding: var(--space-md) var(--space-lg);
   border-bottom: 1px solid var(--cf-card-border);
 }
-.cf-logo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.cf-logo-img {
   width: 40px;
   height: 40px;
-  border-radius: 50%;
-  background: var(--color-orange);
-  font-size: 1.4rem;
+  object-fit: contain;
+  user-select: none;
 }
 .cf-wordmark { display: flex; flex-direction: column; line-height: 1.1; }
 .cf-wordmark__name { font-size: 1.3rem; font-weight: 700; color: #fff; }
 body[data-theme="light"] .cf-wordmark__name { color: var(--color-text-body); }
 .cf-wordmark__tag { font-size: 0.62rem; letter-spacing: 0.25em; color: var(--color-text-muted); }
-.cf-status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--color-text-dim); margin-left: auto; }
+.cf-status { display: inline-flex; align-items: center; gap: var(--space-sm); margin-left: auto; }
+.cf-status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--color-text-dim); flex: none; }
 .cf-status-dot--on { background: var(--color-success); box-shadow: 0 0 8px var(--color-success); }
+.cf-status__label { font-size: var(--font-size-sm); color: var(--color-text-muted); }
 
 .cf-screen { max-width: 1400px; margin: 0 auto; padding: var(--space-xl) var(--space-lg); }
 
