@@ -9,6 +9,17 @@ import { PATTERNS, PATTERN_ICONS } from './coordinatorData';
 export default function PatternPicker({ selected, onSelect, onNext }) {
   return (
     <div className="cf-screen cf-patterns">
+      <div className="cf-patterns__top">
+        <button
+          type="button"
+          className="cf-btn cf-btn--primary cf-btn--lg"
+          disabled={!selected}
+          onClick={onNext}
+        >
+          Configure Pattern <span aria-hidden="true">→</span>
+        </button>
+      </div>
+
       <header className="cf-hero">
         <h1 className="cf-hero__title">Choose Coordinator Pattern</h1>
         <p className="cf-hero__sub">
@@ -44,17 +55,6 @@ export default function PatternPicker({ selected, onSelect, onNext }) {
           );
         })}
       </div>
-
-      <footer className="cf-patterns__footer">
-        <button
-          type="button"
-          className="cf-btn cf-btn--primary cf-btn--lg"
-          disabled={!selected}
-          onClick={onNext}
-        >
-          Configure Pattern <span aria-hidden="true">→</span>
-        </button>
-      </footer>
     </div>
   );
 }
