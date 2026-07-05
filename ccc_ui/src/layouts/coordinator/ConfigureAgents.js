@@ -103,16 +103,9 @@ export default function ConfigureAgents({
   return (
     <div className="cf-screen cf-configure">
       <div className="cf-configure__top">
-        <div>
-          <h1 className="cf-configure__title">
-            Configure Agents <span className="cf-pill">{patternName}</span>
-          </h1>
-          <p className="cf-configure__sub">
-            {caption
-              ? `${caption} Add, edit, and draw relationships to customize.`
-              : 'Add, edit, delete, and connect agents. The graph shows execution flow.'}
-          </p>
-        </div>
+        <h1 className="cf-configure__title">
+          Configure Agents <span className="cf-pill">{patternName}</span>
+        </h1>
         <div className="cf-configure__actions">
           <button type="button" className="cf-btn cf-btn--ghost" onClick={onBack}>
             <span aria-hidden="true">‹</span> Back to Patterns
@@ -125,6 +118,11 @@ export default function ConfigureAgents({
           </button>
         </div>
       </div>
+      <p className="cf-configure__sub">
+        {caption
+          ? `${caption} Add, edit, and draw relationships to customize.`
+          : 'Add, edit, delete, and connect agents. The graph shows execution flow.'}
+      </p>
 
       {(launching || deployMsg) && (
         <p className={`cf-deploy-status${deployStatus === 'error' ? ' cf-deploy-status--error' : ''}`}>
