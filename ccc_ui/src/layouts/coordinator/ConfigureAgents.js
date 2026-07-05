@@ -196,9 +196,17 @@ export default function ConfigureAgents({
             onNodeEdgeClick={onNodeEdgeClick} onAreaClick={onAreaClick}
             onConnect={connect} onDeleteNode={deleteAgent}
           />
-          <p className="cf-graph__legend">
-            Drag nodes to move • Drag a node’s ○ handle onto another to connect • Select a node then ✕ (or Delete) to remove it • Click an edge to delete it
-          </p>
+          {addEdgeMode ? (
+            <p className="cf-graph__hint">
+              {pendingEdgeFrom
+                ? 'Click a target node to connect · click empty space to cancel'
+                : 'Click a source node to start an edge'}
+            </p>
+          ) : (
+            <p className="cf-graph__legend">
+              Drag nodes to move • Drag a node’s ○ handle onto another to connect • Select a node then ✕ (or Delete) to remove it • Click an edge to delete it
+            </p>
+          )}
         </section>
         )}
       />

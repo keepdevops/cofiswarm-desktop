@@ -246,14 +246,6 @@ export default function AgentGraph({
       {agents.length === 0 && (
         <p className="cf-graph-empty">No agents yet — use “+ Add Node”.</p>
       )}
-
-      {addEdgeMode && (
-        <div className="cf-link-hint">
-          {pendingEdgeFrom
-            ? 'Click a target node to connect · click empty space to cancel'
-            : 'Click a source node to start an edge'}
-        </div>
-      )}
     </div>
   );
 }
