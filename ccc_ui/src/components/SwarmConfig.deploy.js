@@ -10,6 +10,9 @@ export function useDeploy({ onDeployed }) {
   const [logTail, setLogTail] = useState(null);
   const [agentStatuses, setAgentStatuses] = useState(new Map());
   const pollRef = useRef(null);
+  // Synchronous re-entrancy guard. React `status` is async, so it can't reliably
+  // block a second deploy fired before the first render commits — this ref can.
+  const deployingRef = useRef(false);
 
   const stopPolling = useCallback(() => {
     if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
@@ -24,7 +27,7 @@ export function useDeploy({ onDeployed }) {
 
   const deploy = (args) => runDeploy({
     ...args, setStatus, setStatusMsg, setLogTail, setAgentStatuses,
-    pollRef, stopPolling, onDeployed,
+    pollRef, deployingRef, stopPolling, onDeployed,
   });
 
   return { status, statusMsg, logTail, agentStatuses, deploy, reset };

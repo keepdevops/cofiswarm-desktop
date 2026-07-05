@@ -34,6 +34,7 @@ export default function CoordinatorLayout(props) {
   const [agents, setAgents] = useState(() => rolesToAgents(null));
   const [edges, setEdges] = useState([]);
   const [launching, setLaunching] = useState(false);
+  const [launchError, setLaunchError] = useState(null);
   const seededRef = useRef(false);
   const appliedPatternRef = useRef(null);
 
@@ -90,14 +91,24 @@ export default function CoordinatorLayout(props) {
 
   const handleLaunch = useCallback(async () => {
     setLaunching(true);
+    setLaunchError(null);
     try {
-      await launch(pattern, agents);
-    } catch (err) {
-      console.error('CoordinatorLayout: launch failed:', err);
-    } finally {
-      setLaunching(false);
+      const result = await launch(pattern, agents);
+      // Only advance to the Workspace on success. On failure, stay on Configure
+      // with the error visible so the user can fix it and retry — the button
+      // re-enables (setLaunching(false) below). This replaces the old finally
+      // that advanced + reset() unconditionally, discarding the error state.
+      if (result?.error) {
+        setLaunchError(result.error.message || 'Launch failed. Check the CONFIGURE logs.');
+        return;
+      }
       reset();
       setStep(STEPS.WORKSPACE);
+    } catch (err) {
+      console.error('CoordinatorLayout: launch failed:', err);
+      setLaunchError(err.message || 'Launch failed unexpectedly.');
+    } finally {
+      setLaunching(false);
     }
   }, [launch, pattern, agents, reset]);
 
@@ -118,6 +129,7 @@ export default function CoordinatorLayout(props) {
           launching={launching}
           deployStatus={deployStatus}
           deployMsg={statusMsg}
+          launchError={launchError}
           caption={PATTERN_CAPTIONS[pattern] || ''}
           onResetGraph={() => applyTopology(pattern)}
           onRestoreDefaults={restoreDefaults}

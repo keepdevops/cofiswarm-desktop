@@ -4,6 +4,7 @@
 #include "proxy_configure_health.h"
 #include "proxy_configure_kill_prepare.h"
 #include "proxy_configure_coordinator_startup.h"
+#include "proxy_configure_idempotent.h"
 #include "proxy_configure_health_docker.h"
 #include "proxy_validate.h"
 #include "proxy_validate_vllm.h"
@@ -21,6 +22,20 @@ bool ends_with_gguf(const std::string& s) {
 }  // namespace
 
 ConfigureResult handle_configure(const json& request_body, const std::string& proj) {
+    // In-flight gate: reject a second configure while one is already running.
+    // The proxy runs on httplib's default thread pool, so without this two
+    // overlapping POSTs each pkill + respawn on the same fixed ports 8080-8090
+    // and both respawn the coordinator — the classic double-coordinator wedge.
+    // active is std::atomic<bool>; CAS false->true is the entry gate.
+    bool expected = false;
+    if (!g_configure_progress.active.compare_exchange_strong(expected, true))
+        return {false, 409, {{"error", "A configure is already in progress. Wait for it to finish."},
+                             {"code", "CONFIGURE_IN_PROGRESS"}}};
+    // RAII: clear active on EVERY exit path (early returns + exceptions from
+    // spawn/health/coordinator-respawn). A failed configure must not pin the
+    // flag, or it would permanently lock out all future configures.
+    struct ActiveGuard { ~ActiveGuard() { g_configure_progress.active.store(false); } } _active_guard;
+
     if (!request_body.contains("agents") || !request_body["agents"].is_array()
         || request_body["agents"].empty())
         return {false, 400, {{"error", "agents array required"}}};
@@ -28,6 +43,12 @@ ConfigureResult handle_configure(const json& request_body, const std::string& pr
     auto built = proxy_configure_build_port_groups(request_body["agents"]);
     if (!built.ok)
         return {false, built.status, built.body};
+
+    // Idempotency: if the requested roster/models match the live config AND the
+    // coordinator is actually healthy, skip the kill/respawn entirely. Prevents
+    // a same-pattern re-pick from needlessly churning the swarm.
+    if (proxy_configure_unchanged(built.agents, proj))
+        return {true, 200, {{"status", "ok"}, {"unchanged", true}}};
 
     std::string config_err;
     if (!proxy_configure_write_active_config(built.agents, built.pgs, proj, config_err))
@@ -45,7 +66,6 @@ ConfigureResult handle_configure(const json& request_body, const std::string& pr
         else if (g.backend == "docker") err = proxy_configure_check_docker_model_runner(g.model);
         if (!err.empty()) {
             std::cerr << "[Configure] Pre-flight failed port " << port << ": " << err << "\n";
-            g_configure_progress.active.store(false);
             return {false, 400, {{"error", err}, {"port", port}, {"model", g.model}}};
         }
     }
@@ -62,7 +82,6 @@ ConfigureResult handle_configure(const json& request_body, const std::string& pr
         std::string fl;
         for (int p : failed) { fa.push_back(p); if (!fl.empty()) fl += ", "; fl += std::to_string(p); }
         std::cerr << "[Configure] Health timeout. Ports not ready: " << fl << "\n";
-        g_configure_progress.active.store(false);
         std::string hint = ". MLX can take 1-2 min per model on first load.";
         for (int p : failed) {
             auto it = built.pgs.find(p);
@@ -92,6 +111,5 @@ ConfigureResult handle_configure(const json& request_body, const std::string& pr
         servers.push_back({{"port",port},{"model",mn},{"agents",na},{"parallel",(int)g.names.size()}});
     }
     std::cout << "[Configure] Swarm online: " << servers.size() << " server(s)\n";
-    g_configure_progress.active.store(false);
     return {true, 200, {{"status","ok"},{"servers",servers}}};
 }

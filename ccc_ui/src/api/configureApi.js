@@ -1,4 +1,4 @@
-import { API_BASE, invalidateModelsCache } from './base';
+import { API_BASE, invalidateModelsCache, coalesce } from './base';
 
 /** Timeout for configure (server waits up to 240s; allow a bit more for slow responses) */
 const CONFIGURE_TIMEOUT_MS = 270000;
@@ -11,7 +11,14 @@ export async function configureSwarm(agents) {
     if (!a.name) throw new Error(`Agent is missing a name: ${JSON.stringify(a)}`);
     if (!a.model) throw new Error(`Agent "${a.name}" has no model selected.`);
   }
+  // Coalesce concurrent configures app-wide (App + CONFIGURE + panels) so a
+  // double-click or a second surface can never fire two /api/configure POSTs —
+  // the racing respawn is the coordinator-wedge cause. The backend gate returns
+  // 409 as a second line of defense; this avoids even sending the second call.
+  return coalesce('configure', () => doConfigure(agents));
+}
 
+async function doConfigure(agents) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), CONFIGURE_TIMEOUT_MS);
   try {
@@ -21,6 +28,12 @@ export async function configureSwarm(agents) {
       body: JSON.stringify({ agents }),
       signal: controller.signal,
     });
+    if (response.status === 409) {
+      const ex = new Error('A configure is already in progress — please wait for it to finish.');
+      ex.code = 'CONFIGURE_IN_PROGRESS';
+      console.error('[configureSwarm] rejected: configure already in progress');
+      throw ex;
+    }
     if (!response.ok) {
       const err = await response.json().catch(() => ({}));
       const msg = err.error || `Configure failed: ${response.status}`;
@@ -59,6 +72,22 @@ export async function fetchConfigureStatus() {
   } catch (e) {
     console.error('[configure/status] fetch failed:', e);
     return null;
+  }
+}
+
+/**
+ * Coordinator readiness. Proxies the coordinator's /api/health + /api/agents,
+ * so `online:true` means the (possibly just-respawned) coordinator is actually
+ * answering — not merely the proxy. Used to gate the mode-set after a configure.
+ */
+export async function fetchSwarmStatus() {
+  try {
+    const res = await fetch(`${API_BASE}/swarm/status`);
+    if (!res.ok) return { online: false, agents: 0 };
+    return res.json();
+  } catch (e) {
+    console.error('[swarm/status] fetch failed:', e);
+    return { online: false, agents: 0 };
   }
 }
 

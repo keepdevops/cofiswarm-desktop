@@ -15,7 +15,7 @@ const nextId = () => `n${seq++}`;
 export default function ConfigureAgents({
   patternName, agents, edges, setAgents, setEdges, onBack, onLaunch,
   models, launching = false, deployStatus = 'idle', deployMsg = '',
-  caption = '', onResetGraph, onRestoreDefaults,
+  launchError = null, caption = '', onResetGraph, onRestoreDefaults,
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -138,6 +138,11 @@ export default function ConfigureAgents({
             ? `Launch error: ${deployMsg}`
             : deployMsg || 'Configuring the swarm…'}
         </p>
+      )}
+      {/* Fallback for launch failures not reflected in deployStatus (e.g. the
+          coordinator-readiness path) so the error is never silently dropped. */}
+      {launchError && deployStatus !== 'error' && !launching && (
+        <p className="cf-deploy-status cf-deploy-status--error">Launch error: {launchError}</p>
       )}
 
       <ResizableColumns

@@ -36,22 +36,22 @@ export function startPollingPorts(portAgentMap, pollRef, setAgentStatuses, stopP
 export async function runDeploy({
   roles, selected, roleModels, models, engine, riskEstimate, layout,
   setStatus, setStatusMsg, setLogTail, setAgentStatuses,
-  pollRef, stopPolling, onDeployed,
+  pollRef, deployingRef, stopPolling, onDeployed,
 }) {
   if (riskEstimate.blockedGroups.length > 0) {
     const blocked = riskEstimate.blockedGroups
       .map(g => `${g.modelLabel} (ctx ${g.effectiveCtx})`).join(', ');
     setStatus('error');
     setStatusMsg(`Launch blocked: projected OOM risk is too high for ${blocked}. Reduce heavy groups, lower context, or switch to SAFE profile.`);
-    return;
+    return { ok: false, error: new Error('Launch blocked: projected OOM risk too high.') };
   }
   if (riskEstimate.liveRamHigh && riskEstimate.band.id !== 'high') {
     const ok = window.confirm(`Live host RAM is already ${riskEstimate.liveUsedGb?.toFixed(1)} GB — above the ${RAM_WARN_GB} GB warn threshold. Adding KV cache will increase pressure. Continue?`);
-    if (!ok) return;
+    if (!ok) return { ok: false, cancelled: true };
   }
   if (riskEstimate.band.id === 'high') {
     const ok = window.confirm(`Projected OOM risk is HIGH (~${riskEstimate.totalRamGb.toFixed(1)} GB). Continue anyway?`);
-    if (!ok) return;
+    if (!ok) return { ok: false, cancelled: true };
   }
 
   const agents = roles
@@ -68,8 +68,16 @@ export async function runDeploy({
   if (agents.length === 0) {
     setStatus('error');
     setStatusMsg('Select a model for at least one agent');
-    return;
+    return { ok: false, error: new Error('Select a model for at least one agent') };
   }
+
+  // Re-entrancy guard: bail if a deploy is already running. Set only after the
+  // early validation returns above, so those returns don't leak the guard.
+  if (deployingRef?.current) {
+    console.error('[runDeploy] ignored — a deploy is already in progress');
+    return { ok: false, inFlight: true };
+  }
+  if (deployingRef) deployingRef.current = true;
 
   setStatus('deploying');
   const engineLabel = engine === 'mlx' ? 'MLX' : engine === 'vllm' ? 'vLLM' : 'llama-server';
@@ -80,10 +88,11 @@ export async function runDeploy({
   startPollingPorts(portAgentMap, pollRef, setAgentStatuses, stopPolling);
 
   try {
-    await configureSwarm(agents);
+    const data = await configureSwarm(agents);
     stopPolling();
     setStatus('idle');
     onDeployed?.();
+    return { ok: true, data };
   } catch (e) {
     stopPolling();
     setStatus('error');
@@ -93,5 +102,11 @@ export async function runDeploy({
     if (ports.length > 0) {
       fetchLogs(ports).then(({ logs }) => setLogTail(logs)).catch(() => setLogTail([]));
     }
+    // Return the error rather than throwing: several callers fire-and-forget
+    // deploy() with no catch. Callers that care (useCoordinatorWiring) inspect
+    // result.ok / result.error.
+    return { ok: false, error: e };
+  } finally {
+    if (deployingRef) deployingRef.current = false;
   }
 }
