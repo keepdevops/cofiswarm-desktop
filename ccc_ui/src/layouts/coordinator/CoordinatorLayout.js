@@ -69,6 +69,16 @@ export default function CoordinatorLayout(props) {
   const patternName = PATTERNS.find((p) => p.id === pattern)?.name ?? 'Orchestrator';
   const modelNames = (brewConfig.models || []).map((m) => m.name).filter(Boolean);
 
+  // Full reset: rebuild the default roster (live swarm roles, or the built-in
+  // demo roster when offline) and re-apply the pattern's relationships,
+  // discarding every roster + graph edit. Distinct from Reset-to-Pattern, which
+  // only re-lays edges over the current roster.
+  const restoreDefaults = useCallback(() => {
+    const roster = rolesToAgents(brewConfig.roles, brewConfig.roleModels);
+    setAgents(roster);
+    applyTopology(pattern, roster);
+  }, [brewConfig.roles, brewConfig.roleModels, applyTopology, pattern]);
+
   // Entering Configure lays out the pattern's relationships — but only when the
   // pattern changed since the last apply, so returning to an already-configured
   // graph preserves any edges the user drew or deleted.
@@ -110,6 +120,7 @@ export default function CoordinatorLayout(props) {
           deployMsg={statusMsg}
           caption={PATTERN_CAPTIONS[pattern] || ''}
           onResetGraph={() => applyTopology(pattern)}
+          onRestoreDefaults={restoreDefaults}
           onBack={() => setStep(STEPS.PATTERN)}
           onLaunch={handleLaunch}
         />

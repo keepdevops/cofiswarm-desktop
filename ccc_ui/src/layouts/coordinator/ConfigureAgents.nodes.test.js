@@ -62,6 +62,28 @@ test('a newly added node can be connected with Add Edge', () => {
   expect(edgeCount(container)).toBe(1);
 });
 
+test('“Restore Defaults” invokes the reset callback and clears selection', () => {
+  const onRestoreDefaults = jest.fn();
+  function H() {
+    const [agents, setAgents] = useState([
+      { id: 'a', name: 'Alpha', model: 'm', role: 'r', backend: 'mlx', x: 10, y: 10 },
+    ]);
+    const [edges, setEdges] = useState([]);
+    return (
+      <ConfigureAgents patternName="Router" agents={agents} edges={edges}
+        setAgents={setAgents} setEdges={setEdges} models={[]}
+        onRestoreDefaults={onRestoreDefaults} onBack={() => {}} onLaunch={() => {}} />
+    );
+  }
+  const { container } = render(<H />);
+  fireEvent.pointerDown(container.querySelector('.cf-node')); // select → ✕ appears
+  expect(container.querySelector('.cf-node__del')).not.toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: /Restore Defaults/i }));
+  expect(onRestoreDefaults).toHaveBeenCalledTimes(1);
+  expect(container.querySelector('.cf-node__del')).toBeNull(); // selection cleared
+});
+
 test('selecting a node reveals a ✕ that deletes the agent in the graph', () => {
   const { container } = render(<Harness />);
   expect(container.querySelector('.cf-node__del')).toBeNull(); // nothing selected yet
