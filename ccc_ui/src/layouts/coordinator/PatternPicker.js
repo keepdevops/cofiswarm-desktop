@@ -41,7 +41,6 @@ export default function PatternPicker({ selected, onSelect, onNext }) {
               className={`cf-pattern-card${active ? ' cf-pattern-card--active' : ''}`}
               onClick={() => onSelect(p.id)}
             >
-              <span className="cf-pattern-card__info" aria-hidden="true">i</span>
               <span className="cf-pattern-card__head">
                 <span className="cf-pattern-card__icon">{Icon ? <Icon /> : null}</span>
                 <span className="cf-pattern-card__name">{p.name}</span>
