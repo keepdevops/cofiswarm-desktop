@@ -120,8 +120,8 @@ body[data-theme="light"] .cf-pattern-card__name { color: var(--color-text-body);
   border-radius: 50%; background: var(--cf-blue);
 }
 
-/* Configure Pattern CTA pinned to the upper-left of the pattern screen. */
-.cf-patterns__top { display: flex; justify-content: flex-start; margin-bottom: var(--space-lg); }
+/* Configure Pattern CTA pinned to the upper-right of the pattern screen. */
+.cf-patterns__top { display: flex; justify-content: flex-end; margin-bottom: var(--space-lg); }
 
 /* Buttons */
 .cf-btn {
