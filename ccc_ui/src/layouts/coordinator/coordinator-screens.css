@@ -16,6 +16,21 @@ body[data-theme="light"] .cf-configure__title { color: var(--color-text-body); }
 .cf-deploy-status { margin: 0 0 var(--space-md); font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .cf-deploy-status--error { color: var(--color-error); }
 
+/* Risk Advisor — OOM suggestions + auto-tune panel */
+.cf-risk { margin: 0 0 var(--space-lg); padding: var(--space-md) var(--space-lg); background: var(--cf-card); border: 1px solid var(--cf-card-border); border-left-width: 3px; border-radius: 12px; }
+.cf-risk--high { border-left-color: var(--color-error); }
+.cf-risk--medium { border-left-color: var(--color-warn); }
+.cf-risk__head { display: flex; align-items: center; gap: var(--space-md); margin-bottom: var(--space-sm); }
+.cf-risk__badge { font-size: var(--font-size-xs); font-weight: 700; letter-spacing: 0.04em; padding: 3px 10px; border-radius: 999px; }
+.cf-risk__badge--high { color: var(--color-error); border: 1px solid var(--color-error); }
+.cf-risk__badge--medium { color: var(--color-warn); border: 1px solid var(--color-warn); }
+.cf-risk__proj { font-size: var(--font-size-sm); color: var(--color-text-muted); }
+.cf-risk__lede { margin: 0 0 var(--space-sm); font-size: var(--font-size-sm); color: var(--color-text-body); }
+.cf-risk__math { list-style: none; margin: 0 0 var(--space-sm); padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.cf-risk__eng { color: var(--color-text-muted); opacity: 0.8; }
+.cf-risk__list { margin: 0 0 var(--space-md); padding-left: var(--space-lg); font-size: var(--font-size-sm); color: var(--color-text-muted); line-height: 1.5; }
+.cf-risk__actions { display: flex; gap: var(--space-sm); flex-wrap: wrap; }
+
 /* Resizable two-column split: roster | drag-bar | graph. flex-start so each
    column keeps its own height and scrolls independently. */
 .cf-split { display: flex; align-items: flex-start; }

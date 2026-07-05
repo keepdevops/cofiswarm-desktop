@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import './coordinator.css';
 import { computeRiskEstimate } from '../../components/SwarmConfig.risk';
+import { autotuneContexts } from './coordinatorAutotune';
 import CoordinatorHeader from './CoordinatorHeader';
 import PatternPicker from './PatternPicker';
 import ConfigureAgents from './ConfigureAgents';
@@ -72,6 +73,18 @@ export default function CoordinatorLayout(props) {
   const { launch } = useCoordinatorWiring({
     brewConfig, deploy, onModeChange, riskEstimate: wizardRisk,
   });
+
+  // Auto-tune plan: lowered per-agent contexts that fit the roster under budget.
+  // Same inputs/deps as wizardRisk so the advisor panel stays in sync with the
+  // gate; applying it writes the tuned contexts back and wizardRisk recomputes.
+  const autotune = useMemo(() => autotuneContexts({
+    agents, models: brewConfig.models, hostMemory, activeMode, deployedAgents: activeAgents,
+  }), [agents, brewConfig.models, hostMemory, activeMode, activeAgents]);
+
+  const applyAutotune = useCallback(() => {
+    const tuned = autotune?.tuned || {};
+    setAgents((list) => list.map((a) => (tuned[a.id] ? { ...a, ...tuned[a.id] } : a)));
+  }, [autotune]);
 
   // Seed the roster from the live swarm roles once they load (exactly once). If
   // a pattern was already applied (user picked it before roles arrived), relay
@@ -153,6 +166,9 @@ export default function CoordinatorLayout(props) {
           deployMsg={statusMsg}
           launchError={launchError}
           caption={PATTERN_CAPTIONS[pattern] || ''}
+          risk={wizardRisk}
+          autotune={autotune}
+          onAutotune={applyAutotune}
           onResetGraph={() => applyTopology(pattern)}
           onRestoreDefaults={restoreDefaults}
           onBack={() => setStep(STEPS.PATTERN)}

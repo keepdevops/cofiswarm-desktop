@@ -2,6 +2,7 @@ import React, { useState, useCallback, useRef } from 'react';
 import AgentGraph from './AgentGraph';
 import EditAgentModal from './EditAgentModal';
 import ResizableColumns from './ResizableColumns';
+import RiskAdvisor from './RiskAdvisor';
 import { shortModel } from './coordinatorData';
 
 let seq = 100;
@@ -17,6 +18,7 @@ export default function ConfigureAgents({
   patternName, agents, edges, setAgents, setEdges, onBack, onLaunch,
   models, launching = false, deployStatus = 'idle', deployMsg = '',
   launchError = null, caption = '', onResetGraph, onRestoreDefaults,
+  risk = null, autotune = null, onAutotune,
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -150,6 +152,9 @@ export default function ConfigureAgents({
       {launchError && deployStatus !== 'error' && !launching && (
         <p className="cf-deploy-status cf-deploy-status--error">Launch error: {launchError}</p>
       )}
+
+      <RiskAdvisor risk={risk} autotune={autotune}
+        onAutotune={onAutotune} onRestore={onRestoreDefaults} />
 
       <ResizableColumns
         left={(
