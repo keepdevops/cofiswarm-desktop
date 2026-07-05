@@ -12,8 +12,9 @@ body[data-theme="light"] .cf-configure__title { color: var(--color-text-body); }
 .cf-deploy-status { margin: 0 0 var(--space-md); font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .cf-deploy-status--error { color: var(--color-error); }
 
-/* Resizable two-column split: roster | drag-bar | graph. */
-.cf-split { display: flex; align-items: stretch; }
+/* Resizable two-column split: roster | drag-bar | graph. flex-start so each
+   column keeps its own height and scrolls independently. */
+.cf-split { display: flex; align-items: flex-start; }
 .cf-split__left { width: var(--cf-left, 300px); flex: 0 0 auto; min-width: 0; }
 .cf-split__right { flex: 1 1 auto; min-width: 0; }
 .cf-split__bar {
@@ -32,12 +33,14 @@ body[data-theme="light"] .cf-configure__title { color: var(--color-text-body); }
 }
 
 .cf-roster, .cf-graph { background: var(--cf-card); border: 1px solid var(--cf-card-border); border-radius: 14px; padding: var(--space-lg); }
-.cf-roster__head { margin-bottom: var(--space-md); }
+/* Roster scrolls its agent list independently of the graph. */
+.cf-roster { display: flex; flex-direction: column; max-height: 660px; }
+.cf-roster__head { margin-bottom: var(--space-md); flex: 0 0 auto; }
 .cf-roster__title { font-size: 1.15rem; font-weight: 700; color: #fff; margin: 0; }
 body[data-theme="light"] .cf-roster__title { color: var(--color-text-body); }
 .cf-roster__synced { font-size: var(--font-size-xs); color: var(--color-text-muted); }
-.cf-roster__add { width: 100%; justify-content: center; margin-bottom: var(--space-md); }
-.cf-roster__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-sm); }
+.cf-roster__add { width: 100%; justify-content: center; margin-bottom: var(--space-md); flex: 0 0 auto; }
+.cf-roster__list { list-style: none; margin: 0; padding: 0 var(--space-xs) 0 0; display: flex; flex-direction: column; gap: var(--space-sm); flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .cf-roster__item { display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); background: var(--color-bg-elevated); border-radius: 10px; padding: var(--space-md); }
 .cf-roster__meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .cf-roster__name { font-weight: 600; color: var(--color-text-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -45,12 +48,13 @@ body[data-theme="light"] .cf-roster__title { color: var(--color-text-body); }
 .cf-roster__btns { display: flex; align-items: center; gap: var(--space-sm); flex: none; }
 .cf-link { background: none; border: none; color: var(--cf-blue); cursor: pointer; font-family: inherit; font-size: var(--font-size-sm); }
 .cf-trash { background: none; border: none; color: var(--color-error); cursor: pointer; font-size: 1rem; }
-.cf-roster__hint { margin-top: var(--space-lg); font-size: var(--font-size-xs); color: var(--color-text-muted); line-height: 1.5; }
+.cf-roster__hint { margin-top: var(--space-md); font-size: var(--font-size-xs); color: var(--color-text-muted); line-height: 1.5; flex: 0 0 auto; }
 
-.cf-graph__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-md); flex-wrap: wrap; gap: var(--space-sm); }
+/* Stack the header so "Agent Execution Graph" is always above its toolbar. */
+.cf-graph__head { display: flex; flex-direction: column; align-items: stretch; margin-bottom: var(--space-md); gap: var(--space-sm); }
 .cf-graph__title { font-size: 1.15rem; font-weight: 700; color: #fff; margin: 0; }
 body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
-.cf-graph__tools { display: flex; gap: var(--space-sm); }
+.cf-graph__tools { display: flex; gap: var(--space-sm); flex-wrap: wrap; }
 .cf-graph__legend { margin: var(--space-md) 0 0; font-size: var(--font-size-xs); color: var(--color-text-dim); }
 
 .cf-graph-area { position: relative; height: 520px; background: var(--color-bg-void); border: 1px solid var(--cf-card-border); border-radius: 12px; overflow: auto; }
