@@ -15,7 +15,7 @@ const nextId = () => `n${seq++}`;
 export default function ConfigureAgents({
   patternName, agents, edges, setAgents, setEdges, onBack, onLaunch,
   models, launching = false, deployStatus = 'idle', deployMsg = '',
-  caption = '', onResetGraph,
+  caption = '', onResetGraph, onRestoreDefaults,
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -94,6 +94,14 @@ export default function ConfigureAgents({
     setAddEdgeMode(false);
     setPending(null);
   }, [onResetGraph, setPending]);
+
+  // Restore the default roster + relationships, discarding all edits.
+  const restoreDefaults = useCallback(() => {
+    onRestoreDefaults?.();
+    setSelectedId(null);
+    setAddEdgeMode(false);
+    setPending(null);
+  }, [onRestoreDefaults, setPending]);
 
   const saveAgent = useCallback((draft) => {
     setAgents((list) => list.map((a) => (a.id === draft.id ? draft : a)));
@@ -174,8 +182,11 @@ export default function ConfigureAgents({
               <button type="button" className="cf-btn cf-btn--ghost cf-btn--sm" onClick={addNode}>
                 + Add Node</button>
               <button type="button" className="cf-btn cf-btn--warn cf-btn--sm" onClick={resetGraph}
-                title="Re-apply the pattern's default relationships">
+                title="Re-apply the pattern's default relationships over the current agents">
                 ↺ Reset to Pattern</button>
+              <button type="button" className="cf-btn cf-btn--warn cf-btn--sm" onClick={restoreDefaults}
+                title="Restore the default agents and relationships, discarding all changes">
+                ⤺ Restore Defaults</button>
             </div>
           </div>
           <AgentGraph
