@@ -1,10 +1,10 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import Workspace from './Workspace';
 
 const agents = [
-  { id: 'lead', name: 'Lead', model: 'claude-3-5-sonnet', role: 'Plan' },
-  { id: 'coder', name: 'Coder', model: 'qwen2.5-coder', role: 'Write code' },
+  { id: 'lead', name: 'Lead', model: 'claude-3-5-sonnet', role: 'Plan', backend: 'llamacpp' },
+  { id: 'coder', name: 'Coder', model: 'qwen2.5-coder', role: 'Write code', backend: 'mlx' },
 ];
 
 function renderWorkspace(props = {}) {
@@ -13,27 +13,51 @@ function renderWorkspace(props = {}) {
   );
 }
 
-test('the Agents tab lists agents as rows with Agent / Model / Role columns', () => {
+const openAgents = () => fireEvent.click(screen.getByRole('tab', { name: /Agents/i }));
+const rows = (c) => c.querySelectorAll('.cf-agentrow');
+
+test('Agents tab shows Active Agents with a row + cache bar per agent', () => {
   const { container } = renderWorkspace();
-  fireEvent.click(screen.getByRole('tab', { name: /Agents/i }));
-
-  // Column headers present.
-  ['Agent', 'Model', 'Role'].forEach((h) =>
-    expect(screen.getByRole('columnheader', { name: h })).toBeTruthy());
-
-  // One row per agent (plus the header row) with the agent's fields.
-  const rows = container.querySelectorAll('.cf-agentlist__row');
-  expect(rows).toHaveLength(agents.length);
+  openAgents();
+  expect(screen.getByText('Active Agents')).toBeTruthy();
+  expect(rows(container)).toHaveLength(agents.length);
   expect(screen.getByText('Lead')).toBeTruthy();
   expect(screen.getByText('qwen2.5-coder')).toBeTruthy();
-  expect(screen.getByText('Write code')).toBeTruthy();
+  // A colored fill bar renders per row.
+  expect(container.querySelectorAll('.cf-bar__fill')).toHaveLength(agents.length);
 });
 
-test('prefers live activeAgents when present', () => {
+test('cache label reflects each agent backend (KV / MLX / vLLM)', () => {
   const { container } = renderWorkspace({
-    activeAgents: [{ name: 'live-scout', model: 'gemma-2b', role: 'Scout' }],
+    activeAgents: [
+      { name: 'a-llama', model: 'm', role: 'r', backend: 'llama' },
+      { name: 'a-mlx', model: 'm', role: 'r', backend: 'mlx' },
+      { name: 'a-vllm', model: 'm', role: 'r', backend: 'vllm' },
+    ],
   });
-  fireEvent.click(screen.getByRole('tab', { name: /Agents/i }));
-  expect(container.querySelectorAll('.cf-agentlist__row')).toHaveLength(1);
-  expect(screen.getByText('live-scout')).toBeTruthy();
+  openAgents();
+  const [r1, r2, r3] = rows(container);
+  expect(within(r1).getByText('KV CACHE')).toBeTruthy();
+  expect(within(r2).getByText('MLX CACHE')).toBeTruthy();
+  expect(within(r3).getByText('vLLM CACHE')).toBeTruthy();
+});
+
+test('live kvReadings drive the cache percentage (matched by names)', () => {
+  const { container } = renderWorkspace({
+    activeAgents: [{ name: 'scout', model: 'gemma', engine: 'mlx' }],
+    kvReadings: [{ port: 8080, ok: true, backend: 'mlx', names: ['scout'], usage: 0.83 }],
+  });
+  openAgents();
+  const row = rows(container)[0];
+  expect(within(row).getByText('MLX CACHE')).toBeTruthy();
+  expect(within(row).getByText('83%')).toBeTruthy();
+});
+
+test('search filters the agent list', () => {
+  const { container } = renderWorkspace();
+  openAgents();
+  expect(rows(container)).toHaveLength(2);
+  fireEvent.change(screen.getByLabelText(/Search agents/i), { target: { value: 'coder' } });
+  expect(rows(container)).toHaveLength(1);
+  expect(screen.getByText('Coder')).toBeTruthy();
 });
