@@ -31,3 +31,34 @@ test('+ New Session clears the live coordinator session via onClearSession', () 
   fireEvent.click(screen.getByRole('button', { name: /New Session/i }));
   expect(onClearSession).toHaveBeenCalledTimes(1);
 });
+
+const history = [
+  { _session_id: 's1', _run_id: 'r1', prompt: 'first ask', _final: 'first answer' },
+  { _session_id: 's1', _run_id: 'r2', prompt: 'second ask', _final: 'second answer' },
+  { _session_id: 's2', _run_id: 'r3', prompt: 'other session', programmer: 'code here' },
+];
+
+test('Sessions switcher lists distinct sessions from history', () => {
+  renderWorkspace({ history });
+  fireEvent.click(screen.getByRole('button', { name: /Sessions/i }));
+  // Two distinct sessions, labelled by their first prompt.
+  expect(screen.getByText(/first ask/)).toBeTruthy();
+  expect(screen.getByText(/other session/)).toBeTruthy();
+});
+
+test('picking a past session rebuilds the transcript and re-points the session', () => {
+  const onSwitchSession = jest.fn();
+  const { container } = renderWorkspace({ history, onSwitchSession });
+  fireEvent.click(screen.getByRole('button', { name: /Sessions/i }));
+  fireEvent.click(screen.getByText(/first ask/));
+
+  expect(onSwitchSession).toHaveBeenCalledWith('s1');
+  // greeting + 2 prompts + 2 replies = 5 bubbles
+  expect(bubbles(container)).toHaveLength(5);
+  expect(screen.getByText(/second answer/)).toBeTruthy();
+});
+
+test('switcher is absent when there is no history', () => {
+  renderWorkspace();
+  expect(screen.queryByRole('button', { name: /Sessions/i })).toBeNull();
+});

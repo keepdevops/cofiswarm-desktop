@@ -127,6 +127,25 @@ body[data-theme="light"] .cf-workspace__title { color: var(--color-text-body); }
 .cf-typing { letter-spacing: 2px; color: var(--color-text-muted); animation: cf-pulse 1.2s ease-in-out infinite; }
 @keyframes cf-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 
+/* Session switcher — dropdown of past coordinator sessions in the top bar. */
+.cf-sessions { position: relative; }
+.cf-sessions__menu {
+  position: absolute; right: 0; top: calc(100% + var(--space-xs)); z-index: 20;
+  min-width: 280px; max-width: 360px; max-height: 60vh; overflow-y: auto;
+  list-style: none; margin: 0; padding: var(--space-xs);
+  background: var(--cf-card); border: 1px solid var(--cf-card-border);
+  border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+.cf-sessions__item {
+  display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left;
+  background: none; border: none; border-radius: 8px; cursor: pointer;
+  padding: var(--space-sm) var(--space-md); font-family: inherit;
+}
+.cf-sessions__item:hover { background: var(--color-bg-elevated); }
+.cf-sessions__item--active { border-left: 2px solid var(--cf-blue); }
+.cf-sessions__prompt { color: var(--color-text-body); font-size: var(--font-size-sm); font-weight: 600; }
+.cf-sessions__meta { color: var(--color-text-muted); font-size: var(--font-size-xs); }
+
 .cf-tabs { display: flex; gap: var(--space-lg); border-bottom: 1px solid var(--cf-card-border); margin-bottom: var(--space-lg); }
 .cf-tab { background: none; border: none; border-bottom: 2px solid transparent; padding: var(--space-sm) 0; color: var(--color-text-muted); font-family: inherit; font-size: var(--font-size-md); cursor: pointer; display: flex; align-items: center; gap: var(--space-sm); }
 .cf-tab--active { color: var(--cf-blue); border-bottom-color: var(--cf-blue); }
