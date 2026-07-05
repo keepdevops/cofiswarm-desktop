@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import WorkspaceAgents from './WorkspaceAgents';
 
 const greeting = (session, patternName, count) => ({
   id: `greet-${session}`, from: 'coordinator',
@@ -13,7 +14,7 @@ const greeting = (session, patternName, count) => ({
  * demo), so the composer always yields visible feedback.
  */
 export default function Workspace({
-  patternName, agents, online, activeAgents = [],
+  patternName, agents, online, activeAgents = [], kvReadings = [],
   responses, finalAnswer, loading, error, currentSession,
   onSubmit, onConfigure, onClearSession,
 }) {
@@ -161,22 +162,7 @@ export default function Workspace({
           </div>
         </div>
       ) : (
-        <div className="cf-agentlist" role="table" aria-label="Agents">
-          <div className="cf-agentlist__head" role="row">
-            <span role="columnheader">Agent</span>
-            <span role="columnheader">Model</span>
-            <span role="columnheader">Role</span>
-          </div>
-          <ul className="cf-agentlist__body">
-            {roster.map((a) => (
-              <li key={a.id || a.name} className="cf-agentlist__row" role="row">
-                <span className="cf-agentlist__name" role="cell">{a.name}</span>
-                <span className="cf-agentlist__model" role="cell">{a.model || a.engine || '—'}</span>
-                <span className="cf-agentlist__role" role="cell">{a.role || a.description || '—'}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <WorkspaceAgents roster={roster} kvReadings={kvReadings} />
       )}
     </div>
   );

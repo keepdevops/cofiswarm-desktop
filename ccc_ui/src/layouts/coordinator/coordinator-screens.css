@@ -151,21 +151,40 @@ body[data-theme="light"] .cf-session__title { color: var(--color-text-body); }
 .cf-send { flex: none; width: 48px; height: 48px; border-radius: 50%; border: none; background: var(--cf-blue); color: #fff; font-size: 1.1rem; cursor: pointer; }
 .cf-send:disabled { opacity: 0.4; cursor: not-allowed; }
 
-/* Workspace Agents tab — list/table format. */
-.cf-agentlist { border: 1px solid var(--cf-card-border); border-radius: 12px; overflow: hidden; }
-.cf-agentlist__head, .cf-agentlist__row {
-  display: grid; grid-template-columns: 1.3fr 1.4fr 2.3fr;
-  gap: var(--space-md); align-items: center;
+/* Workspace Agents tab — Active Agents with per-agent cache usage. */
+.cf-agents__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-lg); margin-bottom: var(--space-md); flex-wrap: wrap; }
+.cf-agents__title { font-size: 1.4rem; font-weight: 700; color: #fff; margin: 0; }
+body[data-theme="light"] .cf-agents__title { color: var(--color-text-body); }
+.cf-agents__sub { color: var(--color-text-muted); margin: 4px 0 0; font-size: var(--font-size-sm); }
+.cf-agents__search { max-width: 320px; border-radius: 999px; }
+.cf-agents__list { border: 1px solid var(--cf-card-border); border-radius: 14px; overflow: hidden; }
+.cf-agents__empty { padding: var(--space-lg); color: var(--color-text-muted); margin: 0; }
+
+.cf-agentrow {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1.4fr) minmax(0, 1.3fr) minmax(200px, 1fr);
+  gap: var(--space-lg); align-items: center;
   padding: var(--space-md) var(--space-lg);
 }
-.cf-agentlist__head { background: var(--color-bg-elevated); color: var(--color-text-muted); font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: 0.06em; }
-.cf-agentlist__body { list-style: none; margin: 0; padding: 0; }
-.cf-agentlist__row { border-top: 1px solid var(--cf-card-border); }
-.cf-agentlist__row:hover { background: var(--color-white-overlay); }
-.cf-agentlist__name { font-weight: 700; color: var(--color-text-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cf-agentlist__model { font-size: var(--font-size-xs); color: var(--cf-blue); }
-.cf-agentlist__role { font-size: var(--font-size-sm); color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 640px) {
-  .cf-agentlist__head { display: none; }
-  .cf-agentlist__row { grid-template-columns: 1fr; gap: 4px; }
+.cf-agentrow + .cf-agentrow { border-top: 1px solid var(--cf-card-border); }
+.cf-agentrow__avatar {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; border-radius: 50%;
+  background: var(--color-bg-elevated); font-size: 1.2rem;
+}
+.cf-agentrow__id { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cf-agentrow__name { font-size: 1.05rem; font-weight: 700; color: var(--color-text-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-agentrow__desc { font-size: var(--font-size-sm); color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-agentrow__model { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cf-agentrow__key { font-size: var(--font-size-xs); letter-spacing: 0.06em; color: var(--color-text-dim); }
+.cf-agentrow__modelname { font-size: var(--font-size-sm); color: var(--color-text-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-agentrow__cache { display: flex; flex-direction: column; gap: 6px; }
+.cf-agentrow__cache-top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-sm); }
+.cf-agentrow__pct { font-size: var(--font-size-sm); font-weight: 700; color: var(--color-text-body); }
+.cf-bar { height: 6px; border-radius: 999px; background: var(--color-bg-elevated); overflow: hidden; }
+.cf-bar__fill { display: block; height: 100%; border-radius: 999px; transition: width var(--transition-base); }
+
+@media (max-width: 760px) {
+  .cf-agentrow { grid-template-columns: 40px 1fr; row-gap: var(--space-sm); }
+  .cf-agentrow__model, .cf-agentrow__cache { grid-column: 2; }
 }
