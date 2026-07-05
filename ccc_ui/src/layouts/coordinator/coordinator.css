@@ -82,17 +82,6 @@ body[data-theme="light"] .cf-hero__title { color: var(--color-text-body); }
   border-color: var(--cf-blue);
   box-shadow: 0 0 0 1px var(--cf-blue), 0 0 24px var(--color-accent-dim);
 }
-.cf-pattern-card__info {
-  position: absolute;
-  top: var(--space-md);
-  right: var(--space-md);
-  width: 20px; height: 20px;
-  border-radius: 50%;
-  background: var(--color-bg-elevated);
-  color: var(--color-text-muted);
-  font-size: 0.7rem; font-style: italic;
-  display: flex; align-items: center; justify-content: center;
-}
 .cf-pattern-card__head { display: flex; align-items: center; gap: var(--space-md); }
 .cf-pattern-card__icon {
   display: inline-flex; align-items: center; justify-content: center;
