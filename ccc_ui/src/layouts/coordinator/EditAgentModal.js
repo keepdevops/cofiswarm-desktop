@@ -1,5 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { MODELS, BACKENDS } from './coordinatorData';
+import { MODELS, BACKENDS, shortModel } from './coordinatorData';
+
+// Normalise a catalogue entry into a select option. Live models are objects
+// ({ name, path, backend }); the static fallback is a bare string. The option's
+// `value` is the absolute path so launch sends a valid local path, and `backend`
+// (when present) lets the model choice drive the inference backend.
+const toOption = (m) =>
+  typeof m === 'string'
+    ? { value: m, label: m }
+    : { value: m.path || m.name, label: m.name || shortModel(m.path), backend: m.backend };
 
 /**
  * Edit Agent modal — name, model, role/prompt, inference backend. `agent` is
@@ -15,13 +24,28 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
 
   if (!agent || !draft) return null;
 
-  // Prefer the live model catalogue; fall back to the static list. Always keep
-  // the agent's current model selectable even if it's absent from the catalogue.
-  const base = (models && models.length > 0) ? models : MODELS;
-  const options = draft.model && !base.includes(draft.model)
-    ? [draft.model, ...base] : base;
+  // Prefer the live model catalogue; fall back to the static list. Dedupe by
+  // path (the scanner emits one entry per backend for the same dir) and always
+  // keep the agent's current model selectable even if absent from the catalogue.
+  const catalog = (models && models.length > 0) ? models : MODELS;
+  const seen = new Set();
+  const options = catalog.map(toOption).filter((o) => {
+    if (!o.value || seen.has(o.value)) return false;
+    seen.add(o.value); return true;
+  });
+  if (draft.model && !seen.has(draft.model)) {
+    options.unshift({ value: draft.model, label: shortModel(draft.model) || draft.model });
+  }
 
   const set = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }));
+
+  // Selecting a model also adopts its backend (an MLX dir vs a .gguf imply
+  // different engines) so the two stay consistent; the radios still override.
+  const onModelChange = (e) => {
+    const value = e.target.value;
+    const opt = options.find((o) => o.value === value);
+    setDraft((d) => ({ ...d, model: value, backend: opt?.backend || d.backend }));
+  };
 
   const handleSave = () => {
     if (!draft.name.trim()) { setError('Agent name is required.'); return; }
@@ -41,8 +65,8 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
 
         <label className="cf-field">
           <span className="cf-field__label">Model</span>
-          <select className="cf-input cf-select" value={draft.model} onChange={set('model')}>
-            {options.map((m) => <option key={m} value={m}>{m}</option>)}
+          <select className="cf-input cf-select" value={draft.model} onChange={onModelChange}>
+            {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </label>
 

@@ -1,6 +1,7 @@
 #include "proxy_configure_ports.h"
 #include "proxy_configure_ports_assign.h"
 #include "config/path_expand.h"
+#include "proxy_models_scan.h"
 
 #include <map>
 #include <set>
@@ -22,11 +23,27 @@ PortBuildResult proxy_configure_build_port_groups(nlohmann::json agents) {
         }
     }
 
+    // Resolve model references to absolute paths. expand_model_path handles
+    // ${MATRIX_MODEL_DIR} tokens + the legacy prefix; a *bare name* (no '/', e.g.
+    // "Llama-3.2-1B-Instruct-4bit" picked from the wizard catalogue) is looked up
+    // against the SAME scanner that backs /api/models, so the catalogue and
+    // launch always agree regardless of how deep the model is nested. Unresolved
+    // names pass through so downstream validation reports them loudly.
+    nlohmann::json model_catalog;   // lazily scanned once, only if a bare name appears
+    bool scanned = false;
+    auto resolve_model = [&](const std::string& raw) -> std::string {
+        std::string p = coordinator_config::expand_model_path(raw);
+        if (p.empty() || p.find('/') != std::string::npos) return p;
+        if (!scanned) { model_catalog = proxy_scan_models_from_env(); scanned = true; }
+        for (const auto& m : model_catalog)
+            if (m.value("name", "") == p) return m.value("path", p);
+        return p;
+    };
     for (auto& a : result.agents) {
         if (a.contains("model") && a["model"].is_string())
-            a["model"] = coordinator_config::expand_model_path(a["model"].get<std::string>());
+            a["model"] = resolve_model(a["model"].get<std::string>());
         if (a.contains("draft_model") && a["draft_model"].is_string())
-            a["draft_model"] = coordinator_config::expand_model_path(a["draft_model"].get<std::string>());
+            a["draft_model"] = resolve_model(a["draft_model"].get<std::string>());
     }
 
     for (auto& a : result.agents) {

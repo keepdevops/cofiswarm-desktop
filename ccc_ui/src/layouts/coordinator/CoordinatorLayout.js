@@ -68,7 +68,10 @@ export default function CoordinatorLayout(props) {
   }, [brewConfig.roles, brewConfig.roleModels, pattern, applyTopology]);
 
   const patternName = PATTERNS.find((p) => p.id === pattern)?.name ?? 'Orchestrator';
-  const modelNames = (brewConfig.models || []).map((m) => m.name).filter(Boolean);
+  // Pass the full scanned catalogue ({ name, path, backend }) — not just names —
+  // so the wizard sends absolute model paths + the matching backend at launch.
+  // Bare names fail MLX/llama validation (must be an absolute local path).
+  const modelCatalog = (brewConfig.models || []).filter((m) => m && (m.path || m.name));
 
   // Full reset: rebuild the default roster (live swarm roles, or the built-in
   // demo roster when offline) and re-apply the pattern's relationships,
@@ -125,7 +128,7 @@ export default function CoordinatorLayout(props) {
           patternName={patternName}
           agents={agents} edges={edges}
           setAgents={setAgents} setEdges={setEdges}
-          models={modelNames}
+          models={modelCatalog}
           launching={launching}
           deployStatus={deployStatus}
           deployMsg={statusMsg}
