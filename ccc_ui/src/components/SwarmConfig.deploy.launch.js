@@ -35,6 +35,7 @@ export function startPollingPorts(portAgentMap, pollRef, setAgentStatuses, stopP
 
 export async function runDeploy({
   roles, selected, roleModels, models, engine, riskEstimate, layout,
+  agentOverrides = {}, stripPorts = false,
   setStatus, setStatusMsg, setLogTail, setAgentStatuses,
   pollRef, deployingRef, stopPolling, onDeployed,
 }) {
@@ -61,14 +62,20 @@ export async function runDeploy({
       if (!model) return null;
       const modelMeta = models.find(m => m.path === model);
       const backend = modelMeta?.backend || r.backend || r.engine;
-      const agent = backend ? { ...r, model, backend } : { ...r, model };
+      // Per-agent Context/ctx_cap edited in the wizard win over the role defaults.
+      const agent = backend
+        ? { ...r, model, backend, ...(agentOverrides[r.name] || {}) }
+        : { ...r, model, ...(agentOverrides[r.name] || {}) };
       // A role's `port`/`server_group` pin it to a server provisioned for its
-      // ORIGINAL model. If the wizard changed the model or backend, that pin
-      // would force a different model onto the same fixed port and the proxy
-      // rejects it ("Port N is assigned to incompatible servers"). Drop the
-      // pins so it re-groups onto a fresh port keyed by the new model/backend.
+      // ORIGINAL model. Drop those pins so the proxy re-groups the agent by
+      // (backend, model) when either:
+      //  - stripPorts: the wizard launch packs every model onto ONE server
+      //    (avoids the same model being loaded twice across pinned ports), or
+      //  - the model/backend changed, which would otherwise force a different
+      //    model onto the same fixed port ("Port N assigned to incompatible
+      //    servers").
       const backendChanged = backend && backend !== (r.backend || r.engine);
-      if (model !== r.model || backendChanged) {
+      if (stripPorts || model !== r.model || backendChanged) {
         delete agent.port;
         delete agent.server_group;
       }

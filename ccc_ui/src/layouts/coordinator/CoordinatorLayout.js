@@ -1,5 +1,6 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import './coordinator.css';
+import { computeRiskEstimate } from '../../components/SwarmConfig.risk';
 import CoordinatorHeader from './CoordinatorHeader';
 import PatternPicker from './PatternPicker';
 import ConfigureAgents from './ConfigureAgents';
@@ -52,7 +53,25 @@ export default function CoordinatorLayout(props) {
   const brewConfig = useBrewConfig({ online, activeAgents, hostMemory, activeMode });
   const { status: deployStatus, statusMsg, deploy, reset } =
     useDeploy({ onDeployed });
-  const { launch } = useCoordinatorWiring({ brewConfig, deploy, onModeChange });
+
+  // OOM gate computed from the EDITED wizard roster (not the static swarm-config),
+  // so per-agent Context/ctx_cap edits actually move the block. Grouped by model
+  // (no server_group), mirroring how the proxy folds llama agents onto one server.
+  const wizardRisk = useMemo(() => {
+    const roles = agents.map((a) => ({
+      name: a.name, model: a.model, engine: a.backend,
+      context: a.context, ctx_cap: a.ctx_cap,
+    }));
+    const selected = new Set(agents.map((a) => a.name));
+    const roleModels = Object.fromEntries(
+      agents.filter((a) => a.model).map((a) => [a.name, a.model]));
+    return computeRiskEstimate(
+      roles, selected, roleModels, brewConfig.models, hostMemory, activeMode, activeAgents);
+  }, [agents, brewConfig.models, hostMemory, activeMode, activeAgents]);
+
+  const { launch } = useCoordinatorWiring({
+    brewConfig, deploy, onModeChange, riskEstimate: wizardRisk,
+  });
 
   // Seed the roster from the live swarm roles once they load (exactly once). If
   // a pattern was already applied (user picked it before roles arrived), relay

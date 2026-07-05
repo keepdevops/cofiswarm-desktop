@@ -106,6 +106,7 @@ body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
 body[data-theme="light"] .cf-modal__title { color: var(--color-text-body); }
 .cf-field { display: block; margin-bottom: var(--space-md); }
 .cf-field__label { display: block; font-size: var(--font-size-sm); color: var(--color-text-muted); margin-bottom: 6px; }
+.cf-field__hint { margin: calc(-1 * var(--space-sm)) 0 var(--space-md); font-size: var(--font-size-xs); color: var(--color-text-muted); line-height: 1.5; }
 .cf-input { width: 100%; box-sizing: border-box; background: var(--color-bg-elevated); border: 1px solid var(--cf-card-border); border-radius: 10px; padding: 12px 14px; color: var(--color-text-body); font-family: inherit; font-size: var(--font-size-sm); }
 .cf-input:focus { outline: none; border-color: var(--cf-blue); }
 .cf-select { appearance: none; cursor: pointer; }

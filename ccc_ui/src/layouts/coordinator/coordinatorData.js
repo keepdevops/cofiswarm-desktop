@@ -101,6 +101,10 @@ export function rolesToAgents(roles, roleModels = {}) {
     model: roleModels[r.name] || r.model || '',
     role: r.system_prompt || r.description || `${r.name} agent`,
     backend: r.engine || r.backend || 'mlx',
+    // Per-agent KV levers, seeded from the live role. Editable in the wizard so
+    // the OOM gate can be brought under budget without leaving the Coordinator.
+    context: Number(r.context) > 0 ? Number(r.context) : undefined,
+    ctx_cap: Number(r.ctx_cap) > 0 ? Number(r.ctx_cap) : undefined,
     x: 40 + (i % 4) * 260,
     y: 40 + Math.floor(i / 4) * 190,
   }));
