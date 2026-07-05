@@ -2,12 +2,15 @@
    Imported by coordinator.css; relies on its --cf-* locals + global tokens. */
 
 /* ---- Configure Agents ---- */
-.cf-configure__top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-lg); margin-bottom: var(--space-lg); flex-wrap: wrap; }
-.cf-configure__title { display: flex; align-items: center; gap: var(--space-md); font-size: 2.4rem; font-weight: 800; color: #fff; margin: 0 0 var(--space-xs); }
+/* Title + actions on one row (caption moved to its own line below) so the
+   Back / Launch buttons stay pinned at the top above the graph for every
+   pattern, regardless of the pattern name or caption length. */
+.cf-configure__top { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md) var(--space-lg); margin-bottom: var(--space-sm); flex-wrap: wrap; }
+.cf-configure__title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-sm) var(--space-md); font-size: 2.4rem; font-weight: 800; color: #fff; margin: 0; }
 body[data-theme="light"] .cf-configure__title { color: var(--color-text-body); }
-.cf-configure__sub { color: var(--color-text-muted); margin: 0; }
-.cf-configure__actions { display: flex; gap: var(--space-sm); }
-.cf-pill { font-size: 0.85rem; font-weight: 500; color: var(--color-text-muted); padding: 4px 14px; border: 1px solid var(--cf-card-border); border-radius: 999px; }
+.cf-configure__sub { color: var(--color-text-muted); margin: 0 0 var(--space-lg); max-width: 80ch; }
+.cf-configure__actions { display: flex; gap: var(--space-sm); flex: 0 0 auto; }
+.cf-pill { font-size: 0.85rem; font-weight: 500; color: var(--color-text-muted); padding: 4px 14px; border: 1px solid var(--cf-card-border); border-radius: 999px; white-space: nowrap; }
 
 .cf-deploy-status { margin: 0 0 var(--space-md); font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .cf-deploy-status--error { color: var(--color-error); }
