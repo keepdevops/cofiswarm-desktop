@@ -1,0 +1,8 @@
+{
+  "agents": [
+    "architect",
+    "programmer",
+    "reviewer"
+  ],
+  "mode": "pipeline"
+}

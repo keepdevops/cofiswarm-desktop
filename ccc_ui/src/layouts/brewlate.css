@@ -2401,6 +2401,17 @@ body[data-layout="brewlate"] {
   color: var(--brew-accent);
 }
 
+/* Anchor styled as a header button: keep the raw filename lowercase and
+   align it vertically the way the <button> siblings sit. */
+.brew-header-btn--link {
+  display: inline-flex;
+  align-items: center;
+  text-transform: none;
+  text-decoration: none;
+  font-family: var(--brew-mono, monospace);
+  letter-spacing: 0;
+}
+
 .brew-header-menu-wrap { position: relative; margin-left: 0.25rem; }
 
 .brew-header-dropdown {

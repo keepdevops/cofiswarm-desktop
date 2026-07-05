@@ -3,6 +3,7 @@ import ModeSelector from '../components/ModeSelector';
 import KvPressureGauge from '../components/KvPressureGauge';
 import MemoryPressureBadge from '../components/MemoryPressureBadge';
 import BrewHeaderMenu from './BrewHeaderMenu';
+import { API_BASE } from '../api/base';
 
 const ENGINE_LABELS = { llama: 'LLAMA', mlx: 'MLX', vllm: 'vLLM', docker: 'DOCKER' };
 
@@ -66,6 +67,12 @@ export default function BrewHeader({
         onClick={onToggleHistory} title="Recent prompts">
         HISTORY ({historyCount})
       </button>
+
+      <a className="brew-header-btn brew-header-btn--link"
+        href={`${API_BASE}/history`} target="_blank" rel="noopener noreferrer"
+        title="Open the raw persisted history.json">
+        history.json
+      </a>
 
       <button type="button"
         className={`brew-header-btn brew-header-btn--kv brew-header-btn--kv-${cacheStatus}`}
