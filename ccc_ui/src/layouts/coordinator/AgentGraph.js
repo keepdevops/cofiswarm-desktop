@@ -30,11 +30,30 @@ export function nodeAt(agents, x, y) {
   return agents.find((a) => x >= a.x && x <= a.x + NODE_W && y >= a.y && y <= a.y + NODE_H);
 }
 
+const nodeCenter = (a) => ({ x: a.x + NODE_W / 2, y: a.y + NODE_H / 2 });
+
+// Point where the ray from center `c` toward `to` exits c's node rectangle.
+function borderPoint(c, to) {
+  const dx = to.x - c.x, dy = to.y - c.y;
+  const tX = Math.abs(dx) < 1e-6 ? Infinity : (NODE_W / 2) / Math.abs(dx);
+  const tY = Math.abs(dy) < 1e-6 ? Infinity : (NODE_H / 2) / Math.abs(dy);
+  const t = Math.min(tX, tY);
+  return { x: c.x + dx * t, y: c.y + dy * t };
+}
+
+// Curved edge anchored to the node borders based on their relative positions,
+// so the arrowhead always meets the target from the correct side (works for
+// horizontal, vertical, diagonal and back-edges alike). The slight perpendicular
+// bow keeps opposing a→b / b→a edges from overlapping.
 function edgePath(a, b) {
-  const x1 = a.x + NODE_W / 2, y1 = a.y + NODE_H;
-  const x2 = b.x + NODE_W / 2, y2 = b.y;
-  const my = (y1 + y2) / 2;
-  return `M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}`;
+  const ca = nodeCenter(a), cb = nodeCenter(b);
+  const s = borderPoint(ca, cb), e = borderPoint(cb, ca);
+  const dx = e.x - s.x, dy = e.y - s.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const off = Math.min(26, len * 0.12);
+  const cx = (s.x + e.x) / 2 + (-dy / len) * off;
+  const cy = (s.y + e.y) / 2 + (dx / len) * off;
+  return `M ${s.x} ${s.y} Q ${cx} ${cy} ${e.x} ${e.y}`;
 }
 
 export default function AgentGraph({
