@@ -3,6 +3,7 @@ import AgentGraph from './AgentGraph';
 import EditAgentModal from './EditAgentModal';
 import ResizableColumns from './ResizableColumns';
 import RiskAdvisor from './RiskAdvisor';
+import DeployProgress from './DeployProgress';
 import { shortModel } from './coordinatorData';
 
 let seq = 100;
@@ -141,11 +142,9 @@ export default function ConfigureAgents({
       </p>
 
       {(launching || deployMsg) && (
-        <p className={`cf-deploy-status${deployStatus === 'error' ? ' cf-deploy-status--error' : ''}`}>
-          {deployStatus === 'error'
-            ? `Launch error: ${deployMsg}`
-            : deployMsg || 'Configuring the swarm…'}
-        </p>
+        deployStatus === 'error'
+          ? <p className="cf-deploy-status cf-deploy-status--error">Launch error: {deployMsg}</p>
+          : <DeployProgress label="Starting servers…" />
       )}
       {/* Fallback for launch failures not reflected in deployStatus (e.g. the
           coordinator-readiness path) so the error is never silently dropped. */}

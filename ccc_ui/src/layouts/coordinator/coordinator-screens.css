@@ -16,6 +16,17 @@ body[data-theme="light"] .cf-configure__title { color: var(--color-text-body); }
 .cf-deploy-status { margin: 0 0 var(--space-md); font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .cf-deploy-status--error { color: var(--color-error); }
 
+/* Launch progress — indeterminate bar (first-load time is unknown) */
+.cf-progress { margin: 0 0 var(--space-md); }
+.cf-progress__track { position: relative; height: 6px; border-radius: 999px; background: var(--color-bg-elevated); overflow: hidden; }
+.cf-progress__bar { position: absolute; top: 0; height: 100%; width: 40%; border-radius: 999px; background: var(--cf-blue); animation: cf-progress-slide 1.4s ease-in-out infinite; }
+@keyframes cf-progress-slide { 0% { left: -40%; } 100% { left: 100%; } }
+.cf-progress__label { margin: var(--space-sm) 0 0; font-size: var(--font-size-sm); color: var(--color-text-muted); }
+.cf-progress__sub { font-size: var(--font-size-xs); opacity: 0.8; }
+@media (prefers-reduced-motion: reduce) {
+  .cf-progress__bar { left: 0; width: 100%; animation: none; opacity: 0.6; }
+}
+
 /* Risk Advisor — OOM suggestions + auto-tune panel */
 .cf-risk { margin: 0 0 var(--space-lg); padding: var(--space-md) var(--space-lg); background: var(--cf-card); border: 1px solid var(--cf-card-border); border-left-width: 3px; border-radius: 12px; }
 .cf-risk--high { border-left-color: var(--color-error); }
