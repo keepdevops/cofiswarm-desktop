@@ -33,6 +33,9 @@ test('Add Edge connects two nodes with a directed edge', () => {
   fireEvent.pointerDown(beta);  // complete edge
 
   expect(edgeCount(container)).toBe(1);
+  // The edge carries a direction arrowhead.
+  const edge = container.querySelector('path.cf-edge');
+  expect(edge.getAttribute('marker-end')).toContain('cf-arrow');
 });
 
 test('Add Edge chains multiple edges and rejects self-loops and duplicates', () => {
