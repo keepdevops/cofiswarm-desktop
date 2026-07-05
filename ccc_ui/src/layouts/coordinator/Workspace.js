@@ -1,5 +1,8 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import WorkspaceAgents from './WorkspaceAgents';
+import WorkspaceEmbeddings from './WorkspaceEmbeddings';
+import WorkspaceAlerts from './WorkspaceAlerts';
+import CoordinatorBody from './CoordinatorBody';
 
 const greeting = (session, patternName, count) => ({
   id: `greet-${session}`, from: 'coordinator',
@@ -116,6 +119,12 @@ export default function Workspace({
         <button type="button" role="tab" aria-selected={tab === 'agents'}
           className={`cf-tab${tab === 'agents' ? ' cf-tab--active' : ''}`}
           onClick={() => setTab('agents')}>👥 Agents <span className="cf-count">{roster.length}</span></button>
+        <button type="button" role="tab" aria-selected={tab === 'embeddings'}
+          className={`cf-tab${tab === 'embeddings' ? ' cf-tab--active' : ''}`}
+          onClick={() => setTab('embeddings')}>🧬 Embeddings</button>
+        <button type="button" role="tab" aria-selected={tab === 'alerts'}
+          className={`cf-tab${tab === 'alerts' ? ' cf-tab--active' : ''}`}
+          onClick={() => setTab('alerts')}>⏻ Circuit &amp; Alerts</button>
       </div>
 
       {tab === 'session' ? (
@@ -138,7 +147,11 @@ export default function Workspace({
                 {m.from === 'coordinator' && <span className="cf-msg__avatar">☕</span>}
                 <div className="cf-msg__col">
                   {m.from === 'coordinator' && <span className="cf-msg__who">Coordinator Team</span>}
-                  <div className="cf-msg__bubble">{m.text}</div>
+                  <div className="cf-msg__bubble">
+                    {m.from === 'coordinator'
+                      ? <CoordinatorBody text={m.text} />
+                      : m.text}
+                  </div>
                 </div>
               </div>
             ))}
@@ -148,7 +161,9 @@ export default function Workspace({
                 <div className="cf-msg__col">
                   <span className="cf-msg__who">Coordinator Team</span>
                   <div className="cf-msg__bubble">
-                    {liveText || <span className="cf-typing">● ● ●</span>}
+                    {liveText
+                      ? <CoordinatorBody text={liveText} />
+                      : <span className="cf-typing">● ● ●</span>}
                   </div>
                 </div>
               </div>
@@ -161,6 +176,10 @@ export default function Workspace({
               onClick={send}>➤</button>
           </div>
         </div>
+      ) : tab === 'embeddings' ? (
+        <WorkspaceEmbeddings online={online} />
+      ) : tab === 'alerts' ? (
+        <WorkspaceAlerts online={online} />
       ) : (
         <WorkspaceAgents roster={roster} kvReadings={kvReadings} />
       )}

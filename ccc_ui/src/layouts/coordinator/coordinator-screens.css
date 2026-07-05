@@ -146,6 +146,9 @@ body[data-theme="light"] .cf-session__title { color: var(--color-text-body); }
 .cf-msg__who { font-weight: 700; color: var(--color-text-body); }
 .cf-msg__bubble { background: var(--color-bg-elevated); color: var(--color-text-body); padding: var(--space-md) var(--space-lg); border-radius: 14px; line-height: 1.5; }
 .cf-msg--user .cf-msg__bubble { background: var(--cf-blue); color: #fff; }
+/* Prose spans of a coordinator reply preserve the reply's own line breaks; fenced code is broken out into SwarmEditor and needs vertical breathing room. */
+.cf-msg__prose { white-space: pre-wrap; }
+.cf-msg__bubble .matrix-editor-wrapper { margin: var(--space-sm) 0; }
 .cf-composer { display: flex; gap: var(--space-md); padding: var(--space-md) var(--space-lg); border-top: 1px solid var(--cf-card-border); }
 .cf-composer__input { border-radius: 999px; }
 .cf-send { flex: none; width: 48px; height: 48px; border-radius: 50%; border: none; background: var(--cf-blue); color: #fff; font-size: 1.1rem; cursor: pointer; }
@@ -187,4 +190,55 @@ body[data-theme="light"] .cf-agents__title { color: var(--color-text-body); }
 @media (max-width: 760px) {
   .cf-agentrow { grid-template-columns: 40px 1fr; row-gap: var(--space-sm); }
   .cf-agentrow__model, .cf-agentrow__cache { grid-column: 2; }
+}
+
+/* Status pills — shared by Embeddings + Circuit/Alerts tabs. */
+.cf-pill {
+  font-size: var(--font-size-xs); font-weight: 700; letter-spacing: 0.04em;
+  text-transform: uppercase; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid var(--cf-card-border);
+}
+.cf-pill--complete, .cf-pill--closed { color: var(--kv-ok); border-color: var(--kv-ok); }
+.cf-pill--running { color: var(--cf-blue); border-color: var(--cf-blue); }
+.cf-pill--half-open { color: var(--kv-warn); border-color: var(--kv-warn); }
+.cf-pill--open, .cf-pill--error { color: var(--kv-crit); border-color: var(--kv-crit); }
+.cf-pill--queued { color: var(--color-text-dim); border-color: var(--cf-card-border); }
+
+/* Circuit-breaker summary chips in the tab header. */
+.cf-cbsummary { display: flex; gap: var(--space-sm); flex-wrap: wrap; align-items: center; }
+.cf-cbstat {
+  font-size: var(--font-size-sm); font-weight: 700; padding: 4px 12px;
+  border-radius: 999px; border: 1px solid var(--cf-card-border);
+}
+.cf-cbstat--ok { color: var(--kv-ok); }
+.cf-cbstat--warn { color: var(--kv-warn); }
+.cf-cbstat--crit { color: var(--kv-crit); }
+
+/* Alerts feed. */
+.cf-alertfeed { margin-top: var(--space-lg); }
+.cf-alertfeed__title { font-size: 1.1rem; font-weight: 700; color: var(--color-text-body); margin: 0 0 var(--space-md); }
+.cf-alert {
+  display: grid; grid-template-columns: 92px minmax(0, 1fr) auto;
+  gap: var(--space-md); align-items: center;
+  padding: var(--space-md) var(--space-lg);
+  border: 1px solid var(--cf-card-border); border-left-width: 3px;
+  border-radius: 10px;
+}
+.cf-alert + .cf-alert { margin-top: var(--space-sm); }
+.cf-alert--critical { border-left-color: var(--kv-crit); }
+.cf-alert--warning { border-left-color: var(--kv-warn); }
+.cf-alert--info { border-left-color: var(--cf-blue); }
+.cf-alert__sev {
+  font-size: var(--font-size-xs); font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.06em; text-align: center;
+}
+.cf-alert--critical .cf-alert__sev { color: var(--kv-crit); }
+.cf-alert--warning .cf-alert__sev { color: var(--kv-warn); }
+.cf-alert--info .cf-alert__sev { color: var(--cf-blue); }
+.cf-alert__msg { color: var(--color-text-body); min-width: 0; font-size: var(--font-size-sm); }
+.cf-alert__ts { color: var(--color-text-dim); font-size: var(--font-size-xs); white-space: nowrap; }
+
+@media (max-width: 760px) {
+  .cf-alert { grid-template-columns: 80px 1fr; }
+  .cf-alert__ts { grid-column: 2; }
 }
