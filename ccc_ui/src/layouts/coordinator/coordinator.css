@@ -18,6 +18,10 @@ body[data-theme="light"] .layout-coordinator {
   background: var(--color-bg-base);
 }
 
+/* This layout has its own Coficube mark in the header, so hide the global
+   fixed CofiCube badge that's otherwise pinned to the upper-left corner. */
+body[data-layout="coordinator"] .coficube-badge { display: none; }
+
 /* Header */
 .cf-header {
   display: flex;
