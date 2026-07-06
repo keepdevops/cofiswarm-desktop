@@ -79,4 +79,3 @@ export function computeRiskEstimate(roles, selected, roleModels, models, hostMem
   };
 }
 
-export { RiskCard } from './SwarmConfig.risk.card';
