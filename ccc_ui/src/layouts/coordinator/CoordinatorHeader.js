@@ -1,8 +1,11 @@
 import React from 'react';
 
 /** Brand header for the Coordinator wizard: Coficube mark + CofiSwarm
- *  wordmark, with a live/offline dot + label reflecting coordinator reachability. */
-export default function CoordinatorHeader({ online }) {
+ *  wordmark, a live/offline dot + label reflecting coordinator reachability,
+ *  and a light/dark theme toggle. */
+export default function CoordinatorHeader({ online, theme, onSetTheme }) {
+  const isLight = theme === 'light';
+  const next = isLight ? 'dark' : 'light';
   return (
     <header className="cf-header">
       <img
@@ -19,6 +22,17 @@ export default function CoordinatorHeader({ online }) {
         <span className={`cf-status-dot${online ? ' cf-status-dot--on' : ''}`} aria-hidden="true" />
         <span className="cf-status__label">{online ? 'Online' : 'Offline'}</span>
       </span>
+      {onSetTheme && (
+        <button
+          type="button"
+          className="cf-theme-toggle"
+          onClick={() => onSetTheme(next)}
+          aria-label={`Switch to ${next} theme`}
+          title={`Switch to ${next} theme`}
+        >
+          {isLight ? '☾' : '☀'}
+        </button>
+      )}
     </header>
   );
 }

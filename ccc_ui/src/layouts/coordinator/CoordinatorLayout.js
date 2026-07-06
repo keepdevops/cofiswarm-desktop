@@ -29,6 +29,7 @@ export default function CoordinatorLayout(props) {
     online, activeAgents = [], hostMemory, activeMode, onModeChange, onDeployed,
     kvReadings, responses, finalAnswer, loading, error, currentSession, lastMeta,
     stageOutputs, history, onSubmit, onClearSession, onSwitchSession,
+    theme, onSetTheme,
   } = props;
 
   const [step, setStep] = useState(STEPS.PATTERN);
@@ -149,7 +150,7 @@ export default function CoordinatorLayout(props) {
 
   return (
     <div className="layout-coordinator">
-      <CoordinatorHeader online={online} />
+      <CoordinatorHeader online={online} theme={theme} onSetTheme={onSetTheme} />
 
       {step === STEPS.PATTERN && (
         <PatternPicker selected={pattern} onSelect={setPattern} onNext={goConfigure} />
