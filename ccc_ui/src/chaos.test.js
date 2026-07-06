@@ -26,9 +26,9 @@ jest.mock('./layouts/registry', () => ({
     'cvd-light-amber':       { label: '⬡ CVD Light: Achromatopsia' },
   },
   LAYOUTS: {
-    swarmforge: { label: 'SwarmForge', component: () => null },
+    coordinator: { label: 'Coordinator', component: () => null },
     // synthetic second layout — keeps the "valid layout in URL is honoured"
-    // test meaningful even though SwarmForge is the only real layout.
+    // test meaningful even though Coordinator is the only real layout.
     alt:        { label: 'Alt',       component: () => null },
   },
 }));
@@ -196,16 +196,16 @@ describe('useLayoutPreference — chaos', () => {
     expect(document.body.getAttribute('data-theme')).toBe('dark');
   });
 
-  it('rejects unknown layout — falls back to swarmforge default', () => {
+  it('rejects unknown layout — falls back to coordinator default', () => {
     const { result } = renderHook(() => useLayoutPreference());
     act(() => result.current.setLayout('__invalid_layout__'));
-    expect(result.current.layout).toBe('swarmforge');
+    expect(result.current.layout).toBe('coordinator');
   });
 
-  it('maps legacy layout=default to swarmforge', () => {
+  it('maps legacy layout=default to coordinator', () => {
     window.history.replaceState(null, '', '/?layout=default');
     const { result } = renderHook(() => useLayoutPreference());
-    expect(result.current.layout).toBe('swarmforge');
+    expect(result.current.layout).toBe('coordinator');
   });
 
   it('survives localStorage.setItem throwing', () => {

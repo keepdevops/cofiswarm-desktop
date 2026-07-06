@@ -34,7 +34,7 @@ export default function HelpModalReferenceDocs() {
         <h3>UI Layouts</h3>
         <dl>
           <dt>Layout</dt>
-          <dd>The UI runs the <strong>SwarmForge</strong> layout (<code>?layout=swarmforge</code>); <code>?layout=default</code> also resolves to SwarmForge. The layout persists in the URL across reloads.</dd>
+          <dd>The UI runs the <strong>Coordinator</strong> layout (<code>?layout=coordinator</code>); <code>?layout=default</code> also resolves to Coordinator. The layout persists in the URL across reloads.</dd>
         </dl>
       </div>
 
