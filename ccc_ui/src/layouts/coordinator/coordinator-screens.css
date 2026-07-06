@@ -84,7 +84,9 @@ body[data-theme="light"] .cf-roster__title { color: var(--color-text-body); }
 .cf-graph__head { display: flex; flex-direction: column; align-items: stretch; margin-bottom: var(--space-md); gap: var(--space-sm); }
 .cf-graph__title { font-size: 1.15rem; font-weight: 700; color: #fff; margin: 0; }
 body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
-.cf-graph__tools { display: flex; gap: var(--space-sm); flex-wrap: wrap; }
+.cf-graph__tools { display: flex; gap: var(--space-sm); flex-wrap: wrap; align-items: center; }
+.cf-rounds { display: inline-flex; align-items: center; gap: var(--space-xs); font-size: var(--font-size-xs); color: var(--color-text-dim); }
+.cf-rounds__input { width: 3.25rem; padding: var(--btn-pad-sm); font-size: var(--font-size-xs); background: var(--cf-card); color: inherit; border: 1px solid var(--cf-card-border); border-radius: 6px; }
 .cf-graph__legend { margin: var(--space-md) 0 0; font-size: var(--font-size-xs); color: var(--color-text-dim); }
 
 .cf-graph-area { position: relative; height: 520px; background: var(--color-bg-void); border: 1px solid var(--cf-card-border); border-radius: 12px; overflow: auto; }

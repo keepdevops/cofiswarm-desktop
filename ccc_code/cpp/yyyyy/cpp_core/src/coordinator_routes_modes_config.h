@@ -63,6 +63,8 @@ inline json build_agents_response(CoordinatorState& st, const std::string& mode_
                 out["order"] = mc["order"];
             if (mc.contains("edges") && mc["edges"].is_array())
                 out["edges"] = mc["edges"];
+            if (mc.contains("rounds") && mc["rounds"].is_number_integer())
+                out["rounds"] = mc["rounds"];
         }
     }
     return out;

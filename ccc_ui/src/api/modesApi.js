@@ -44,16 +44,19 @@ export async function fetchModeAgents(name) {
 }
 
 /**
- * Persist just the execution-graph edges for a pattern/mode ([{from,to}] or []
- * to clear). Kept separate from setModeAgents so saving the drawn graph never
- * touches the mode's agent roster. Node names are validated coordinator-side
- * against the active roster; unknown endpoints are dropped and echoed back.
+ * Persist the execution graph for a pattern/mode: edges ([{from,to}] or [] to
+ * clear) and optionally `rounds` (bounded-iteration count for cyclic graphs).
+ * Kept separate from setModeAgents so saving the graph never touches the mode's
+ * agent roster. Node names are validated coordinator-side against the active
+ * roster; unknown endpoints are dropped and echoed back.
  */
-export async function setModeEdges(name, edges) {
+export async function setModeEdges(name, edges, opts = {}) {
+  const body = { edges: Array.isArray(edges) ? edges : null };
+  if (Number.isInteger(opts.rounds)) body.rounds = opts.rounds;
   const response = await fetch(`${API_BASE}/modes/${encodeURIComponent(name)}/agents`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ edges: Array.isArray(edges) ? edges : null }),
+    body: JSON.stringify(body),
   });
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));

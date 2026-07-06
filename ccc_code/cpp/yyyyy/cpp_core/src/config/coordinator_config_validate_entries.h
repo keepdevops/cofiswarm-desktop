@@ -96,6 +96,15 @@ inline void validate_mode_entry(const std::string& mode_name, const json& cfg,
             }
         }
     }
+    if (cfg.contains("rounds")) {
+        if (!cfg["rounds"].is_number_integer()) {
+            warn("coordinator.modes[\"" + mode_name + "\"].rounds must be an integer");
+            r.ok = false;
+        } else if (cfg["rounds"].get<int>() < 1) {
+            warn("coordinator.modes[\"" + mode_name + "\"].rounds must be >= 1");
+            r.ok = false;
+        }
+    }
     for (const char* key : {"variant_policy", "preset", "synthesis_policy", "classifier_policy"})
         validate_string_option(mode_name, cfg, key);
 }

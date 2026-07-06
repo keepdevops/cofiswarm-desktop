@@ -20,6 +20,7 @@ export default function ConfigureAgents({
   models, launching = false, deployStatus = 'idle', deployMsg = '',
   launchError = null, caption = '', onResetGraph, onRestoreDefaults,
   risk = null, autotune = null, onAutotune,
+  showRounds = false, rounds = 2, onRoundsChange,
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -202,6 +203,17 @@ export default function ConfigureAgents({
               <button type="button" className="cf-btn cf-btn--warn cf-btn--sm" onClick={restoreDefaults}
                 title="Restore the default agents and relationships, discarding all changes">
                 ⤺ Restore Defaults</button>
+              {showRounds && (
+                <label className="cf-rounds" title="Bounded-iteration rounds for this cyclic graph (feedback loops replay this many times)">
+                  ↻ Rounds
+                  <input type="number" min="1" max="10" className="cf-rounds__input"
+                    value={rounds}
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value, 10);
+                      onRoundsChange?.(Number.isFinite(v) && v >= 1 ? v : 1);
+                    }} />
+                </label>
+              )}
             </div>
           </div>
           <AgentGraph

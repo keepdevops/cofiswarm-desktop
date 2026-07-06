@@ -270,6 +270,16 @@ def test_edges_null_clears_the_override(matrix):
     assert not g.get('edges')  # key absent or empty
 
 
+def test_rounds_round_trip_and_clamped(matrix):
+    s, j = matrix.put('/api/modes/cascade/agents', {'rounds': 4})
+    assert s == 200 and j['rounds'] == 4
+    s, g = matrix.get('/api/modes/cascade/agents')
+    assert s == 200 and g.get('rounds') == 4
+    # Clamped to >= 1.
+    s, j = matrix.put('/api/modes/cascade/agents', {'rounds': 0})
+    assert s == 200 and j['rounds'] == 1
+
+
 def test_edges_persist_independently_of_roster(matrix):
     # Setting edges must not clear a previously-set agent roster (edges-only PUT).
     matrix.set_roster('cascade', ['programmer', 'reviewer'], synthesizer='architect')

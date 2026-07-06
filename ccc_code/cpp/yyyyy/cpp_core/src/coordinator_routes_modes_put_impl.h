@@ -41,7 +41,8 @@ inline json build_response(const json& body, const std::string& mode_name,
                             int max_select_val, bool has_max, bool has_agents,
                             bool has_variant, bool has_preset, bool has_synth_policy,
                             bool has_classifier_policy, bool has_stage_context,
-                            bool has_order, bool has_edges, bool persisted,
+                            bool has_order, bool has_edges, bool has_rounds,
+                            bool persisted,
                             const std::set<std::string>& active_names) {
     json out = {
         {"mode", mode_name}, {"agents", normalized}, {"unknown", unknown},
@@ -78,6 +79,10 @@ inline json build_response(const json& body, const std::string& mode_name,
             out["edges"] = ne.normalized;
             if (!ne.unknown.empty()) out["unknown_edges"] = ne.unknown;
         }
+    }
+    if (has_rounds) {
+        int v = body["rounds"].get<int>();
+        out["rounds"] = v < 1 ? 1 : v;
     }
     return out;
 }

@@ -37,6 +37,7 @@ export default function CoordinatorLayout(props) {
   const [pattern, setPattern] = useState(null);
   const [agents, setAgents] = useState(() => rolesToAgents(null));
   const [edges, setEdges] = useState([]);
+  const [rounds, setRounds] = useState(2);
   const [launching, setLaunching] = useState(false);
   const [launchError, setLaunchError] = useState(null);
   const seededRef = useRef(false);
@@ -101,6 +102,28 @@ export default function CoordinatorLayout(props) {
     }
   }, [brewConfig.roles, brewConfig.roleModels, pattern, applyTopology]);
 
+  // A cyclic graph runs as bounded iteration on the coordinator, so surface the
+  // rounds control only when the drawn edges actually contain a feedback loop
+  // (DFS back-edge over node ids). Robust to hand-drawn cycles in any pattern.
+  const graphHasCycle = useMemo(() => {
+    const succ = {};
+    edges.forEach((e) => { (succ[e.from] = succ[e.from] || []).push(e.to); });
+    const color = {}; // 1 = on stack, 2 = done
+    let cyclic = false;
+    const dfs = (u) => {
+      color[u] = 1;
+      for (const v of (succ[u] || [])) {
+        if (color[v] === 1) { cyclic = true; return; }
+        if (!color[v]) { dfs(v); if (cyclic) return; }
+      }
+      color[u] = 2;
+    };
+    const nodes = new Set();
+    edges.forEach((e) => { nodes.add(e.from); nodes.add(e.to); });
+    nodes.forEach((n) => { if (!color[n] && !cyclic) dfs(n); });
+    return cyclic;
+  }, [edges]);
+
   const patternName = PATTERNS.find((p) => p.id === pattern)?.name ?? 'Orchestrator';
   // Pass the full scanned catalogue ({ name, path, backend }) — not just names —
   // so the wizard sends absolute model paths + the matching backend at launch.
@@ -138,6 +161,7 @@ export default function CoordinatorLayout(props) {
         .filter((e) => e.from && e.to)
         .map((e) => ({ id: `t:${e.from}->${e.to}`, from: e.from, to: e.to }));
       if (restored.length) setEdges(restored);
+      if (Number.isInteger(data.rounds) && data.rounds >= 1) setRounds(data.rounds);
     } catch (err) {
       console.error('CoordinatorLayout: restore saved edges failed:', err);
     }
@@ -179,9 +203,12 @@ export default function CoordinatorLayout(props) {
           // resolved backend mode (where the coordinator's graph executor reads
           // edges for the now-active mode). Last-launched pattern wins the mode.
           const mode = PATTERN_TO_MODE[pattern] || pattern;
+          // Rounds only matters for cyclic graphs (the executor ignores it
+          // otherwise); send it under both keys so the active mode iterates.
+          const opts = graphHasCycle ? { rounds } : {};
           await Promise.all([
-            setModeEdges(pattern, wire),
-            mode !== pattern ? setModeEdges(mode, wire) : Promise.resolve(),
+            setModeEdges(pattern, wire, opts),
+            mode !== pattern ? setModeEdges(mode, wire, opts) : Promise.resolve(),
           ]);
         } catch (err) {
           console.error('CoordinatorLayout: persist graph edges failed:', err);
@@ -195,7 +222,7 @@ export default function CoordinatorLayout(props) {
     } finally {
       setLaunching(false);
     }
-  }, [launch, pattern, agents, edges, online, reset]);
+  }, [launch, pattern, agents, edges, online, rounds, graphHasCycle, reset]);
 
   return (
     <div className="layout-coordinator">
@@ -221,6 +248,9 @@ export default function CoordinatorLayout(props) {
           onAutotune={applyAutotune}
           onResetGraph={() => applyTopology(pattern)}
           onRestoreDefaults={restoreDefaults}
+          showRounds={graphHasCycle}
+          rounds={rounds}
+          onRoundsChange={setRounds}
           onBack={() => setStep(STEPS.PATTERN)}
           onLaunch={handleLaunch}
         />
