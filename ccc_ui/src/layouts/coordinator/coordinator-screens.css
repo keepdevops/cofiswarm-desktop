@@ -206,6 +206,8 @@ body[data-theme="light"] .cf-session__title { color: var(--color-text-body); }
 body[data-theme="light"] .cf-agents__title { color: var(--color-text-body); }
 .cf-agents__sub { color: var(--color-text-muted); margin: 4px 0 0; font-size: var(--font-size-sm); }
 .cf-agents__search { max-width: 320px; border-radius: 999px; }
+.cf-agents__actions { display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap; }
+.cf-agents__clear--err { color: var(--color-error); border-color: var(--color-error); }
 .cf-agents__list { border: 1px solid var(--cf-card-border); border-radius: 14px; overflow: hidden; }
 .cf-agents__empty { padding: var(--space-lg); color: var(--color-text-muted); margin: 0; }
 
