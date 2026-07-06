@@ -23,7 +23,7 @@ export const PATTERN_CAPTIONS = {
   hierarchical: 'A root manager oversees sub-managers, each leading leaf agents.',
   pipeline: 'Each agent hands its output to the next in a fixed chain.',
   router: 'A classifier routes each request to a candidate agent.',
-  swarm: 'Independent peers coordinate loosely around a ring.',
+  swarm: 'A coordinator fans out to every worker in parallel, then reduces their results into a synthesis node.',
   debate: 'A moderator pits agents against each other to critique and refine.',
   reflective: 'Agents loop: generate → critique → improve, then repeat.',
 };
@@ -46,23 +46,37 @@ function chain(ids) {
   return { edges, positions };
 }
 
-function star(ids, { vertical } = {}) {
+function star(ids) {
   const [root, ...workers] = ids;
-  const positions = {};
+  const cols = Math.max(3, gridCols(workers.length));
+  const positions = { [root]: at(centerX(Math.min(cols, workers.length)), PADY) };
   const edges = workers.map((w) => mk(root, w));
-  if (vertical) {
-    const rows = Math.max(4, gridCols(workers.length));
-    positions[root] = at(PADX, PADY + Math.max(0, rows - 1) * 55);
-    workers.forEach((w, i) => {
-      positions[w] = at(PADX + 300 + Math.floor(i / rows) * COL, PADY + (i % rows) * 110);
-    });
-  } else {
-    const cols = Math.max(3, gridCols(workers.length));
-    positions[root] = at(centerX(Math.min(cols, workers.length)), PADY);
-    workers.forEach((w, i) => {
-      positions[w] = at(PADX + (i % cols) * COL, PADY + ROW + 30 + Math.floor(i / cols) * ROW);
-    });
-  }
+  workers.forEach((w, i) => {
+    positions[w] = at(PADX + (i % cols) * COL, PADY + ROW + 30 + Math.floor(i / cols) * ROW);
+  });
+  return { edges, positions };
+}
+
+// Router: a single classifier (first agent) routes each request to exactly one
+// candidate. The classifier is the sole source — it gets one edge to every
+// other agent, and candidates never hand off to each other (in-degree 1,
+// out-degree 0 for every candidate). Candidates are laid out in a readable
+// row-major grid to the right of the classifier, which sits vertically centered
+// so its spokes fan out symmetrically.
+function router(ids) {
+  const [classifier, ...candidates] = ids;
+  const cols = Math.max(1, Math.min(3, candidates.length));
+  const rows = Math.ceil(candidates.length / cols);
+  const positions = {
+    [classifier]: at(PADX, PADY + Math.max(0, rows - 1) * ROW / 2),
+  };
+  candidates.forEach((c, i) => {
+    positions[c] = at(
+      PADX + 300 + (i % cols) * COL,
+      PADY + Math.floor(i / cols) * ROW,
+    );
+  });
+  const edges = candidates.map((c) => mk(classifier, c));
   return { edges, positions };
 }
 
@@ -105,54 +119,70 @@ function hierarchical(ids) {
   return { edges, positions };
 }
 
+// Debate / adversarial: a moderator seats opponents in left/right pairs. Each
+// debater exchanges edges with the moderator BOTH ways — moderator→debater
+// dispatches the motion, debater→moderator returns the argument for judgment —
+// and paired opponents rebut each other with bidirectional edges. That two-way
+// exchange (not a one-shot handoff) plus the fan-in to the moderator is what
+// makes this a real debate rather than a fan-out.
 function debate(ids) {
   if (ids.length < 3) return chain(ids);
   const [moderator, ...players] = ids;
-  const positions = {};
+  const positions = { [moderator]: at(PADX + COL, PADY) };
   const edges = [];
-  positions[moderator] = at(centerX(2), PADY);
   players.forEach((p, i) => {
     const side = i % 2;            // 0 = left, 1 = right
     const rowN = Math.floor(i / 2);
     positions[p] = at(PADX + side * 2 * COL, PADY + ROW + rowN * 140);
-    edges.push(mk(moderator, p));
-    if (side === 1) edges.push(mk(players[i - 1], p)); // pair the two sides
+    edges.push(mk(moderator, p)); // dispatch the motion
+    edges.push(mk(p, moderator)); // return the argument for the moderator to judge
+    if (side === 1) {             // rebuttal between the two opponents, both ways
+      const partner = players[i - 1];
+      edges.push(mk(partner, p));
+      edges.push(mk(p, partner));
+    }
   });
   return { edges, positions };
 }
 
+// Reflective: agents work in generate → critique → improve cells, each of which
+// loops back on itself (improve → generate) so the group actually iterates and
+// repeats — the hallmark of reflection. Cells hand their refined output forward
+// to the next cell, keeping one connected workflow instead of a single long
+// chain closed by a token loop-back.
 function reflective(ids) {
-  const { edges, positions } = chain(ids);
-  if (ids.length > 1) edges.push(mk(ids[ids.length - 1], ids[0])); // loop back
-  return { edges, positions };
-}
-
-function swarm(ids) {
-  const n = ids.length;
-  if (n < 3) return chain(ids);
-  const r = Math.min(260, 120 + n * 12);
-  const cx = PADX + r + NODE_W / 2;
-  const cy = PADY + r + NODE_H / 2;
+  const CELL = 3;
+  const cells = [];
+  for (let i = 0; i < ids.length; i += CELL) cells.push(ids.slice(i, i + CELL));
+  // Fold a trailing singleton into the previous cell so no agent loops alone.
+  if (cells.length > 1 && cells[cells.length - 1].length === 1) {
+    cells[cells.length - 2].push(cells.pop()[0]);
+  }
   const positions = {};
-  ids.forEach((id, i) => {
-    const ang = -Math.PI / 2 + (i * 2 * Math.PI) / n;
-    positions[id] = at(
-      Math.round(cx + r * Math.cos(ang) - NODE_W / 2),
-      Math.round(cy + r * Math.sin(ang) - NODE_H / 2),
-    );
+  const edges = [];
+  cells.forEach((cell, ci) => {
+    cell.forEach((id, ri) => {
+      positions[id] = at(PADX + ci * COL, PADY + ri * ROW);
+      const next = cell[(ri + 1) % cell.length]; // …→improve→(loop back to generate)
+      if (next !== id) edges.push(mk(id, next));
+    });
+    const nextCell = cells[ci + 1];
+    if (nextCell) edges.push(mk(cell[cell.length - 1], nextCell[0])); // hand refined work forward
   });
-  const edges = ids.map((id, i) => mk(id, ids[(i + 1) % n]));
   return { edges, positions };
 }
 
 const BUILDERS = {
   orchestrator: (ids) => star(ids),
-  router: (ids) => star(ids, { vertical: true }),
+  router,
   fanout,
   hierarchical,
   pipeline: chain,
   reflective,
-  swarm,
+  // A parallel swarm is a coordinator fanning out to workers that run
+  // concurrently and reduce back into a synthesis node — the same fan-out/fan-in
+  // shape as `fanout`, not a serial ring.
+  swarm: fanout,
   debate,
 };
 
