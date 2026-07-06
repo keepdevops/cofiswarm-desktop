@@ -1,7 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import WorkspaceAgents from './WorkspaceAgents';
-import WorkspaceEmbeddings from './WorkspaceEmbeddings';
-import WorkspaceAlerts from './WorkspaceAlerts';
 import CoordinatorBody from './CoordinatorBody';
 import SessionSwitcher from './SessionSwitcher';
 
@@ -158,12 +156,6 @@ export default function Workspace({
         <button type="button" role="tab" aria-selected={tab === 'agents'}
           className={`cf-tab${tab === 'agents' ? ' cf-tab--active' : ''}`}
           onClick={() => setTab('agents')}>👥 Agents <span className="cf-count">{roster.length}</span></button>
-        <button type="button" role="tab" aria-selected={tab === 'embeddings'}
-          className={`cf-tab${tab === 'embeddings' ? ' cf-tab--active' : ''}`}
-          onClick={() => setTab('embeddings')}>🧬 Embeddings</button>
-        <button type="button" role="tab" aria-selected={tab === 'alerts'}
-          className={`cf-tab${tab === 'alerts' ? ' cf-tab--active' : ''}`}
-          onClick={() => setTab('alerts')}>⏻ Circuit &amp; Alerts</button>
       </div>
 
       {tab === 'session' ? (
@@ -215,10 +207,6 @@ export default function Workspace({
               onClick={send}>➤</button>
           </div>
         </div>
-      ) : tab === 'embeddings' ? (
-        <WorkspaceEmbeddings online={online} />
-      ) : tab === 'alerts' ? (
-        <WorkspaceAlerts online={online} />
       ) : (
         <WorkspaceAgents roster={roster} kvReadings={kvReadings} />
       )}
