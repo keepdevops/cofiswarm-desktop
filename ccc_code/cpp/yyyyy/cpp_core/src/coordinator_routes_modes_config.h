@@ -61,6 +61,8 @@ inline json build_agents_response(CoordinatorState& st, const std::string& mode_
                 out["stage_context_chars"] = mc["stage_context_chars"];
             if (mode_name == "pipeline" && mc.contains("order") && mc["order"].is_array())
                 out["order"] = mc["order"];
+            if (mc.contains("edges") && mc["edges"].is_array())
+                out["edges"] = mc["edges"];
         }
     }
     return out;

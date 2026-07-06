@@ -39,7 +39,27 @@ export async function fetchModeAgents(name) {
     agents:    Array.isArray(data.agents)    ? data.agents    : [],
     available: Array.isArray(data.available) ? data.available : [],
     stale:     Array.isArray(data.stale)     ? data.stale     : [],
+    edges:     Array.isArray(data.edges)     ? data.edges     : [],
   };
+}
+
+/**
+ * Persist just the execution-graph edges for a pattern/mode ([{from,to}] or []
+ * to clear). Kept separate from setModeAgents so saving the drawn graph never
+ * touches the mode's agent roster. Node names are validated coordinator-side
+ * against the active roster; unknown endpoints are dropped and echoed back.
+ */
+export async function setModeEdges(name, edges) {
+  const response = await fetch(`${API_BASE}/modes/${encodeURIComponent(name)}/agents`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ edges: Array.isArray(edges) ? edges : null }),
+  });
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.error || `Failed to set mode edges: ${response.status}`);
+  }
+  return response.json();
 }
 
 export async function setModeAgents(name, agentNames, opts = {}) {
@@ -52,6 +72,8 @@ export async function setModeAgents(name, agentNames, opts = {}) {
   if (Number.isInteger(opts.stage_context_chars)) body.stage_context_chars = opts.stage_context_chars;
   if (Array.isArray(opts.order)) body.order = opts.order;
   else if (opts.order === null) body.order = null;
+  if (Array.isArray(opts.edges)) body.edges = opts.edges;
+  else if (opts.edges === null) body.edges = null;
   const response = await fetch(`${API_BASE}/modes/${encodeURIComponent(name)}/agents`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },

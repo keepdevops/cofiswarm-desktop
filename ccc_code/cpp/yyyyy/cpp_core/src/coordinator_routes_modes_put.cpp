@@ -26,6 +26,8 @@ void handle_mode_agents_put(CoordinatorState& st,
                                  && body["stage_context_chars"].is_number_integer();
         const bool has_order   = body.contains("order")
                                  && (body["order"].is_array() || body["order"].is_null());
+        const bool has_edges   = body.contains("edges")
+                                 && (body["edges"].is_array() || body["edges"].is_null());
         if (has_order && mode_name != "pipeline") {
             res.status = 400;
             res.set_content(json({{"error","order is only supported for pipeline mode"}}).dump(),
@@ -33,9 +35,10 @@ void handle_mode_agents_put(CoordinatorState& st,
             return;
         }
         if (!has_agents && !has_max && !has_synth && !has_variant && !has_preset
-            && !has_synth_policy && !has_classifier_policy && !has_stage_context && !has_order) {
+            && !has_synth_policy && !has_classifier_policy && !has_stage_context
+            && !has_order && !has_edges) {
             res.status = 400;
-            res.set_content(json({{"error","provide agents, max_select, synthesizer, mode policy, or order"}}).dump(),
+            res.set_content(json({{"error","provide agents, max_select, synthesizer, mode policy, order, or edges"}}).dump(),
                             "application/json");
             return;
         }
@@ -79,6 +82,7 @@ void handle_mode_agents_put(CoordinatorState& st,
                 cfg["stage_context_chars"] = v;
             }
             if (has_order) modes_put_apply::apply_order(body, cfg, mode_name, active_names);
+            if (has_edges) modes_put_apply::apply_edges(body, cfg, active_names);
             persisted = coordinator_persist_modes_locked(st);
         }
         std::cout << "🧩 [modes/" << mode_name << "/agents] "
@@ -90,7 +94,7 @@ void handle_mode_agents_put(CoordinatorState& st,
             body, mode_name, na.normalized, na.unknown, unknown_synth_name,
             max_select_val, has_max, has_agents, has_variant, has_preset,
             has_synth_policy, has_classifier_policy, has_stage_context,
-            has_order, persisted, active_names);
+            has_order, has_edges, persisted, active_names);
 
         if (!has_agents) {
             std::lock_guard<std::mutex> lock(st.modes_config_mutex);

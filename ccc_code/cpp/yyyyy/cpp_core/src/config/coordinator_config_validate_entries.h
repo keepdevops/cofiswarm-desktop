@@ -82,6 +82,20 @@ inline void validate_mode_entry(const std::string& mode_name, const json& cfg,
             r.ok = false;
         }
     }
+    if (cfg.contains("edges")) {
+        if (!cfg["edges"].is_array()) {
+            warn("coordinator.modes[\"" + mode_name + "\"].edges must be an array");
+            r.ok = false;
+        } else {
+            for (const auto& e : cfg["edges"]) {
+                if (!e.is_object() || !e.contains("from") || !e.contains("to")
+                    || !e["from"].is_string() || !e["to"].is_string()) {
+                    warn("coordinator.modes[\"" + mode_name + "\"].edges entries must be {from:str,to:str}");
+                    r.ok = false; break;
+                }
+            }
+        }
+    }
     for (const char* key : {"variant_policy", "preset", "synthesis_policy", "classifier_policy"})
         validate_string_option(mode_name, cfg, key);
 }
