@@ -204,6 +204,7 @@ body[data-theme="light"] .cf-session__title { color: var(--color-text-body); }
 .cf-agents__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-lg); margin-bottom: var(--space-md); flex-wrap: wrap; }
 .cf-agents__title { font-size: 1.4rem; font-weight: 700; color: #fff; margin: 0; }
 body[data-theme="light"] .cf-agents__title { color: var(--color-text-body); }
+body[data-theme="light"] .cf-agents__title { color: var(--color-text-body); }
 .cf-agents__sub { color: var(--color-text-muted); margin: 4px 0 0; font-size: var(--font-size-sm); }
 .cf-agents__search { max-width: 320px; border-radius: 999px; }
 .cf-agents__actions { display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap; }

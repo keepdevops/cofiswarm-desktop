@@ -44,6 +44,14 @@ body[data-theme="light"] .cf-wordmark__name { color: var(--color-text-body); }
 .cf-status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--color-text-dim); flex: none; }
 .cf-status-dot--on { background: var(--color-success); box-shadow: 0 0 8px var(--color-success); }
 .cf-status__label { font-size: var(--font-size-sm); color: var(--color-text-muted); }
+.cf-theme-toggle {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: 999px;
+  background: transparent; border: 1px solid var(--cf-card-border);
+  color: var(--color-text-body); font-size: 1rem; cursor: pointer;
+  transition: border-color var(--transition-fast), color var(--transition-fast);
+}
+.cf-theme-toggle:hover { border-color: var(--cf-blue); color: var(--cf-blue); }
 
 .cf-screen { max-width: 1400px; margin: 0 auto; padding: var(--space-xl) var(--space-lg); }
 
