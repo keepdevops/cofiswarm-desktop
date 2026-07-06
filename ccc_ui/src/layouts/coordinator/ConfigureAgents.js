@@ -2,6 +2,9 @@ import React, { useState, useCallback, useRef } from 'react';
 import AgentGraph from './AgentGraph';
 import EditAgentModal from './EditAgentModal';
 import ResizableColumns from './ResizableColumns';
+import RiskAdvisor from './RiskAdvisor';
+import DeployProgress from './DeployProgress';
+import { shortModel } from './coordinatorData';
 
 let seq = 100;
 const nextId = () => `n${seq++}`;
@@ -16,6 +19,7 @@ export default function ConfigureAgents({
   patternName, agents, edges, setAgents, setEdges, onBack, onLaunch,
   models, launching = false, deployStatus = 'idle', deployMsg = '',
   launchError = null, caption = '', onResetGraph, onRestoreDefaults,
+  risk = null, autotune = null, onAutotune,
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -40,9 +44,14 @@ export default function ConfigureAgents({
   // rather than left as a placeholder.
   const addNode = useCallback(() => {
     const id = nextId();
+    // Seed from the first catalogue entry so a new agent starts on a real local
+    // model (absolute path + its backend) rather than an unresolvable placeholder.
+    const first = models?.[0];
+    const firstModel = (first && typeof first === 'object') ? (first.path || first.name) : first;
+    const firstBackend = (first && typeof first === 'object') ? first.backend : null;
     const agent = {
-      id, name: `Agent ${agents.length + 1}`, model: models?.[0] || 'claude-3-5-sonnet',
-      role: 'New agent role', backend: 'mlx',
+      id, name: `Agent ${agents.length + 1}`, model: firstModel || '',
+      role: 'New agent role', backend: firstBackend || 'mlx',
       x: 60 + (agents.length % 4) * 260, y: 40 + Math.floor(agents.length / 4) * 190,
     };
     setAgents((list) => [...list, agent]);
@@ -133,17 +142,18 @@ export default function ConfigureAgents({
       </p>
 
       {(launching || deployMsg) && (
-        <p className={`cf-deploy-status${deployStatus === 'error' ? ' cf-deploy-status--error' : ''}`}>
-          {deployStatus === 'error'
-            ? `Launch error: ${deployMsg}`
-            : deployMsg || 'Configuring the swarm…'}
-        </p>
+        deployStatus === 'error'
+          ? <p className="cf-deploy-status cf-deploy-status--error">Launch error: {deployMsg}</p>
+          : <DeployProgress label="Starting servers…" />
       )}
       {/* Fallback for launch failures not reflected in deployStatus (e.g. the
           coordinator-readiness path) so the error is never silently dropped. */}
       {launchError && deployStatus !== 'error' && !launching && (
         <p className="cf-deploy-status cf-deploy-status--error">Launch error: {launchError}</p>
       )}
+
+      <RiskAdvisor risk={risk} autotune={autotune}
+        onAutotune={onAutotune} onRestore={onRestoreDefaults} />
 
       <ResizableColumns
         left={(
@@ -159,7 +169,7 @@ export default function ConfigureAgents({
               <li key={a.id} className="cf-roster__item">
                 <div className="cf-roster__meta">
                   <span className="cf-roster__name">{a.name}</span>
-                  <span className="cf-roster__model">{a.model}</span>
+                  <span className="cf-roster__model" title={a.model}>{shortModel(a.model) || a.model}</span>
                 </div>
                 <div className="cf-roster__btns">
                   <button type="button" className="cf-link" onClick={() => setEditing(a)}>

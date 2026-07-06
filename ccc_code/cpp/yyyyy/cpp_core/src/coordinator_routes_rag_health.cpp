@@ -23,4 +23,27 @@ void register_coordinator_routes_rag_health(httplib::Server& svr, CoordinatorSta
         if (!ok && !err.empty()) out["error"] = err;
         res.set_content(out.dump(), "application/json");
     });
+
+    // GET /api/rag/embeddings — pgvector embedding-job progress for the
+    // Workspace "Embeddings" tab. STUB: the coordinator does not yet track
+    // ingest jobs, so this returns an empty job list alongside the live RAG
+    // settings (embedder + reachability). The UI renders an empty state when
+    // `jobs` is [] and reachable; it falls back to demo data only if this
+    // route is unreachable. Wire real per-collection progress here once the
+    // ingest sidecar reports it.
+    svr.Get("/api/rag/embeddings",
+            [&st](const httplib::Request&, httplib::Response& res) {
+        res.set_header("Access-Control-Allow-Origin", "*");
+        rag::Settings s = rag::settings_from_config(st.startup_config);
+        std::string err;
+        bool ok = rag::health_check(s, &err);
+        json out = {
+            {"enabled", s.enabled},
+            {"embedder", s.embedder},
+            {"ok", ok},
+            {"jobs", json::array()},
+        };
+        if (!ok && !err.empty()) out["error"] = err;
+        res.set_content(out.dump(), "application/json");
+    });
 }

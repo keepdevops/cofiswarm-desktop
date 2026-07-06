@@ -31,8 +31,11 @@ async function waitForCoordinator(timeoutMs = 15000, intervalMs = 500) {
  * Configure step and surfaces it). The demo/offline path (no roles matched)
  * returns { deployed:false, error:null } so the caller can still advance.
  */
-export function useCoordinatorWiring({ brewConfig, deploy, onModeChange }) {
-  const { roles, roleModels, models, engine, riskEstimate, serverLayout } = brewConfig;
+export function useCoordinatorWiring({ brewConfig, deploy, onModeChange, riskEstimate: riskOverride }) {
+  const { roles, roleModels, models, engine, serverLayout } = brewConfig;
+  // Prefer the caller's risk estimate (computed from the edited wizard roster) so
+  // per-agent Context/ctx_cap edits gate the launch; fall back to brewConfig's.
+  const riskEstimate = riskOverride || brewConfig.riskEstimate;
 
   const launch = useCallback(async (patternId, wizardAgents) => {
     const mode = PATTERN_TO_MODE[patternId] || 'cascade';
@@ -52,8 +55,20 @@ export function useCoordinatorWiring({ brewConfig, deploy, onModeChange }) {
         const selected = new Set(kept.map((a) => a.name));
         const mergedModels = { ...roleModels };
         kept.forEach((a) => { if (a.model) mergedModels[a.name] = a.model; });
+        // Per-agent KV overrides edited in the wizard (Context / ctx_cap). Applied
+        // over the role defaults in runDeploy so the spawned server uses them.
+        const agentOverrides = {};
+        kept.forEach((a) => {
+          const o = {};
+          if (Number(a.context) > 0) o.context = Number(a.context);
+          if (Number(a.ctx_cap) > 0) o.ctx_cap = Number(a.ctx_cap);
+          if (Object.keys(o).length) agentOverrides[a.name] = o;
+        });
         const result = await deploy({
-          roles, selected, roleModels: mergedModels,
+          roles, selected, roleModels: mergedModels, agentOverrides,
+          // Wizard launch: strip swarm-config port pins so the proxy packs every
+          // model onto a single server (no duplicate loads across pinned ports).
+          stripPorts: true,
           models, engine, riskEstimate, layout: serverLayout,
         });
         if (result?.ok) {

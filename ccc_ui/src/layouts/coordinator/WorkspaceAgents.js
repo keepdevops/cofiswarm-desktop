@@ -1,4 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
+import { clearKvCache } from '../../api/swarmApi';
+
+const CLEAR_LABEL = {
+  idle: '🧹 Clear KV cache', clearing: 'Clearing…', cleared: 'Cleared ✓', failed: 'Failed — retry',
+};
 
 // Deterministic stand-in cache % for the offline demo (no live readings), so
 // the bars still render with varied colors. Real usage overrides this.
@@ -37,6 +42,25 @@ function barColor(pct) {
 export default function WorkspaceAgents({ roster, kvReadings = [] }) {
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
+
+  // Clear KV cache across all servers (POST /api/clear-cache), with explicit
+  // clearing/success/error feedback so the async action is never silent.
+  const [clearState, setClearState] = useState('idle');
+  const timerRef = useRef(null);
+  useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
+  const onClearCache = useCallback(async () => {
+    setClearState('clearing');
+    try {
+      await clearKvCache();
+      setClearState('cleared');
+    } catch (err) {
+      console.error('WorkspaceAgents: clear KV cache failed:', err);
+      setClearState('failed');
+    } finally {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setClearState('idle'), 2500);
+    }
+  }, []);
   const filtered = useMemo(() => (
     q ? roster.filter((a) => (
       `${a.name} ${a.model || a.engine || ''} ${a.role || a.description || ''}`.toLowerCase().includes(q)
@@ -50,13 +74,24 @@ export default function WorkspaceAgents({ roster, kvReadings = [] }) {
           <h2 className="cf-agents__title">Active Agents</h2>
           <p className="cf-agents__sub">Real-time cache usage</p>
         </div>
-        <input
-          className="cf-input cf-agents__search"
-          placeholder="Search agents…"
-          aria-label="Search agents"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+        <div className="cf-agents__actions">
+          <input
+            className="cf-input cf-agents__search"
+            placeholder="Search agents…"
+            aria-label="Search agents"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <button
+            type="button"
+            className={`cf-btn cf-btn--ghost cf-btn--sm${clearState === 'failed' ? ' cf-agents__clear--err' : ''}`}
+            onClick={onClearCache}
+            disabled={clearState === 'clearing'}
+            title="Free KV cache slots across all servers"
+          >
+            {CLEAR_LABEL[clearState]}
+          </button>
+        </div>
       </div>
 
       <div className="cf-agents__list">

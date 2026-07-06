@@ -39,6 +39,14 @@ module.exports = {
       jestConfig.testMatch = (jestConfig.testMatch || []).map(remap);
       jestConfig.collectCoverageFrom = (jestConfig.collectCoverageFrom || []).map(remap);
       jestConfig.setupFilesAfterEnv = (jestConfig.setupFilesAfterEnv || []).map(remap);
+      // CodeMirror (and its @lezer/@marijn/crelt/style-mod deps) ship as ESM,
+      // which jsdom/jest won't parse under the default node_modules ignore.
+      // Allow-list them through Babel so any component importing SwarmEditor
+      // (e.g. the coordinator Workspace) is testable.
+      jestConfig.transformIgnorePatterns = [
+        'node_modules/(?!(@codemirror|@uiw|@lezer|@marijn|codemirror|crelt|style-mod|w3c-keyname)/)',
+        '^.+\\.module\\.(css|sass|scss)$',
+      ];
       return jestConfig;
     },
   },

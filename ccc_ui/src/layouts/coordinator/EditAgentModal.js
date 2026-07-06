@@ -1,5 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { MODELS, BACKENDS } from './coordinatorData';
+import { MODELS, BACKENDS, shortModel } from './coordinatorData';
+
+// Normalise a catalogue entry into a select option. Live models are objects
+// ({ name, path, backend }); the static fallback is a bare string. The option's
+// `value` is the absolute path so launch sends a valid local path, and `backend`
+// (when present) lets the model choice drive the inference backend.
+const toOption = (m) =>
+  typeof m === 'string'
+    ? { value: m, label: m }
+    : { value: m.path || m.name, label: m.name || shortModel(m.path), backend: m.backend };
 
 /**
  * Edit Agent modal — name, model, role/prompt, inference backend. `agent` is
@@ -15,17 +24,52 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
 
   if (!agent || !draft) return null;
 
-  // Prefer the live model catalogue; fall back to the static list. Always keep
-  // the agent's current model selectable even if it's absent from the catalogue.
-  const base = (models && models.length > 0) ? models : MODELS;
-  const options = draft.model && !base.includes(draft.model)
-    ? [draft.model, ...base] : base;
+  // Prefer the live model catalogue; fall back to the static list. Dedupe by
+  // path (the scanner emits one entry per backend for the same dir) and always
+  // keep the agent's current model selectable even if absent from the catalogue.
+  const catalog = (models && models.length > 0) ? models : MODELS;
+  const seen = new Set();
+  const options = catalog.map(toOption).filter((o) => {
+    if (!o.value || seen.has(o.value)) return false;
+    seen.add(o.value); return true;
+  });
+  if (draft.model && !seen.has(draft.model)) {
+    options.unshift({ value: draft.model, label: shortModel(draft.model) || draft.model });
+  }
 
   const set = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }));
 
+  // Selecting a model also adopts its backend (an MLX dir vs a .gguf imply
+  // different engines) so the two stay consistent; the radios still override.
+  const onModelChange = (e) => {
+    const value = e.target.value;
+    const opt = options.find((o) => o.value === value);
+    setDraft((d) => ({ ...d, model: value, backend: opt?.backend || d.backend }));
+  };
+
+  // Numeric fields: keep the raw string in the draft while typing (so the input
+  // can be cleared), and coerce to a positive integer — or undefined — on save.
+  const setNum = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }));
+  const parseNum = (v) => {
+    if (v === '' || v == null) return undefined;
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.trunc(n) : NaN;
+  };
+
   const handleSave = () => {
     if (!draft.name.trim()) { setError('Agent name is required.'); return; }
-    onSave(draft);
+    const context = parseNum(draft.context);
+    const ctxCap  = parseNum(draft.ctx_cap);
+    if (Number.isNaN(context) || (context !== undefined && context < 256)) {
+      setError('Context must be a whole number ≥ 256 (tokens).'); return;
+    }
+    if (Number.isNaN(ctxCap) || (ctxCap !== undefined && ctxCap < 256)) {
+      setError('Max KV cache must be a whole number ≥ 256 (tokens).'); return;
+    }
+    if (context !== undefined && ctxCap !== undefined && ctxCap < context) {
+      setError('Max KV cache (ctx_cap) cannot be smaller than Context.'); return;
+    }
+    onSave({ ...draft, context, ctx_cap: ctxCap });
   };
 
   return (
@@ -41,10 +85,28 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
 
         <label className="cf-field">
           <span className="cf-field__label">Model</span>
-          <select className="cf-input cf-select" value={draft.model} onChange={set('model')}>
-            {options.map((m) => <option key={m} value={m}>{m}</option>)}
+          <select className="cf-input cf-select" value={draft.model} onChange={onModelChange}>
+            {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </label>
+
+        <div className="cf-backends__row">
+          <label className="cf-field" style={{ flex: 1 }}>
+            <span className="cf-field__label">Context (tokens)</span>
+            <input className="cf-input" type="number" min={256} step={256}
+              placeholder="model default"
+              value={draft.context ?? ''} onChange={setNum('context')} />
+          </label>
+          <label className="cf-field" style={{ flex: 1 }}>
+            <span className="cf-field__label">Max KV cache · ctx_cap</span>
+            <input className="cf-input" type="number" min={256} step={256}
+              placeholder="model default"
+              value={draft.ctx_cap ?? ''} onChange={setNum('ctx_cap')} />
+          </label>
+        </div>
+        <p className="cf-field__hint">
+          Lower these to reduce projected memory (KV cache) when Launch is blocked for OOM risk.
+        </p>
 
         <label className="cf-field">
           <span className="cf-field__label">Role / Prompt</span>

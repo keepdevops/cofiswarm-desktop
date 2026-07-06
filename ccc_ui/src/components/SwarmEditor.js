@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { EditorView } from '@codemirror/view';
-import { vscodeDark } from '@uiw/codemirror-theme-vscode';
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { tags as t } from '@lezer/highlight';
 
 // Language Pack Imports
 import { cpp } from '@codemirror/lang-cpp';
@@ -39,36 +40,62 @@ const langMap = {
 };
 
 /**
- * Force both scrollbars onto the editor's scroll surface.
- * - overflow: auto on .cm-scroller gives a vertical scrollbar once the
- *   content exceeds the fixed editor height.
- * - The horizontal scrollbar only appears when long lines are allowed to
- *   overflow, so line wrapping is left off and a min-width keeps lines from
- *   being squeezed. Scrollbar styling is made explicit so the dark theme
- *   doesn't render them invisible.
+ * Editor chrome, driven entirely by the app's CSS design tokens via var().
+ * Because EditorView.theme injects these rules onto elements that live inside
+ * document.body, the var() references resolve against whatever [data-theme] is
+ * active — so the editor tracks all 11 themes (light + dark + CVD) with no JS
+ * theme detection. Scrollbars are styled explicitly so they stay visible on
+ * both light and dark surfaces.
  */
-const scrollbarTheme = EditorView.theme({
+const editorTheme = EditorView.theme({
+  '&': {
+    color: 'var(--color-text-body)',
+    backgroundColor: 'var(--color-bg-surface)'
+  },
+  '.cm-content': { caretColor: 'var(--color-accent)' },
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--color-accent)' },
+  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': {
+    backgroundColor: 'var(--color-primary-tint)'
+  },
+  '.cm-gutters': {
+    backgroundColor: 'var(--color-bg-elevated)',
+    color: 'var(--color-text-muted)',
+    border: 'none'
+  },
+  '.cm-activeLine': { backgroundColor: 'var(--color-primary-tint-xs)' },
+  '.cm-activeLineGutter': { backgroundColor: 'var(--color-primary-tint-sm)' },
   '.cm-scroller': {
     overflow: 'auto',
     scrollbarWidth: 'thin',
-    scrollbarColor: '#555 #1e1e1e'
+    scrollbarColor: 'var(--color-border) var(--color-bg-elevated)'
   },
-  '.cm-scroller::-webkit-scrollbar': {
-    width: '12px',
-    height: '12px'
-  },
-  '.cm-scroller::-webkit-scrollbar-track': {
-    background: '#1e1e1e'
-  },
+  '.cm-scroller::-webkit-scrollbar': { width: '12px', height: '12px' },
+  '.cm-scroller::-webkit-scrollbar-track': { background: 'var(--color-bg-elevated)' },
   '.cm-scroller::-webkit-scrollbar-thumb': {
-    backgroundColor: '#555',
+    backgroundColor: 'var(--color-border)',
     borderRadius: '6px',
-    border: '2px solid #1e1e1e'
+    border: '2px solid var(--color-bg-elevated)'
   },
-  '.cm-scroller::-webkit-scrollbar-thumb:hover': {
-    backgroundColor: '#777'
-  }
+  '.cm-scroller::-webkit-scrollbar-thumb:hover': { backgroundColor: 'var(--color-text-muted)' }
 });
+
+/**
+ * Syntax colors mapped to design-token hues so highlighting re-tints per theme.
+ */
+const highlightStyle = HighlightStyle.define([
+  { tag: [t.comment, t.lineComment, t.blockComment], color: 'var(--color-text-muted)', fontStyle: 'italic' },
+  { tag: [t.keyword, t.controlKeyword, t.moduleKeyword], color: 'var(--color-purple)' },
+  { tag: [t.string, t.special(t.string)], color: 'var(--color-success)' },
+  { tag: [t.number, t.bool, t.null], color: 'var(--color-orange)' },
+  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: 'var(--color-cyan)' },
+  { tag: [t.typeName, t.className, t.tagName], color: 'var(--color-accent)' },
+  { tag: [t.propertyName, t.attributeName], color: 'var(--color-primary)' },
+  { tag: [t.operator, t.punctuation, t.bracket], color: 'var(--color-text-dim)' },
+  { tag: [t.variableName, t.name], color: 'var(--color-text-body)' },
+  { tag: t.invalid, color: 'var(--color-error)' }
+]);
+
+const themeExtensions = [editorTheme, syntaxHighlighting(highlightStyle)];
 
 const SwarmEditor = ({ 
   code = '', 
@@ -81,16 +108,15 @@ const SwarmEditor = ({
   // Memoize extensions so the editor doesn't flicker/reset unless language changes
   const extensions = useMemo(() => {
     const langFunc = langMap[language.toLowerCase()];
-    // Always include the scrollbar theme; append the language pack when known.
-    return langFunc ? [scrollbarTheme, langFunc()] : [scrollbarTheme];
+    // Always include the token-driven theme; append the language pack when known.
+    return langFunc ? [...themeExtensions, langFunc()] : [...themeExtensions];
   }, [language]);
 
   return (
-    <div className="matrix-editor-wrapper" style={{ border: '1px solid #333', borderRadius: '4px' }}>
+    <div className="matrix-editor-wrapper" style={{ border: '1px solid var(--color-border)', borderRadius: '4px' }}>
       <CodeMirror
         value={code}
         height={height}
-        theme={vscodeDark}
         extensions={extensions}
         readOnly={!editable}
         // Only attach onChange if we are in editable mode

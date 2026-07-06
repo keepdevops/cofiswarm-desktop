@@ -1,5 +1,7 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import './coordinator.css';
+import { computeRiskEstimate } from '../../components/SwarmConfig.risk';
+import { autotuneContexts } from './coordinatorAutotune';
 import CoordinatorHeader from './CoordinatorHeader';
 import PatternPicker from './PatternPicker';
 import ConfigureAgents from './ConfigureAgents';
@@ -26,7 +28,7 @@ export default function CoordinatorLayout(props) {
   const {
     online, activeAgents = [], hostMemory, activeMode, onModeChange, onDeployed,
     kvReadings, responses, finalAnswer, loading, error, currentSession, lastMeta,
-    stageOutputs, onSubmit, onClearSession,
+    stageOutputs, history, onSubmit, onClearSession, onSwitchSession,
   } = props;
 
   const [step, setStep] = useState(STEPS.PATTERN);
@@ -52,7 +54,37 @@ export default function CoordinatorLayout(props) {
   const brewConfig = useBrewConfig({ online, activeAgents, hostMemory, activeMode });
   const { status: deployStatus, statusMsg, deploy, reset } =
     useDeploy({ onDeployed });
-  const { launch } = useCoordinatorWiring({ brewConfig, deploy, onModeChange });
+
+  // OOM gate computed from the EDITED wizard roster (not the static swarm-config),
+  // so per-agent Context/ctx_cap edits actually move the block. Grouped by model
+  // (no server_group), mirroring how the proxy folds llama agents onto one server.
+  const wizardRisk = useMemo(() => {
+    const roles = agents.map((a) => ({
+      name: a.name, model: a.model, engine: a.backend,
+      context: a.context, ctx_cap: a.ctx_cap,
+    }));
+    const selected = new Set(agents.map((a) => a.name));
+    const roleModels = Object.fromEntries(
+      agents.filter((a) => a.model).map((a) => [a.name, a.model]));
+    return computeRiskEstimate(
+      roles, selected, roleModels, brewConfig.models, hostMemory, activeMode, activeAgents);
+  }, [agents, brewConfig.models, hostMemory, activeMode, activeAgents]);
+
+  const { launch } = useCoordinatorWiring({
+    brewConfig, deploy, onModeChange, riskEstimate: wizardRisk,
+  });
+
+  // Auto-tune plan: lowered per-agent contexts that fit the roster under budget.
+  // Same inputs/deps as wizardRisk so the advisor panel stays in sync with the
+  // gate; applying it writes the tuned contexts back and wizardRisk recomputes.
+  const autotune = useMemo(() => autotuneContexts({
+    agents, models: brewConfig.models, hostMemory, activeMode, deployedAgents: activeAgents,
+  }), [agents, brewConfig.models, hostMemory, activeMode, activeAgents]);
+
+  const applyAutotune = useCallback(() => {
+    const tuned = autotune?.tuned || {};
+    setAgents((list) => list.map((a) => (tuned[a.id] ? { ...a, ...tuned[a.id] } : a)));
+  }, [autotune]);
 
   // Seed the roster from the live swarm roles once they load (exactly once). If
   // a pattern was already applied (user picked it before roles arrived), relay
@@ -68,7 +100,10 @@ export default function CoordinatorLayout(props) {
   }, [brewConfig.roles, brewConfig.roleModels, pattern, applyTopology]);
 
   const patternName = PATTERNS.find((p) => p.id === pattern)?.name ?? 'Orchestrator';
-  const modelNames = (brewConfig.models || []).map((m) => m.name).filter(Boolean);
+  // Pass the full scanned catalogue ({ name, path, backend }) — not just names —
+  // so the wizard sends absolute model paths + the matching backend at launch.
+  // Bare names fail MLX/llama validation (must be an absolute local path).
+  const modelCatalog = (brewConfig.models || []).filter((m) => m && (m.path || m.name));
 
   // Full reset: rebuild the default roster (live swarm roles, or the built-in
   // demo roster when offline) and re-apply the pattern's relationships,
@@ -125,12 +160,15 @@ export default function CoordinatorLayout(props) {
           patternName={patternName}
           agents={agents} edges={edges}
           setAgents={setAgents} setEdges={setEdges}
-          models={modelNames}
+          models={modelCatalog}
           launching={launching}
           deployStatus={deployStatus}
           deployMsg={statusMsg}
           launchError={launchError}
           caption={PATTERN_CAPTIONS[pattern] || ''}
+          risk={wizardRisk}
+          autotune={autotune}
+          onAutotune={applyAutotune}
           onResetGraph={() => applyTopology(pattern)}
           onRestoreDefaults={restoreDefaults}
           onBack={() => setStep(STEPS.PATTERN)}
@@ -152,8 +190,10 @@ export default function CoordinatorLayout(props) {
           currentSession={currentSession}
           lastMeta={lastMeta}
           stageOutputs={stageOutputs}
+          history={history}
           onSubmit={onSubmit}
           onClearSession={onClearSession}
+          onSwitchSession={onSwitchSession}
           onConfigure={() => setStep(STEPS.CONFIGURE)}
         />
       )}

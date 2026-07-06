@@ -1,10 +1,26 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import WorkspaceAgents from './WorkspaceAgents';
+import CoordinatorBody from './CoordinatorBody';
+import SessionSwitcher from './SessionSwitcher';
 
 const greeting = (session, patternName, count) => ({
   id: `greet-${session}`, from: 'coordinator',
   text: `Hello! I'm running the ${patternName} architecture. ${count} specialized agents are ready.`,
 });
+
+// Keys on a history entry that are metadata, not per-agent output. Mirrors the
+// set in useSessionHandlers so we reconstruct replies the same way.
+const META_KEYS = new Set(['prompt', 'temperature', 'timestamp', '_final', '_mode', '_session_id', '_run_id']);
+
+// Collapse one history run into the coordinator's reply text: the synthesized
+// final if present, else the per-agent output joined the way liveText does.
+const entryToReply = (entry) => {
+  if (entry._final) return entry._final;
+  const names = Object.keys(entry).filter((k) => !META_KEYS.has(k) && entry[k]);
+  if (names.length === 0) return '';
+  if (names.length === 1) return entry[names[0]];
+  return names.map((n) => `**${n}**\n${entry[n]}`).join('\n\n');
+};
 
 /**
  * Step 3 — "Workspace". A live coordinator session. Prompts are sent through
@@ -16,7 +32,7 @@ const greeting = (session, patternName, count) => ({
 export default function Workspace({
   patternName, agents, online, activeAgents = [], kvReadings = [],
   responses, finalAnswer, loading, error, currentSession,
-  onSubmit, onConfigure, onClearSession,
+  history = [], onSubmit, onConfigure, onClearSession, onSwitchSession,
 }) {
   const [tab, setTab] = useState('session');
   const [session, setSession] = useState(1);
@@ -86,6 +102,25 @@ export default function Workspace({
     setTab('session');
   }, [onClearSession, session, patternName, agents.length]);
 
+  // Switch to a past session: rebuild the transcript from that session's runs
+  // (prompt → user bubble, synthesized/agent output → coordinator bubble) and
+  // re-point the live coordinator session so follow-up prompts continue it.
+  const switchSession = useCallback((sessionId) => {
+    const entries = (history || []).filter((e) => e._session_id === sessionId);
+    if (entries.length === 0) return;
+    const rebuilt = [greeting('history', patternName, agents.length)];
+    entries.forEach((e, i) => {
+      if (e.prompt) rebuilt.push({ id: `hu${i}`, from: 'user', text: e.prompt });
+      const reply = entryToReply(e);
+      if (reply) rebuilt.push({ id: `hc${i}`, from: 'coordinator', text: reply });
+    });
+    setMessages(rebuilt);
+    setDraft('');
+    setAwaiting(false);
+    setTab('session');
+    onSwitchSession?.(sessionId);
+  }, [history, patternName, agents.length, onSwitchSession]);
+
   const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
   const roster = activeAgents.length > 0 ? activeAgents : agents;
   const liveLabel = online ? '↻ LIVE' : '○ OFFLINE';
@@ -103,6 +138,11 @@ export default function Workspace({
           <button type="button" className="cf-btn cf-btn--ghost" onClick={onConfigure}>
             <span aria-hidden="true">‹</span> Configure Pattern
           </button>
+          <SessionSwitcher
+            history={history}
+            currentSessionId={currentSession?.sessionId}
+            onPick={switchSession}
+          />
           <button type="button" className="cf-btn cf-btn--ghost" onClick={newSession}>
             + New Session
           </button>
@@ -138,7 +178,11 @@ export default function Workspace({
                 {m.from === 'coordinator' && <span className="cf-msg__avatar">☕</span>}
                 <div className="cf-msg__col">
                   {m.from === 'coordinator' && <span className="cf-msg__who">Coordinator Team</span>}
-                  <div className="cf-msg__bubble">{m.text}</div>
+                  <div className="cf-msg__bubble">
+                    {m.from === 'coordinator'
+                      ? <CoordinatorBody text={m.text} />
+                      : m.text}
+                  </div>
                 </div>
               </div>
             ))}
@@ -148,7 +192,9 @@ export default function Workspace({
                 <div className="cf-msg__col">
                   <span className="cf-msg__who">Coordinator Team</span>
                   <div className="cf-msg__bubble">
-                    {liveText || <span className="cf-typing">● ● ●</span>}
+                    {liveText
+                      ? <CoordinatorBody text={liveText} />
+                      : <span className="cf-typing">● ● ●</span>}
                   </div>
                 </div>
               </div>

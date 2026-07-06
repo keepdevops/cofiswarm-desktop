@@ -4,6 +4,7 @@
 #include "coordinator_kv_ops.h"
 #include "host_memory.h"
 #include "rss_generator.h"
+#include "agent_health.h"
 
 void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st) {
     svr.Post("/api/clear-cache", [&st](const httplib::Request&, httplib::Response& res) {
@@ -44,6 +45,54 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
         out["component"] = "coordinator";
         out["built"]     = std::string(__DATE__) + " " + __TIME__;
         out["httplib"]   = CPPHTTPLIB_VERSION;
+        res.set_content(out.dump(), "application/json");
+    });
+
+    // GET /api/circuit-breakers — reshape the per-agent breaker snapshot into
+    // the { breakers:[...], alerts:[...] } envelope the Workspace "Circuit &
+    // Alerts" dashboard expects. Tripped breakers also emit a synthetic alert.
+    svr.Get("/api/circuit-breakers", [&st](const httplib::Request&, httplib::Response& res) {
+        res.set_header("Access-Control-Allow-Origin", "*");
+        // Shape of snapshot(): { name: { recent_failures, tripped, cooldown_remaining_ms } }
+        json health = agent_health::snapshot();
+        std::map<std::string, int> name_to_port;
+        for (const auto& a : st.agents) name_to_port[a.name] = a.port;
+
+        const int THRESHOLD = 3; // mirrors agent_health.cpp compile-time constant
+        json breakers = json::array();
+        json alerts = json::array();
+        for (auto& [name, h] : health.items()) {
+            int failures = h.value("recent_failures", 0);
+            bool tripped = h.value("tripped", false);
+            long long cooldown = h.value("cooldown_remaining_ms", 0LL);
+            // Open while cooling down; half-open once cooldown elapses but still tripped.
+            std::string state = !tripped ? "closed" : (cooldown > 0 ? "open" : "half-open");
+
+            json b;
+            b["id"] = name;
+            b["name"] = name;
+            if (name_to_port.count(name)) b["target"] = "port " + std::to_string(name_to_port[name]);
+            b["state"] = state;
+            b["failures"] = failures;
+            b["threshold"] = THRESHOLD;
+            if (cooldown > 0) b["cooldownMs"] = cooldown;
+            breakers.push_back(b);
+
+            if (tripped) {
+                json al;
+                al["id"] = "cb-" + name;
+                al["severity"] = (state == "open") ? "critical" : "warning";
+                al["source"] = name;
+                al["message"] = (state == "open")
+                    ? ("Circuit open — " + std::to_string(failures) + " recent failures, cooldown "
+                        + std::to_string(cooldown / 1000) + "s")
+                    : "Circuit half-open — probing recovery";
+                alerts.push_back(al);
+            }
+        }
+        json out;
+        out["breakers"] = breakers;
+        out["alerts"] = alerts;
         res.set_content(out.dump(), "application/json");
     });
 

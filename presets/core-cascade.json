@@ -1,0 +1,9 @@
+{
+  "agents": [
+    "architect",
+    "programmer",
+    "security"
+  ],
+  "mode": "cascade",
+  "synthesizer": "synthesis"
+}

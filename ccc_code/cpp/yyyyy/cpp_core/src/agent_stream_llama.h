@@ -98,7 +98,11 @@ inline std::string stream_llama(const Agent& agent,
     auto t_end = std::chrono::steady_clock::now();
     accumulated = strip_template_leakage(std::move(accumulated));
     if (!accumulated.empty()) {
-        kv_router::note_prefix(agent.name, system_prompt + "\n" + prompt);
+        // Affinity is scored against the router's incoming ctx.user_prompt, which
+        // carries no system prefix — so record the bare user-side prompt here.
+        // Prefixing with system_prompt makes every LCP diverge at byte 0, zeroing
+        // the score (see kv_router.h). prefix_cache (actual KV bytes) keeps system.
+        kv_router::note_prefix(agent.name, prompt);
         double ms = std::chrono::duration<double, std::milli>(t_end - t_start).count();
         // MS-72: real token counts from the final timings/usage frame. Also capture
         // KV prompt-cache reuse (cached prefix tokens) so meta.timings can report the

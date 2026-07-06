@@ -87,7 +87,11 @@ AttemptResult call_agent_once(const Agent& agent,
                     sanitize_invalid_utf8(j["choices"][0]["message"]["content"].get<std::string>()));
             }
             if (agent.engine == "llama") {
-                kv_router::note_prefix(agent.name, system_prompt + "\n" + prompt);
+                // Affinity is scored against the router's incoming ctx.user_prompt,
+                // which has no system prefix — record the bare user-side prompt so
+                // the LCP is meaningful (see kv_router.h). prefix_cache models the
+                // server's actual KV bytes, so it keeps the full system+prompt.
+                kv_router::note_prefix(agent.name, prompt);
                 prefix_cache::record(agent.port, system_prompt + "\n" + prompt);
             }
             long ctoks = -1, ptoks = -1, cached = -1;
