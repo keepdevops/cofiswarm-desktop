@@ -103,6 +103,50 @@ def test_stream_router_emits_selected_then_streams_chosen(matrix):
     assert _agents_with_tokens(events) == {'programmer', 'reviewer'}
 
 
+def test_stream_graph_runs_dag_with_fanin(matrix):
+    # A diamond over the 4 agents: architect -> {foreman, programmer} -> reviewer.
+    # Edges on the active mode trigger the topology executor regardless of base
+    # mode; flat is used so no synthesizer step muddies the assertions.
+    matrix.set_mode('flat')
+    matrix.put('/api/modes/flat/agents', {'edges': [
+        {'from': 'architect', 'to': 'foreman'},
+        {'from': 'architect', 'to': 'programmer'},
+        {'from': 'foreman', 'to': 'reviewer'},
+        {'from': 'programmer', 'to': 'reviewer'},
+    ]})
+    events = _stream(matrix, 'build a diamond')
+    assert _by_event(events, 'done')
+    # All four nodes execute; graph mode emits pipeline-style stage events.
+    stage = _by_event(events, 'stage')
+    assert len(stage) == 4
+    assert all(e['data']['total'] == 4 for e in stage)
+    # architect is the sole source (runs first), reviewer the sole sink (last).
+    assert stage[0]['data']['agent'] == 'architect'
+    assert stage[-1]['data']['agent'] == 'reviewer'
+    # The sink's prompt fans in BOTH predecessors' outputs.
+    sink_prompt = matrix.mocks['reviewer'].prompts_received[-1]
+    assert 'foreman' in sink_prompt and 'programmer' in sink_prompt
+    # Every node finished.
+    done_agents = sorted(e['data']['agent'] for e in _by_event(events, 'agent_done'))
+    assert done_agents == ['architect', 'foreman', 'programmer', 'reviewer']
+
+
+def test_stream_graph_cycle_falls_back(matrix):
+    # A 2-cycle (architect <-> reviewer) is not a DAG: the executor must NOT
+    # engage (graph_mode_active returns false), so flat runs normally.
+    matrix.set_mode('flat')
+    matrix.set_roster('flat', ['architect', 'reviewer'])
+    matrix.put('/api/modes/flat/agents', {'edges': [
+        {'from': 'architect', 'to': 'reviewer'},
+        {'from': 'reviewer', 'to': 'architect'},
+    ]})
+    events = _stream(matrix)
+    # Legacy flat: both agents stream in parallel, no stage events.
+    assert _agents_with_tokens(events) == {'architect', 'reviewer'}
+    assert not _by_event(events, 'stage')
+    assert _by_event(events, 'done')
+
+
 def test_stream_breaker_excludes_unhealthy_from_stream(matrix):
     matrix.mocks['reviewer'].fail = True
     matrix.set_mode('flat')

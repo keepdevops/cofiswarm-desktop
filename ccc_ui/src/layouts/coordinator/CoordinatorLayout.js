@@ -10,7 +10,7 @@ import { fetchModeAgents, setModeEdges } from '../../api/modesApi';
 import { useBrewConfig } from '../useBrewConfig';
 import { useDeploy } from '../../components/SwarmConfig.deploy';
 import { useCoordinatorWiring } from './useCoordinatorWiring';
-import { PATTERNS, rolesToAgents } from './coordinatorData';
+import { PATTERNS, PATTERN_TO_MODE, rolesToAgents } from './coordinatorData';
 import { patternTopology, PATTERN_CAPTIONS } from './coordinatorTopology';
 
 const STEPS = { PATTERN: 'pattern', CONFIGURE: 'configure', WORKSPACE: 'workspace' };
@@ -175,7 +175,14 @@ export default function CoordinatorLayout(props) {
           const wire = edges
             .map((e) => ({ from: nameById[e.from], to: nameById[e.to] }))
             .filter((e) => e.from && e.to);
-          await setModeEdges(pattern, wire);
+          // Persist under the pattern id (per-pattern UI restore) AND the
+          // resolved backend mode (where the coordinator's graph executor reads
+          // edges for the now-active mode). Last-launched pattern wins the mode.
+          const mode = PATTERN_TO_MODE[pattern] || pattern;
+          await Promise.all([
+            setModeEdges(pattern, wire),
+            mode !== pattern ? setModeEdges(mode, wire) : Promise.resolve(),
+          ]);
         } catch (err) {
           console.error('CoordinatorLayout: persist graph edges failed:', err);
         }

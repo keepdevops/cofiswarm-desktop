@@ -171,6 +171,7 @@ c++ -std=c++17 -O2 "${VERSION_FLAG[@]}" "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}"
    "$CPP_SRC/zmq_event_publisher.cpp" \
    "$CPP_SRC/zmq_synthesis_reducer.cpp" \
    "$CPP_SRC/coordinator_routes_architect_stream_modes.cpp" \
+   "$CPP_SRC/coordinator_routes_architect_stream_graph.cpp" \
    "$CPP_SRC/coordinator_routes_architect_stream_pipeline.cpp" \
    "$CPP_SRC/coordinator_routes_architect_stream_router.cpp" \
    "$CPP_SRC/coordinator_routes_architect_synthesis.cpp" \
