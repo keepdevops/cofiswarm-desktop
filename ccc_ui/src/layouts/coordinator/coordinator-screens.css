@@ -89,7 +89,11 @@ body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
 .cf-rounds__input { width: 3.25rem; padding: var(--btn-pad-sm); font-size: var(--font-size-xs); background: var(--cf-card); color: inherit; border: 1px solid var(--cf-card-border); border-radius: 6px; }
 .cf-graph__legend { margin: var(--space-md) 0 0; font-size: var(--font-size-xs); color: var(--color-text-dim); }
 
-.cf-graph-area { position: relative; height: 520px; background: var(--color-bg-void); border: 1px solid var(--cf-card-border); border-radius: 12px; overflow: auto; }
+/* overflow is hidden, not auto: the graph always scales to fit (scale ≤ 1:1), so
+   scrollbars are never needed. With `auto`, sub-pixel rounding at the fit boundary
+   toggles a scrollbar on/off, which changes clientWidth and drives a ResizeObserver
+   feedback loop — seen as the diagram jittering/repainting. */
+.cf-graph-area { position: relative; height: 520px; background: var(--color-bg-void); border: 1px solid var(--cf-card-border); border-radius: 12px; overflow: hidden; }
 .cf-graph-area--linking { cursor: crosshair; }
 .cf-graph-canvas { position: absolute; }
 .cf-graph-svg { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
