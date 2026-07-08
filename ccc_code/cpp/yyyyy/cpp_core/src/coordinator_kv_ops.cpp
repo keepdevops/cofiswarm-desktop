@@ -15,17 +15,33 @@ std::map<int, int> agent_port_slots(const std::vector<Agent>& agents) {
     return port_slots;
 }
 
-std::map<int, std::string> clear_kv_on_ports(const std::map<int, int>& port_slots) {
+std::map<int, std::string> agent_port_engines(const std::vector<Agent>& agents) {
+    std::map<int, std::string> port_engines;
+    for (const auto& a : agents) port_engines[a.port] = a.engine;
+    return port_engines;
+}
+
+std::map<int, std::string> clear_kv_on_ports(
+    const std::map<int, int>& port_slots,
+    const std::map<int, std::string>& port_engines) {
     std::vector<std::future<std::pair<int, std::string>>> futures;
     for (const auto& kv : port_slots) {
         int port = kv.first;
         int slot_count = kv.second;
-        futures.push_back(std::async(std::launch::async, [port, slot_count]() {
+        auto eit = port_engines.find(port);
+        bool is_vllm = eit != port_engines.end() && eit->second == "vllm";
+        futures.push_back(std::async(std::launch::async, [port, slot_count, is_vllm]() {
             std::string result;
             try {
                 httplib::Client cli("127.0.0.1", port);
                 cli.set_connection_timeout(5);
                 cli.set_read_timeout(10);
+                if (is_vllm) {
+                    // vLLM has no per-slot erase; reset its automatic prefix cache.
+                    auto r = cli.Post("/reset_prefix_cache", "", "application/json");
+                    result = (r && r->status == 200) ? "cleared" : "partial";
+                    return std::make_pair(port, result);
+                }
                 bool all_ok = true;
                 for (int s = 0; s < slot_count; ++s) {
                     auto r = cli.Post("/slots/" + std::to_string(s) + "?action=erase",

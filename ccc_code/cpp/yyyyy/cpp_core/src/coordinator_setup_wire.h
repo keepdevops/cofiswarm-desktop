@@ -19,8 +19,13 @@ inline std::string normalize_dispatch(std::string d) {
 inline void wire_agents(CoordinatorState& state, const nlohmann::json& config) {
     for (auto& a : config["agents"]) {
         std::string backend_val = a.contains("backend") ? a["backend"].get<std::string>() : "";
+        // vLLM (native or via docker model runner) speaks the OpenAI server API
+        // and exposes /metrics + /reset_prefix_cache — distinct from llama's
+        // /slots shape — so it needs its own engine tag or the pressure/KV-clear
+        // paths (which branch on engine) would treat it as llama and no-op.
         std::string engine = a.contains("engine") ? a["engine"].get<std::string>()
                              : (backend_val == "mlx" ? "mlx"
+                               : (backend_val == "vllm" || backend_val == "docker-vllm") ? "vllm"
                                : backend_val == "docker" ? "docker" : "llama");
         int max_conc = a.contains("max_concurrency") && a["max_concurrency"].is_number_integer()
                        ? a["max_concurrency"].get<int>()

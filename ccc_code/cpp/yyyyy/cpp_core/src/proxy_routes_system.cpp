@@ -8,7 +8,7 @@
 
 using json = nlohmann::json;
 
-void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_root) {
+void register_proxy_system_routes(httplib::Server& svr, const std::string& /*proj_root*/) {
     auto cors = [](httplib::Response& res) {
         res.set_header("Access-Control-Allow-Origin", "*");
     };
@@ -36,17 +36,9 @@ void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_
         }
     });
 
-    svr.Post("/api/inference/vllm/start", [&cors, proj_root](const httplib::Request&, httplib::Response& res) {
-        cors(res);
-        std::string script = "cd " + proj_root + " && bash scripts/start_vllm_servers.sh --wait >/dev/null 2>&1";
-        int rc = system(script.c_str());
-        if (rc == 0) {
-            res.set_content(json{{"ok", true}, {"ports", {8080,8081,8082,8083}}}.dump(), "application/json");
-        } else {
-            res.status = 500;
-            res.set_content(json{{"ok", false}, {"error", "start_vllm_servers.sh failed"}}.dump(), "application/json");
-        }
-    });
+    // NOTE: the old POST /api/inference/vllm/start route was removed — it shelled
+    // out to scripts/start_vllm_servers.sh (which doesn't exist) with hardcoded
+    // ports. vLLM is launched through the normal /api/configure spawn path.
 
     svr.Post("/api/clear-cache", [&cors](const httplib::Request&, httplib::Response& res) {
         cors(res);

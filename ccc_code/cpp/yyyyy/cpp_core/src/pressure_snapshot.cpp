@@ -11,6 +11,7 @@ using json = nlohmann::json;
 json snapshot_pressure(const std::vector<Agent>& agents) {
     std::map<int, PortInfo> llama_by_port;
     std::map<int, PortInfo> mlx_by_port;
+    std::map<int, PortInfo> vllm_by_port;
     for (const auto& a : agents) {
         if (a.engine == "llama") {
             auto& p = llama_by_port[a.port];
@@ -21,15 +22,24 @@ json snapshot_pressure(const std::vector<Agent>& agents) {
             auto& p = mlx_by_port[a.port];
             p.port = a.port;
             p.names.push_back(a.name);
+        } else if (a.engine == "vllm") {
+            auto& p = vllm_by_port[a.port];
+            p.port = a.port;
+            p.names.push_back(a.name);
         }
     }
 
     std::vector<std::future<json>> futs;
-    futs.reserve(llama_by_port.size());
+    futs.reserve(llama_by_port.size() + vllm_by_port.size());
     for (const auto& kv : llama_by_port) {
         const PortInfo info = kv.second;
         futs.push_back(std::async(std::launch::async,
             [info]() { return pressure_query_llama_port(info); }));
+    }
+    for (const auto& kv : vllm_by_port) {
+        const PortInfo info = kv.second;
+        futs.push_back(std::async(std::launch::async,
+            [info]() { return pressure_query_vllm_port(info); }));
     }
 
     json arr = json::array();

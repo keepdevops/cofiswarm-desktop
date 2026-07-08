@@ -1,43 +1,42 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { clearKvCache } from '../../api/swarmApi';
+import { downloadBlob } from '../../utils/codeSave';
+import { cacheInfo, barColor, summarizeCaches, buildCacheSnapshot } from './workspaceCache';
 
 const CLEAR_LABEL = {
   idle: '🧹 Clear KV cache', clearing: 'Clearing…', cleared: 'Cleared ✓', failed: 'Failed — retry',
 };
 
-// Deterministic stand-in cache % for the offline demo (no live readings), so
-// the bars still render with varied colors. Real usage overrides this.
-function demoPct(key) {
-  let h = 0;
-  for (let i = 0; i < key.length; i += 1) h = (h * 31 + key.charCodeAt(i)) % 1000;
-  return 12 + (h % 80); // 12..91
-}
-
-// Match an agent to its KV-pressure reading (readings are per-port and carry a
-// `names` list of the agents on that port; some agents also carry `.port`).
-function cacheInfo(agent, kvReadings) {
-  const reading = kvReadings.find((r) => (r.names || []).includes(agent.name))
-    || (agent.port != null ? kvReadings.find((r) => r.port === agent.port) : null)
-    || null;
-  const backend = String(agent.backend || agent.engine || reading?.backend || 'llama').toLowerCase();
-  const label = backend === 'mlx' ? 'MLX CACHE' : (backend === 'vllm' ? 'vLLM CACHE' : 'KV CACHE');
-  const live = !!reading && Number.isFinite(reading.usage);
-  const pct = live ? Math.round(reading.usage * 100) : demoPct(agent.name || agent.id || '');
-  return { label, pct, live };
-}
-
-// Mockup thresholds: green < 50, amber 50–69, red ≥ 70.
-function barColor(pct) {
-  if (pct >= 70) return 'var(--kv-crit)';
-  if (pct >= 50) return 'var(--kv-warn)';
-  return 'var(--kv-ok)';
+// Persistent per-backend cache visual (KV / MLX / vLLM) kept up above the list,
+// so the three cache families are always in view even when a family is idle.
+function CacheSummary({ summary }) {
+  return (
+    <div className="cf-cachesum" role="group" aria-label="Cache usage by backend">
+      {summary.map((s) => (
+        <div className="cf-cachesum__card" key={s.backend}>
+          <div className="cf-cachesum__top">
+            <span className="cf-cachesum__label">{s.label}</span>
+            <span className="cf-cachesum__pct">{s.avgPct}%</span>
+          </div>
+          <div className="cf-bar">
+            <span className="cf-bar__fill" style={{ width: `${s.avgPct}%`, background: barColor(s.maxPct) }} />
+          </div>
+          <div className="cf-cachesum__meta">
+            {s.count} agent{s.count === 1 ? '' : 's'}
+            {s.count > 0 && ` · peak ${s.maxPct}%`}
+            {s.count > 0 && !s.live && ' · demo'}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /**
  * Workspace "Agents" tab — Active Agents with per-agent, real-time cache usage.
- * Each row shows the agent, its model, and a colored cache bar labelled by
- * backend (KV / MLX / vLLM). Fed live activeAgents + kvReadings from the app;
- * a searchable list filters by name / model / role.
+ * A pinned CacheSummary keeps a KV / MLX / vLLM visual up top; each row shows an
+ * agent, its model, and a colored cache bar. The toolbar lets the user save a
+ * snapshot to file or clear the KV cache. Fed live activeAgents + kvReadings.
  */
 export default function WorkspaceAgents({ roster, kvReadings = [] }) {
   const [query, setQuery] = useState('');
@@ -61,6 +60,22 @@ export default function WorkspaceAgents({ roster, kvReadings = [] }) {
       timerRef.current = setTimeout(() => setClearState('idle'), 2500);
     }
   }, []);
+
+  const summary = useMemo(() => summarizeCaches(roster, kvReadings), [roster, kvReadings]);
+
+  // Save the current cache state (summary + per-agent readings) to a JSON file.
+  const [saveErr, setSaveErr] = useState(false);
+  const onSaveSnapshot = useCallback(() => {
+    try {
+      const { blob, filename } = buildCacheSnapshot(roster, kvReadings, new Date());
+      downloadBlob(blob, filename);
+      setSaveErr(false);
+    } catch (err) {
+      console.error('WorkspaceAgents: save cache snapshot failed:', err);
+      setSaveErr(true);
+    }
+  }, [roster, kvReadings]);
+
   const filtered = useMemo(() => (
     q ? roster.filter((a) => (
       `${a.name} ${a.model || a.engine || ''} ${a.role || a.description || ''}`.toLowerCase().includes(q)
@@ -84,6 +99,14 @@ export default function WorkspaceAgents({ roster, kvReadings = [] }) {
           />
           <button
             type="button"
+            className={`cf-btn cf-btn--ghost cf-btn--sm${saveErr ? ' cf-agents__clear--err' : ''}`}
+            onClick={onSaveSnapshot}
+            title="Download a JSON snapshot of the current cache usage"
+          >
+            {saveErr ? 'Save failed — retry' : '💾 Save to file'}
+          </button>
+          <button
+            type="button"
             className={`cf-btn cf-btn--ghost cf-btn--sm${clearState === 'failed' ? ' cf-agents__clear--err' : ''}`}
             onClick={onClearCache}
             disabled={clearState === 'clearing'}
@@ -93,6 +116,8 @@ export default function WorkspaceAgents({ roster, kvReadings = [] }) {
           </button>
         </div>
       </div>
+
+      <CacheSummary summary={summary} />
 
       <div className="cf-agents__list">
         {filtered.map((a) => {

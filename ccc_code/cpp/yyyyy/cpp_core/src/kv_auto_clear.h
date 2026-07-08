@@ -95,7 +95,8 @@ inline void clear_kv(const std::vector<Agent>& agents,
         slots[a.port] = 0;
     }
     if (slots.empty()) { std::cout << "⏭️  [kv_auto_clear] all ports retained" << std::endl; return; }
-    auto results = coordinator_kv_ops::clear_kv_on_ports(slots);
+    auto results = coordinator_kv_ops::clear_kv_on_ports(
+        slots, coordinator_kv_ops::agent_port_engines(agents));
     int ok = 0;
     for (const auto& r : results) if (r.second.empty() || r.second == "ok") ++ok;
     std::cout << "✅ [kv_auto_clear] cleared " << ok << "/" << results.size() << " port(s)" << std::endl;
@@ -132,7 +133,8 @@ inline bool maybe_partial_evict(const std::vector<Agent>& agents,
 
     std::cout << "⚡ [kv_auto_clear] proactive evict " << n_evict
               << "/" << scores.size() << " port(s) at partial threshold" << std::endl;
-    auto results = coordinator_kv_ops::clear_kv_on_ports(evict_ports);
+    auto results = coordinator_kv_ops::clear_kv_on_ports(
+        evict_ports, coordinator_kv_ops::agent_port_engines(agents));
     return !results.empty();
 }
 

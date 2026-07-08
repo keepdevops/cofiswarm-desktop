@@ -11,6 +11,12 @@
 
 const num = (v) => (Number(v) > 0 ? Number(v) : undefined);
 
+// Fallback KV/context window for a brand-new wizard node that didn't specify
+// one. Every spawned agent MUST carry a context (the proxy rejects agents
+// without it, 400), so a synthesized node can't be left without it. 4096 is a
+// modest default that fits alongside the existing roster on a single GPU.
+const DEFAULT_NODE_CONTEXT = 4096;
+
 /**
  * @param {Array}  roles       live brew roles ({ name, model, engine, system_prompt, ... })
  * @param {Array}  wizardAgents graph nodes ({ id, name, model, role, backend, context, ctx_cap })
@@ -56,7 +62,7 @@ export function buildDeployRoster(roles, wizardAgents, roleModels = {}, catalog 
       engine: a.backend || 'mlx',
       backend: a.backend || 'mlx',
       system_prompt: a.role || `${a.name} agent`,
-      ...(overrides.context !== undefined ? { context: overrides.context } : {}),
+      context: overrides.context !== undefined ? overrides.context : DEFAULT_NODE_CONTEXT,
       ...(overrides.ctx_cap !== undefined ? { ctx_cap: overrides.ctx_cap } : {}),
     });
   }

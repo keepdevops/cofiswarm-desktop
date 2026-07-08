@@ -51,6 +51,15 @@ test('per-node context/ctx_cap edits become agent overrides and synthesized role
   expect(r.roles.find((x) => x.name === 'Big')).toMatchObject({ context: 8192, ctx_cap: 2048 });
 });
 
+test('new node without an explicit context gets the default context (never undefined)', () => {
+  // Regression: a synthesized node with no context produced a payload agent
+  // lacking "context", which crashed the proxy (operator[] on a missing key).
+  const nodes = [{ id: 'n104', name: 'Vllm1', model: '/models/qwen-coder', backend: 'vllm' }];
+  const r = buildDeployRoster(roles, nodes, roleModels, catalog);
+  const synth = r.roles.find((x) => x.name === 'Vllm1');
+  expect(synth.context).toBe(4096);
+});
+
 test('only graph nodes are selected — a role dropped from the graph is not spawned', () => {
   const r = buildDeployRoster(roles, [], roleModels, catalog);
   expect(r.selected.size).toBe(0);

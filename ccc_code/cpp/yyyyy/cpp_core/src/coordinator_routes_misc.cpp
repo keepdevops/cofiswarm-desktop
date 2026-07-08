@@ -12,7 +12,8 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
         std::cout << "\n🗑️  [Swarm Matrix] Clearing KV cache on all agents..." << std::endl;
 
         auto port_results = coordinator_kv_ops::clear_kv_on_ports(
-            coordinator_kv_ops::agent_port_slots(st.agents));
+            coordinator_kv_ops::agent_port_slots(st.agents),
+            coordinator_kv_ops::agent_port_engines(st.agents));
         json results;
         for (const auto& a : st.agents) results[a.name] = port_results[a.port];
 

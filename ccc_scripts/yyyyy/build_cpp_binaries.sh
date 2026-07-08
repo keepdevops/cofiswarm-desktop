@@ -202,6 +202,7 @@ c++ -std=c++17 -O2 "${VERSION_FLAG[@]}" "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}"
    "$CPP_SRC/agent_stream_sse.cpp" \
    "$CPP_SRC/pressure_snapshot.cpp" \
    "$CPP_SRC/pressure_snapshot_llama.cpp" \
+   "$CPP_SRC/pressure_snapshot_vllm.cpp" \
    "$CPP_SRC/pressure_snapshot_mlx.cpp" \
    "$CPP_SRC/host_memory.cpp" \
    "$CPP_SRC/pressure.cpp" \

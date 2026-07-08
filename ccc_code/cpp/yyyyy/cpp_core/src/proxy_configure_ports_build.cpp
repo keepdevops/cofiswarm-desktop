@@ -49,6 +49,24 @@ PortBuildResult proxy_configure_build_port_groups(nlohmann::json agents) {
     for (auto& a : result.agents) {
         if (a.value("coordinator", "") == "mlx") continue;
 
+        // Fail loudly on a malformed agent instead of asserting deep inside
+        // merge_group: operator[] on a missing key aborts the whole proxy
+        // (SIGABRT), which drops :3002 and makes the coordinator unreachable
+        // from the UI. name/model/context are required to spawn any server.
+        auto reject = [&](const std::string& msg) {
+            result.ok = false;
+            result.status = 400;
+            result.body = {{"error", msg}, {"agent", a.value("name", std::string("<unnamed>"))}};
+            return result;
+        };
+        if (!a.contains("name") || !a["name"].is_string() || a["name"].get<std::string>().empty())
+            return reject("Agent is missing a non-empty string 'name'.");
+        if (!a.contains("model") || !a["model"].is_string() || a["model"].get<std::string>().empty())
+            return reject("Agent '" + a["name"].get<std::string>() + "' is missing a non-empty string 'model'.");
+        if (!a.contains("context") || !a["context"].is_number_integer())
+            return reject("Agent '" + a["name"].get<std::string>()
+                          + "' is missing an integer 'context' (KV/context window size).");
+
         std::string model = a["model"].get<std::string>();
         std::string sg    = a.value("server_group", "");
         std::string bk = a.contains("backend") && !a["backend"].get<std::string>().empty()

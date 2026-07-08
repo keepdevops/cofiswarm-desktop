@@ -65,4 +65,4 @@ export async function fetchSwarmConfig() {
   });
 }
 
-export { VLLM_METRIC_PORTS, startVllmServers, startConversion, pollConversion } from './vllmApi';
+export { startConversion, pollConversion } from './vllmApi';
