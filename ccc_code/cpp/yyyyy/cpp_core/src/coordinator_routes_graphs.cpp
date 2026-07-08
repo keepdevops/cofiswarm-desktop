@@ -1,5 +1,6 @@
 #include "coordinator_routes_includes.h"
 #include "coordinator_routes_internal.h"
+#include "coordinator_custom_modes.h"
 
 // Named execution-graph presets — the UI-restore + "Save As" substrate for the
 // Coordinator wizard. Unlike /api/modes/<name>/agents (gated to the 4 registered
@@ -107,13 +108,20 @@ void register_coordinator_routes_graphs(httplib::Server& svr, CoordinatorState& 
         try {
             auto body = json::parse(req.body);
             json preset = sanitize_graph(body);
-            bool persisted = false;
             {
                 std::lock_guard<std::mutex> lock(st.modes_config_mutex);
                 if (!st.modes_config.contains(GRAPHS_KEY)
                     || !st.modes_config[GRAPHS_KEY].is_object())
                     st.modes_config[GRAPHS_KEY] = json::object();
                 st.modes_config[GRAPHS_KEY][name] = preset;
+            }
+            // Phase 4: promote a user-named preset to its own selectable mode
+            // (writes modes_config[name].edges + registers). No-op for pattern:
+            // auto-saves and the 4 built-in mode names.
+            custom_modes::apply(st, name, preset);
+            bool persisted;
+            {
+                std::lock_guard<std::mutex> lock(st.modes_config_mutex);
                 persisted = coordinator_persist_modes_locked(st);
             }
             std::cout << "🕸 [graphs/" << name << "] saved "
@@ -135,7 +143,6 @@ void register_coordinator_routes_graphs(httplib::Server& svr, CoordinatorState& 
                [&st](const httplib::Request& req, httplib::Response& res) {
         res.set_header("Access-Control-Allow-Origin", "*");
         const std::string name = req.matches[1];
-        bool persisted = false;
         {
             std::lock_guard<std::mutex> lock(st.modes_config_mutex);
             if (!st.modes_config.contains(GRAPHS_KEY)
@@ -146,6 +153,12 @@ void register_coordinator_routes_graphs(httplib::Server& svr, CoordinatorState& 
                 return;
             }
             st.modes_config[GRAPHS_KEY].erase(name);
+        }
+        // Phase 4: unregister the custom mode + drop its executor config.
+        custom_modes::remove(st, name);
+        bool persisted;
+        {
+            std::lock_guard<std::mutex> lock(st.modes_config_mutex);
             persisted = coordinator_persist_modes_locked(st);
         }
         res.set_content(json({{"deleted", name}, {"persisted", persisted}}).dump(),

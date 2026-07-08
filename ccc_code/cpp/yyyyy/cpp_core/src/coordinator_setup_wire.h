@@ -4,6 +4,7 @@
 #include "coordinator_setup.h"
 #include "agent_client.h"
 #include "coordinator_presets_dir.h"
+#include "coordinator_custom_modes.h"
 #include "modes/mode.h"
 #include <iostream>
 #include <string>
@@ -59,6 +60,9 @@ inline void apply_coordinator_section(CoordinatorState& state, const nlohmann::j
     const auto& coord = config["coordinator"];
     if (coord.contains("modes") && coord["modes"].is_object())
         state.modes_config = coord["modes"];
+    // Phase 4: replay user-named graph presets as selectable custom modes before
+    // default_mode is resolved (so a custom default_mode can bind).
+    custom_modes::register_all(state);
     if (coord.contains("presets") && coord["presets"].is_object()) {
         state.presets = coord["presets"];
         std::cout << "🎛️  loaded " << state.presets.size() << " preset(s)" << std::endl;

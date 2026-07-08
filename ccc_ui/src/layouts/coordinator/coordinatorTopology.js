@@ -1,5 +1,3 @@
-import { NODE_W, NODE_H } from './coordinatorData';
-
 // Derives the default relationship graph (edges + a readable node layout) for a
 // coordination pattern over whatever agents are in the roster. The wizard
 // offers a richer taxonomy than the 4 backend modes, so each pattern gets a

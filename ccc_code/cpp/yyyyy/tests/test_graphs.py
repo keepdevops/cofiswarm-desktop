@@ -88,3 +88,73 @@ def test_graph_preset_sanitizes_self_loops_and_bad_nodes(matrix):
 def test_graph_get_unknown_is_404(matrix):
     s, _ = matrix.get('/api/graphs/does-not-exist')
     assert s == 404
+
+
+# ---------------------------------------------------------------------------
+# Phase 4 — user-named presets become independently-selectable custom modes
+# ---------------------------------------------------------------------------
+
+def _modes(matrix):
+    s, j = matrix.get('/api/modes')
+    assert s == 200
+    return {m['name'] for m in j}
+
+
+def test_named_preset_becomes_selectable_mode(matrix):
+    edges = [{'from': 'architect', 'to': 'reviewer'}]
+    matrix.put('/api/graphs/team-alpha', _graph(edges=edges))
+    # It now appears in the mode registry alongside the 4 built-ins.
+    assert 'team-alpha' in _modes(matrix)
+    # And can be made active (would 404 for an unregistered name).
+    s, _ = matrix.post('/api/modes/active', {'mode': 'team-alpha'})
+    assert s == 200
+    s, j = matrix.get('/api/modes/active')
+    assert s == 200 and j['mode'] == 'team-alpha'
+    # Its executor config carries the preset's edges (filtered to live agents).
+    s, g = matrix.get('/api/modes/team-alpha/agents')
+    assert s == 200
+    assert g['edges'] == edges
+
+
+def test_pattern_autosave_is_not_a_mode(matrix):
+    matrix.put('/api/graphs/pattern:orchestrator', _graph())
+    assert 'pattern:orchestrator' not in _modes(matrix)
+
+
+def test_reserved_name_preset_does_not_shadow_builtin(matrix):
+    # Saving a preset literally named 'cascade' must not overwrite the built-in
+    # cascade's executor edges nor re-register it.
+    matrix.set_roster('cascade', ['programmer', 'reviewer'], synthesizer='architect')
+    matrix.put('/api/graphs/cascade', _graph(edges=[{'from': 'architect', 'to': 'reviewer'}]))
+    # cascade is still the built-in (roster intact, not the preset's edges).
+    s, g = matrix.get('/api/modes/cascade/agents')
+    assert s == 200
+    assert g['agents'] == ['programmer', 'reviewer']
+    # Only the 4 built-ins remain registered under that name (no duplicate).
+    assert 'cascade' in _modes(matrix)
+
+
+def test_deleting_preset_unregisters_the_mode(matrix):
+    matrix.put('/api/graphs/team-beta', _graph())
+    assert 'team-beta' in _modes(matrix)
+    matrix.delete('/api/graphs/team-beta')
+    assert 'team-beta' not in _modes(matrix)
+    # set_active on the removed mode now 404s.
+    s, _ = matrix.post('/api/modes/active', {'mode': 'team-beta'})
+    assert s == 404
+
+
+def test_custom_mode_is_dispatchable_via_base_runner(matrix):
+    # /api/dispatch (non-streaming) runs the custom mode's BASE runner (cascade
+    # here); the drawn topology drives the streaming path. This mirrors how a
+    # built-in cascade mode with edges already behaves (graph only in the stream).
+    # Here we just confirm a custom mode dispatches without error and its edges
+    # are wired into the executor config for the streaming path.
+    matrix.put('/api/graphs/chain-graph',
+               _graph(edges=[{'from': 'architect', 'to': 'reviewer'}]))
+    s, cfg = matrix.get('/api/modes/chain-graph/agents')
+    assert s == 200 and cfg['edges'] == [{'from': 'architect', 'to': 'reviewer'}]
+    matrix.post('/api/modes/active', {'mode': 'chain-graph'})
+    env = matrix.dispatch('build a thing')
+    # Base cascade with no synthesizer degrades to a broadcast over live agents.
+    assert len(env['agents']) > 0

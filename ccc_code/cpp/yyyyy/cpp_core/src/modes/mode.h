@@ -4,6 +4,7 @@
 #include "../json.hpp"
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -63,11 +64,18 @@ inline bool is_error_response(const std::string& text, const std::string& agent_
     return false;
 }
 
-// Register a mode. Safe to call from static initializers before main().
+// Register a mode. Safe to call from static initializers before main() and at
+// runtime (registry access is mutex-guarded). Duplicate names are ignored.
 void register_mode(const Mode& m);
 
-// Lookup. Returns nullptr if name is unknown.
-const Mode* get(const std::string& name);
+// Remove a registered mode by name. Returns false if it wasn't registered. If
+// the removed mode was active, the active mode falls back to the first remaining
+// (or empty). Used for dynamic custom graph modes.
+bool unregister(const std::string& name);
+
+// Lookup — returns a COPY so callers can retain it safely while the registry is
+// mutated concurrently (runtime register/unregister). Empty if name is unknown.
+std::optional<Mode> get(const std::string& name);
 
 // Snapshot of all registered modes, in registration order.
 std::vector<Mode> list();
