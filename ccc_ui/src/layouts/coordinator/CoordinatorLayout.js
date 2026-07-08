@@ -207,6 +207,21 @@ export default function CoordinatorLayout(props) {
         }
         await graphPresets.autosave(
           pattern, graphPresets.payload(pattern, agents, edges, rounds, graphHasCycle));
+
+        // Phase 4: when a named graph is loaded, run it as its OWN coordinator
+        // mode — re-save the preset (registers/refreshes the custom mode + its
+        // edges), then activate that mode so the coordinator executes this exact
+        // graph instead of the shared base mode. Best-effort.
+        if (graphPresets.loadedName) {
+          try {
+            await graphPresets.saveAs(
+              graphPresets.loadedName,
+              graphPresets.payload(pattern, agents, edges, rounds, graphHasCycle));
+            await onModeChange?.(graphPresets.loadedName);
+          } catch (err) {
+            console.error('CoordinatorLayout: activate custom graph mode failed:', err);
+          }
+        }
       }
       reset();
       setStep(STEPS.WORKSPACE);
@@ -216,7 +231,7 @@ export default function CoordinatorLayout(props) {
     } finally {
       setLaunching(false);
     }
-  }, [launch, pattern, agents, edges, online, rounds, graphHasCycle, reset, graphPresets]);
+  }, [launch, pattern, agents, edges, online, rounds, graphHasCycle, reset, graphPresets, onModeChange]);
 
   return (
     <div className="layout-coordinator">
