@@ -39,7 +39,32 @@ export async function fetchModeAgents(name) {
     agents:    Array.isArray(data.agents)    ? data.agents    : [],
     available: Array.isArray(data.available) ? data.available : [],
     stale:     Array.isArray(data.stale)     ? data.stale     : [],
+    edges:     Array.isArray(data.edges)     ? data.edges     : [],
   };
+}
+
+/**
+ * Persist the execution graph for a mode: edges ([{from,to}] or [] to clear) and
+ * optionally `rounds` (bounded-iteration count for cyclic graphs). This must be
+ * called with a REAL coordinator mode name (flat/pipeline/cascade/router) — the
+ * endpoint 404s unregistered names. Kept separate from setModeAgents so saving
+ * the graph never touches the mode's agent roster. Edge endpoints are validated
+ * coordinator-side against the active roster (unknown dropped + echoed back).
+ * The full per-pattern node roster is persisted separately via graphsApi.
+ */
+export async function setModeEdges(name, edges, opts = {}) {
+  const body = { edges: Array.isArray(edges) ? edges : null };
+  if (Number.isInteger(opts.rounds)) body.rounds = opts.rounds;
+  const response = await fetch(`${API_BASE}/modes/${encodeURIComponent(name)}/agents`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.error || `Failed to set mode edges: ${response.status}`);
+  }
+  return response.json();
 }
 
 export async function setModeAgents(name, agentNames, opts = {}) {
@@ -52,6 +77,8 @@ export async function setModeAgents(name, agentNames, opts = {}) {
   if (Number.isInteger(opts.stage_context_chars)) body.stage_context_chars = opts.stage_context_chars;
   if (Array.isArray(opts.order)) body.order = opts.order;
   else if (opts.order === null) body.order = null;
+  if (Array.isArray(opts.edges)) body.edges = opts.edges;
+  else if (opts.edges === null) body.edges = null;
   const response = await fetch(`${API_BASE}/modes/${encodeURIComponent(name)}/agents`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },

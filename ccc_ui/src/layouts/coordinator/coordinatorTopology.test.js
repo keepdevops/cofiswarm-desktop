@@ -47,10 +47,27 @@ test('reflective adds a loop-back edge closing the cycle', () => {
   expect(edges).toHaveLength(ids.length); // chain (n-1) + 1 loop-back
 });
 
-test('swarm forms a ring over all peers', () => {
-  const { edges } = topo('swarm');
-  expect(edges).toHaveLength(ids.length);
-  expect(has(edges, 'a', 'b') && has(edges, 'd', 'a')).toBe(true);
+test('swarm has every agent answer independently — no edges, no reduce', () => {
+  const { edges, positions } = topo('swarm');
+  // Parallel swarm: no handoff, no map-reduce. Every agent answers on its own.
+  expect(edges).toHaveLength(0);
+  ids.forEach((id) => expect(positions[id]).toBeDefined()); // all still laid out
+});
+
+test('reflective forms per-cell loops that hand off, not one giant ring', () => {
+  const six = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, name: id }));
+  const { edges } = patternTopology('reflective', six); // cells [a,b,c] [d,e,f]
+  expect(has(edges, 'c', 'a')).toBe(true); // cell 1 loops improve→generate
+  expect(has(edges, 'f', 'd')).toBe(true); // cell 2 loops improve→generate
+  expect(has(edges, 'c', 'd')).toBe(true); // cell 1 hands refined work to cell 2
+  expect(has(edges, 'f', 'a')).toBe(false); // NOT a single 6-node ring
+});
+
+test('debate exchanges both ways with the moderator and rebuts between opponents', () => {
+  const { edges } = topo('debate'); // moderator=a, opponents b(left) & c(right)
+  expect(has(edges, 'a', 'b') && has(edges, 'b', 'a')).toBe(true); // dispatch + judgment
+  expect(has(edges, 'a', 'c') && has(edges, 'c', 'a')).toBe(true);
+  expect(has(edges, 'b', 'c') && has(edges, 'c', 'b')).toBe(true); // bidirectional rebuttal
 });
 
 test('degenerate rosters produce no edges', () => {

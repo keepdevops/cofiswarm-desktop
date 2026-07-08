@@ -1,0 +1,115 @@
+import { useState, useCallback } from 'react';
+import { fetchGraphPresets, fetchGraphPreset, saveGraphPreset } from '../../api/graphsApi';
+import { graphSnapshot, nodesToAgents, PATTERN_TO_MODE } from './coordinatorData';
+
+// Per-pattern auto-saves share the /api/graphs store with user-named presets;
+// this prefix namespaces them so the "Load graph" picker shows only the presets
+// a user explicitly saved.
+const PATTERN_PREFIX = 'pattern:';
+const patternKey = (id) => `${PATTERN_PREFIX}${id}`;
+
+// Map a preset's name-keyed {from,to} edges onto a roster. nodesToAgents sets
+// node id === name, so restored edges reference the roster's ids directly.
+function presetEdges(preset, roster) {
+  const idByName = Object.fromEntries(roster.map((a) => [a.name, a.id]));
+  return (Array.isArray(preset.edges) ? preset.edges : [])
+    .map((e) => ({ from: idByName[e.from], to: idByName[e.to] }))
+    .filter((e) => e.from && e.to)
+    .map((e) => ({ id: `t:${e.from}->${e.to}`, from: e.from, to: e.to }));
+}
+
+/**
+ * Named execution-graph presets for the Coordinator wizard. Backs both the
+ * per-pattern auto-restore (keyed by pattern id) and the explicit Save / Save As
+ * / Load flow (keyed by a user name), via the ungated /api/graphs store — so all
+ * 8 wizard patterns round-trip even though the coordinator has only 4 modes.
+ */
+export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
+  const [loadedName, setLoadedName] = useState(null);
+  const [presets, setPresets] = useState([]);
+
+  const refresh = useCallback(async () => {
+    if (!online) return;
+    try {
+      const all = await fetchGraphPresets();
+      // Hide the per-pattern auto-saves — the picker lists user-named presets.
+      setPresets(all.filter((g) => g && !String(g.name).startsWith(PATTERN_PREFIX)));
+    } catch (err) { console.error('useGraphPresets: list failed:', err); }
+  }, [online]);
+
+  // Build the stored preset payload from the current graph state.
+  const payload = useCallback((pattern, agents, edges, rounds, hasCycle) => {
+    const nameById = Object.fromEntries(agents.map((a) => [a.id, a.name]));
+    const wire = edges
+      .map((e) => ({ from: nameById[e.from], to: nameById[e.to] }))
+      .filter((e) => e.from && e.to);
+    return {
+      base_mode: PATTERN_TO_MODE[pattern] || pattern,
+      ...graphSnapshot(agents),
+      edges: wire,
+      ...(hasCycle ? { rounds } : {}),
+    };
+  }, []);
+
+  // Restore a per-pattern auto-saved graph over the freshly-laid default
+  // topology. Keeps the defaults when nothing is saved or the preset has no
+  // edges. Does NOT change loadedName (an implicit pattern graph, not a named
+  // preset). Best-effort.
+  const restore = useCallback(async (patternId, roster) => {
+    if (!online) return;
+    try {
+      const preset = await fetchGraphPreset(patternKey(patternId));
+      if (!preset) return;
+      const nodes = Array.isArray(preset.nodes) ? preset.nodes : [];
+      const effective = nodes.length ? nodesToAgents(nodes) : roster;
+      if (nodes.length) setAgents(effective);
+      const edges = presetEdges(preset, effective);
+      if (edges.length) setEdges(edges);
+      if (Number.isInteger(preset.rounds) && preset.rounds >= 1) setRounds(preset.rounds);
+    } catch (err) {
+      console.error('useGraphPresets: restore failed:', err);
+    }
+  }, [online, setAgents, setEdges, setRounds]);
+
+  // Explicitly load a named preset — replaces roster + edges wholesale and marks
+  // it as the loaded graph so a subsequent Save overwrites it in place.
+  const load = useCallback(async (name, fallbackRoster) => {
+    if (!online || !name) return;
+    try {
+      const preset = await fetchGraphPreset(name);
+      if (!preset) return;
+      const nodes = Array.isArray(preset.nodes) ? preset.nodes : [];
+      const roster = nodes.length ? nodesToAgents(nodes) : fallbackRoster;
+      if (nodes.length) setAgents(roster);
+      setEdges(presetEdges(preset, roster));
+      if (Number.isInteger(preset.rounds) && preset.rounds >= 1) setRounds(preset.rounds);
+      setLoadedName(name);
+    } catch (err) {
+      console.error('useGraphPresets: load failed:', err);
+    }
+  }, [online, setAgents, setEdges, setRounds]);
+
+  // Save under a user-chosen name (Save As, or Save-in-place when name is the
+  // loaded preset). Returns true on success.
+  const saveAs = useCallback(async (name, graphPayload) => {
+    if (!name) return false;
+    try {
+      await saveGraphPreset(name, graphPayload);
+      setLoadedName(name);
+      await refresh();
+      return true;
+    } catch (err) {
+      console.error('useGraphPresets: save failed:', err);
+      return false;
+    }
+  }, [refresh]);
+
+  // Per-pattern auto-save (keyed by pattern id) so the drawn graph survives a
+  // reload. Independent of the named-preset flow; leaves loadedName untouched.
+  const autosave = useCallback(async (patternId, graphPayload) => {
+    try { await saveGraphPreset(patternKey(patternId), graphPayload); }
+    catch (err) { console.error('useGraphPresets: autosave failed:', err); }
+  }, []);
+
+  return { loadedName, setLoadedName, presets, refresh, payload, restore, load, saveAs, autosave };
+}

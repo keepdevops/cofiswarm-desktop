@@ -171,6 +171,7 @@ c++ -std=c++17 -O2 "${VERSION_FLAG[@]}" "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}"
    "$CPP_SRC/zmq_event_publisher.cpp" \
    "$CPP_SRC/zmq_synthesis_reducer.cpp" \
    "$CPP_SRC/coordinator_routes_architect_stream_modes.cpp" \
+   "$CPP_SRC/coordinator_routes_architect_stream_graph.cpp" \
    "$CPP_SRC/coordinator_routes_architect_stream_pipeline.cpp" \
    "$CPP_SRC/coordinator_routes_architect_stream_router.cpp" \
    "$CPP_SRC/coordinator_routes_architect_synthesis.cpp" \
@@ -182,6 +183,8 @@ c++ -std=c++17 -O2 "${VERSION_FLAG[@]}" "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}"
    "$CPP_SRC/coordinator_routes_cache.cpp" \
    "$CPP_SRC/coordinator_routes_modes.cpp" \
    "$CPP_SRC/coordinator_routes_modes_put.cpp" \
+   "$CPP_SRC/coordinator_routes_graphs.cpp" \
+   "$CPP_SRC/coordinator_custom_modes.cpp" \
    "$CPP_SRC/coordinator_routes_presets.cpp" \
    "$CPP_SRC/coordinator_routes_rag_health.cpp" \
    "$CPP_SRC/swarm_config_store.cpp" \
@@ -199,6 +202,7 @@ c++ -std=c++17 -O2 "${VERSION_FLAG[@]}" "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}"
    "$CPP_SRC/agent_stream_sse.cpp" \
    "$CPP_SRC/pressure_snapshot.cpp" \
    "$CPP_SRC/pressure_snapshot_llama.cpp" \
+   "$CPP_SRC/pressure_snapshot_vllm.cpp" \
    "$CPP_SRC/pressure_snapshot_mlx.cpp" \
    "$CPP_SRC/host_memory.cpp" \
    "$CPP_SRC/pressure.cpp" \
@@ -235,6 +239,7 @@ c++ -std=c++17 -O2 -o "$ROOT/proxy" \
   "$CPP_SRC/proxy_models_scan.cpp" \
   "$CPP_SRC/proxy_configure.cpp" \
   "$CPP_SRC/proxy_configure_idempotent.cpp" \
+  "$CPP_SRC/proxy_configure_diff.cpp" \
   "$CPP_SRC/proxy_configure_ports_build.cpp" \
   "$CPP_SRC/proxy_configure_ports_write.cpp" \
   "$CPP_SRC/proxy_configure_spawn.cpp" \

@@ -40,10 +40,14 @@ void spawn_inference_servers(const std::map<int, PortGroup>& pgs,
             if (hf_n++ > 0) std::this_thread::sleep_for(std::chrono::seconds(5));
             char gmu_buf[16];
             snprintf(gmu_buf, sizeof(gmu_buf), "%.2f", g.gpu_mem_util);
+            // --enable-prefix-caching so POST /reset_prefix_cache (our KV-clear
+            // path for vLLM) actually has a cache to reset on every vLLM version
+            // (it is default-on only in vLLM V1/≥0.7).
             spawn_detach::spawn_detached(g_env.vllm_python,
                 {"-m","vllm.entrypoints.openai.api_server","--model",g.model,
                  "--port",ps,"--host","127.0.0.1","--max-model-len",std::to_string(g.context),
-                 "--gpu-memory-utilization",std::string(gmu_buf)},
+                 "--gpu-memory-utilization",std::string(gmu_buf),
+                 "--enable-prefix-caching"},
                 log, /*use_path_search=*/false);
             std::cout << "[Configure] vLLM :" << port << " gpu_mem=" << gmu_buf
                       << " python=" << g_env.vllm_python

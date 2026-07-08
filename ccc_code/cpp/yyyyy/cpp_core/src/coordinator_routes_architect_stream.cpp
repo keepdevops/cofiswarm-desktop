@@ -219,7 +219,15 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
                 }
 #endif
 
-                if (*mode_snap == "pipeline") {
+                // Topology-driven execution takes precedence: when the active
+                // mode carries an acyclic `edges` graph, run the DAG executor
+                // regardless of the base mode. Cyclic graphs report false here
+                // and fall through to the legacy per-mode paths below.
+                if (graph_mode_active(*cfg_snap, *agents_snap, synth_name)) {
+                    run_stream_graph_mode(*agents_snap, *cfg_snap, synth_name,
+                        synth_agent, *prompt_snap, cancel.get(), write_event,
+                        outputs, participants, *session_id_snap);
+                } else if (*mode_snap == "pipeline") {
                     run_stream_pipeline_mode(*agents_snap, *cfg_snap, synth_name,
                         synth_agent, *prompt_snap, *mode_snap, cancel.get(),
                         write_event, outputs, participants, *session_id_snap);

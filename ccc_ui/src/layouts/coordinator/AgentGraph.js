@@ -80,7 +80,12 @@ export default function AgentGraph({
   useEffect(() => {
     const el = areaRef.current;
     if (!el) return undefined;
-    const update = () => setArea({ w: el.clientWidth, h: el.clientHeight });
+    // Skip no-op updates: returning the previous state bails out of the re-render,
+    // so a benign ResizeObserver fire (same dimensions) can't churn the scale/fit.
+    const update = () => setArea((prev) => {
+      const w = el.clientWidth, h = el.clientHeight;
+      return prev.w === w && prev.h === h ? prev : { w, h };
+    });
     update();
     if (typeof ResizeObserver !== 'undefined') {
       const ro = new ResizeObserver(update);

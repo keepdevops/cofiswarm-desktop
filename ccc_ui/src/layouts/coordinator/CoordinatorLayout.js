@@ -6,10 +6,12 @@ import CoordinatorHeader from './CoordinatorHeader';
 import PatternPicker from './PatternPicker';
 import ConfigureAgents from './ConfigureAgents';
 import Workspace from './Workspace';
+import { setModeEdges } from '../../api/modesApi';
 import { useBrewConfig } from '../useBrewConfig';
 import { useDeploy } from '../../components/SwarmConfig.deploy';
 import { useCoordinatorWiring } from './useCoordinatorWiring';
-import { PATTERNS, rolesToAgents } from './coordinatorData';
+import { useGraphPresets } from './useGraphPresets';
+import { PATTERNS, PATTERN_TO_MODE, rolesToAgents } from './coordinatorData';
 import { patternTopology, PATTERN_CAPTIONS } from './coordinatorTopology';
 
 const STEPS = { PATTERN: 'pattern', CONFIGURE: 'configure', WORKSPACE: 'workspace' };
@@ -36,6 +38,7 @@ export default function CoordinatorLayout(props) {
   const [pattern, setPattern] = useState(null);
   const [agents, setAgents] = useState(() => rolesToAgents(null));
   const [edges, setEdges] = useState([]);
+  const [rounds, setRounds] = useState(2);
   const [launching, setLaunching] = useState(false);
   const [launchError, setLaunchError] = useState(null);
   const seededRef = useRef(false);
@@ -75,6 +78,9 @@ export default function CoordinatorLayout(props) {
     brewConfig, deploy, onModeChange, riskEstimate: wizardRisk,
   });
 
+  // Named execution-graph presets: per-pattern auto-restore + Save/Save As/Load.
+  const graphPresets = useGraphPresets({ online, setAgents, setEdges, setRounds });
+
   // Auto-tune plan: lowered per-agent contexts that fit the roster under budget.
   // Same inputs/deps as wizardRisk so the advisor panel stays in sync with the
   // gate; applying it writes the tuned contexts back and wizardRisk recomputes.
@@ -85,6 +91,14 @@ export default function CoordinatorLayout(props) {
   const applyAutotune = useCallback(() => {
     const tuned = autotune?.tuned || {};
     setAgents((list) => list.map((a) => (tuned[a.id] ? { ...a, ...tuned[a.id] } : a)));
+  }, [autotune]);
+
+  // Sticky Auto-tune table: retain the last non-empty tune plan so the table
+  // stays up after applying (which drops risk to LOW and would otherwise unmount
+  // the whole advisor). Cleared when the roster is restored to defaults.
+  const [tunedPlan, setTunedPlan] = useState(null);
+  useEffect(() => {
+    if (autotune && (autotune.perGroupChanges || []).length > 0) setTunedPlan(autotune);
   }, [autotune]);
 
   // Seed the roster from the live swarm roles once they load (exactly once). If
@@ -100,6 +114,28 @@ export default function CoordinatorLayout(props) {
     }
   }, [brewConfig.roles, brewConfig.roleModels, pattern, applyTopology]);
 
+  // A cyclic graph runs as bounded iteration on the coordinator, so surface the
+  // rounds control only when the drawn edges actually contain a feedback loop
+  // (DFS back-edge over node ids). Robust to hand-drawn cycles in any pattern.
+  const graphHasCycle = useMemo(() => {
+    const succ = {};
+    edges.forEach((e) => { (succ[e.from] = succ[e.from] || []).push(e.to); });
+    const color = {}; // 1 = on stack, 2 = done
+    let cyclic = false;
+    const dfs = (u) => {
+      color[u] = 1;
+      for (const v of (succ[u] || [])) {
+        if (color[v] === 1) { cyclic = true; return; }
+        if (!color[v]) { dfs(v); if (cyclic) return; }
+      }
+      color[u] = 2;
+    };
+    const nodes = new Set();
+    edges.forEach((e) => { nodes.add(e.from); nodes.add(e.to); });
+    nodes.forEach((n) => { if (!color[n] && !cyclic) dfs(n); });
+    return cyclic;
+  }, [edges]);
+
   const patternName = PATTERNS.find((p) => p.id === pattern)?.name ?? 'Orchestrator';
   // Pass the full scanned catalogue ({ name, path, backend }) — not just names —
   // so the wizard sends absolute model paths + the matching backend at launch.
@@ -114,16 +150,36 @@ export default function CoordinatorLayout(props) {
     const roster = rolesToAgents(brewConfig.roles, brewConfig.roleModels);
     setAgents(roster);
     applyTopology(pattern, roster);
+    setTunedPlan(null); // drop the sticky Auto-tune table — roster is back to defaults
   }, [brewConfig.roles, brewConfig.roleModels, applyTopology, pattern]);
+
+  // Save the current graph as a named preset (Save As with an explicit name, or
+  // Save-in-place under the loaded preset when name is omitted). Returns the
+  // save promise so the toolbar can reflect success/failure.
+  const saveGraphAs = useCallback((name) => {
+    const target = name || graphPresets.loadedName;
+    if (!target) return Promise.resolve(false);
+    return graphPresets.saveAs(
+      target, graphPresets.payload(pattern, agents, edges, rounds, graphHasCycle));
+  }, [graphPresets, pattern, agents, edges, rounds, graphHasCycle]);
+
+  const loadGraph = useCallback(
+    (name) => graphPresets.load(name, agents), [graphPresets, agents]);
 
   // Entering Configure lays out the pattern's relationships — but only when the
   // pattern changed since the last apply, so returning to an already-configured
   // graph preserves any edges the user drew or deleted.
-  const goConfigure = useCallback(() => {
+  const goConfigure = useCallback(async () => {
     if (!pattern) return;
-    if (appliedPatternRef.current !== pattern) applyTopology(pattern);
+    if (appliedPatternRef.current !== pattern) {
+      applyTopology(pattern);
+      // Rehydrate the per-pattern auto-saved graph (added nodes + positions +
+      // edges) over the default topology, and refresh the saved-graph picker.
+      await graphPresets.restore(pattern, agents);
+    }
+    graphPresets.refresh();
     setStep(STEPS.CONFIGURE);
-  }, [pattern, applyTopology]);
+  }, [pattern, applyTopology, graphPresets, agents]);
 
   const handleLaunch = useCallback(async () => {
     setLaunching(true);
@@ -138,6 +194,44 @@ export default function CoordinatorLayout(props) {
         setLaunchError(result.error.message || 'Launch failed. Check the CONFIGURE logs.');
         return;
       }
+      // Persist the drawn graph so it survives a reload and the coordinator runs
+      // it. Two writes, both best-effort (a failed persist must not fail an
+      // otherwise-successful launch):
+      //   1. edges + rounds → the resolved backend MODE, where the graph executor
+      //      reads them for the now-active mode (this endpoint is gated to the 4
+      //      real modes, so it must use the mode name, not the pattern id).
+      //   2. the full graph snapshot (nodes + positions + edges + rounds) → the
+      //      ungated per-pattern preset, so added nodes rehydrate on return.
+      if (online) {
+        const nameById = Object.fromEntries(agents.map((a) => [a.id, a.name]));
+        const wire = edges
+          .map((e) => ({ from: nameById[e.from], to: nameById[e.to] }))
+          .filter((e) => e.from && e.to);
+        const mode = PATTERN_TO_MODE[pattern] || pattern;
+        const roundsOpt = graphHasCycle ? { rounds } : {};
+        try {
+          await setModeEdges(mode, wire, roundsOpt);
+        } catch (err) {
+          console.error('CoordinatorLayout: persist mode edges failed:', err);
+        }
+        await graphPresets.autosave(
+          pattern, graphPresets.payload(pattern, agents, edges, rounds, graphHasCycle));
+
+        // Phase 4: when a named graph is loaded, run it as its OWN coordinator
+        // mode — re-save the preset (registers/refreshes the custom mode + its
+        // edges), then activate that mode so the coordinator executes this exact
+        // graph instead of the shared base mode. Best-effort.
+        if (graphPresets.loadedName) {
+          try {
+            await graphPresets.saveAs(
+              graphPresets.loadedName,
+              graphPresets.payload(pattern, agents, edges, rounds, graphHasCycle));
+            await onModeChange?.(graphPresets.loadedName);
+          } catch (err) {
+            console.error('CoordinatorLayout: activate custom graph mode failed:', err);
+          }
+        }
+      }
       reset();
       setStep(STEPS.WORKSPACE);
     } catch (err) {
@@ -146,11 +240,14 @@ export default function CoordinatorLayout(props) {
     } finally {
       setLaunching(false);
     }
-  }, [launch, pattern, agents, reset]);
+  }, [launch, pattern, agents, edges, online, rounds, graphHasCycle, reset, graphPresets, onModeChange]);
 
   return (
     <div className="layout-coordinator">
-      <CoordinatorHeader online={online} theme={theme} onSetTheme={onSetTheme} />
+      <CoordinatorHeader
+        theme={theme}
+        onSetTheme={onSetTheme}
+      />
 
       {step === STEPS.PATTERN && (
         <PatternPicker selected={pattern} onSelect={setPattern} onNext={goConfigure} />
@@ -169,9 +266,17 @@ export default function CoordinatorLayout(props) {
           caption={PATTERN_CAPTIONS[pattern] || ''}
           risk={wizardRisk}
           autotune={autotune}
+          tunedPlan={tunedPlan}
           onAutotune={applyAutotune}
           onResetGraph={() => applyTopology(pattern)}
           onRestoreDefaults={restoreDefaults}
+          showRounds={graphHasCycle}
+          rounds={rounds}
+          onRoundsChange={setRounds}
+          savedGraphs={graphPresets.presets}
+          loadedGraphName={graphPresets.loadedName}
+          onSaveGraph={saveGraphAs}
+          onLoadGraph={loadGraph}
           onBack={() => setStep(STEPS.PATTERN)}
           onLaunch={handleLaunch}
         />

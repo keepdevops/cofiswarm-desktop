@@ -3,6 +3,7 @@
 // Included only by coordinator_routes_modes_put.cpp.
 
 #include "coordinator_routes_includes.h"
+#include "coordinator_routes_modes_put_apply.h"
 #include <set>
 #include <string>
 
@@ -40,7 +41,8 @@ inline json build_response(const json& body, const std::string& mode_name,
                             int max_select_val, bool has_max, bool has_agents,
                             bool has_variant, bool has_preset, bool has_synth_policy,
                             bool has_classifier_policy, bool has_stage_context,
-                            bool has_order, bool persisted,
+                            bool has_order, bool has_edges, bool has_rounds,
+                            bool persisted,
                             const std::set<std::string>& active_names) {
     json out = {
         {"mode", mode_name}, {"agents", normalized}, {"unknown", unknown},
@@ -68,6 +70,19 @@ inline json build_response(const json& body, const std::string& mode_name,
             out["order"] = norm_order;
             if (!unk_order.empty()) out["unknown_order"] = unk_order;
         }
+    }
+    if (has_edges) {
+        if (body["edges"].is_null()) {
+            out["edges"] = nullptr;
+        } else {
+            const auto ne = modes_put_apply::normalize_edges(body["edges"], active_names);
+            out["edges"] = ne.normalized;
+            if (!ne.unknown.empty()) out["unknown_edges"] = ne.unknown;
+        }
+    }
+    if (has_rounds) {
+        int v = body["rounds"].get<int>();
+        out["rounds"] = v < 1 ? 1 : v;
     }
     return out;
 }

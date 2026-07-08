@@ -137,12 +137,23 @@ export function autotuneContexts({ agents, models, hostMemory, activeMode, deplo
     }
   }
   for (const g of after.groups) {
-    const origCtx = (byName.get(g.agents[0]) || {}).context;
-    const newCtx = (workByName.get(g.agents[0]) || {}).context;
-    if (newCtx !== origCtx) {
+    // Key the row off an agent that ACTUALLY changed, not g.agents[0]: agents in
+    // one group can start at different contexts, so if agents[0] happened to be
+    // untouched the old code would omit a group whose other agents were tuned —
+    // making the table under-report what applyAutotune (which writes every entry
+    // in `tuned`) actually applies. Reading toCtx from the changed agent's work
+    // context ties the displayed value to the applied value by construction.
+    const changedName = g.agents.find((n) => {
+      const o = byName.get(n);
+      const w = workByName.get(n);
+      return o && w && w.context !== o.context;
+    });
+    if (changedName) {
+      const orig = byName.get(changedName);
+      const tunedAgent = workByName.get(changedName);
       perGroupByModel.set(g.key, {
         modelLabel: g.modelLabel, engine: g.engine,
-        fromCtx: origCtx ?? g.perAgentCtx, toCtx: newCtx, agents: g.agents,
+        fromCtx: orig.context ?? g.perAgentCtx, toCtx: tunedAgent.context, agents: g.agents,
       });
     }
   }

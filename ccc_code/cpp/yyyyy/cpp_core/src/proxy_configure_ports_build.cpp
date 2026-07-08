@@ -9,9 +9,12 @@
 #include <netinet/in.h>
 #include <unistd.h>
 
-PortBuildResult proxy_configure_build_port_groups(nlohmann::json agents) {
+PortBuildResult proxy_configure_build_port_groups(
+    nlohmann::json agents,
+    const std::map<std::string, int>& model_affinity) {
     PortBuildResult result;
     result.agents = std::move(agents);
+    std::set<int> affinity_claimed;  // affinity ports already taken this build
 
     std::map<std::string, int> key_to_port;
     int next_port = 8080;
@@ -49,6 +52,24 @@ PortBuildResult proxy_configure_build_port_groups(nlohmann::json agents) {
     for (auto& a : result.agents) {
         if (a.value("coordinator", "") == "mlx") continue;
 
+        // Fail loudly on a malformed agent instead of asserting deep inside
+        // merge_group: operator[] on a missing key aborts the whole proxy
+        // (SIGABRT), which drops :3002 and makes the coordinator unreachable
+        // from the UI. name/model/context are required to spawn any server.
+        auto reject = [&](const std::string& msg) {
+            result.ok = false;
+            result.status = 400;
+            result.body = {{"error", msg}, {"agent", a.value("name", std::string("<unnamed>"))}};
+            return result;
+        };
+        if (!a.contains("name") || !a["name"].is_string() || a["name"].get<std::string>().empty())
+            return reject("Agent is missing a non-empty string 'name'.");
+        if (!a.contains("model") || !a["model"].is_string() || a["model"].get<std::string>().empty())
+            return reject("Agent '" + a["name"].get<std::string>() + "' is missing a non-empty string 'model'.");
+        if (!a.contains("context") || !a["context"].is_number_integer())
+            return reject("Agent '" + a["name"].get<std::string>()
+                          + "' is missing an integer 'context' (KV/context window size).");
+
         std::string model = a["model"].get<std::string>();
         std::string sg    = a.value("server_group", "");
         std::string bk = a.contains("backend") && !a["backend"].get<std::string>().empty()
@@ -67,7 +88,22 @@ PortBuildResult proxy_configure_build_port_groups(nlohmann::json agents) {
         };
 
         if (!key_to_port.count(key)) {
-            if (bk == "docker") {
+            // Port affinity: if this exact backend+model already runs on a port,
+            // reuse it (even though that port is "busy" — it's our own server) so
+            // the incremental diff can see the group as unchanged. Skip if the
+            // port was already claimed by another group this build.
+            auto aff = model_affinity.find(bk + "|" + model);
+            bool used_affinity = false;
+            if (bk != "docker" && fixed_port <= 0 && aff != model_affinity.end()
+                && !affinity_claimed.count(aff->second) && !fixed_ports.count(aff->second)) {
+                key_to_port[key] = aff->second;
+                affinity_claimed.insert(aff->second);
+                fixed_ports.insert(aff->second);  // keep auto-assign away from it
+                used_affinity = true;
+            }
+            if (used_affinity) {
+                // handled
+            } else if (bk == "docker") {
                 key_to_port[key] = PROXY_CONFIGURE_DOCKER_PORT;
             } else if (fixed_port > 0) {
                 // Explicit port in swarm config wins unconditionally for all backends.

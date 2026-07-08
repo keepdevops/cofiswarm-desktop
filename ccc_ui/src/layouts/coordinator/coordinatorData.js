@@ -110,4 +110,43 @@ export function rolesToAgents(roles, roleModels = {}) {
   }));
 }
 
+/**
+ * Snapshot the wizard roster as UI-restore graph metadata (names + canvas
+ * positions + per-node model/role/KV). Sent to the coordinator alongside the
+ * edges so nodes added in the wizard survive a reload. Node identity persists by
+ * NAME (edges are stored by name), so names should stay unique.
+ */
+export function graphSnapshot(agents) {
+  return {
+    nodes: (agents || []).map((a) => ({
+      name: a.name,
+      model: a.model || '',
+      backend: a.backend || 'mlx',
+      role: a.role || '',
+      x: Number(a.x) || 0,
+      y: Number(a.y) || 0,
+      ...(Number(a.context) > 0 ? { context: Number(a.context) } : {}),
+      ...(Number(a.ctx_cap) > 0 ? { ctx_cap: Number(a.ctx_cap) } : {}),
+    })),
+  };
+}
+
+/**
+ * Rebuild wizard agent nodes from a saved graph snapshot. Node id === name so
+ * edges (persisted by name) map straight back; positions fall back to the grid.
+ */
+export function nodesToAgents(nodes) {
+  return (Array.isArray(nodes) ? nodes : []).map((n, i) => ({
+    id: n.name,
+    name: n.name,
+    model: n.model || '',
+    role: n.role || `${n.name} agent`,
+    backend: n.backend || 'mlx',
+    context: Number(n.context) > 0 ? Number(n.context) : undefined,
+    ctx_cap: Number(n.ctx_cap) > 0 ? Number(n.ctx_cap) : undefined,
+    x: Number.isFinite(n.x) ? n.x : 40 + (i % 4) * 260,
+    y: Number.isFinite(n.y) ? n.y : 40 + Math.floor(i / 4) * 190,
+  }));
+}
+
 export { shortModel };

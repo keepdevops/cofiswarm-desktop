@@ -1,0 +1,211 @@
+#include "coordinator_routes_architect_stream_modes.h"
+#include "modes/pipeline_prompts.h"
+
+#include <algorithm>
+#include <functional>
+#include <map>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+// Phase B: the topology-driven ("graph") execution mode. Runs the per-mode
+// `edges` as a DAG — each node executes after its predecessors, receiving their
+// outputs as fan-in context; nodes with no unmet dependency run concurrently as
+// a layer. This is a strict generalization of pipeline (a linear DAG) and the
+// cascade broadcast (a one-layer fan-out), and it emits the same token /
+// agent_done / synthesis events, so the existing SSE consumers work unchanged.
+// Cyclic patterns are rejected by graph_mode_active and fall back to their base
+// mode until Phase C (bounded iteration).
+
+namespace {
+
+// The DAG built over the non-synthesizer roster from cfg["edges"]. Edges with an
+// endpoint outside the node set (unknown agent or the synthesizer) are ignored.
+struct GraphModel {
+    std::vector<std::string> nodes;                        // roster order, minus synth
+    std::map<std::string, const Agent*> by_name;
+    std::map<std::string, std::vector<std::string>> preds;
+    std::map<std::string, std::vector<std::string>> succ;
+    std::map<std::string, int> indeg;
+    int edge_count = 0;
+};
+
+GraphModel build_graph(const nlohmann::json& cfg,
+                       const std::vector<Agent>& agents,
+                       const std::string& synth_name) {
+    GraphModel g;
+    std::set<std::string> node_set;
+    for (const auto& a : agents) {
+        if (a.name == synth_name) continue;
+        g.nodes.push_back(a.name);
+        g.by_name[a.name] = &a;
+        g.indeg[a.name] = 0;
+        node_set.insert(a.name);
+    }
+    if (!cfg.contains("edges") || !cfg["edges"].is_array()) return g;
+    std::set<std::pair<std::string, std::string>> seen;
+    for (const auto& e : cfg["edges"]) {
+        if (!e.is_object() || !e.contains("from") || !e.contains("to")
+            || !e["from"].is_string() || !e["to"].is_string()) continue;
+        const std::string f = e["from"].get<std::string>();
+        const std::string t = e["to"].get<std::string>();
+        if (f == t) continue;
+        if (!node_set.count(f) || !node_set.count(t)) continue;
+        if (!seen.insert({f, t}).second) continue;
+        g.succ[f].push_back(t);
+        g.preds[t].push_back(f);
+        g.indeg[t] += 1;
+        g.edge_count += 1;
+    }
+    return g;
+}
+
+using EdgeSet = std::set<std::pair<std::string, std::string>>;
+
+// Classify feedback (back) edges with a DFS: an edge u→v is a back-edge when v
+// is still on the DFS stack (an ancestor of u). Removing exactly this set turns
+// any digraph into a DAG — the standard feedback-arc result — which is what lets
+// bounded iteration model cycles (debate ⇄, reflective loops) as a DAG replayed
+// K rounds, with back-edges reading the previous round's output. Rosters are
+// small, so a recursive DFS is fine.
+EdgeSet find_back_edges(const GraphModel& g) {
+    enum Color { White, Gray, Black };
+    std::map<std::string, Color> color;
+    for (const auto& n : g.nodes) color[n] = White;
+    EdgeSet back;
+    std::function<void(const std::string&)> dfs = [&](const std::string& u) {
+        color[u] = Gray;
+        auto it = g.succ.find(u);
+        if (it != g.succ.end()) {
+            for (const auto& v : it->second) {
+                if (color[v] == Gray) back.insert({u, v});   // edge to an ancestor
+                else if (color[v] == White) dfs(v);
+            }
+        }
+        color[u] = Black;
+    };
+    for (const auto& n : g.nodes) if (color[n] == White) dfs(n);
+    return back;
+}
+
+// Kahn layering over the forward DAG (all edges except `back`). Guaranteed to
+// cover every node because removing the back-edges leaves an acyclic graph.
+std::vector<std::vector<std::string>> forward_layers(const GraphModel& g,
+                                                     const EdgeSet& back) {
+    std::map<std::string, int> indeg;
+    for (const auto& n : g.nodes) indeg[n] = 0;
+    for (const auto& kv : g.succ)
+        for (const auto& v : kv.second)
+            if (!back.count({kv.first, v})) indeg[v] += 1;
+    std::vector<std::string> ready;
+    for (const auto& n : g.nodes) if (indeg[n] == 0) ready.push_back(n);
+    std::vector<std::vector<std::string>> layers;
+    while (!ready.empty()) {
+        layers.push_back(ready);
+        std::vector<std::string> next;
+        for (const auto& n : ready) {
+            auto it = g.succ.find(n);
+            if (it == g.succ.end()) continue;
+            for (const auto& s : it->second) {
+                if (back.count({n, s})) continue;  // back-edge: not a forward dep
+                if (--indeg[s] == 0) next.push_back(s);
+            }
+        }
+        ready.swap(next);
+    }
+    return layers;
+}
+
+}  // namespace
+
+bool graph_mode_active(const nlohmann::json& cfg,
+                       const std::vector<Agent>& agents,
+                       const std::string& synth_name) {
+    // Any non-empty edge set is executable now: acyclic graphs run in one pass,
+    // cyclic ones run as bounded iteration (Phase C).
+    GraphModel g = build_graph(cfg, agents, synth_name);
+    return g.edge_count > 0;
+}
+
+void run_stream_graph_mode(const std::vector<Agent>& agents,
+                           const nlohmann::json& cfg,
+                           const std::string& synth_name,
+                           const Agent* synth_agent,
+                           const std::string& prompt,
+                           std::atomic<bool>* cancel,
+                           const WriteEventFn& write_event,
+                           std::map<std::string, std::string>& outputs,
+                           std::vector<std::string>& participants,
+                           const std::string& session_id) {
+    GraphModel g = build_graph(cfg, agents, synth_name);
+    const EdgeSet back = find_back_edges(g);
+    const auto layers = forward_layers(g, back);
+
+    // Cyclic graphs iterate; acyclic ones run exactly once (Phase B behavior).
+    // `rounds` (default 2) is honored only when the graph actually has feedback
+    // edges, so an acyclic pattern never wastefully re-runs.
+    int rounds = 1;
+    if (!back.empty()) {
+        rounds = 2;
+        if (cfg.contains("rounds") && cfg["rounds"].is_number_integer())
+            rounds = std::max(1, cfg["rounds"].get<int>());
+    }
+
+    // Bound each fan-in source under the per-stage char budget (0 = uncapped),
+    // reusing the pipeline knob so wide fan-in can't blow the KV window.
+    int per_source_cap = 0;
+    if (cfg.contains("stage_context_chars") && cfg["stage_context_chars"].is_number_integer())
+        per_source_cap = cfg["stage_context_chars"].get<int>();
+
+    const int total = static_cast<int>(g.nodes.size()) * rounds;
+    int step = 0;
+    for (int round = 0; round < rounds; ++round) {
+        if (cancel && cancel->load()) break;
+        // Snapshot the prior round so back-edges (feedback) read last round's
+        // output while forward edges read this round's, as each layer commits.
+        const std::map<std::string, std::string> prev_outputs = outputs;
+        for (size_t li = 0; li < layers.size(); ++li) {
+            if (cancel && cancel->load()) break;
+            std::vector<std::pair<const Agent*, std::string>> work;
+            work.reserve(layers[li].size());
+            for (const auto& name : layers[li]) {
+                ++step;
+                write_event("stage", nlohmann::json({
+                    {"step", step}, {"total", total}, {"agent", name},
+                    {"layer", static_cast<int>(li)}, {"round", round}
+                }).dump());
+                // Fan-in: forward predecessors from THIS round (already committed
+                // by an earlier layer); back-edge predecessors from the PREVIOUS
+                // round's snapshot (absent in round 0 → skipped, node runs on the
+                // raw prompt).
+                std::vector<std::pair<std::string, std::string>> upstream;
+                auto pit = g.preds.find(name);
+                if (pit != g.preds.end()) {
+                    for (const auto& p : pit->second) {
+                        if (back.count({p, name})) {
+                            auto it = prev_outputs.find(p);
+                            if (it != prev_outputs.end() && !it->second.empty())
+                                upstream.emplace_back(p, it->second);
+                        } else {
+                            auto it = outputs.find(p);
+                            upstream.emplace_back(p, it != outputs.end() ? it->second : "");
+                        }
+                    }
+                }
+                std::string node_prompt = upstream.empty()
+                    ? prompt   // source (or round-0 node with only back-edges)
+                    : build_graph_fanin_prompt(prompt, upstream, per_source_cap);
+                work.emplace_back(g.by_name[name], std::move(node_prompt));
+                if (round == 0) participants.push_back(name); // unique contributors
+            }
+            stream_parallel_staged(work, cancel, write_event, outputs, session_id);
+        }
+    }
+
+    // Optional final reduction over the last round's outputs — mirrors
+    // cascade/pipeline. No-op when the mode has no synthesizer (e.g. flat-mapped
+    // swarm/fanout), leaving sink outputs in the outputs map for the UI.
+    run_stream_synthesis(synth_agent, prompt, "graph", participants,
+                         outputs, cancel, write_event);
+}

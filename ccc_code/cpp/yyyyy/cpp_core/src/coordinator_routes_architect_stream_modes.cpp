@@ -30,6 +30,86 @@ static int cascade_agent_deadline_secs() {
 }
 }
 
+namespace {
+// One agent's streaming turn: emit batched token events, honor cancel + the
+// wall-clock deadline, commit outputs[name] under out_mu, then publish
+// agent_done. Shared by the homogeneous broadcast (stream_parallel_agents) and
+// the per-node graph layer (stream_parallel_staged) so the token/deadline logic
+// lives in one place.
+void run_agent_turn(const Agent* a, const std::string& prompt,
+                    const std::string& session_id,
+                    std::atomic<bool>* cancel,
+                    const WriteEventFn& write_event,
+                    std::map<std::string, std::string>& outputs,
+                    std::mutex& out_mu,
+                    std::chrono::steady_clock::time_point deadline,
+                    bool deadline_on) {
+    std::string assembled;
+    std::string batch;
+    std::atomic<bool> agent_cancel{cancel && cancel->load()};
+    bool timed_out = false;
+    auto flush_batch = [&]() {
+        if (batch.empty()) return;
+        write_event("token",
+            nlohmann::json({{"agent", a->name}, {"delta", batch}}).dump());
+        batch.clear();
+    };
+    auto on_chunk = [&](const std::string& delta) {
+        assembled += delta;
+        batch    += delta;
+        if (batch.size() >= TOKEN_BATCH_BYTES) flush_batch();
+        if (cancel && cancel->load()) { agent_cancel.store(true); return; }
+        if (deadline_on && std::chrono::steady_clock::now() >= deadline) {
+            timed_out = true;
+            agent_cancel.store(true);
+        }
+    };
+    try {
+        agent_stream::stream_agent(*a, a->system_prompt, prompt, on_chunk,
+                                   &agent_cancel, session_id);
+    } catch (const std::exception& e) {
+        flush_batch();
+        write_event("error",
+            nlohmann::json({{"agent", a->name}, {"error", e.what()}}).dump());
+    }
+    flush_batch();
+    if (timed_out)
+        write_event("token", nlohmann::json({{"agent", a->name},
+            {"delta", "\n[… stopped at cascade time budget]"}}).dump());
+    {
+        std::lock_guard<std::mutex> lk(out_mu);
+        outputs[a->name] = assembled;
+    }
+    write_event("agent_done", nlohmann::json({{"agent", a->name}}).dump());
+}
+}  // namespace
+
+void stream_parallel_staged(
+    const std::vector<std::pair<const Agent*, std::string>>& work,
+    std::atomic<bool>* cancel,
+    const WriteEventFn& write_event,
+    std::map<std::string, std::string>& outputs,
+    const std::string& session_id) {
+    std::mutex out_mu;
+    const int deadline_secs = cascade_agent_deadline_secs();
+    const auto deadline = std::chrono::steady_clock::now()
+        + std::chrono::seconds(deadline_secs > 0 ? deadline_secs : 3600);
+    const bool deadline_on = deadline_secs > 0;
+
+    std::vector<std::thread> threads;
+    threads.reserve(work.size());
+    for (const auto& item : work) {
+        const Agent* a = item.first;
+        const std::string p = item.second;  // copy: outlives the loop iteration
+        threads.emplace_back([a, p, &session_id, cancel, &write_event,
+                              &outputs, &out_mu, deadline, deadline_on]() {
+            run_agent_turn(a, p, session_id, cancel, write_event,
+                           outputs, out_mu, deadline, deadline_on);
+        });
+    }
+    for (auto& t : threads) t.join();
+}
+
 void stream_parallel_agents(const std::vector<const Agent*>& parallel_agents,
                             const std::string& prompt,
                             std::atomic<bool>* cancel,
@@ -63,45 +143,8 @@ void stream_parallel_agents(const std::vector<const Agent*>& parallel_agents,
     for (const Agent* a : parallel_agents) {
         threads.emplace_back([a, &prompt, &session_id, cancel, &write_event,
                               &outputs, &out_mu, deadline, deadline_on]() {
-            std::string assembled;
-            std::string batch;
-            // Local cancel so we can stop just this agent at its deadline without
-            // tripping the shared run-wide cancel. Seeded from the global flag.
-            std::atomic<bool> agent_cancel{cancel && cancel->load()};
-            bool timed_out = false;
-            auto flush_batch = [&]() {
-                if (batch.empty()) return;
-                write_event("token",
-                    nlohmann::json({{"agent", a->name}, {"delta", batch}}).dump());
-                batch.clear();
-            };
-            auto on_chunk = [&](const std::string& delta) {
-                assembled += delta;
-                batch    += delta;
-                if (batch.size() >= TOKEN_BATCH_BYTES) flush_batch();
-                if (cancel && cancel->load()) { agent_cancel.store(true); return; }
-                if (deadline_on && std::chrono::steady_clock::now() >= deadline) {
-                    timed_out = true;
-                    agent_cancel.store(true);
-                }
-            };
-            try {
-                agent_stream::stream_agent(*a, a->system_prompt, prompt, on_chunk,
-                                           &agent_cancel, session_id);
-            } catch (const std::exception& e) {
-                flush_batch();
-                write_event("error",
-                    nlohmann::json({{"agent", a->name}, {"error", e.what()}}).dump());
-            }
-            flush_batch();
-            if (timed_out)
-                write_event("token", nlohmann::json({{"agent", a->name},
-                    {"delta", "\n[… stopped at cascade time budget]"}}).dump());
-            {
-                std::lock_guard<std::mutex> lk(out_mu);
-                outputs[a->name] = assembled;
-            }
-            write_event("agent_done", nlohmann::json({{"agent", a->name}}).dump());
+            run_agent_turn(a, prompt, session_id, cancel, write_event,
+                           outputs, out_mu, deadline, deadline_on);
         });
     }
     // Bus-driven barrier: release synthesis on the reducer's done count, not on

@@ -4,6 +4,7 @@ import EditAgentModal from './EditAgentModal';
 import ResizableColumns from './ResizableColumns';
 import RiskAdvisor from './RiskAdvisor';
 import DeployProgress from './DeployProgress';
+import GraphPresetBar from './GraphPresetBar';
 import { shortModel } from './coordinatorData';
 
 let seq = 100;
@@ -19,7 +20,9 @@ export default function ConfigureAgents({
   patternName, agents, edges, setAgents, setEdges, onBack, onLaunch,
   models, launching = false, deployStatus = 'idle', deployMsg = '',
   launchError = null, caption = '', onResetGraph, onRestoreDefaults,
-  risk = null, autotune = null, onAutotune,
+  risk = null, autotune = null, tunedPlan = null, onAutotune,
+  showRounds = false, rounds = 2, onRoundsChange,
+  savedGraphs = [], loadedGraphName = null, onSaveGraph, onLoadGraph,
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -152,7 +155,7 @@ export default function ConfigureAgents({
         <p className="cf-deploy-status cf-deploy-status--error">Launch error: {launchError}</p>
       )}
 
-      <RiskAdvisor risk={risk} autotune={autotune}
+      <RiskAdvisor risk={risk} autotune={autotune} tunedPlan={tunedPlan}
         onAutotune={onAutotune} onRestore={onRestoreDefaults} />
 
       <ResizableColumns
@@ -202,8 +205,25 @@ export default function ConfigureAgents({
               <button type="button" className="cf-btn cf-btn--warn cf-btn--sm" onClick={restoreDefaults}
                 title="Restore the default agents and relationships, discarding all changes">
                 ⤺ Restore Defaults</button>
+              {showRounds && (
+                <label className="cf-rounds" title="Bounded-iteration rounds for this cyclic graph (feedback loops replay this many times)">
+                  ↻ Rounds
+                  <input type="number" min="1" max="10" className="cf-rounds__input"
+                    value={rounds}
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value, 10);
+                      onRoundsChange?.(Number.isFinite(v) && v >= 1 ? v : 1);
+                    }} />
+                </label>
+              )}
             </div>
           </div>
+          {onSaveGraph && (
+            <GraphPresetBar
+              savedGraphs={savedGraphs} loadedGraphName={loadedGraphName}
+              onSaveGraph={onSaveGraph} onLoadGraph={onLoadGraph}
+            />
+          )}
           <AgentGraph
             agents={agents} edges={edges} selectedId={selectedId}
             onSelect={setSelectedId} onMove={moveNode} onDeleteEdge={deleteEdge}

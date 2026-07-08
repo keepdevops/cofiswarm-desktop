@@ -11,10 +11,74 @@ import React from 'react';
  *    blockedGroups, warnGroups, groups }).
  *  - autotune: autotuneContexts() result ({ feasible, alreadyUnder, afterGb,
  *    perGroupChanges, advice }).
+ *  - tunedPlan: sticky snapshot of the last non-empty tune plan, so the table
+ *    stays up after applying (which drops risk to LOW). Same shape as autotune.
  *  - onAutotune: apply the tuned contexts. onRestore: revert to defaults.
  */
-export default function RiskAdvisor({ risk, autotune, onAutotune, onRestore }) {
-  if (!risk || !risk.band || risk.band.id === 'low') return null;
+
+// The per-group Context → Tuned table. Shared by the active-risk view (proposed
+// plan) and the resolved view (what was applied), so both render identically.
+function TuneTable({ plan }) {
+  if (!plan || (plan.perGroupChanges || []).length === 0) return null;
+  return (
+    <div className="cf-risk__tablewrap">
+      <table className="cf-risk__table">
+        <caption className="cf-risk__caption">
+          Auto-tune adjusts {plan.perGroupChanges.length} group
+          {plan.perGroupChanges.length > 1 ? 's' : ''}, landing at
+          {' '}~{plan.afterGb.toFixed(1)} GB.
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Group</th>
+            <th scope="col" className="cf-risk__num">Context</th>
+            <th scope="col" className="cf-risk__num">Tuned</th>
+          </tr>
+        </thead>
+        <tbody>
+          {plan.perGroupChanges.map((c) => (
+            <tr key={c.modelLabel}>
+              <td>{c.modelLabel}</td>
+              <td className="cf-risk__num">{c.fromCtx}</td>
+              <td className="cf-risk__num">{c.toCtx}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default function RiskAdvisor({ risk, autotune, tunedPlan, onAutotune, onRestore }) {
+  const bandActive = risk && risk.band && risk.band.id !== 'low';
+  const stickyPlan = tunedPlan && (tunedPlan.perGroupChanges || []).length > 0 ? tunedPlan : null;
+
+  // Risk has cleared (roster fits) but a tune was applied — keep the table up in
+  // a resolved state instead of collapsing the whole advisor away.
+  if (!bandActive) {
+    if (!stickyPlan) return null;
+    return (
+      <section className="cf-risk cf-risk--ok" aria-label="Auto-tune result">
+        <div className="cf-risk__head">
+          <span className="cf-risk__badge cf-risk__badge--ok">Fits budget</span>
+          {risk && (
+            <span className="cf-risk__proj">
+              ~{risk.totalRamGb.toFixed(1)} GB projected · budget {risk.ramTotalGb.toFixed(0)} GB
+            </span>
+          )}
+        </div>
+        <p className="cf-risk__lede">
+          Auto-tune applied — contexts lowered to fit the budget. Edit an agent to re-tune.
+        </p>
+        <TuneTable plan={stickyPlan} />
+        <div className="cf-risk__actions">
+          <button type="button" className="cf-btn cf-btn--ghost cf-btn--sm" onClick={onRestore}>
+            ↺ Restore defaults
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   const bandId = risk.band.id;               // 'high' | 'medium'
   const blocked = (risk.blockedGroups || []).length > 0;
@@ -23,7 +87,7 @@ export default function RiskAdvisor({ risk, autotune, onAutotune, onRestore }) {
   const canTune = autotune && autotune.feasible && !autotune.alreadyUnder
     && Object.keys(autotune.tuned || {}).length > 0;
 
-  const tuneLabel = bandId === 'medium' ? 'Tune to LOW band' : 'Auto-tune contexts to fit';
+  const tuneLabel = 'Auto-tune to fit budget';
 
   return (
     <section className={`cf-risk cf-risk--${bandId}`} aria-label="Memory risk advisor">
@@ -51,20 +115,17 @@ export default function RiskAdvisor({ risk, autotune, onAutotune, onRestore }) {
         </ul>
       )}
 
-      <ul className="cf-risk__list">
-        {canTune && autotune.perGroupChanges.length > 0 && (
-          <li>
-            Auto-tune will lower {autotune.perGroupChanges.length} group
-            {autotune.perGroupChanges.length > 1 ? 's' : ''} (
-            {autotune.perGroupChanges.map((c) => `${c.modelLabel} ${c.fromCtx}→${c.toCtx}`).join(', ')}
-            ), landing at ~{autotune.afterGb.toFixed(1)} GB.
-          </li>
-        )}
-        {(autotune?.advice || []).map((line, i) => <li key={i}>{line}</li>)}
-        {!canTune && !(autotune?.advice || []).length && (
-          <li>Lower per-agent Context on the heavy groups (Edit Agent), or remove agents.</li>
-        )}
-      </ul>
+      {canTune && <TuneTable plan={autotune} />}
+
+      {((autotune?.advice || []).length > 0
+        || (!canTune && !(autotune?.advice || []).length)) && (
+        <ul className="cf-risk__list">
+          {(autotune?.advice || []).map((line, i) => <li key={i}>{line}</li>)}
+          {!canTune && !(autotune?.advice || []).length && (
+            <li>Lower per-agent Context on the heavy groups (Edit Agent), or remove agents.</li>
+          )}
+        </ul>
+      )}
 
       <div className="cf-risk__actions">
         {canTune && (

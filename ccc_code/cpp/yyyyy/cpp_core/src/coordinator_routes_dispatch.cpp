@@ -66,7 +66,7 @@ void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState
                       << (dreq.followup ? " (follow-up)" : "") << std::endl;
 
             const std::string mode_name = modes::active();
-            const Mode* mode = modes::get(mode_name);
+            const std::optional<Mode> mode = modes::get(mode_name);
             if (!mode) {
                 session_context::clear();
                 res.status = 500;

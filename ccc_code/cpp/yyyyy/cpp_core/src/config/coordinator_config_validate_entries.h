@@ -13,7 +13,7 @@ inline void warn(const std::string& msg) {
 }
 
 inline bool mode_registered(const std::string& name) {
-    return modes::get(name) != nullptr;
+    return modes::get(name).has_value();
 }
 
 inline void validate_string_option(const std::string& mode_name,
@@ -79,6 +79,29 @@ inline void validate_mode_entry(const std::string& mode_name, const json& cfg,
             r.ok = false;
         } else if (cfg["stage_context_chars"].get<int>() < 0) {
             warn("coordinator.modes[\"" + mode_name + "\"].stage_context_chars must be >= 0");
+            r.ok = false;
+        }
+    }
+    if (cfg.contains("edges")) {
+        if (!cfg["edges"].is_array()) {
+            warn("coordinator.modes[\"" + mode_name + "\"].edges must be an array");
+            r.ok = false;
+        } else {
+            for (const auto& e : cfg["edges"]) {
+                if (!e.is_object() || !e.contains("from") || !e.contains("to")
+                    || !e["from"].is_string() || !e["to"].is_string()) {
+                    warn("coordinator.modes[\"" + mode_name + "\"].edges entries must be {from:str,to:str}");
+                    r.ok = false; break;
+                }
+            }
+        }
+    }
+    if (cfg.contains("rounds")) {
+        if (!cfg["rounds"].is_number_integer()) {
+            warn("coordinator.modes[\"" + mode_name + "\"].rounds must be an integer");
+            r.ok = false;
+        } else if (cfg["rounds"].get<int>() < 1) {
+            warn("coordinator.modes[\"" + mode_name + "\"].rounds must be >= 1");
             r.ok = false;
         }
     }

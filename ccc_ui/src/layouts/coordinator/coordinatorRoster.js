@@ -1,0 +1,71 @@
+// Builds the deploy roster from the wizard's execution-graph nodes.
+//
+// The Coordinator graph is the source of truth for what runs: every node on the
+// canvas should be spawned, whether it mirrors a live brew role or was added in
+// the wizard. Nodes whose name matches an existing role reuse that role's
+// definition (with wizard model/context edits layered on); brand-new nodes get a
+// synthesized role backed by an existing scanned model (the proxy folds agents
+// onto one server per model, so no new server is provisioned).
+//
+// Pure function — no React, no I/O — so it can be unit-tested in isolation.
+
+const num = (v) => (Number(v) > 0 ? Number(v) : undefined);
+
+// Fallback KV/context window for a brand-new wizard node that didn't specify
+// one. Every spawned agent MUST carry a context (the proxy rejects agents
+// without it, 400), so a synthesized node can't be left without it. 4096 is a
+// modest default that fits alongside the existing roster on a single GPU.
+const DEFAULT_NODE_CONTEXT = 4096;
+
+/**
+ * @param {Array}  roles       live brew roles ({ name, model, engine, system_prompt, ... })
+ * @param {Array}  wizardAgents graph nodes ({ id, name, model, role, backend, context, ctx_cap })
+ * @param {Object} roleModels  name -> model path (defaults for existing roles)
+ * @param {Array}  catalog     scanned models ({ name, path, backend })
+ * @returns {{ roles, selected:Set<string>, mergedModels:Object,
+ *            agentOverrides:Object, unresolved:string[] }}
+ *   `unresolved` names new nodes whose model doesn't resolve to a scanned path;
+ *   the caller must fail loudly rather than deploy them (bare names fail MLX/
+ *   llama validation server-side).
+ */
+export function buildDeployRoster(roles, wizardAgents, roleModels = {}, catalog = []) {
+  const roleByName = new Map((roles || []).map((r) => [r.name, r]));
+  const catalogPaths = new Set(
+    (catalog || []).map((m) => m && (m.path || m.name)).filter(Boolean));
+
+  const outRoles = [...(roles || [])];
+  const selected = new Set();
+  const mergedModels = { ...roleModels };
+  const agentOverrides = {};
+  const unresolved = [];
+
+  for (const a of wizardAgents || []) {
+    if (!a || !a.name) continue;
+    selected.add(a.name);
+    if (a.model) mergedModels[a.name] = a.model;
+
+    const overrides = {};
+    if (num(a.context) !== undefined) overrides.context = num(a.context);
+    if (num(a.ctx_cap) !== undefined) overrides.ctx_cap = num(a.ctx_cap);
+    if (Object.keys(overrides).length) agentOverrides[a.name] = overrides;
+
+    if (roleByName.has(a.name)) continue; // existing role — reuse its definition
+
+    // New node: must run on a real scanned model path, else fail loudly.
+    if (!a.model || !catalogPaths.has(a.model)) {
+      unresolved.push(a.name);
+      continue;
+    }
+    outRoles.push({
+      name: a.name,
+      model: a.model,
+      engine: a.backend || 'mlx',
+      backend: a.backend || 'mlx',
+      system_prompt: a.role || `${a.name} agent`,
+      context: overrides.context !== undefined ? overrides.context : DEFAULT_NODE_CONTEXT,
+      ...(overrides.ctx_cap !== undefined ? { ctx_cap: overrides.ctx_cap } : {}),
+    });
+  }
+
+  return { roles: outRoles, selected, mergedModels, agentOverrides, unresolved };
+}

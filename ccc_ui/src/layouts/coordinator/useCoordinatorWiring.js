@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { PATTERN_TO_MODE } from './coordinatorData';
+import { buildDeployRoster } from './coordinatorRoster';
 import { fetchSwarmStatus } from '../../api/configureApi';
 
 /**
@@ -48,24 +49,22 @@ export function useCoordinatorWiring({ brewConfig, deploy, onModeChange, riskEst
     let deployAttempted = false;
     let deployError = null;
     if (Array.isArray(roles) && roles.length > 0) {
-      const roleNames = new Set(roles.map((r) => r.name));
-      const kept = wizardAgents.filter((a) => roleNames.has(a.name));
-      if (kept.length > 0) {
+      // The graph roster is the source of truth: every node runs, existing role
+      // or wizard-added. New nodes get a synthesized role on an existing scanned
+      // model; unresolved model paths fail loudly rather than deploy garbage.
+      const { roles: deployRoles, selected, mergedModels, agentOverrides, unresolved } =
+        buildDeployRoster(roles, wizardAgents, roleModels, models);
+      if (unresolved.length > 0) {
+        const err = new Error(
+          `Assign a local scanned model to new node(s): ${unresolved.join(', ')}. ` +
+          'New agents need a real model path (bare names fail MLX/llama validation).');
+        console.error('Coordinator: unresolved node models:', unresolved);
+        return { deployed: false, error: err };
+      }
+      if (selected.size > 0) {
         deployAttempted = true;
-        const selected = new Set(kept.map((a) => a.name));
-        const mergedModels = { ...roleModels };
-        kept.forEach((a) => { if (a.model) mergedModels[a.name] = a.model; });
-        // Per-agent KV overrides edited in the wizard (Context / ctx_cap). Applied
-        // over the role defaults in runDeploy so the spawned server uses them.
-        const agentOverrides = {};
-        kept.forEach((a) => {
-          const o = {};
-          if (Number(a.context) > 0) o.context = Number(a.context);
-          if (Number(a.ctx_cap) > 0) o.ctx_cap = Number(a.ctx_cap);
-          if (Object.keys(o).length) agentOverrides[a.name] = o;
-        });
         const result = await deploy({
-          roles, selected, roleModels: mergedModels, agentOverrides,
+          roles: deployRoles, selected, roleModels: mergedModels, agentOverrides,
           // Wizard launch: strip swarm-config port pins so the proxy packs every
           // model onto a single server (no duplicate loads across pinned ports).
           stripPorts: true,
