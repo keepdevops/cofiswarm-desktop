@@ -13,7 +13,7 @@ inline void warn(const std::string& msg) {
 }
 
 inline bool mode_registered(const std::string& name) {
-    return modes::get(name) != nullptr;
+    return modes::get(name).has_value();
 }
 
 inline void validate_string_option(const std::string& mode_name,
