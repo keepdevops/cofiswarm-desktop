@@ -5,7 +5,8 @@
 /* Title + actions on one row (caption moved to its own line below) so the
    Back / Launch buttons stay pinned at the top above the graph for every
    pattern, regardless of the pattern name or caption length. */
-.cf-configure__top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-md) var(--space-lg); margin-bottom: var(--space-sm); flex-wrap: wrap; }
+.cf-configure { padding-top: var(--space-md); }
+.cf-configure__top { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md) var(--space-lg); margin-bottom: var(--space-sm); flex-wrap: wrap; }
 .cf-configure__title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-sm) var(--space-md); font-size: 2.4rem; font-weight: 800; color: #fff; margin: 0; flex: 1 1 auto; min-width: 0; }
 body[data-theme="light"] .cf-configure__title { color: var(--color-text-body); }
 .cf-configure__sub { color: var(--color-text-muted); margin: 0 0 var(--space-lg); max-width: 80ch; }
@@ -154,7 +155,8 @@ body[data-theme="light"] .cf-modal__title { color: var(--color-text-body); }
 .cf-modal__actions { display: flex; justify-content: flex-end; gap: var(--space-sm); margin-top: var(--space-md); }
 
 /* ---- Workspace ---- */
-.cf-workspace__top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-lg); margin-bottom: var(--space-lg); flex-wrap: wrap; }
+.cf-workspace { padding-top: var(--space-md); }
+.cf-workspace__top { display: flex; justify-content: space-between; align-items: center; gap: var(--space-lg); margin-bottom: var(--space-lg); flex-wrap: wrap; }
 .cf-workspace__title { display: flex; align-items: center; gap: var(--space-md); font-size: 2.4rem; font-weight: 800; color: #fff; margin: 0 0 var(--space-xs); }
 body[data-theme="light"] .cf-workspace__title { color: var(--color-text-body); }
 .cf-workspace__sub { color: var(--color-text-muted); margin: 0; }

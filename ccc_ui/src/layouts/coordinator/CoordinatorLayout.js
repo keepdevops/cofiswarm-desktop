@@ -236,10 +236,8 @@ export default function CoordinatorLayout(props) {
   return (
     <div className="layout-coordinator">
       <CoordinatorHeader
-        online={online}
         theme={theme}
         onSetTheme={onSetTheme}
-        showStatus={step !== STEPS.PATTERN}
       />
 
       {step === STEPS.PATTERN && (
