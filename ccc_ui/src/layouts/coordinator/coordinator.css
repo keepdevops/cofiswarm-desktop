@@ -7,7 +7,14 @@
   --cf-blue: var(--color-accent);
   --cf-card: #12161d;
   --cf-card-border: #232a34;
-  min-height: 100vh;
+  /* Fixed-viewport shell: the header stays pinned at the top and each step's
+     screen fills the remaining height. Steps scroll internally (see .cf-screen
+     / .cf-workspace) so the header — and the Workspace composer footer — remain
+     on screen no matter how much prompt output is posted. */
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
   background: var(--color-bg-void);
   color: var(--color-text-body);
   font-family: var(--font-mono);
@@ -22,8 +29,9 @@ body[data-theme="light"] .layout-coordinator {
    fixed CofiCube badge that's otherwise pinned to the upper-left corner. */
 body[data-layout="coordinator"] .coficube-badge { display: none; }
 
-/* Header */
+/* Header — pinned; never shrinks or scrolls away. */
 .cf-header {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: var(--space-sm);
@@ -53,7 +61,17 @@ body[data-theme="light"] .cf-wordmark__name { color: var(--color-text-body); }
 }
 .cf-theme-toggle:hover { border-color: var(--cf-blue); color: var(--cf-blue); }
 
-.cf-screen { max-width: 1400px; margin: 0 auto; padding: var(--space-xl) var(--space-lg); }
+/* Each step's screen fills the height left under the header. Pattern/Configure
+   scroll as a whole; Workspace overrides this to scroll only its transcript. */
+.cf-screen {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: var(--space-xl) var(--space-lg);
+  overflow-y: auto;
+}
 
 /* Hero */
 .cf-hero { display: block; text-align: left; margin-bottom: var(--space-lg); }

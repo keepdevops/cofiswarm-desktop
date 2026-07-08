@@ -20,7 +20,7 @@ export default function ConfigureAgents({
   patternName, agents, edges, setAgents, setEdges, onBack, onLaunch,
   models, launching = false, deployStatus = 'idle', deployMsg = '',
   launchError = null, caption = '', onResetGraph, onRestoreDefaults,
-  risk = null, autotune = null, onAutotune,
+  risk = null, autotune = null, tunedPlan = null, onAutotune,
   showRounds = false, rounds = 2, onRoundsChange,
   savedGraphs = [], loadedGraphName = null, onSaveGraph, onLoadGraph,
 }) {
@@ -155,7 +155,7 @@ export default function ConfigureAgents({
         <p className="cf-deploy-status cf-deploy-status--error">Launch error: {launchError}</p>
       )}
 
-      <RiskAdvisor risk={risk} autotune={autotune}
+      <RiskAdvisor risk={risk} autotune={autotune} tunedPlan={tunedPlan}
         onAutotune={onAutotune} onRestore={onRestoreDefaults} />
 
       <ResizableColumns

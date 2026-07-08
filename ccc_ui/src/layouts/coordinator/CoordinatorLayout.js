@@ -93,6 +93,14 @@ export default function CoordinatorLayout(props) {
     setAgents((list) => list.map((a) => (tuned[a.id] ? { ...a, ...tuned[a.id] } : a)));
   }, [autotune]);
 
+  // Sticky Auto-tune table: retain the last non-empty tune plan so the table
+  // stays up after applying (which drops risk to LOW and would otherwise unmount
+  // the whole advisor). Cleared when the roster is restored to defaults.
+  const [tunedPlan, setTunedPlan] = useState(null);
+  useEffect(() => {
+    if (autotune && (autotune.perGroupChanges || []).length > 0) setTunedPlan(autotune);
+  }, [autotune]);
+
   // Seed the roster from the live swarm roles once they load (exactly once). If
   // a pattern was already applied (user picked it before roles arrived), relay
   // the topology onto the live roster so its relationships aren't lost.
@@ -142,6 +150,7 @@ export default function CoordinatorLayout(props) {
     const roster = rolesToAgents(brewConfig.roles, brewConfig.roleModels);
     setAgents(roster);
     applyTopology(pattern, roster);
+    setTunedPlan(null); // drop the sticky Auto-tune table — roster is back to defaults
   }, [brewConfig.roles, brewConfig.roleModels, applyTopology, pattern]);
 
   // Save the current graph as a named preset (Save As with an explicit name, or
@@ -257,6 +266,7 @@ export default function CoordinatorLayout(props) {
           caption={PATTERN_CAPTIONS[pattern] || ''}
           risk={wizardRisk}
           autotune={autotune}
+          tunedPlan={tunedPlan}
           onAutotune={applyAutotune}
           onResetGraph={() => applyTopology(pattern)}
           onRestoreDefaults={restoreDefaults}

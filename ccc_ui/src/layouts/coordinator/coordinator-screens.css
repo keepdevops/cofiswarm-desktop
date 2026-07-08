@@ -32,6 +32,8 @@ body[data-theme="light"] .cf-configure__title { color: var(--color-text-body); }
 .cf-risk { margin: 0 0 var(--space-lg); padding: var(--space-md) var(--space-lg); background: var(--cf-card); border: 1px solid var(--cf-card-border); border-left-width: 3px; border-radius: 12px; }
 .cf-risk--high { border-left-color: var(--color-error); }
 .cf-risk--medium { border-left-color: var(--color-warn); }
+.cf-risk--ok { border-left-color: var(--color-success); }
+.cf-risk__badge--ok { color: var(--color-success); border: 1px solid var(--color-success); }
 .cf-risk__head { display: flex; align-items: center; gap: var(--space-md); margin-bottom: var(--space-sm); }
 .cf-risk__badge { font-size: var(--font-size-xs); font-weight: 700; letter-spacing: 0.04em; padding: 3px 10px; border-radius: 999px; }
 .cf-risk__badge--high { color: var(--color-error); border: 1px solid var(--color-error); }
@@ -162,8 +164,17 @@ body[data-theme="light"] .cf-modal__title { color: var(--color-text-body); }
 .cf-modal__actions { display: flex; justify-content: flex-end; gap: var(--space-sm); margin-top: var(--space-md); }
 
 /* ---- Workspace ---- */
-.cf-workspace { padding-top: var(--space-md); }
-.cf-workspace__top { display: flex; justify-content: space-between; align-items: center; gap: var(--space-lg); margin-bottom: var(--space-lg); flex-wrap: wrap; }
+/* Fill the height left under the header and lay the step out as a column so the
+   transcript is the only part that scrolls. The top bar + tabs stay put and the
+   composer footer stays pinned, no matter how much output is posted. Override
+   the .cf-screen scroll — the transcript owns scrolling here. */
+.cf-workspace {
+  padding-top: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cf-workspace__top { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; gap: var(--space-lg); margin-bottom: var(--space-lg); flex-wrap: wrap; }
 .cf-workspace__title { display: flex; align-items: center; gap: var(--space-md); font-size: 2.4rem; font-weight: 800; color: #fff; margin: 0 0 var(--space-xs); }
 body[data-theme="light"] .cf-workspace__title { color: var(--color-text-body); }
 .cf-workspace__sub { color: var(--color-text-muted); margin: 0; }
@@ -191,18 +202,20 @@ body[data-theme="light"] .cf-workspace__title { color: var(--color-text-body); }
 .cf-sessions__prompt { color: var(--color-text-body); font-size: var(--font-size-sm); font-weight: 600; }
 .cf-sessions__meta { color: var(--color-text-muted); font-size: var(--font-size-xs); }
 
-.cf-tabs { display: flex; gap: var(--space-lg); border-bottom: 1px solid var(--cf-card-border); margin-bottom: var(--space-lg); }
+.cf-tabs { flex: 0 0 auto; display: flex; gap: var(--space-lg); border-bottom: 1px solid var(--cf-card-border); margin-bottom: var(--space-lg); }
 .cf-tab { background: none; border: none; border-bottom: 2px solid transparent; padding: var(--space-sm) 0; color: var(--color-text-muted); font-family: inherit; font-size: var(--font-size-md); cursor: pointer; display: flex; align-items: center; gap: var(--space-sm); }
 .cf-tab--active { color: var(--cf-blue); border-bottom-color: var(--cf-blue); }
 .cf-count { background: var(--color-bg-elevated); color: var(--color-text-muted); border-radius: 6px; padding: 1px 8px; font-size: var(--font-size-xs); }
 
-.cf-session { border: 1px solid var(--cf-card-border); border-radius: 14px; overflow: hidden; }
-.cf-session__head { display: flex; justify-content: space-between; align-items: center; padding: var(--space-lg); border-bottom: 1px solid var(--cf-card-border); }
+/* Session card fills the remaining column height; head + composer are fixed,
+   the transcript body flexes and scrolls. */
+.cf-session { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--cf-card-border); border-radius: 14px; overflow: hidden; }
+.cf-session__head { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: var(--space-lg); border-bottom: 1px solid var(--cf-card-border); }
 .cf-session__title { font-size: 1.3rem; font-weight: 700; color: #fff; margin: 0; }
 body[data-theme="light"] .cf-session__title { color: var(--color-text-body); }
 .cf-session__sub { color: var(--color-text-muted); margin: 4px 0 0; font-size: var(--font-size-sm); }
 .cf-context { display: inline-flex; align-items: center; gap: 6px; font-size: var(--font-size-sm); color: var(--color-warn); border: 1px solid var(--cf-card-border); border-radius: 999px; padding: 6px 14px; }
-.cf-session__body { min-height: 420px; max-height: 55vh; overflow-y: auto; padding: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-lg); }
+.cf-session__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-lg); }
 .cf-msg { display: flex; gap: var(--space-md); }
 .cf-msg--user { justify-content: flex-end; }
 .cf-msg__avatar { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--color-orange); flex: none; }
@@ -213,12 +226,14 @@ body[data-theme="light"] .cf-session__title { color: var(--color-text-body); }
 /* Prose spans of a coordinator reply preserve the reply's own line breaks; fenced code is broken out into SwarmEditor and needs vertical breathing room. */
 .cf-msg__prose { white-space: pre-wrap; }
 .cf-msg__bubble .matrix-editor-wrapper { margin: var(--space-sm) 0; }
-.cf-composer { display: flex; gap: var(--space-md); padding: var(--space-md) var(--space-lg); border-top: 1px solid var(--cf-card-border); }
+.cf-composer { flex: 0 0 auto; display: flex; gap: var(--space-md); padding: var(--space-md) var(--space-lg); border-top: 1px solid var(--cf-card-border); }
 .cf-composer__input { border-radius: 999px; }
 .cf-send { flex: none; width: 48px; height: 48px; border-radius: 50%; border: none; background: var(--cf-blue); color: #fff; font-size: 1.1rem; cursor: pointer; }
 .cf-send:disabled { opacity: 0.4; cursor: not-allowed; }
 
-/* Workspace Agents tab — Active Agents with per-agent cache usage. */
+/* Workspace Agents tab — Active Agents with per-agent cache usage. Fills the
+   column and scrolls internally so the header stays pinned. */
+.cf-agents { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .cf-agents__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-lg); margin-bottom: var(--space-md); flex-wrap: wrap; }
 .cf-agents__title { font-size: 1.4rem; font-weight: 700; color: #fff; margin: 0; }
 body[data-theme="light"] .cf-agents__title { color: var(--color-text-body); }
