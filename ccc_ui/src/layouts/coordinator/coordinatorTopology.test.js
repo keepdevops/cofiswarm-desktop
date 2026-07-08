@@ -47,13 +47,11 @@ test('reflective adds a loop-back edge closing the cycle', () => {
   expect(edges).toHaveLength(ids.length); // chain (n-1) + 1 loop-back
 });
 
-test('swarm fans the coordinator out to workers and reduces into a synthesis node', () => {
-  const { edges } = topo('swarm');
-  // coordinator=a fans out to each worker in parallel, which reduce into d.
-  expect(has(edges, 'a', 'b') && has(edges, 'b', 'd')).toBe(true); // through worker b
-  expect(has(edges, 'a', 'c') && has(edges, 'c', 'd')).toBe(true); // through worker c
-  // no serial ring: the coordinator never receives a back-edge closing a loop.
-  expect(has(edges, 'd', 'a')).toBe(false);
+test('swarm has every agent answer independently — no edges, no reduce', () => {
+  const { edges, positions } = topo('swarm');
+  // Parallel swarm: no handoff, no map-reduce. Every agent answers on its own.
+  expect(edges).toHaveLength(0);
+  ids.forEach((id) => expect(positions[id]).toBeDefined()); // all still laid out
 });
 
 test('reflective forms per-cell loops that hand off, not one giant ring', () => {

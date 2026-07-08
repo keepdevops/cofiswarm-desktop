@@ -21,7 +21,7 @@ export const PATTERN_CAPTIONS = {
   hierarchical: 'A root manager oversees sub-managers, each leading leaf agents.',
   pipeline: 'Each agent hands its output to the next in a fixed chain.',
   router: 'A classifier routes each request to a candidate agent.',
-  swarm: 'A coordinator fans out to every worker in parallel, then reduces their results into a synthesis node.',
+  swarm: 'Every agent answers the same request independently and concurrently — no handoff, no reduce.',
   debate: 'A moderator pits agents against each other to critique and refine.',
   reflective: 'Agents loop: generate → critique → improve, then repeat.',
 };
@@ -93,6 +93,19 @@ function fanout(ids) {
     edges.push(mk(w, reducer));
   });
   return { edges, positions };
+}
+
+// Parallel swarm: every agent answers the same request independently and
+// concurrently. There is no coordinator, no worker handoff, and no reduce/
+// synthesis node — so the topology has NO edges. Agents are laid out on a
+// balanced grid purely for readability.
+function swarm(ids) {
+  const cols = Math.max(1, gridCols(ids.length));
+  const positions = {};
+  ids.forEach((id, i) => {
+    positions[id] = at(PADX + (i % cols) * COL, PADY + Math.floor(i / cols) * ROW);
+  });
+  return { edges: [], positions };
 }
 
 function hierarchical(ids) {
@@ -177,10 +190,10 @@ const BUILDERS = {
   hierarchical,
   pipeline: chain,
   reflective,
-  // A parallel swarm is a coordinator fanning out to workers that run
-  // concurrently and reduce back into a synthesis node — the same fan-out/fan-in
-  // shape as `fanout`, not a serial ring.
-  swarm: fanout,
+  // A parallel swarm has every agent answer independently and concurrently —
+  // no coordinator, no reduce/synthesis node. Distinct from `fanout`, which
+  // aggregates worker results.
+  swarm,
   debate,
 };
 
