@@ -41,6 +41,13 @@ body[data-theme="light"] .cf-configure__title { color: var(--color-text-body); }
 .cf-risk__math { list-style: none; margin: 0 0 var(--space-sm); padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--font-size-xs); color: var(--color-text-muted); }
 .cf-risk__eng { color: var(--color-text-muted); opacity: 0.8; }
 .cf-risk__list { margin: 0 0 var(--space-md); padding-left: var(--space-lg); font-size: var(--font-size-sm); color: var(--color-text-muted); line-height: 1.5; }
+.cf-risk__tablewrap { margin: 0 0 var(--space-md); overflow-x: auto; }
+.cf-risk__table { width: 100%; border-collapse: collapse; font-size: var(--font-size-xs); }
+.cf-risk__caption { caption-side: top; text-align: left; margin-bottom: var(--space-sm); font-size: var(--font-size-sm); color: var(--color-text-body); }
+.cf-risk__table th, .cf-risk__table td { padding: 6px var(--space-md); border-bottom: 1px solid var(--cf-card-border); text-align: left; color: var(--color-text-muted); }
+.cf-risk__table thead th { font-weight: 700; color: var(--color-text-body); border-bottom-width: 2px; }
+.cf-risk__table tbody tr:last-child td { border-bottom: none; }
+.cf-risk__num { text-align: right; font-variant-numeric: tabular-nums; }
 .cf-risk__actions { display: flex; gap: var(--space-sm); flex-wrap: wrap; }
 
 /* Resizable two-column split: roster | drag-bar | graph. flex-start so each

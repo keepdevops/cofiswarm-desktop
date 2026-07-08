@@ -23,7 +23,7 @@ export default function RiskAdvisor({ risk, autotune, onAutotune, onRestore }) {
   const canTune = autotune && autotune.feasible && !autotune.alreadyUnder
     && Object.keys(autotune.tuned || {}).length > 0;
 
-  const tuneLabel = bandId === 'medium' ? 'Tune to LOW band' : 'Auto-tune contexts to fit';
+  const tuneLabel = 'Auto-tune to fit budget';
 
   return (
     <section className={`cf-risk cf-risk--${bandId}`} aria-label="Memory risk advisor">
@@ -51,20 +51,43 @@ export default function RiskAdvisor({ risk, autotune, onAutotune, onRestore }) {
         </ul>
       )}
 
-      <ul className="cf-risk__list">
-        {canTune && autotune.perGroupChanges.length > 0 && (
-          <li>
-            Auto-tune will lower {autotune.perGroupChanges.length} group
-            {autotune.perGroupChanges.length > 1 ? 's' : ''} (
-            {autotune.perGroupChanges.map((c) => `${c.modelLabel} ${c.fromCtx}→${c.toCtx}`).join(', ')}
-            ), landing at ~{autotune.afterGb.toFixed(1)} GB.
-          </li>
-        )}
-        {(autotune?.advice || []).map((line, i) => <li key={i}>{line}</li>)}
-        {!canTune && !(autotune?.advice || []).length && (
-          <li>Lower per-agent Context on the heavy groups (Edit Agent), or remove agents.</li>
-        )}
-      </ul>
+      {canTune && autotune.perGroupChanges.length > 0 && (
+        <div className="cf-risk__tablewrap">
+          <table className="cf-risk__table">
+            <caption className="cf-risk__caption">
+              Auto-tune adjusts {autotune.perGroupChanges.length} group
+              {autotune.perGroupChanges.length > 1 ? 's' : ''}, landing at
+              {' '}~{autotune.afterGb.toFixed(1)} GB.
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Group</th>
+                <th scope="col" className="cf-risk__num">Context</th>
+                <th scope="col" className="cf-risk__num">Tuned</th>
+              </tr>
+            </thead>
+            <tbody>
+              {autotune.perGroupChanges.map((c) => (
+                <tr key={c.modelLabel}>
+                  <td>{c.modelLabel}</td>
+                  <td className="cf-risk__num">{c.fromCtx}</td>
+                  <td className="cf-risk__num">{c.toCtx}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {((autotune?.advice || []).length > 0
+        || (!canTune && !(autotune?.advice || []).length)) && (
+        <ul className="cf-risk__list">
+          {(autotune?.advice || []).map((line, i) => <li key={i}>{line}</li>)}
+          {!canTune && !(autotune?.advice || []).length && (
+            <li>Lower per-agent Context on the heavy groups (Edit Agent), or remove agents.</li>
+          )}
+        </ul>
+      )}
 
       <div className="cf-risk__actions">
         {canTune && (
