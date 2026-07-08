@@ -183,6 +183,7 @@ c++ -std=c++17 -O2 "${VERSION_FLAG[@]}" "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}"
    "$CPP_SRC/coordinator_routes_cache.cpp" \
    "$CPP_SRC/coordinator_routes_modes.cpp" \
    "$CPP_SRC/coordinator_routes_modes_put.cpp" \
+   "$CPP_SRC/coordinator_routes_graphs.cpp" \
    "$CPP_SRC/coordinator_routes_presets.cpp" \
    "$CPP_SRC/coordinator_routes_rag_health.cpp" \
    "$CPP_SRC/swarm_config_store.cpp" \

@@ -88,6 +88,9 @@ body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
 .cf-rounds { display: inline-flex; align-items: center; gap: var(--space-xs); font-size: var(--font-size-xs); color: var(--color-text-dim); }
 .cf-rounds__input { width: 3.25rem; padding: var(--btn-pad-sm); font-size: var(--font-size-xs); background: var(--cf-card); color: inherit; border: 1px solid var(--cf-card-border); border-radius: 6px; }
 .cf-graph__legend { margin: var(--space-md) 0 0; font-size: var(--font-size-xs); color: var(--color-text-dim); }
+.cf-graph__presets { display: flex; gap: var(--space-sm); flex-wrap: wrap; align-items: center; margin-bottom: var(--space-sm); }
+.cf-graph__load { padding: var(--btn-pad-sm); font-size: var(--font-size-xs); background: var(--cf-card); color: inherit; border: 1px solid var(--cf-card-border); border-radius: 6px; max-width: 12rem; }
+.cf-graph__loaded { font-size: var(--font-size-xs); color: var(--cf-blue); display: inline-flex; align-items: center; gap: var(--space-xs); }
 
 /* overflow is hidden, not auto: the graph always scales to fit (scale ≤ 1:1), so
    scrollbars are never needed. With `auto`, sub-pixel rounding at the fit boundary

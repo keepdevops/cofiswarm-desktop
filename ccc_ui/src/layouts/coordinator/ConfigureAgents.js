@@ -4,6 +4,7 @@ import EditAgentModal from './EditAgentModal';
 import ResizableColumns from './ResizableColumns';
 import RiskAdvisor from './RiskAdvisor';
 import DeployProgress from './DeployProgress';
+import GraphPresetBar from './GraphPresetBar';
 import { shortModel } from './coordinatorData';
 
 let seq = 100;
@@ -21,6 +22,7 @@ export default function ConfigureAgents({
   launchError = null, caption = '', onResetGraph, onRestoreDefaults,
   risk = null, autotune = null, onAutotune,
   showRounds = false, rounds = 2, onRoundsChange,
+  savedGraphs = [], loadedGraphName = null, onSaveGraph, onLoadGraph,
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -216,6 +218,12 @@ export default function ConfigureAgents({
               )}
             </div>
           </div>
+          {onSaveGraph && (
+            <GraphPresetBar
+              savedGraphs={savedGraphs} loadedGraphName={loadedGraphName}
+              onSaveGraph={onSaveGraph} onLoadGraph={onLoadGraph}
+            />
+          )}
           <AgentGraph
             agents={agents} edges={edges} selectedId={selectedId}
             onSelect={setSelectedId} onMove={moveNode} onDeleteEdge={deleteEdge}
