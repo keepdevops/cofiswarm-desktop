@@ -239,6 +239,7 @@ c++ -std=c++17 -O2 -o "$ROOT/proxy" \
   "$CPP_SRC/proxy_models_scan.cpp" \
   "$CPP_SRC/proxy_configure.cpp" \
   "$CPP_SRC/proxy_configure_idempotent.cpp" \
+  "$CPP_SRC/proxy_configure_diff.cpp" \
   "$CPP_SRC/proxy_configure_ports_build.cpp" \
   "$CPP_SRC/proxy_configure_ports_write.cpp" \
   "$CPP_SRC/proxy_configure_spawn.cpp" \

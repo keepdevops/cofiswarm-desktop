@@ -4,7 +4,7 @@
 #include "proxy_configure_health.h"
 #include "proxy_configure_kill_prepare.h"
 #include "proxy_configure_coordinator_startup.h"
-#include "proxy_configure_idempotent.h"
+#include "proxy_configure_diff.h"
 #include "proxy_configure_health_docker.h"
 #include "proxy_validate.h"
 #include "proxy_validate_vllm.h"
@@ -40,24 +40,43 @@ ConfigureResult handle_configure(const json& request_body, const std::string& pr
         || request_body["agents"].empty())
         return {false, 400, {{"error", "agents array required"}}};
 
-    auto built = proxy_configure_build_port_groups(request_body["agents"]);
+    // Port affinity: reuse the ports the live swarm already runs on, so an
+    // unchanged group keeps its port and the diff below can recognize it (else
+    // auto-assign flip-flops ports and every group looks "changed").
+    auto built = proxy_configure_build_port_groups(
+        request_body["agents"], proxy_configure_active_model_ports(proj));
     if (!built.ok)
         return {false, built.status, built.body};
 
-    // Idempotency: if the requested roster/models match the live config AND the
-    // coordinator is actually healthy, skip the kill/respawn entirely. Prevents
-    // a same-pattern re-pick from needlessly churning the swarm.
-    if (proxy_configure_unchanged(built.agents, proj))
+    // Incremental diff: only respawn the port-groups that actually changed;
+    // leave unchanged servers (and their loaded models) running.
+    ConfigureDiff diff = proxy_configure_compute_diff(built.pgs, proj);
+    bool servers_changed = !diff.to_spawn.empty() || !diff.to_kill.empty();
+
+    // Skip entirely only when nothing a user could edit differs. This uses the
+    // fine per-port signature (context/ctx_cap/parallel/…) plus a full roster
+    // compare for coordinator-only fields (prompts/tokens) — the old coarse
+    // {backend,model,names} check silently ignored all of those.
+    if (!servers_changed && proxy_configure_roster_unchanged(built.agents, proj)) {
+        std::cout << "[Configure] roster + servers unchanged — skipping respawn." << std::endl;
         return {true, 200, {{"status", "ok"}, {"unchanged", true}}};
+    }
+    std::cout << "[Configure] diff: " << diff.unchanged.size() << " kept, "
+              << diff.to_spawn.size() << " (re)spawned, "
+              << diff.to_kill.size() << " stopped"
+              << (servers_changed ? "" : " (coordinator-only change)") << std::endl;
 
     std::string config_err;
     if (!proxy_configure_write_active_config(built.agents, built.pgs, proj, config_err))
         return {false, 500, {{"error", config_err}}};
 
+    // Progress reflects the whole roster; unchanged ports are already ready.
     g_configure_progress.reset(built.pgs);
-    proxy_configure_kill_old_and_prepare_dirs(proj);
+    for (int p : diff.unchanged) g_configure_progress.set(p, "ready");
 
-    for (const auto& [port, g] : built.pgs) {
+    proxy_configure_prepare_and_kill_ports(diff.to_kill, proj);
+
+    for (const auto& [port, g] : diff.to_spawn) {
         std::string err;
         if (g.backend == "llama")       err = validate_llama_model(g.model);
         else if (g.backend == "mlx")    err = validate_mlx_model(g.model, g_env.mlx_python);
@@ -70,13 +89,13 @@ ConfigureResult handle_configure(const json& request_body, const std::string& pr
         }
     }
 
-    spawn_inference_servers(built.pgs, proj);
+    spawn_inference_servers(diff.to_spawn, proj);
 
     int health_timeout = 240;
-    for (const auto& kv : built.pgs) {
+    for (const auto& kv : diff.to_spawn) {
         if (kv.second.backend == "docker-vllm") { health_timeout = 600; break; }
     }
-    auto failed = proxy_configure_wait_for_health(built.pgs, health_timeout);
+    auto failed = proxy_configure_wait_for_health(diff.to_spawn, health_timeout);
     if (!failed.empty()) {
         json fa = json::array();
         std::string fl;
