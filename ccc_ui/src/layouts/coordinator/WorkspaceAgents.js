@@ -99,7 +99,6 @@ export default function WorkspaceAgents({ roster, kvReadings = [] }) {
           const { label, pct } = cacheInfo(a, kvReadings);
           return (
             <div className="cf-agentrow" key={a.id || a.name}>
-              <span className="cf-agentrow__avatar" aria-hidden="true">☕</span>
               <div className="cf-agentrow__id">
                 <span className="cf-agentrow__name">{a.name}</span>
                 <span className="cf-agentrow__desc">{a.role || a.description || ''}</span>
