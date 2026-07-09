@@ -32,8 +32,10 @@ body[data-theme="light"] .cf-configure__title { color: var(--color-text-body); }
 .cf-risk { margin: 0 0 var(--space-lg); padding: var(--space-md) var(--space-lg); background: var(--cf-card); border: 1px solid var(--cf-card-border); border-left-width: 3px; border-radius: 12px; }
 .cf-risk--high { border-left-color: var(--color-error); }
 .cf-risk--medium { border-left-color: var(--color-warn); }
-.cf-risk--ok { border-left-color: var(--color-success); }
-.cf-risk__badge--ok { color: var(--color-success); border: 1px solid var(--color-success); }
+/* OK state uses the Workspace accent (--cf-blue), matching the "LIVE" badge —
+   positive status is blue across the coordinator, not green. */
+.cf-risk--ok { border-left-color: var(--cf-blue); }
+.cf-risk__badge--ok { color: var(--cf-blue); border: 1px solid var(--cf-blue); }
 .cf-risk__head { display: flex; align-items: center; gap: var(--space-md); margin-bottom: var(--space-sm); }
 .cf-risk__badge { font-size: var(--font-size-xs); font-weight: 700; letter-spacing: 0.04em; padding: 3px 10px; border-radius: 999px; }
 .cf-risk__badge--high { color: var(--color-error); border: 1px solid var(--color-error); }
