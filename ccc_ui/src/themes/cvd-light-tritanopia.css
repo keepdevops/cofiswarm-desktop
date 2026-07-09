@@ -18,7 +18,7 @@ body[data-theme="cvd-light-tritanopia"] {
   --color-border: #b0ccc8;
   --color-border-subtle: #cce0dd;
   --color-border-emphasis: #6aaeaa;
-  --color-accent: #e64a19;
+  --color-accent: #d14316;  /* 3.92->4.64 on white */
   --color-accent-dim: rgba(230, 74, 25, 0.12);
   --color-accent-hover: rgba(230, 74, 25, 0.08);
   --color-accent-active: rgba(230, 74, 25, 0.18);
@@ -31,20 +31,20 @@ body[data-theme="cvd-light-tritanopia"] {
   --color-error: #c62828;
   --color-error-dim: rgba(198, 40, 40, 0.10);
   --color-error-border: rgba(198, 40, 40, 0.35);
-  --color-purple: #558b80;
+  --color-purple: #4d7e74;  /* 3.90->4.61 on white */
   --color-purple-dim: rgba(85, 139, 128, 0.12);
-  --color-cyan: #00897b;
+  --color-cyan: #008376;  /* 4.32->4.66 on white */
   --kv-ok: #00695c;
   --kv-warn: #e64a19;
   --kv-crit: #c62828;
   --kv-label: #3a6e68;
   --color-overlay-modal: rgba(0, 0, 0, 0.45);
-  --color-text-dim: #6aaeaa;
+  --color-text-dim: #4c7d7a;  /* 2.55->4.64 on white */
   --color-border-dim: #cce0dd;
   --color-primary-tint-sm: rgba(0, 105, 92, 0.08);
   --btn-ghost-color: #3a6e68;
   --btn-ghost-border: #b0ccc8;
-  --color-orange: #e64a19;
+  --color-orange: #d14316;  /* 3.92->4.64 on white */
 }
 
 body[data-theme="cvd-light-tritanopia"] h1 {

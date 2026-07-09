@@ -216,6 +216,13 @@ body[data-theme="light"] {
   --skeleton-shine: #f0ede6;
   --toast-success-bg: rgba(0, 140, 42, 0.08);
   --toast-success-border: rgba(0, 140, 42, 0.35);
+  /* Syntax hues re-darkened for the white/cream editor surface. The dark-theme
+     neon/pastel defaults (neon success green, pastel purple, bright cyan) fail
+     WCAG contrast on light and are invisible to colorblind users — never let a
+     light theme inherit them. Values below clear 4.5:1 on #ffffff. */
+  --color-success: #007a25;  /* strings — readable dark green, not neon */
+  --color-purple: #6d28d9;   /* keywords — deeper violet */
+  --color-cyan: #0369a1;     /* function names — deep blue instead of light cyan */
 }
 
 /* Breakpoint scale: 480px (mobile) | 1024px (tablet) | 1600px (wide) */

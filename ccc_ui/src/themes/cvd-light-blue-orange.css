@@ -18,7 +18,7 @@ body[data-theme="cvd-light-blue-orange"] {
   --color-border: #bec6e8;
   --color-border-subtle: #d4daef;
   --color-border-emphasis: #8090cc;
-  --color-accent: #e65100;
+  --color-accent: #ce4800;  /* 3.79->4.61 on white */
   --color-accent-dim: rgba(230, 81, 0, 0.12);
   --color-accent-hover: rgba(230, 81, 0, 0.08);
   --color-accent-active: rgba(230, 81, 0, 0.18);
@@ -39,12 +39,12 @@ body[data-theme="cvd-light-blue-orange"] {
   --kv-crit: #bf360c;
   --kv-label: #5560aa;
   --color-overlay-modal: rgba(0, 0, 0, 0.45);
-  --color-text-dim: #8090cc;
+  --color-text-dim: #6673a3;  /* 3.10->4.62 on white */
   --color-border-dim: #d4daef;
   --color-primary-tint-sm: rgba(21, 101, 192, 0.08);
   --btn-ghost-color: #5560aa;
   --btn-ghost-border: #bec6e8;
-  --color-orange: #e65100;
+  --color-orange: #ce4800;  /* 3.79->4.61 on white */
 }
 
 body[data-theme="cvd-light-blue-orange"] h1 {

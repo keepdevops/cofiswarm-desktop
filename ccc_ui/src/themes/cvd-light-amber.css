@@ -25,7 +25,7 @@ body[data-theme="cvd-light-amber"] {
   --color-primary: #7a5c00;
   --color-primary-dim: #5c4400;
   --color-primary-glow: rgba(122, 92, 0, 0.20);
-  --color-success: #b89000;
+  --color-success: #8a6a00;  /* darkened from #b89000: 2.99→5.07 contrast on white; strings must clear 4.5:1 */
   --color-warn: #8a6400;
   --color-warn-dim: rgba(138, 100, 0, 0.12);
   --color-error: #5c3e00;
@@ -33,13 +33,13 @@ body[data-theme="cvd-light-amber"] {
   --color-error-border: rgba(92, 62, 0, 0.35);
   --color-purple: #8a7040;
   --color-purple-dim: rgba(138, 112, 64, 0.12);
-  --color-cyan: #9a7800;
+  --color-cyan: #907000;  /* 4.15->4.66 on white */
   --kv-ok: #b89000;
   --kv-warn: #8a6400;
   --kv-crit: #5c3e00;
   --kv-label: #6a5e30;
   --color-overlay-modal: rgba(0, 0, 0, 0.45);
-  --color-text-dim: #a09060;
+  --color-text-dim: #81744d;  /* 3.16->4.63 on white */
   --color-border-dim: #ddd0a0;
   --color-primary-tint-sm: rgba(122, 92, 0, 0.08);
   --btn-ghost-color: #6a5e30;
