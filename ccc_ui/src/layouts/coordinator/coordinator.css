@@ -5,9 +5,10 @@
 
 .layout-coordinator {
   --cf-blue: var(--color-accent);
-  /* Second data series (throughput) on the Agents-tab history charts — a
-     distinct hue from the cache-% blue, sourced from the shared purple token. */
-  --cf-series2: var(--color-purple);
+  /* History-chart series colors: cache % = accent blue, throughput = gold. Two
+     fixed hues so each tracked measurement is identifiable at a glance. */
+  --cf-gold: #e0a200;
+  --cf-series2: var(--cf-gold);
   --cf-card: #12161d;
   --cf-card-border: #232a34;
   /* Fixed-viewport shell: the header stays pinned at the top and each step's

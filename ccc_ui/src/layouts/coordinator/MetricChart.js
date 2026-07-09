@@ -1,5 +1,10 @@
 import React, { useMemo } from 'react';
-import { barColor } from './workspaceCache';
+
+// The two tracked measurements each get one fixed color (design tokens): cache
+// usage % is accent blue, throughput is gold — so a series is identifiable at a
+// glance regardless of its current value.
+const CACHE_COLOR = 'var(--cf-blue)';
+const TPS_COLOR = 'var(--cf-gold)';
 
 // The plot SVG uses a normalized 0..100 viewBox and stretches to fill its
 // container (preserveAspectRatio:none). Only grid lines and the two data paths
@@ -42,7 +47,6 @@ export default function MetricChart({ samples = [], tpsLabel = 'tok/s' }) {
     const tpses = samples.map((s) => (Number.isFinite(s.tps) ? s.tps : null));
     const rawMaxTps = Math.max(0, ...tpses.filter((v) => v != null));
     const maxTps = rawMaxTps > 0 ? Math.ceil(rawMaxTps) : 1; // min 1 to avoid /0
-    const maxUsage = Math.max(0, ...usages.filter((v) => v != null));
 
     const xAt = (i) => (i / (n - 1)) * VB;
     const usagePts = usages.map((v, i) => (v == null ? null : { x: xAt(i), y: (1 - v / 100) * VB }));
@@ -51,7 +55,6 @@ export default function MetricChart({ samples = [], tpsLabel = 'tok/s' }) {
     return {
       usagePath: pathFrom(usagePts),
       tpsPath: pathFrom(tpsPts),
-      cacheColor: barColor(maxUsage),
       lastUsage: [...usages].reverse().find((v) => v != null) ?? null,
       lastTps: [...tpses].reverse().find((v) => v != null) ?? null,
       maxTps,
@@ -79,8 +82,8 @@ export default function MetricChart({ samples = [], tpsLabel = 'tok/s' }) {
           {[0, 50, 100].map((y) => (
             <line key={y} className="cf-chart__grid" x1="0" y1={y} x2={VB} y2={y} />
           ))}
-          <path className="cf-chart__line" d={view.tpsPath} stroke="var(--cf-series2)" />
-          <path className="cf-chart__line" d={view.usagePath} stroke={view.cacheColor} />
+          <path className="cf-chart__line" d={view.tpsPath} stroke={TPS_COLOR} />
+          <path className="cf-chart__line" d={view.usagePath} stroke={CACHE_COLOR} />
         </svg>
         {/* Axis numbers as HTML so they don't stretch with the plot. */}
         <span className="cf-chart__axis cf-chart__axis--tl">100</span>
@@ -90,11 +93,11 @@ export default function MetricChart({ samples = [], tpsLabel = 'tok/s' }) {
 
       <div className="cf-chart__legend">
         <span className="cf-chart__key">
-          <i className="cf-chart__swatch" style={{ background: view.cacheColor }} />
+          <i className="cf-chart__swatch" style={{ background: CACHE_COLOR }} />
           Cache {view.lastUsage != null ? `${view.lastUsage}%` : '—'}
         </span>
         <span className="cf-chart__key">
-          <i className="cf-chart__swatch" style={{ background: 'var(--cf-series2)' }} />
+          <i className="cf-chart__swatch" style={{ background: TPS_COLOR }} />
           {tpsLabel} {view.lastTps != null ? Math.round(view.lastTps) : '—'}
         </span>
       </div>

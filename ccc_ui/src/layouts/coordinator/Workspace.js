@@ -30,7 +30,7 @@ const entryToReply = (entry) => {
  * demo), so the composer always yields visible feedback.
  */
 export default function Workspace({
-  patternName, agents, online, activeAgents = [], kvReadings = [],
+  patternName, agents, online, activeAgents = [], kvReadings = [], kvHistory = new Map(),
   responses, finalAnswer, loading, error, currentSession,
   history = [], onSubmit, onConfigure, onClearSession, onSwitchSession,
 }) {
@@ -208,7 +208,7 @@ export default function Workspace({
           </div>
         </div>
       ) : (
-        <WorkspaceAgents roster={roster} kvReadings={kvReadings} />
+        <WorkspaceAgents roster={roster} kvReadings={kvReadings} kvHistory={kvHistory} />
       )}
     </div>
   );
