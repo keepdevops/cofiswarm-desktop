@@ -105,6 +105,10 @@ export function rolesToAgents(roles, roleModels = {}) {
     // the OOM gate can be brought under budget without leaving the Coordinator.
     context: Number(r.context) > 0 ? Number(r.context) : undefined,
     ctx_cap: Number(r.ctx_cap) > 0 ? Number(r.ctx_cap) : undefined,
+    // Per-agent sampling temperature. 0 is valid (deterministic), so guard on
+    // finiteness rather than > 0.
+    temperature: Number.isFinite(Number(r.temperature)) && r.temperature != null
+      ? Number(r.temperature) : undefined,
     x: 40 + (i % 4) * 260,
     y: 40 + Math.floor(i / 4) * 190,
   }));
@@ -127,6 +131,8 @@ export function graphSnapshot(agents) {
       y: Number(a.y) || 0,
       ...(Number(a.context) > 0 ? { context: Number(a.context) } : {}),
       ...(Number(a.ctx_cap) > 0 ? { ctx_cap: Number(a.ctx_cap) } : {}),
+      ...(a.temperature != null && Number.isFinite(Number(a.temperature))
+        ? { temperature: Number(a.temperature) } : {}),
     })),
   };
 }
@@ -144,6 +150,8 @@ export function nodesToAgents(nodes) {
     backend: n.backend || 'mlx',
     context: Number(n.context) > 0 ? Number(n.context) : undefined,
     ctx_cap: Number(n.ctx_cap) > 0 ? Number(n.ctx_cap) : undefined,
+    temperature: n.temperature != null && Number.isFinite(Number(n.temperature))
+      ? Number(n.temperature) : undefined,
     x: Number.isFinite(n.x) ? n.x : 40 + (i % 4) * 260,
     y: Number.isFinite(n.y) ? n.y : 40 + Math.floor(i / 4) * 190,
   }));
