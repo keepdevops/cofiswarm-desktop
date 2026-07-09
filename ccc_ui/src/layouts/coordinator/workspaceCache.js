@@ -38,11 +38,14 @@ export function cacheInfo(agent, kvReadings) {
   return { backend: kind, label, pct, live };
 }
 
-// Mockup thresholds: green < 50, amber 50–69, red ≥ 70.
+// Thresholds: accent-blue < 50, amber 50–69, red ≥ 70. The healthy/low band
+// uses the Workspace accent (--cf-blue) — the same blue as the LIVE badge and
+// the "Fits budget" state — so positive status is consistent across the
+// coordinator, not green. Amber/red keep their warn/crit semantics.
 export function barColor(pct) {
   if (pct >= 70) return 'var(--kv-crit)';
   if (pct >= 50) return 'var(--kv-warn)';
-  return 'var(--kv-ok)';
+  return 'var(--cf-blue)';
 }
 
 /**
