@@ -21,6 +21,31 @@ export async function saveOrchestrateHistory({ prompt, result, mode, sessionId, 
 }
 
 /**
+ * Persist an in-editor edit of a past coordinator reply back into history.
+ * Addresses the entry by its stable `runId` (_run_id) and overwrites `_final`.
+ * Fire-and-forget: failures are logged, never thrown, so a bad network call
+ * can't wedge the editor — the edit still stands in the local transcript.
+ */
+export async function updateOrchestrateHistory({ runId, result }) {
+  if (!runId) {
+    console.error('[orchestrate] history edit skipped: missing runId');
+    return;
+  }
+  try {
+    const res = await fetch(`${API_BASE}/api/history/${encodeURIComponent(runId)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ result }),
+    });
+    if (!res.ok) {
+      console.error('[orchestrate] history edit save failed:', res.status);
+    }
+  } catch (err) {
+    console.error('[orchestrate] history edit network error:', err);
+  }
+}
+
+/**
  * POST /api/orchestrate — blocking JSON call to the Python mode dispatcher.
  * Returns { result, session_id, mode, meta }.
  * opts: { useRag, ragTopK, ragMinScore } — forwarded for server-side RAG retrieval.

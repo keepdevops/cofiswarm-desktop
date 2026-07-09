@@ -5,6 +5,7 @@
 #include "host_memory.h"
 #include "rss_generator.h"
 #include "agent_health.h"
+#include "session_store.h"  // session_new_id — stamp _run_id on history entries
 
 void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st) {
     svr.Post("/api/clear-cache", [&st](const httplib::Request&, httplib::Response& res) {
@@ -142,6 +143,7 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
             }
             auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::system_clock::now().time_since_epoch()).count();
+            std::string run_id = session_new_id("run");
             json entry;
             entry["prompt"]      = prompt;
             entry["temperature"] = body.value("temperature", 0.2);
@@ -149,13 +151,15 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
             entry["_final"]      = result;
             entry["_mode"]       = mode;
             entry["_session_id"] = session_id;
+            entry["_run_id"]     = run_id;
             entry["_orchestrate"] = true;
             {
                 std::lock_guard<std::mutex> lock(st.history_mutex);
                 st.history.push_back(entry);
                 coordinator_save_history(st);
             }
-            res.set_content(json{{"ok", true}}.dump(), "application/json");
+            // Return run_id so the client can address this entry for later edits.
+            res.set_content(json{{"ok", true}, {"run_id", run_id}}.dump(), "application/json");
         } catch (const std::exception& e) {
             std::cerr << "[history/entry] " << e.what() << "\n";
             res.status = 500;
@@ -165,7 +169,7 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
 
     svr.Options(R"(/api/.*)", [](const httplib::Request&, httplib::Response& res) {
         res.set_header("Access-Control-Allow-Origin", "*");
-        res.set_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS");
+        res.set_header("Access-Control-Allow-Methods", "POST, GET, PUT, OPTIONS");
         res.set_header("Access-Control-Allow-Headers", "Content-Type");
         res.status = 204;
     });

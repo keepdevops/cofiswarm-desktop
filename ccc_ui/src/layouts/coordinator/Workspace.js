@@ -2,6 +2,7 @@ import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import WorkspaceAgents from './WorkspaceAgents';
 import CoordinatorBody from './CoordinatorBody';
 import SessionSwitcher from './SessionSwitcher';
+import { updateOrchestrateHistory } from '../../api/orchestrateApi';
 
 const greeting = (session, patternName, count) => ({
   id: `greet-${session}`, from: 'coordinator',
@@ -37,6 +38,11 @@ export default function Workspace({
   const [tab, setTab] = useState('session');
   const [session, setSession] = useState(1);
   const [messages, setMessages] = useState(() => [greeting(1, patternName, agents.length)]);
+  // Mirror of `messages` for stable callbacks (editMessage) that need the latest
+  // list without taking `messages` as a dep — which would defeat CoordinatorBody's
+  // React.memo by re-creating its onEdit handler every render.
+  const messagesRef = useRef(messages);
+  useEffect(() => { messagesRef.current = messages; }, [messages]);
   const [draft, setDraft] = useState('');
   const [awaiting, setAwaiting] = useState(false);
   const bodyRef = useRef(null);
@@ -77,6 +83,20 @@ export default function Workspace({
     setMessages((m) => [...m, { id: `c${m.length}`, from: 'coordinator', text }]);
     setAwaiting(false);
   }, [awaiting, loading, error, liveText]);
+
+  // Persist an in-editor code edit back into a committed message. Stable so
+  // CoordinatorBody's React.memo isn't defeated by a fresh callback each render.
+  // Updates the local transcript immediately, and — when the message is backed
+  // by a history entry (has a runId) — writes the edit through to history.json
+  // so it survives reload/session-switch. Messages without a runId (greeting,
+  // or a live reply not yet re-loaded from history) update locally only.
+  const editMessage = useCallback((id, newText) => {
+    const target = messagesRef.current.find((msg) => msg.id === id);
+    setMessages((m) => m.map((msg) => (msg.id === id ? { ...msg, text: newText } : msg)));
+    // Persist through to history.json when this reply is backed by a server
+    // entry. Fire-and-forget; failures are logged inside updateOrchestrateHistory.
+    if (target?.runId) updateOrchestrateHistory({ runId: target.runId, result: newText });
+  }, []);
 
   const send = useCallback(() => {
     const text = draft.trim();
@@ -128,7 +148,10 @@ export default function Workspace({
     entries.forEach((e, i) => {
       if (e.prompt) rebuilt.push({ id: `hu${i}`, from: 'user', text: e.prompt });
       const reply = entryToReply(e);
-      if (reply) rebuilt.push({ id: `hc${i}`, from: 'coordinator', text: reply });
+      // Carry the server key so in-editor edits of this reply can be persisted
+      // back into history.json (see editMessage). Entries always have _run_id
+      // now (stamped on append, backfilled on load).
+      if (reply) rebuilt.push({ id: `hc${i}`, from: 'coordinator', text: reply, runId: e._run_id });
     });
     setMessages(rebuilt);
     setDraft('');
@@ -196,7 +219,7 @@ export default function Workspace({
                   {m.from === 'coordinator' && <span className="cf-msg__who">Coordinator Team</span>}
                   <div className="cf-msg__bubble">
                     {m.from === 'coordinator'
-                      ? <CoordinatorBody text={m.text} />
+                      ? <CoordinatorBody text={m.text} messageId={m.id} onEdit={editMessage} />
                       : m.text}
                   </div>
                 </div>

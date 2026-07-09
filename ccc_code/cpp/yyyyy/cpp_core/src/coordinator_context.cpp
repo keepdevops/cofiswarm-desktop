@@ -66,6 +66,19 @@ void coordinator_load_history(CoordinatorState& st) {
     try {
         json arr = json::parse(f);
         if (arr.is_array()) st.history = arr.get<std::vector<json>>();
+        // Backfill: entries written before _run_id existed have no stable key
+        // for edit/update. Stamp one so every historical run becomes editable,
+        // and persist once if we changed anything (idempotent on later loads).
+        bool backfilled = false;
+        for (auto& entry : st.history) {
+            if (!entry.is_object()) continue;
+            if (!entry.contains("_run_id") || !entry["_run_id"].is_string()
+                || entry["_run_id"].get<std::string>().empty()) {
+                entry["_run_id"] = session_new_id("run");
+                backfilled = true;
+            }
+        }
+        if (backfilled) coordinator_save_history(st);
     } catch (const std::exception& e) {
         std::cerr << "❌ Failed to parse history: " << e.what() << std::endl;
     }

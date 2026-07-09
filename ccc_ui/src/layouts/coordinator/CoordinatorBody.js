@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useCallback } from 'react';
 import SwarmEditor from '../../components/SwarmEditor';
 
 /**
@@ -10,8 +10,13 @@ import SwarmEditor from '../../components/SwarmEditor';
  *
  * A malformed reply with an unterminated fence would otherwise render its tail
  * as code; we guard by falling back to prose when a closing fence is missing.
+ *
+ * When `onEdit(messageId, newText)` is supplied, in-editor code edits are
+ * reconstructed back into the full ```-fenced message and lifted up so the
+ * caller can persist them into the transcript. Omit it (live streaming block)
+ * to keep the editors read-only-with-no-persistence.
  */
-function CoordinatorBody({ text }) {
+function CoordinatorBody({ text, messageId, onEdit }) {
   const parts = useMemo(() => {
     const raw = String(text ?? '');
     const segments = raw.split('```');
@@ -24,6 +29,19 @@ function CoordinatorBody({ text }) {
     }
     return segments;
   }, [text]);
+
+  // Reconstruct the whole message when one code block is edited: swap the edited
+  // segment's body while preserving its language-hint line, then re-fence by
+  // rejoining every raw segment on ```. Lifted via onEdit so Workspace persists it.
+  const handleBlockEdit = useCallback((idx, newCode) => {
+    if (!onEdit) return;
+    const seg = parts[idx];
+    const nl = seg.indexOf('\n');
+    const langLine = nl >= 0 ? seg.slice(0, nl) : '';
+    const next = parts.slice();
+    next[idx] = (langLine ? langLine + '\n' : '') + newCode + '\n';
+    onEdit(messageId, next.join('```'));
+  }, [parts, onEdit, messageId]);
 
   return (
     <>
@@ -44,6 +62,7 @@ function CoordinatorBody({ text }) {
             code={code}
             language={lang}
             editable={false}
+            onChange={onEdit ? (val) => handleBlockEdit(i, val) : undefined}
             height="auto"
           />
         );

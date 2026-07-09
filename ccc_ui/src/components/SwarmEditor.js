@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { EditorView } from '@codemirror/view';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
@@ -97,13 +97,32 @@ const highlightStyle = HighlightStyle.define([
 
 const themeExtensions = [editorTheme, syntaxHighlighting(highlightStyle)];
 
-const SwarmEditor = ({ 
-  code = '', 
-  language = 'text', 
-  editable = false, 
-  onChange, 
-  height = '400px' 
+/**
+ * File extension per language key, so Save/Open name the blob sensibly.
+ * Falls back to `.txt` for prose and unknown hints.
+ */
+const extMap = {
+  cpp: 'cpp', 'c++': 'cpp', python: 'py', py: 'py',
+  javascript: 'js', js: 'js', rust: 'rs', rs: 'rs', go: 'go',
+  java: 'java', json: 'json', html: 'html', css: 'css', sql: 'sql',
+  php: 'php', markdown: 'md', md: 'md', xml: 'xml'
+};
+
+const SwarmEditor = ({
+  code = '',
+  language = 'text',
+  editable = false,
+  onChange,
+  height = '400px'
 }) => {
+
+  // Local editing state: the toolbar's Edit button toggles read-only even when
+  // the caller mounted us read-only (e.g. rendered coordinator code blocks).
+  const [isEditing, setIsEditing] = useState(editable);
+  // Working copy so edits survive without a controlled parent. Re-synced when
+  // the upstream `code` changes (new streamed message / different block).
+  const [draft, setDraft] = useState(code);
+  useEffect(() => { setDraft(code); }, [code]);
 
   // Memoize extensions so the editor doesn't flicker/reset unless language changes
   const extensions = useMemo(() => {
@@ -112,23 +131,91 @@ const SwarmEditor = ({
     return langFunc ? [...themeExtensions, langFunc()] : [...themeExtensions];
   }, [language]);
 
+  const handleChange = useCallback((val) => {
+    setDraft(val);
+    if (onChange) onChange(val);
+  }, [onChange]);
+
+  const handleCopy = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(draft);
+    } catch (err) {
+      // Fail loudly: clipboard is denied in insecure contexts / some browsers.
+      console.error('[SwarmEditor] copy to clipboard failed:', err);
+    }
+  }, [draft]);
+
+  const fileName = useCallback(
+    () => `snippet.${extMap[language.toLowerCase()] || 'txt'}`,
+    [language]
+  );
+
+  const handleSave = useCallback(() => {
+    let url;
+    try {
+      const blob = new Blob([draft], { type: 'text/plain;charset=utf-8' });
+      url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName();
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (err) {
+      console.error('[SwarmEditor] save/download failed:', err);
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+    }
+  }, [draft, fileName]);
+
+  const handleOpen = useCallback(() => {
+    try {
+      const blob = new Blob([draft], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const win = window.open(url, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        // Popup blocked — surface it rather than failing silently.
+        console.error('[SwarmEditor] open in new tab was blocked by the browser');
+      }
+      // Revoke after a tick so the new tab has time to load the blob.
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch (err) {
+      console.error('[SwarmEditor] open in new tab failed:', err);
+    }
+  }, [draft]);
+
   return (
     <div className="matrix-editor-wrapper" style={{ border: '1px solid var(--color-border)', borderRadius: '4px' }}>
+      <div className="matrix-editor-toolbar">
+        <span className="matrix-editor-toolbar__lang">{language}</span>
+        <div className="matrix-editor-toolbar__actions">
+          <button
+            type="button"
+            className={`cf-btn cf-btn--sm cf-btn--ghost${isEditing ? ' cf-btn--on' : ''}`}
+            onClick={() => setIsEditing((v) => !v)}
+            title={isEditing ? 'Return to read-only' : 'Edit this snippet'}
+          >
+            {isEditing ? 'Editing' : 'Edit'}
+          </button>
+          <button type="button" className="cf-btn cf-btn--sm cf-btn--ghost" onClick={handleCopy} title="Copy to clipboard">Copy</button>
+          <button type="button" className="cf-btn cf-btn--sm cf-btn--ghost" onClick={handleOpen} title="Open in a new tab">Open</button>
+          <button type="button" className="cf-btn cf-btn--sm cf-btn--ghost" onClick={handleSave} title="Download as a file">Save</button>
+        </div>
+      </div>
       <CodeMirror
-        value={code}
+        value={draft}
         height={height}
         extensions={extensions}
-        readOnly={!editable}
-        // Only attach onChange if we are in editable mode
-        onChange={editable ? onChange : undefined}
+        readOnly={!isEditing}
+        onChange={handleChange}
         basicSetup={{
           lineNumbers: true,
           foldGutter: true,
-          highlightActiveLine: editable, // Only highlight line when user is editing
+          highlightActiveLine: isEditing, // Only highlight line when user is editing
           syntaxHighlighting: true,
           bracketMatching: true,
           closeBrackets: true,
-          autocompletion: editable
+          autocompletion: isEditing
         }}
         style={{ fontSize: '14px', textAlign: 'left' }}
       />

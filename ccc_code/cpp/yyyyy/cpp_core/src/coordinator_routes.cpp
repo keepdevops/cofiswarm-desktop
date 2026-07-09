@@ -7,6 +7,7 @@
 #include "coordinator_routes_metrics.h"
 #include "coordinator_routes_history_search.h"
 #include "coordinator_routes_history_fork.h"
+#include "coordinator_routes_history_update.h"
 #include "coordinator_routes_history_diff.h"
 #include "coordinator_routes_session_export.h"
 #include "coordinator_routes_templates.h"
@@ -33,6 +34,7 @@ void register_coordinator_routes(httplib::Server& svr, CoordinatorState& st) {
     register_coordinator_routes_metrics(svr, st);
     register_coordinator_routes_history_search(svr, st);
     register_coordinator_routes_history_fork(svr, st);
+    register_coordinator_routes_history_update(svr, st);
     register_coordinator_routes_history_diff(svr, st);
     register_coordinator_routes_session_export(svr, st);
     register_coordinator_routes_templates(svr, st);
