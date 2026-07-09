@@ -1,6 +1,7 @@
 #include "agent_client_pool.h"
 #include "agent_client_pool_queue.h"
 
+#include <algorithm>
 #include <condition_variable>
 #include <map>
 #include <mutex>
@@ -74,15 +75,28 @@ struct PortSemaphore {
 
 static std::map<int, std::unique_ptr<PortSemaphore>> port_semaphores;
 
+// Fold a candidate gate value into the running one, keeping the MOST RESTRICTIVE.
+// A value of 0 means "unlimited/disabled" (no constraint), so it never tightens
+// or loosens the gate; among positive values the smaller wins.
+static int fold_most_restrictive(int current, int candidate) {
+    if (candidate <= 0) return current;    // 0 = unlimited/disabled → no constraint
+    if (current <= 0)   return candidate;  // first real constraint on this port
+    return std::min(current, candidate);   // tighten to the tightest positive value
+}
+
 void init_port_concurrency(const std::vector<Agent>& agents) {
+    // The proxy folds multiple agents onto one model server, so several agents can
+    // share a port and therefore ONE physical KV cache. Merge their gates into a
+    // single per-port semaphore using the most restrictive limit/budget across the
+    // group — one low-cap agent correctly pins the shared server (matches the
+    // ctx_cap min-consolidation behavior on the proxy side). Iterating first-wins
+    // here silently dropped every co-located agent after the first.
     for (const auto& a : agents) {
-        bool needs_sem = (a.max_concurrency > 0 || a.kv_token_budget > 0);
-        if (needs_sem && port_semaphores.find(a.port) == port_semaphores.end()) {
-            auto sem = std::make_unique<PortSemaphore>();
-            sem->limit        = a.max_concurrency;
-            sem->token_budget = a.kv_token_budget;
-            port_semaphores[a.port] = std::move(sem);
-        }
+        if (a.max_concurrency <= 0 && a.kv_token_budget <= 0) continue;  // unlimited: no gate
+        auto& slot = port_semaphores[a.port];
+        if (!slot) slot = std::make_unique<PortSemaphore>();
+        slot->limit        = fold_most_restrictive(slot->limit, a.max_concurrency);
+        slot->token_budget = fold_most_restrictive(slot->token_budget, a.kv_token_budget);
     }
 }
 
