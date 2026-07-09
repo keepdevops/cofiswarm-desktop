@@ -47,6 +47,10 @@ export function buildDeployRoster(roles, wizardAgents, roleModels = {}, catalog 
     const overrides = {};
     if (num(a.context) !== undefined) overrides.context = num(a.context);
     if (num(a.ctx_cap) !== undefined) overrides.ctx_cap = num(a.ctx_cap);
+    // Temperature: 0 is a valid (deterministic) setting, so it can't use the
+    // `> 0` num() guard — accept any finite value.
+    if (a.temperature != null && Number.isFinite(Number(a.temperature)))
+      overrides.temperature = Number(a.temperature);
     if (Object.keys(overrides).length) agentOverrides[a.name] = overrides;
 
     if (roleByName.has(a.name)) continue; // existing role — reuse its definition
@@ -64,6 +68,7 @@ export function buildDeployRoster(roles, wizardAgents, roleModels = {}, catalog 
       system_prompt: a.role || `${a.name} agent`,
       context: overrides.context !== undefined ? overrides.context : DEFAULT_NODE_CONTEXT,
       ...(overrides.ctx_cap !== undefined ? { ctx_cap: overrides.ctx_cap } : {}),
+      ...(overrides.temperature !== undefined ? { temperature: overrides.temperature } : {}),
     });
   }
 

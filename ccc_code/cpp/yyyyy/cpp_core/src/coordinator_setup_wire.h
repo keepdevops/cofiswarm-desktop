@@ -55,6 +55,7 @@ inline void wire_agents(CoordinatorState& state, const nlohmann::json& config) {
         ag.max_concurrency   = max_conc;
         ag.kv_token_budget   = a.value("kv_token_budget", 0);
         ag.inference_backend = a.value("inference_backend", std::string(""));
+        ag.temperature       = a.value("temperature", 0.8);
         state.agents.push_back(ag);
     }
     init_port_concurrency(state.agents);

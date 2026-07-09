@@ -45,6 +45,7 @@ inline std::string stream_llama(const Agent& agent,
     json body = {
         {"messages", messages},
         {"max_tokens", agent.max_tokens},
+        {"temperature", agent.temperature},
         {"stream", true},
         {"cache_prompt", true},
         // Ask llama.cpp to emit the final usage/timings frame in streaming mode so
@@ -180,10 +181,11 @@ inline std::string stream_mlx(const Agent& agent,
     }
 
     json body = {
-        {"messages",   messages},
-        {"max_tokens", agent.max_tokens},
-        {"stream",     true},
-        {"stop",       {"<|im_end|>", "<|im_start|>", "<|eot_id|>", "<|endoftext|>"}},
+        {"messages",    messages},
+        {"max_tokens",  agent.max_tokens},
+        {"temperature", agent.temperature},
+        {"stream",      true},
+        {"stop",        {"<|im_end|>", "<|im_start|>", "<|eot_id|>", "<|endoftext|>"}},
     };
 
     std::string accumulated;

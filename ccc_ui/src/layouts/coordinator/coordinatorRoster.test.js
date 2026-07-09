@@ -51,6 +51,19 @@ test('per-node context/ctx_cap edits become agent overrides and synthesized role
   expect(r.roles.find((x) => x.name === 'Big')).toMatchObject({ context: 8192, ctx_cap: 2048 });
 });
 
+test('per-node temperature (including 0) becomes an override and synthesized role field', () => {
+  const nodes = [
+    // 0 is a valid deterministic setting — must survive the > 0 guards used for
+    // context/ctx_cap, which would otherwise drop it.
+    { id: 'architect', name: 'architect', model: '/models/gemma-2-2b', temperature: 0 },
+    { id: 'n105', name: 'Hot', model: '/models/qwen-coder', temperature: 1.2, backend: 'llamacpp' },
+  ];
+  const r = buildDeployRoster(roles, nodes, roleModels, catalog);
+  expect(r.agentOverrides.architect).toEqual({ temperature: 0 });
+  expect(r.agentOverrides.Hot).toEqual({ temperature: 1.2 });
+  expect(r.roles.find((x) => x.name === 'Hot')).toMatchObject({ temperature: 1.2 });
+});
+
 test('new node without an explicit context gets the default context (never undefined)', () => {
   // Regression: a synthesized node with no context produced a payload agent
   // lacking "context", which crashed the proxy (operator[] on a missing key).

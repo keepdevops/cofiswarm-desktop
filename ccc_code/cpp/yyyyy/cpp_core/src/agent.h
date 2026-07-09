@@ -53,4 +53,10 @@ struct Agent {
     /// Inference backend override: "" (legacy), "auto", "llama_metal", "python_mlx".
     /// Opt-in routing (MATRIX_BACKEND_ROUTING) applies in sequential modes only.
     std::string inference_backend;
+
+    /// Per-agent sampling temperature, sent in every inference request body.
+    /// Set via agents[].temperature in swarm-config. 0.8 matches llama.cpp's own
+    /// native default, so an unset agent behaves exactly as it did pre-feature
+    /// (when temperature was never sent and the server used its own default).
+    double temperature = 0.8;
 };

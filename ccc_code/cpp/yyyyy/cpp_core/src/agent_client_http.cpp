@@ -63,7 +63,8 @@ AttemptResult call_agent_once(const Agent& agent,
         const int estimated_tokens = static_cast<int>(eff_prompt.size() / 4) + out_cap;
         semaphore_acquire_tokens(agent.port, estimated_tokens);
 
-        json body = {{"messages", messages}, {"max_tokens", out_cap}};
+        json body = {{"messages", messages}, {"max_tokens", out_cap},
+                     {"temperature", agent.temperature}};
         if (!agent.model.empty() && (agent.backend == "docker" || agent.backend == "vllm"
                                      || agent.backend == "docker-vllm")) {
             body["model"] = agent.model;

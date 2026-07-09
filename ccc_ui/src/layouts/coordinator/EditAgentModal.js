@@ -55,11 +55,20 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
     const n = Number(v);
     return Number.isFinite(n) ? Math.trunc(n) : NaN;
   };
+  // Temperature is a float where 0 is a valid (deterministic) setting, so it
+  // can't reuse the integer/positive coercion above — keep the fractional value
+  // and only reject NaN/out-of-range.
+  const parseTemp = (v) => {
+    if (v === '' || v == null) return undefined;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : NaN;
+  };
 
   const handleSave = () => {
     if (!draft.name.trim()) { setError('Agent name is required.'); return; }
     const context = parseNum(draft.context);
     const ctxCap  = parseNum(draft.ctx_cap);
+    const temperature = parseTemp(draft.temperature);
     if (Number.isNaN(context) || (context !== undefined && context < 256)) {
       setError('Context must be a whole number ≥ 256 (tokens).'); return;
     }
@@ -69,7 +78,11 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
     if (context !== undefined && ctxCap !== undefined && ctxCap < context) {
       setError('Max KV cache (ctx_cap) cannot be smaller than Context.'); return;
     }
-    onSave({ ...draft, context, ctx_cap: ctxCap });
+    if (Number.isNaN(temperature) ||
+        (temperature !== undefined && (temperature < 0 || temperature > 2))) {
+      setError('Temperature must be a number between 0 and 2.'); return;
+    }
+    onSave({ ...draft, context, ctx_cap: ctxCap, temperature });
   };
 
   return (
@@ -106,6 +119,16 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
         </div>
         <p className="cf-field__hint">
           Lower these to reduce projected memory (KV cache) when Launch is blocked for OOM risk.
+        </p>
+
+        <label className="cf-field">
+          <span className="cf-field__label">Temperature</span>
+          <input className="cf-input" type="number" min={0} max={2} step={0.1}
+            placeholder="model default"
+            value={draft.temperature ?? ''} onChange={setNum('temperature')} />
+        </label>
+        <p className="cf-field__hint">
+          Sampling temperature (0–2). Lower is more deterministic; leave blank to use the model default.
         </p>
 
         <label className="cf-field">
