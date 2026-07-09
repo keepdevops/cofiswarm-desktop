@@ -44,30 +44,53 @@ def _send(pids: list[int], sig: int) -> None:
             logger.error("kill %d (%s): %s", pid, sig, exc)
 
 
-def kill_pids(pids: list[int], *, term_wait: float = 3.0) -> list[int]:
-    """SIGTERM, wait up to term_wait seconds, then SIGKILL any survivors.
-    Returns the list of PIDs still alive after both signals."""
+def kill_pids(
+    pids: list[int], *, term_wait: float = 3.0, kill_wait: float = 5.0,
+) -> list[int]:
+    """SIGTERM, wait up to term_wait seconds, then SIGKILL any survivors and
+    poll up to kill_wait seconds for them to exit. GPU-backed workers
+    (llama-server/Metal, mlx_lm) can take several seconds to tear down after
+    SIGKILL, so a fixed short sleep produced false "still alive" reports.
+    Returns the list of PIDs genuinely still alive after both signals."""
     if not pids:
         return []
     _send(pids, signal.SIGTERM)
-    deadline = time.time() + term_wait
-    while time.time() < deadline:
-        time.sleep(0.1)
+    survivors = _poll_until_gone(pids, term_wait)
+    if not survivors:
+        return []
+    _send(survivors, signal.SIGKILL)
+    return _poll_until_gone(survivors, kill_wait)
+
+
+def _poll_until_gone(pids: list[int], timeout: float) -> list[int]:
+    """Poll until every pid is gone or timeout elapses; return the stragglers."""
+    deadline = time.time() + timeout
+    while True:
         alive = [p for p in pids if _pid_alive(p)]
-        if not alive:
-            return []
-    survivors = [p for p in pids if _pid_alive(p)]
-    if survivors:
-        _send(survivors, signal.SIGKILL)
-        time.sleep(0.5)
-    return [p for p in survivors if _pid_alive(p)]
+        if not alive or time.time() >= deadline:
+            return alive
+        time.sleep(0.1)
 
 
 def _pid_alive(pid: int) -> bool:
     try:
         os.kill(pid, 0)
-        return True
     except ProcessLookupError:
         return False
     except PermissionError:
         return True
+    # A zombie still answers signal 0 but is effectively dead — pending reap
+    # by its parent. Treat it as gone so shutdown doesn't false-alarm.
+    return not _is_zombie(pid)
+
+
+def _is_zombie(pid: int) -> bool:
+    try:
+        out = subprocess.run(
+            ["ps", "-o", "stat=", "-p", str(pid)],
+            capture_output=True, text=True, check=False,
+        )
+    except FileNotFoundError as exc:
+        logger.error("ps not available, cannot detect zombie for %d: %s", pid, exc)
+        return False
+    return out.stdout.strip().startswith("Z")
