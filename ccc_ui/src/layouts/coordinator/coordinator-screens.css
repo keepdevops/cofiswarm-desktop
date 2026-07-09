@@ -272,7 +272,9 @@ body[data-theme="light"] .cf-agents__title { color: var(--color-text-body); }
 .cf-agentrow__cache { display: flex; flex-direction: column; gap: 6px; }
 .cf-agentrow__cache-top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-sm); }
 .cf-agentrow__pct { font-size: var(--font-size-sm); font-weight: 700; color: var(--color-text-body); }
-.cf-bar { height: 6px; border-radius: 999px; background: var(--color-bg-elevated); overflow: hidden; }
+/* Empty track is a faint accent-blue baseline (not neutral grey), so an idle
+   0% gauge still reads blue; the solid --cf-blue fill grows over it. */
+.cf-bar { height: 6px; border-radius: 999px; background: var(--color-accent-dim); overflow: hidden; }
 .cf-bar__fill { display: block; height: 100%; border-radius: 999px; transition: width var(--transition-base); }
 
 @media (max-width: 760px) {
