@@ -233,6 +233,7 @@ export default function CoordinatorLayout(props) {
         }
       }
       reset();
+      onClearSession?.();      // start every launch on a fresh coordinator session
       setStep(STEPS.WORKSPACE);
     } catch (err) {
       console.error('CoordinatorLayout: launch failed:', err);
@@ -240,7 +241,7 @@ export default function CoordinatorLayout(props) {
     } finally {
       setLaunching(false);
     }
-  }, [launch, pattern, agents, edges, online, rounds, graphHasCycle, reset, graphPresets, onModeChange]);
+  }, [launch, pattern, agents, edges, online, rounds, graphHasCycle, reset, graphPresets, onModeChange, onClearSession]);
 
   return (
     <div className="layout-coordinator">

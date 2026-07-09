@@ -40,6 +40,11 @@ export default function Workspace({
   const [draft, setDraft] = useState('');
   const [awaiting, setAwaiting] = useState(false);
   const bodyRef = useRef(null);
+  // Stick-to-bottom intent: true while the user is at/near the bottom, false
+  // once they scroll up to review. Guards the autoscroll effect so a live run's
+  // ~60fps liveText churn doesn't yank them back down mid-read. A ref (not
+  // state) so scroll ticks don't re-render.
+  const stickRef = useRef(true);
 
   // Aggregate the live streaming answer: the synthesized final if present,
   // otherwise the concatenated per-agent output as it arrives.
@@ -51,8 +56,16 @@ export default function Workspace({
     return entries.map(([name, t]) => `**${name}**\n${t}`).join('\n\n');
   }, [finalAnswer, responses]);
 
+  const onBodyScroll = useCallback(() => {
+    const el = bodyRef.current;
+    if (!el) return;
+    stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  }, []);
+
   useEffect(() => {
-    if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
+    if (stickRef.current && bodyRef.current) {
+      bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
+    }
   }, [messages, liveText, awaiting]);
 
   // When a live run settles (loading falls, text or error arrived), commit the
@@ -68,6 +81,7 @@ export default function Workspace({
   const send = useCallback(() => {
     const text = draft.trim();
     if (!text || awaiting) return;
+    stickRef.current = true; // re-pin: the user wants to watch their new reply
     setMessages((m) => [...m, { id: `u${m.length}`, from: 'user', text }]);
     setDraft('');
     if (typeof onSubmit === 'function') {
@@ -93,6 +107,7 @@ export default function Workspace({
   // Start a fresh session: clear the live coordinator session (so a new
   // session_id is minted on the next prompt) and reset the transcript.
   const newSession = useCallback(() => {
+    stickRef.current = true; // fresh transcript starts pinned to the bottom
     onClearSession?.();
     const next = session + 1;
     setSession(next);
@@ -108,6 +123,7 @@ export default function Workspace({
   const switchSession = useCallback((sessionId) => {
     const entries = (history || []).filter((e) => e._session_id === sessionId);
     if (entries.length === 0) return;
+    stickRef.current = true; // rebuilt transcript starts pinned to the bottom
     const rebuilt = [greeting('history', patternName, agents.length)];
     entries.forEach((e, i) => {
       if (e.prompt) rebuilt.push({ id: `hu${i}`, from: 'user', text: e.prompt });
@@ -172,7 +188,7 @@ export default function Workspace({
             </div>
             <span className="cf-context">🧠 Context: 128k</span>
           </div>
-          <div className="cf-session__body" ref={bodyRef}>
+          <div className="cf-session__body" ref={bodyRef} onScroll={onBodyScroll}>
             {messages.map((m) => (
               <div key={m.id} className={`cf-msg cf-msg--${m.from}`}>
                 {m.from === 'coordinator' && <span className="cf-msg__avatar">☕</span>}

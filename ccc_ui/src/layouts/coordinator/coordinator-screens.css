@@ -217,8 +217,11 @@ body[data-theme="light"] .cf-workspace__title { color: var(--color-text-body); }
 body[data-theme="light"] .cf-session__title { color: var(--color-text-body); }
 .cf-session__sub { color: var(--color-text-muted); margin: 4px 0 0; font-size: var(--font-size-sm); }
 .cf-context { display: inline-flex; align-items: center; gap: 6px; font-size: var(--font-size-sm); color: var(--color-warn); border: 1px solid var(--cf-card-border); border-radius: 999px; padding: 6px 14px; }
-.cf-session__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-lg); }
-.cf-msg { display: flex; gap: var(--space-md); }
+/* overscroll-behavior: contain stops scroll chaining to the page; each message
+   row gets `contain` so a scroll frame only re-paints rows entering the viewport
+   instead of the whole transcript — the two together smooth out the scroll. */
+.cf-session__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-lg); }
+.cf-msg { display: flex; gap: var(--space-md); contain: content; }
 .cf-msg--user { justify-content: flex-end; }
 .cf-msg__avatar { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--color-orange); flex: none; }
 .cf-msg__col { display: flex; flex-direction: column; gap: 6px; max-width: 70%; }

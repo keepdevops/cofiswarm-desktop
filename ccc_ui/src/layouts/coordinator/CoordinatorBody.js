@@ -11,7 +11,7 @@ import SwarmEditor from '../../components/SwarmEditor';
  * A malformed reply with an unterminated fence would otherwise render its tail
  * as code; we guard by falling back to prose when a closing fence is missing.
  */
-export default function CoordinatorBody({ text }) {
+function CoordinatorBody({ text }) {
   const parts = useMemo(() => {
     const raw = String(text ?? '');
     const segments = raw.split('```');
@@ -51,3 +51,8 @@ export default function CoordinatorBody({ text }) {
     </>
   );
 }
+
+// Memoized: during a live run the parent re-renders on every streamed token.
+// Committed messages have stable `text`, so memo keeps their (heavy, CodeMirror-
+// backed) subtrees from re-rendering each token — the main source of scroll jank.
+export default React.memo(CoordinatorBody);
