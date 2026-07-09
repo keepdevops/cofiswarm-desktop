@@ -265,13 +265,13 @@ def test_kill_pids_sigterm_then_sigkill_on_survivor():
     def fake_os_kill(pid, sig):
         os_kill_calls.append((pid, sig))
 
-    def fake_pid_alive(pid):
+    def fake_alive_pids(pids):
         # Alive until SIGKILL has been issued; dead after.
         sigkill_sent = any(s == signal.SIGKILL for _, s in os_kill_calls)
-        return not sigkill_sent
+        return [] if sigkill_sent else list(pids)
 
     with patch("orchestration.lifecycle._proc.os.kill", side_effect=fake_os_kill), \
-         patch("orchestration.lifecycle._proc._pid_alive", side_effect=fake_pid_alive), \
+         patch("orchestration.lifecycle._proc._alive_pids", side_effect=fake_alive_pids), \
          patch("orchestration.lifecycle._proc.time.sleep", return_value=None):
         survivors = kill_pids([4242], term_wait=0.01)
 
@@ -289,7 +289,7 @@ def test_kill_pids_no_sigkill_when_term_sufficient():
 
     # Process dies immediately after SIGTERM.
     with patch("orchestration.lifecycle._proc.os.kill", side_effect=fake_os_kill), \
-         patch("orchestration.lifecycle._proc._pid_alive", return_value=False), \
+         patch("orchestration.lifecycle._proc._alive_pids", return_value=[]), \
          patch("orchestration.lifecycle._proc.time.sleep", return_value=None):
         survivors = kill_pids([9898], term_wait=0.01)
 

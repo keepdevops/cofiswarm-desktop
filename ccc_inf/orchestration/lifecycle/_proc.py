@@ -66,10 +66,42 @@ def _poll_until_gone(pids: list[int], timeout: float) -> list[int]:
     """Poll until every pid is gone or timeout elapses; return the stragglers."""
     deadline = time.time() + timeout
     while True:
-        alive = [p for p in pids if _pid_alive(p)]
+        alive = _alive_pids(pids)
         if not alive or time.time() >= deadline:
             return alive
         time.sleep(0.1)
+
+
+def _alive_pids(pids: list[int]) -> list[int]:
+    """Return the subset of pids that are genuinely alive (running, not zombie).
+
+    Uses a single `ps` invocation for the whole batch instead of one per pid,
+    so polling a stuck shutdown doesn't spawn a subprocess per pid per tick.
+    A pid absent from the ps output has exited; one whose STAT starts with 'Z'
+    is a zombie pending reap and is treated as gone."""
+    if not pids:
+        return []
+    try:
+        out = subprocess.run(
+            ["ps", "-o", "pid=,stat=", "-p", ",".join(str(p) for p in pids)],
+            capture_output=True, text=True, check=False,
+        )
+    except FileNotFoundError as exc:
+        logger.error("ps not available, falling back to per-pid liveness: %s", exc)
+        return [p for p in pids if _pid_alive(p)]
+    wanted = set(pids)
+    alive = []
+    for line in out.stdout.splitlines():
+        parts = line.split()
+        if len(parts) < 2:
+            continue
+        try:
+            pid = int(parts[0])
+        except ValueError:
+            continue
+        if pid in wanted and not parts[1].startswith("Z"):
+            alive.append(pid)
+    return alive
 
 
 def _pid_alive(pid: int) -> bool:
