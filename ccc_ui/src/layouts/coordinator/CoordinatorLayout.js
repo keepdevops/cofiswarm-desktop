@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import './coordinator.css';
 import { computeRiskEstimate } from '../../components/SwarmConfig.risk';
-import { autotuneContexts } from './coordinatorAutotune';
+import { autotuneContexts, autofillContexts } from './coordinatorAutotune';
 import CoordinatorHeader from './CoordinatorHeader';
 import PatternPicker from './PatternPicker';
 import ConfigureAgents from './ConfigureAgents';
@@ -92,6 +92,28 @@ export default function CoordinatorLayout(props) {
     const tuned = autotune?.tuned || {};
     setAgents((list) => list.map((a) => (tuned[a.id] ? { ...a, ...tuned[a.id] } : a)));
   }, [autotune]);
+
+  // Auto-fill: when the roster's MEMBERSHIP changes (an agent added/removed), the
+  // freed KV headroom is handed back by raising every survivor's per-agent
+  // context to min(ctx_cap/slots, budget). Keyed on the sorted name set — NOT on
+  // context values — so a user's manual context edit is never clobbered, and the
+  // idempotent solver converges in one pass (re-running a filled roster is a
+  // no-op). Down-tune (autotune) still owns the over-budget case; fill only runs
+  // when there is headroom, so the two never fight.
+  const rosterKey = useMemo(
+    () => agents.map((a) => a.name).sort().join('|'), [agents]);
+  const lastFilledRef = useRef(null);
+  useEffect(() => {
+    if (lastFilledRef.current === rosterKey) return;
+    lastFilledRef.current = rosterKey;
+    const { tuned } = autofillContexts({
+      agents, models: brewConfig.models, hostMemory, activeMode, deployedAgents: activeAgents,
+    });
+    if (tuned && Object.keys(tuned).length > 0) {
+      setAgents((list) => list.map((a) => (tuned[a.id] ? { ...a, ...tuned[a.id] } : a)));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rosterKey, brewConfig.models, hostMemory, activeMode, activeAgents]);
 
   // Sticky Auto-tune table: retain the last non-empty tune plan so the table
   // stays up after applying (which drops risk to LOW and would otherwise unmount

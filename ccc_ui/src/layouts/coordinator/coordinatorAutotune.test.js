@@ -1,4 +1,4 @@
-import { autotuneContexts } from './coordinatorAutotune';
+import { autotuneContexts, autofillContexts } from './coordinatorAutotune';
 import { computeRiskEstimate, RAM_WARN_RATIO } from '../../components/SwarmConfig.risk';
 
 // Re-derive the projection the same way the solver does, so tests assert against
@@ -79,5 +79,69 @@ describe('autotuneContexts', () => {
     const r = autotuneContexts({ agents, models });
     const after = project(apply(agents, r.tuned), models);
     expect(after.totalRamGb).toBeLessThanOrEqual(before.totalRamGb);
+  });
+});
+
+describe('autofillContexts', () => {
+  const withCap = (defs) => mkAgents(defs).map((a, i) => ({ ...a, ctx_cap: defs[i].ctx_cap }));
+
+  test('raises context to use headroom and stays under target; idempotent', () => {
+    const models = [{ path: '/m/gemma-2b.gguf', backend: 'llama', size_bytes: 1e9 }];
+    const agents = mkAgents([{ name: 'a', model: '/m/gemma-2b.gguf', context: 2048 }]);
+    const before = project(agents, models);
+
+    const r = autofillContexts({ agents, models });
+    // Something grew, and every filled context is a raised multiple of 256.
+    expect(Object.keys(r.tuned).length).toBeGreaterThan(0);
+    for (const { context } of Object.values(r.tuned)) {
+      expect(context % 256).toBe(0);
+      expect(context).toBeGreaterThan(2048);
+    }
+    // Re-projection of the applied roster is still under the WARN budget.
+    const filled = apply(agents, r.tuned);
+    const after = project(filled, models);
+    expect(after.totalRamGb).toBeLessThanOrEqual(before.ramTotalGb * RAM_WARN_RATIO + 1e-6);
+
+    // Idempotent: a filled roster has no further headroom to hand back.
+    const again = autofillContexts({ agents: filled, models });
+    expect(Object.keys(again.tuned)).toHaveLength(0);
+  });
+
+  test('never fills past ctx_cap / slots (no proxy truncation)', () => {
+    const models = [{ path: '/m/llama-8b.gguf', backend: 'llama', size_bytes: 4.5e9 }];
+    const agents = withCap([0, 1].map((i) => ({
+      name: `a${i}`, model: '/m/llama-8b.gguf', context: 1024, ctx_cap: 8192,
+    })));
+    const slots = agents.length;
+    const r = autofillContexts({ agents, models });
+    expect(Object.keys(r.tuned).length).toBeGreaterThan(0);
+    for (const { context } of Object.values(r.tuned)) {
+      expect(context).toBeLessThanOrEqual(8192 / slots); // per-agent ceiling
+      expect(context * slots).toBeLessThanOrEqual(8192);  // total <= ctx_cap
+    }
+  });
+
+  test('over-budget roster is left untouched (down-tune owns it)', () => {
+    const models = [{ path: '/m/coder-32b.gguf', backend: 'llama', size_bytes: 4e9 }];
+    const agents = mkAgents([0, 1, 2, 3].map((i) => ({
+      name: `a${i}`, model: '/m/coder-32b.gguf', context: 90000,
+    })));
+    const before = project(agents, models);
+    expect(before.totalRamGb).toBeGreaterThan(before.ramTotalGb * RAM_WARN_RATIO); // over budget
+    const r = autofillContexts({ agents, models });
+    expect(Object.keys(r.tuned)).toHaveLength(0);
+  });
+
+  test('fewer agents on a shared model yields more context per survivor', () => {
+    const models = [{ path: '/m/llama-8b.gguf', backend: 'llama', size_bytes: 4.5e9 }];
+    const cap = { ctx_cap: 65536 };
+    const three = withCap([0, 1, 2].map((i) => ({
+      name: `a${i}`, model: '/m/llama-8b.gguf', context: 1024, ...cap })));
+    const two = withCap([0, 1].map((i) => ({
+      name: `a${i}`, model: '/m/llama-8b.gguf', context: 1024, ...cap })));
+
+    const ctx3 = Object.values(autofillContexts({ agents: three, models }).tuned)[0]?.context ?? 1024;
+    const ctx2 = Object.values(autofillContexts({ agents: two, models }).tuned)[0]?.context ?? 1024;
+    expect(ctx2).toBeGreaterThan(ctx3); // dropping an agent gives survivors more
   });
 });
