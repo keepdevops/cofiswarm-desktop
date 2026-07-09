@@ -15,7 +15,7 @@ export function useAppCoreState({ showToast }) {
 
   const coordinator = useCoordinatorState(online);
   const {
-    activeAgents, modes, activeMode, kvReadings, kvFetchFailed, hostMemory,
+    activeAgents, modes, activeMode, kvReadings, kvFetchFailed, kvHistory, hostMemory,
     flatPickAgent, setFlatPickAgent, modeWarnings, refreshModes, refreshAgents, handleModeChange,
   } = coordinator;
 
@@ -32,7 +32,7 @@ export function useAppCoreState({ showToast }) {
     submit, loadHistory, checkStatus,
     setResponses, setFinalAnswer, lastMeta, setLastMeta,
     currentSession, setCurrentSession, backend, switchBackend,
-    activeAgents, modes, activeMode, kvReadings, kvFetchFailed, hostMemory,
+    activeAgents, modes, activeMode, kvReadings, kvFetchFailed, kvHistory, hostMemory,
     flatPickAgent, setFlatPickAgent, modeWarnings, refreshModes, refreshAgents, handleModeChange,
     memoryPressure,
     ...appState,

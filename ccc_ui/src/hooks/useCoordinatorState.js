@@ -5,6 +5,7 @@ import {
   fetchHostMemory,
 } from '../api/swarmApi';
 import { useKvPoller } from './useKvPoller';
+import { useKvHistory } from './useKvHistory';
 import { useCoordinatorRefresh } from './useCoordinatorRefresh';
 
 const MEMORY_POLL_MS = 2000;
@@ -15,6 +16,7 @@ export function useCoordinatorState(online) {
   const [modes, setModes]               = useState([]);
   const [activeMode, setActiveModeState] = useState(null);
   const { kvReadings, kvFetchFailed }   = useKvPoller(online);
+  const kvHistory                       = useKvHistory(kvReadings);
   const [hostMemory, setHostMemory]     = useState(null);
   const [flatPickAgent, setFlatPickAgent] = useState(null);
   const [modeWarnings, setModeWarnings] = useState([]);
@@ -77,7 +79,7 @@ export function useCoordinatorState(online) {
 
   return {
     activeAgents, agentMeta, modes, activeMode,
-    kvReadings, kvFetchFailed,
+    kvReadings, kvFetchFailed, kvHistory,
     hostMemory, flatPickAgent, setFlatPickAgent,
     modeWarnings, refreshModes, refreshAgents, handleModeChange,
   };

@@ -35,7 +35,7 @@ function App() {
     submit, loadHistory, checkStatus,
     setResponses, setFinalAnswer, lastMeta, setLastMeta,
     currentSession, setCurrentSession, backend, switchBackend,
-    activeAgents, modes, activeMode, kvReadings, kvFetchFailed, hostMemory,
+    activeAgents, modes, activeMode, kvReadings, kvFetchFailed, kvHistory, hostMemory,
     flatPickAgent, setFlatPickAgent, modeWarnings, refreshModes, refreshAgents, handleModeChange,
     memoryPressure,
     showConfig, setShowConfig, deployPending, setDeployPending,
@@ -97,7 +97,7 @@ function App() {
   const stageOutputs = Array.isArray(lastMeta?.stage_outputs) ? lastMeta.stage_outputs : [];
 
   const layoutProps = useAppLayoutProps({
-    online, activeAgents, modes, activeMode, kvReadings, kvFetchFailed, hostMemory,
+    online, activeAgents, modes, activeMode, kvReadings, kvFetchFailed, kvHistory, hostMemory,
     responses, agentErrors, finalAnswer, loading, error, history, lastMeta,
     currentSession, backend, switchBackend,
     showConfig, showHistory, showConfigPanel, deployPending,

@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 /** Builds the prop bag passed to the active layout shell (the Coordinator layout). */
 export function useAppLayoutProps(props) {
   const {
-    online, activeAgents, modes, activeMode, kvReadings, kvFetchFailed, hostMemory,
+    online, activeAgents, modes, activeMode, kvReadings, kvFetchFailed, kvHistory, hostMemory,
     responses, agentErrors, finalAnswer, loading, error, history, lastMeta,
     currentSession, backend, switchBackend,
     showConfig, showHistory, showConfigPanel, deployPending,
@@ -31,6 +31,7 @@ export function useAppLayoutProps(props) {
     activeMode,
     kvReadings,
     kvFetchFailed,
+    kvHistory,
     hostMemory,
     responses,
     agentErrors,
@@ -93,7 +94,7 @@ export function useAppLayoutProps(props) {
     qualityPassTarget,
     onQualityPassTargetChange: setQualityPassTarget,
   }), [
-    online, activeAgents, modes, activeMode, kvReadings, kvFetchFailed, hostMemory,
+    online, activeAgents, modes, activeMode, kvReadings, kvFetchFailed, kvHistory, hostMemory,
     responses, agentErrors, finalAnswer, loading, error, history, lastMeta,
     currentSession, backend, switchBackend, showConfig, showHistory, showConfigPanel,
     deployPending, showHelp, showConverter, showRagAdmin, showCachePanel, cacheStatus,

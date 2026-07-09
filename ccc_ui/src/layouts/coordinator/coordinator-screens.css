@@ -282,4 +282,69 @@ body[data-theme="light"] .cf-agents__title { color: var(--color-text-body); }
   .cf-agentrow__model, .cf-agentrow__cache { grid-column: 1; }
 }
 
+/* Running-history charts (expandable, per agent row and per engine card). */
+.cf-chart-toggle {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 2px 6px;
+  font: inherit;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 1px solid var(--cf-card-border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color var(--transition-base), border-color var(--transition-base);
+}
+.cf-chart-toggle:hover { color: var(--cf-blue); border-color: var(--cf-blue); }
+.cf-chart-toggle[aria-expanded="true"] { color: var(--cf-blue); border-color: var(--cf-blue); }
+
+/* In the agent-row grid the chart spans all columns; in the engine card it just
+   flows below the meta line. */
+.cf-chart-wrap { margin-top: var(--space-sm); }
+.cf-agentrow__chart { grid-column: 1 / -1; }
+
+.cf-chart { display: flex; flex-direction: column; gap: 6px; }
+.cf-chart__plot {
+  position: relative;
+  border: 1px solid var(--cf-card-border);
+  border-radius: 10px;
+  background: var(--color-accent-dim);
+  overflow: hidden;
+}
+.cf-chart__svg { width: 100%; height: 132px; display: block; }
+.cf-chart__grid { stroke: var(--cf-card-border); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.cf-chart__axis {
+  position: absolute;
+  font-size: var(--font-size-xs);
+  font-family: var(--font-mono);
+  color: var(--color-text-dim);
+  pointer-events: none;
+}
+.cf-chart__axis--tl { top: 3px; left: 5px; }
+.cf-chart__axis--bl { bottom: 3px; left: 5px; }
+.cf-chart__axis--tr { top: 3px; right: 5px; color: var(--cf-series2); }
+.cf-chart__line {
+  fill: none;
+  stroke-width: 1.75;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.cf-chart__legend { display: flex; gap: var(--space-md); flex-wrap: wrap; }
+.cf-chart__key {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: var(--font-size-xs); color: var(--color-text-muted);
+}
+.cf-chart__swatch { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+.cf-chart--empty {
+  display: flex; align-items: center; justify-content: center;
+  height: 132px;
+  border: 1px dashed var(--cf-card-border);
+  border-radius: 10px;
+  background: var(--color-accent-dim);
+}
+.cf-chart__collecting { font-size: var(--font-size-xs); color: var(--color-text-muted); }
+
 

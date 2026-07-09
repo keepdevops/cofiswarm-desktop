@@ -23,8 +23,9 @@ test('Agents tab shows Active Agents with a row + cache bar per agent', () => {
   expect(rows(container)).toHaveLength(agents.length);
   expect(screen.getByText('Lead')).toBeTruthy();
   expect(screen.getByText('qwen2.5-coder')).toBeTruthy();
-  // A colored fill bar renders per row.
-  expect(container.querySelectorAll('.cf-bar__fill')).toHaveLength(agents.length);
+  // A colored fill bar renders per row (scoped to the list — the pinned
+  // per-backend CacheSummary above the list has its own bars).
+  expect(container.querySelectorAll('.cf-agents__list .cf-bar__fill')).toHaveLength(agents.length);
 });
 
 test('cache label reflects each agent backend (KV / MLX / vLLM)', () => {
@@ -51,6 +52,29 @@ test('live kvReadings drive the cache percentage (matched by names)', () => {
   const row = rows(container)[0];
   expect(within(row).getByText('MLX CACHE')).toBeTruthy();
   expect(within(row).getByText('83%')).toBeTruthy();
+});
+
+test('expanding an agent row reveals a running-history chart', () => {
+  const kvHistory = new Map([[8080, {
+    samples: [
+      { t: 1000, usage: 40, tps: 10 },
+      { t: 2000, usage: 55, tps: 20 },
+      { t: 3000, usage: 60, tps: 15 },
+    ],
+    lastAt: 3000, lastRaw: null,
+  }]]);
+  const { container } = renderWorkspace({
+    activeAgents: [{ name: 'scout', model: 'gemma', engine: 'mlx' }],
+    kvReadings: [{ port: 8080, ok: true, backend: 'mlx', names: ['scout'], usage: 0.6 }],
+    kvHistory,
+  });
+  openAgents();
+  const row = rows(container)[0];
+  // Chart is collapsed until the row's History toggle is clicked.
+  expect(within(row).queryByRole('img', { name: /history/i })).toBeNull();
+  fireEvent.click(within(row).getByRole('button', { name: /History/i }));
+  // Now the two-series chart SVG renders (≥2 buffered points → not the empty state).
+  expect(within(row).getByRole('img', { name: /Cache usage and .* history/i })).toBeTruthy();
 });
 
 test('search filters the agent list', () => {
