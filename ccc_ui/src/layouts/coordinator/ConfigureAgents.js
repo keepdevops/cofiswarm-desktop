@@ -3,6 +3,7 @@ import AgentGraph from './AgentGraph';
 import EditAgentModal from './EditAgentModal';
 import ResizableColumns from './ResizableColumns';
 import RiskAdvisor from './RiskAdvisor';
+import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
 import DeployProgress from './DeployProgress';
 import GraphPresetBar from './GraphPresetBar';
 import { shortModel } from './coordinatorData';
@@ -20,7 +21,7 @@ export default function ConfigureAgents({
   patternName, agents, edges, setAgents, setEdges, onBack, onLaunch,
   models, launching = false, deployStatus = 'idle', deployMsg = '',
   launchError = null, caption = '', onResetGraph, onRestoreDefaults,
-  risk = null, autotune = null, tunedPlan = null, onAutotune,
+  risk = null, autotune = null, tunedPlan = null, onAutotune, kvReadings = [],
   showRounds = false, rounds = 2, onRoundsChange,
   savedGraphs = [], loadedGraphName = null, onSaveGraph, onLoadGraph,
 }) {
@@ -157,6 +158,8 @@ export default function ConfigureAgents({
 
       <RiskAdvisor risk={risk} autotune={autotune} tunedPlan={tunedPlan}
         onAutotune={onAutotune} onRestore={onRestoreDefaults} />
+
+      <CoordinatorMemoryPanel risk={risk} kvReadings={kvReadings} />
 
       <ResizableColumns
         left={(
