@@ -6,11 +6,11 @@
 # NOTE: mlx / mlx-lm are Apple-Silicon (macOS/arm64) only — the orchestrate
 # modes + the MLX RAG embedder require macOS on Apple Silicon. On other
 # platforms the venv install of mlx will fail; the app still runs C++-only.
-aiohttp==3.14.0
+aiohttp==3.14.1
 asyncpg==0.31.0
 pydantic==2.13.4
-structlog==25.5.0
+structlog==26.1.0
 prometheus-client==0.25.0
-numpy==2.4.3
-mlx==0.31.2
+numpy==2.4.6
+mlx==0.32.0
 mlx-lm==0.31.3
