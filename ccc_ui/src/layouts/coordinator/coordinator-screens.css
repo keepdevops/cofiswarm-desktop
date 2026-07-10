@@ -87,6 +87,9 @@ body[data-theme="light"] .cf-roster__title { color: var(--color-text-body); }
 .cf-roster__meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .cf-roster__name { font-weight: 600; color: var(--color-text-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cf-roster__model { font-size: var(--font-size-xs); color: var(--color-text-muted); }
+/* Deployed-but-never-invoked: an agent no edge connects (see unreachableInGraph). */
+.cf-roster__item--unreachable { border: 1px solid var(--color-warn); }
+.cf-roster__warn { font-size: var(--font-size-xs); font-weight: 600; color: var(--color-warn); margin-top: 2px; }
 .cf-roster__btns { display: flex; align-items: center; gap: var(--space-sm); flex: none; }
 .cf-link { background: none; border: none; color: var(--cf-blue); cursor: pointer; font-family: inherit; font-size: var(--font-size-sm); }
 .cf-trash { background: none; border: none; color: var(--color-error); cursor: pointer; font-size: 1rem; }
@@ -175,6 +178,22 @@ body[data-theme="light"] .cf-modal__title { color: var(--color-text-body); }
 .cf-backend input { position: absolute; opacity: 0; width: 0; height: 0; }
 .cf-modal__error { color: var(--color-error); font-size: var(--font-size-sm); margin: 0 0 var(--space-md); }
 .cf-modal__actions { display: flex; justify-content: flex-end; gap: var(--space-sm); margin-top: var(--space-md); }
+
+/* ---- Pattern routing popup (PatternRoutingModal) ---- */
+.cf-note-modal { max-width: 560px; }
+.cf-note__mode { font-size: var(--font-size-xs); font-weight: 500; color: var(--color-text-muted); margin-left: var(--space-sm); }
+.cf-note { border: 1px solid var(--cf-card-border); border-left-width: 3px; border-radius: 12px; padding: var(--space-md) var(--space-lg); margin-bottom: var(--space-lg); }
+.cf-note--info { border-left-color: var(--cf-blue); }
+.cf-note--warn { border-left-color: var(--color-warn); }
+.cf-note__badge { display: inline-block; font-size: var(--font-size-xs); font-weight: 700; letter-spacing: 0.02em; color: var(--cf-blue); margin-bottom: var(--space-xs); }
+.cf-note--warn .cf-note__badge { color: var(--color-warn); }
+.cf-note__detail { margin: 0; font-size: var(--font-size-sm); line-height: 1.55; color: var(--color-text-body); }
+.cf-note__code { font-family: var(--font-mono); font-size: 0.85em; background: var(--color-bg-elevated); border: 1px solid var(--cf-card-border); border-radius: 6px; padding: 1px 5px; }
+.cf-note__heading { margin: 0 0 var(--space-sm); }
+.cf-note__table { width: 100%; border-collapse: collapse; margin-bottom: var(--space-md); font-size: var(--font-size-xs); }
+.cf-note__table th, .cf-note__table td { padding: 6px var(--space-sm); border-bottom: 1px solid var(--cf-card-border); text-align: left; color: var(--color-text-muted); }
+.cf-note__table th { font-weight: 600; }
+.cf-note__table td:first-child { color: var(--color-text-body); }
 
 /* ---- Workspace ---- */
 /* Fill the height left under the header and lay the step out as a column so the

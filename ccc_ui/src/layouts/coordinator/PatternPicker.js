@@ -1,12 +1,24 @@
-import React from 'react';
+import React, { useState, useCallback } from 'react';
 import { PATTERNS, PATTERN_ICONS } from './coordinatorData';
+import PatternRoutingModal from './PatternRoutingModal';
 
 /**
  * Step 1 — "Choose Coordinator". A responsive grid of selectable
  * pattern cards (single-select radio) and a Configure Pattern CTA that is
- * disabled until one is chosen.
+ * disabled until one is chosen. Selecting a card also opens a routing popup
+ * documenting which synthesis-tagged agents the pattern's base mode reaches
+ * (the scout / mlx-scout finding — see PatternRoutingModal).
  */
-export default function PatternPicker({ selected, onSelect, onNext }) {
+export default function PatternPicker({ selected, onSelect, onNext, agents = [], edges = null }) {
+  // Pattern whose routing note is open. Distinct from `selected` so dismissing
+  // the popup never clears the actual choice.
+  const [noteFor, setNoteFor] = useState(null);
+
+  const pick = useCallback((id) => {
+    onSelect(id);
+    setNoteFor(id);
+  }, [onSelect]);
+
   return (
     <div className="cf-screen cf-patterns">
       <div className="cf-patterns__top">
@@ -38,7 +50,7 @@ export default function PatternPicker({ selected, onSelect, onNext }) {
               role="radio"
               aria-checked={active}
               className={`cf-pattern-card${active ? ' cf-pattern-card--active' : ''}`}
-              onClick={() => onSelect(p.id)}
+              onClick={() => pick(p.id)}
             >
               <span className="cf-pattern-card__head">
                 <span className="cf-pattern-card__icon">{Icon ? <Icon /> : null}</span>
@@ -53,6 +65,8 @@ export default function PatternPicker({ selected, onSelect, onNext }) {
           );
         })}
       </div>
+
+      <PatternRoutingModal patternId={noteFor} agents={agents} edges={edges} onClose={() => setNoteFor(null)} />
     </div>
   );
 }

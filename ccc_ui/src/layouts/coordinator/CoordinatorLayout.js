@@ -273,7 +273,7 @@ export default function CoordinatorLayout(props) {
       />
 
       {step === STEPS.PATTERN && (
-        <PatternPicker selected={pattern} onSelect={setPattern} onNext={goConfigure} />
+        <PatternPicker selected={pattern} onSelect={setPattern} onNext={goConfigure} agents={agents} edges={edges} />
       )}
 
       {step === STEPS.CONFIGURE && (

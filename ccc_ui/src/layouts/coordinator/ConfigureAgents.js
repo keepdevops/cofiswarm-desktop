@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useMemo } from 'react';
 import AgentGraph from './AgentGraph';
 import EditAgentModal from './EditAgentModal';
 import ResizableColumns from './ResizableColumns';
@@ -7,6 +7,7 @@ import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
 import DeployProgress from './DeployProgress';
 import GraphPresetBar from './GraphPresetBar';
 import { shortModel } from './coordinatorData';
+import { unreachableInGraph } from './routingNotes';
 
 let seq = 100;
 const nextId = () => `n${seq++}`;
@@ -33,6 +34,15 @@ export default function ConfigureAgents({
   const [pendingEdgeFrom, setPendingEdgeFrom] = useState(null);
   const pendingRef = useRef(null);
   const setPending = useCallback((id) => { pendingRef.current = id; setPendingEdgeFrom(id); }, []);
+
+  // Agents that no edge connects → deployed but never invoked. Recomputed as the
+  // roster/graph change, so an agent added here (which starts edge-less) is
+  // flagged the moment it appears. An edge-less graph (flat/swarm) is a
+  // broadcast — every agent runs — so nothing is flagged (helper returns []).
+  const unreachableIds = useMemo(
+    () => new Set(unreachableInGraph(agents, edges).map((a) => a.id)),
+    [agents, edges],
+  );
 
   const moveNode = useCallback((id, x, y) => {
     setAgents((list) => list.map((a) => (a.id === id ? { ...a, x, y } : a)));
@@ -171,13 +181,28 @@ export default function ConfigureAgents({
           <button type="button" className="cf-btn cf-btn--ghost cf-btn--sm cf-roster__add"
             onClick={addNode}>+ Add Agent</button>
           <ul className="cf-roster__list">
-            {agents.map((a) => (
-              <li key={a.id} className="cf-roster__item">
+            {agents.map((a) => {
+              const unreachable = unreachableIds.has(a.id);
+              return (
+              <li key={a.id}
+                className={`cf-roster__item${unreachable ? ' cf-roster__item--unreachable' : ''}`}>
                 <div className="cf-roster__meta">
                   <span className="cf-roster__name">{a.name}</span>
                   <span className="cf-roster__model" title={a.model}>{shortModel(a.model) || a.model}</span>
+                  {unreachable && (
+                    <span className="cf-roster__warn" role="alert"
+                      title="No edge connects this agent, so the coordinator never invokes it. Draw an edge to it on the graph, or remove it.">
+                      ⚠ no inbound edge — won’t run
+                    </span>
+                  )}
                 </div>
                 <div className="cf-roster__btns">
+                  {unreachable && (
+                    <button type="button" className="cf-link" title="Draw an edge to this agent"
+                      onClick={() => { setSelectedId(a.id); setAddEdgeMode(true); }}>
+                      ⚡ Wire
+                    </button>
+                  )}
                   <button type="button" className="cf-link" onClick={() => setEditing(a)}>
                     ✎ Edit
                   </button>
@@ -185,7 +210,8 @@ export default function ConfigureAgents({
                     onClick={() => deleteAgent(a.id)}>🗑</button>
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
           <p className="cf-roster__hint">
             ⓘ Add agents here or from the graph on the right — the list and graph stay in sync.
