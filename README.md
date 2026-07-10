@@ -27,7 +27,8 @@ dashboard — all in a React UI with no cloud dependency.
 | Coordinator modes | **Flat · Pipeline · Cascade · Router** | — | — | — |
 | Multi-turn conversation | **Yes (per-session threads)** | Yes | Yes | Yes |
 | RAG / codebase context | **Yes (pgvector, per-agent)** | Yes | Yes | Partial |
-| Open source | **Yes** | No | Yes | Yes |
+| Runs without cloud / API keys | **Yes** | No | Optional | Optional |
+| Licensing | **Proprietary (Desktop / Server)** | Proprietary | Open source | Open source |
 
 ### vs. MCP / agent frameworks
 
@@ -110,8 +111,15 @@ it with Matrix Swarm for parallel planning + deep execution.
 - **Multi-turn conversation threads** — sessions auto-continue after the first
   BROADCAST. The `ConversationThread` panel shows the full turn history.
   Session state is persisted in `sessions.json` and reset by CLEAR KV.
-- **UI layout** — **Brewlate** (`?layout=brewlate` or omit layout);
-  `?layout=default` also resolves to Brewlate.
+- **UI layout** — the **Coordinator** wizard (`ccc_ui/src/layouts/coordinator/`)
+  is the go-forward layout; the older Brew/SwarmForge layouts are retired.
+- **Agent Execution Graph** — draggable DAG editor; draw edges to build a custom
+  topology and each saved graph becomes its own selectable coordinator mode
+  (`GET/PUT/DELETE /api/graphs`), generalizing the four built-in modes.
+- **Autotune** — trims each agent's context window (never swaps models) to fit
+  the roster under the projected RAM/OOM budget.
+- **`brewctl reap`** — kills orphaned `llama-server` processes that no live agent
+  uses (reclaiming duplicated model weights in RAM); spares embeddings servers.
 - **Visual layout editor** — flow, freeform, and grid editing modes with
   localStorage persistence for custom dashboard arrangements.
 - **CodeMirror response viewer** — auto-language-detect, edit, copy, save. Each
@@ -134,9 +142,9 @@ it with Matrix Swarm for parallel planning + deep execution.
   `swarm-config-8agents-text-image.json`.
 - **Per-agent config source of truth** — edit `config/agents/<name>.json`
   (one file per agent) and `config/coordinator.json`, then run
-  `python3 scripts/build_swarm_config.py` to regenerate `swarm-config.json`
+  `python3 ccc_scripts/build_swarm_config.py` to regenerate `swarm-config.json`
   and its `public/` copy. Both are gitignored build artifacts;
-  `scripts/stage-dist.sh` runs the generator automatically before publish.
+  `ccc_scripts/xxxxx/stage-dist.sh` runs the generator automatically before publish.
   Agent JSONs use `${MATRIX_MODEL_DIR}/...` for model paths; the
   `SwarmFactory` loader and the build script expand these at load time
   and fail loudly on any unresolved `${VAR}`.
@@ -205,10 +213,10 @@ from-source developer setup (build binaries + `brewctl up`).
 - **For vLLM**: Docker Desktop with Model Runner enabled (shared OpenAI-compatible endpoint on port 12434).
 - **For RAG**: Docker Desktop for the pgvector container (`docker compose -f ccc_docker/pgvector/docker-compose.yml up -d`).
 - **Distribution (`npm i -g @keepdevops/matrix`)**: the published package bundles the C++ binaries (`dist/bin/`, fetched per-platform on install) **and** the Python sidecars (`dist/python/`); `postinstall` builds a venv from `dist/python/requirements.txt` and `matrix` launches the orchestrate (:3003) + rag-ingest (:8001) sidecars alongside the coordinator/proxy. The orchestrate modes + MLX RAG embedder require **macOS/arm64 + Python 3** (mlx is Apple-Silicon only), and RAG needs the pgvector container. If the venv can't be built, `matrix` runs C++-only with orchestrate modes + RAG disabled.
-- **GGUF / MLX model files on disk.** Agent profiles reference models via `${MATRIX_MODEL_DIR}/...` (defaults to `/Users/Shared/llama/models` via `scripts/matrix-env.sh`). Override with `export MATRIX_MODEL_DIR=/your/path`, or set per-agent in the UI.
+- **GGUF / MLX model files on disk.** Agent profiles reference models via `${MATRIX_MODEL_DIR}/...` (defaults to `/Users/Shared/llama/models` via `ccc_scripts/matrix-env.sh`). Override with `export MATRIX_MODEL_DIR=/your/path`, or set per-agent in the UI.
 
 See **[INSTALL.md](INSTALL.md)** for step-by-step new-machine setup, or
-**[docs/xxxxx/SETUP.md](docs/xxxxx/SETUP.md)** for a full prerequisites walkthrough and troubleshooting guide.
+**[SETUP.md](SETUP.md)** for a full prerequisites walkthrough and troubleshooting guide.
 
 ## Quick start
 
@@ -292,7 +300,7 @@ normalised and saved as `swarm-config.validated.json`.
 | `npm start` | React dev server on `:3000` |
 | `npm run build` | Production React build |
 | `npm run build:bin` | Build C++ coordinator + proxy (`ccc_scripts/yyyyy/build_cpp_binaries.sh`) |
-| `npm run stage:dist` | Bundle for npm publish (`scripts/stage-dist.sh`) |
+| `npm run stage:dist` | Bundle for npm publish (`ccc_scripts/xxxxx/stage-dist.sh`) |
 | `npm test` | Run the component test suite once (no watch) |
 
 Lifecycle (check / launch / shutdown) is handled by `python3 ccc_scripts/brewctl` — see [brewctl quickstart](#brewctl-quickstart).
@@ -314,14 +322,19 @@ Lifecycle (check / launch / shutdown) is handled by `python3 ccc_scripts/brewctl
   `Shift+Enter` inserts a newline.
 - **ConversationThread** — collapsible panel showing the multi-turn session
   history. Sessions auto-continue after the first BROADCAST.
-- **Layout** — Brewlate is the only layout (`?layout=brewlate`).
+- **Layout** — the **Coordinator** wizard (`ccc_ui/src/layouts/coordinator/`) is the
+  go-forward UI; the older Brew/SwarmForge layouts are retired.
+- **Agent Execution Graph** — draggable DAG editor; draw edges to define a custom
+  topology and each saved graph becomes its own selectable coordinator mode
+  (`/api/graphs`).
+- **Autotune** — inside CONFIGURE, trims each agent's context to fit the roster
+  under the RAM/OOM budget (never swaps models).
 - **RUN METRICS** — per-agent ms + token bars below FINAL ANSWER after every
   dispatch.
 - **🔴 circuit breaker open** banner appears in PER-MODE ROSTER when any
   agent has tripped; cooldown counts down in seconds.
 - **⤢ on a card** — open that agent's full response in a CodeMirror editor.
 - **SAVE CODE** — dump all extracted code to a timestamped file.
-- **?** — in-app help modal; links to full docs.
 
 ## Tips
 
@@ -410,7 +423,7 @@ python3 ccc_scripts/brewctl shutdown
 
 ```bash
 # Start the pgvector container (or use the convenience wrapper)
-bash scripts/rag-docker-compose.sh up
+bash ccc_scripts/rag-docker-compose.sh up
 
 # Index a directory (auto-runs on `brewctl launch` when container is running)
 python3 ccc_scripts/brewctl rag index ./ccc_code/cpp --embedder hash
@@ -426,7 +439,7 @@ python3 ccc_scripts/brewctl rag query "session management" --top-k 5 --embedder 
 python3 ccc_scripts/brewctl rag index . --embedder hash --force
 ```
 
-`scripts/rag-docker-compose.sh` wraps the pgvector stack with subcommands:
+`ccc_scripts/rag-docker-compose.sh` wraps the pgvector stack with subcommands:
 `up`, `down`, `restart`, `logs`, `status`, `wait` (blocks until `pg_isready`),
 `psql` (shell into `matrix_rag`), and `nuke` (down + volume wipe).
 Auto-detects `docker compose` vs legacy `docker-compose`.
@@ -552,11 +565,11 @@ isolated ports and runs the real coordinator binary — no real models needed.
 ## Documentation
 
 - **[INSTALL.md](INSTALL.md)** — step-by-step install for a new machine (npm end-user + from-source dev paths).
-- **[docs/xxxxx/SETUP.md](docs/xxxxx/SETUP.md)** — prerequisites, build steps, model paths, first-run walkthrough, and troubleshooting.
+- **[SETUP.md](SETUP.md)** — prerequisites, build steps, model paths, first-run walkthrough, and troubleshooting.
 - **[docs/HELP.md](docs/HELP.md)** — quick-reference: UI controls, modes, agent roles, common issues.
 - **[docs/xxxxx/USER_MANUAL.md](docs/xxxxx/USER_MANUAL.md)** — end-to-end usage guide: configuring swarms, orchestration modes, conversation threads, presets, RAG, layouts, metrics, resilience, and best practices.
 - **[docs/CAPABILITIES.md](docs/CAPABILITIES.md)** — full API reference: every endpoint, SSE event taxonomy, env vars, circuit breaker constants, MLX coordinator, session management, layouts, and RAG internals.
-- **In-app help (?)** — quick-start, UI controls, agent roles, and tips without leaving the browser.
+- **[SETUP.md](SETUP.md)** — top-level macOS / Linux setup guide, including vLLM.
 
 ## License
 
@@ -571,3 +584,10 @@ isolated ports and runs the real coordinator binary — no real models needed.
 See [LICENSE.md](LICENSE.md). Purchase / contact: **keepdevops@gmail.com**. Bundled
 third-party components (e.g. cpp-httplib, nlohmann/json) remain under their own MIT
 licenses.
+
+## SBOM (Software Bill of Materials)
+
+- **SPDX**: `Cofiswarm-SBOM.spdx.json`
+- **CycloneDX**: `Cofiswarm-SBOM.cdx.json`
+
+Generated with Syft. Re-generate anytime with `./generate-sbom.sh`

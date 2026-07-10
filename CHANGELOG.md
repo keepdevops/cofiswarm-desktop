@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased] — 2026-07-10
+
+### Added
+- **Orphan reaper** — `brewctl reap [--dry-run]` kills generation `llama-server` processes whose `--port` is not referenced by any live coordinator agent, reclaiming duplicated multi-GB model weights left resident after shutdown/reconfigure. Embeddings servers (`--embeddings`) are always spared, and it refuses to reap if the coordinator is unreachable
+- **Per-agent temperature** — set via the ✏️ edit-agent modal (float 0–2; blank = model default) and applied as a roster override
+- **Autotune** — trims each agent's context window (never swaps models) to bring the roster under the projected RAM/OOM budget (~0.78 of memory); advises dropping agents / smaller models when weights alone exceed the budget
+- **Agent Execution Graph** — draggable DAG editor; draw edges to define a custom topology, and each saved graph becomes its own selectable coordinator mode (`GET/PUT/DELETE /api/graphs`), generalizing the four built-in modes
+- **vLLM engine** — first-class OpenAI-compatible backend (single shared Docker Model Runner at `:12434`, or standalone `vllm serve` at `:8080` via `models-config.toml`)
+- **SBOM tooling** — `generate-sbom.sh` (SPDX + CycloneDX via Syft) and `validate-sbom.py`; `NOTICE` third-party attribution file
+- **Setup guides** — top-level `SETUP.md` (macOS/Linux + vLLM), `setup-mlx.sh`, `vLLM-Setup.sh`, and `models-config.toml`-driven config (`config.py`, `configure_models.py`)
+
+### Changed
+- **Licensing** — `LICENSE.md` restated as proprietary commercial (Desktop / Server agreements) with DFARS 227.7202 commercial-software notice; README comparison table no longer claims "open source"
+- **UI** — the Coordinator wizard is the go-forward layout; the Brew/SwarmForge layouts are retired
+- **Docs** — `README.md` and `docs/HELP.md` refreshed for the repo reorg (`scripts/` → `ccc_scripts/`), reaper, temperature, autotune, graph modes, and the corrected vLLM endpoints
+
+### Fixed
+- Shutdown now kills zombie/orphaned `llama-server` and MLX processes instead of leaving weights resident in RAM
+- Multi-agent model access no longer errors when one agent acquires a lock and others are blocked — a semaphore now allows concurrent access
+- CodeMirror light-theme syntax colors made more colorblind-compliant
+
 ## [2.1.0] — 2026-05-31
 
 ### Added

@@ -246,4 +246,4 @@ first request loads the model, so it can take ~30s on a cold start.
 | No model found | Set `MATRIX_LLAMA_SERVER` and place models under `/Users/Shared/llama/models`. |
 
 For a deeper prerequisites walkthrough and tuning guide, see
-[`docs/xxxxx/SETUP.md`](docs/xxxxx/SETUP.md).
+[`SETUP.md`](SETUP.md).
