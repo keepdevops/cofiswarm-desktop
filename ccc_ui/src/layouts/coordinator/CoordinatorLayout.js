@@ -6,7 +6,7 @@ import CoordinatorHeader from './CoordinatorHeader';
 import PatternPicker from './PatternPicker';
 import ConfigureAgents from './ConfigureAgents';
 import Workspace from './Workspace';
-import { setModeEdges } from '../../api/modesApi';
+import { setModeEdges, setModeAgents } from '../../api/modesApi';
 import { useBrewConfig } from '../useBrewConfig';
 import { useDeploy } from '../../components/SwarmConfig.deploy';
 import { useCoordinatorWiring } from './useCoordinatorWiring';
@@ -236,6 +236,17 @@ export default function CoordinatorLayout(props) {
         } catch (err) {
           console.error('CoordinatorLayout: persist mode edges failed:', err);
         }
+        // Reconcile the mode's agent allow-list to the deployed roster. Base
+        // modes (cascade/pipeline) ship a curated subset; filter_agents_for_mode
+        // applies it BEFORE the graph executor, so a wizard-added, edge-wired
+        // agent outside the stale list would be filtered out and never fire.
+        // Setting the list to every deployed agent makes the drawn graph the sole
+        // gate. Best-effort — a failed reconcile must not fail the launch.
+        try {
+          await setModeAgents(mode, agents.map((a) => a.name).filter(Boolean));
+        } catch (err) {
+          console.error('CoordinatorLayout: reconcile mode allow-list failed:', err);
+        }
         await graphPresets.autosave(
           pattern, graphPresets.payload(pattern, agents, edges, rounds, graphHasCycle));
 
@@ -278,7 +289,7 @@ export default function CoordinatorLayout(props) {
 
       {step === STEPS.CONFIGURE && (
         <ConfigureAgents
-          patternName={patternName}
+          patternName={patternName} patternId={pattern} online={online}
           agents={agents} edges={edges}
           setAgents={setAgents} setEdges={setEdges}
           models={modelCatalog}

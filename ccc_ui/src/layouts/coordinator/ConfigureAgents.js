@@ -8,6 +8,7 @@ import DeployProgress from './DeployProgress';
 import GraphPresetBar from './GraphPresetBar';
 import { shortModel } from './coordinatorData';
 import { unreachableInGraph } from './routingNotes';
+import { useAllowListGap } from './useAllowListGap';
 
 let seq = 100;
 const nextId = () => `n${seq++}`;
@@ -19,12 +20,14 @@ const nextId = () => `n${seq++}`;
  * agents + edges themselves live in the parent so the Workspace can read them.
  */
 export default function ConfigureAgents({
-  patternName, agents, edges, setAgents, setEdges, onBack, onLaunch,
+  patternName, patternId = null, online = true,
+  agents, edges, setAgents, setEdges, onBack, onLaunch,
   models, launching = false, deployStatus = 'idle', deployMsg = '',
   launchError = null, caption = '', onResetGraph, onRestoreDefaults,
   risk = null, autotune = null, tunedPlan = null, onAutotune, kvReadings = [],
   showRounds = false, rounds = 2, onRoundsChange,
   savedGraphs = [], loadedGraphName = null, onSaveGraph, onLoadGraph,
+  fetchAllowList,
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -43,6 +46,11 @@ export default function ConfigureAgents({
     () => new Set(unreachableInGraph(agents, edges).map((a) => a.id)),
     [agents, edges],
   );
+  // Agents the LIVE base-mode allow-list would drop (cascade/pipeline ship a
+  // curated subset). Distinct from edge-unreachable: Launch reconciles this list
+  // to the full roster, so it's an informational "current config" warning that
+  // clears after launch — hence softer copy than the no-edge case.
+  const { excludedIds } = useAllowListGap(patternId, agents, online, fetchAllowList);
 
   const moveNode = useCallback((id, x, y) => {
     setAgents((list) => list.map((a) => (a.id === id ? { ...a, x, y } : a)));
@@ -183,9 +191,10 @@ export default function ConfigureAgents({
           <ul className="cf-roster__list">
             {agents.map((a) => {
               const unreachable = unreachableIds.has(a.id);
+              const excluded = !unreachable && excludedIds.has(a.id);
               return (
               <li key={a.id}
-                className={`cf-roster__item${unreachable ? ' cf-roster__item--unreachable' : ''}`}>
+                className={`cf-roster__item${unreachable || excluded ? ' cf-roster__item--unreachable' : ''}`}>
                 <div className="cf-roster__meta">
                   <span className="cf-roster__name">{a.name}</span>
                   <span className="cf-roster__model" title={a.model}>{shortModel(a.model) || a.model}</span>
@@ -193,6 +202,12 @@ export default function ConfigureAgents({
                     <span className="cf-roster__warn" role="alert"
                       title="No edge connects this agent, so the coordinator never invokes it. Draw an edge to it on the graph, or remove it.">
                       ⚠ no inbound edge — won’t run
+                    </span>
+                  )}
+                  {excluded && (
+                    <span className="cf-roster__note"
+                      title="This agent isn't in the live mode's allow-list, so the current coordinator would skip it. Launch reconciles the list to your full roster, so this clears on deploy.">
+                      ⓘ not in live allow-list — Launch will include it
                     </span>
                   )}
                 </div>
