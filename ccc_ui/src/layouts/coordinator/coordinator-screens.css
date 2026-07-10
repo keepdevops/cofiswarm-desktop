@@ -115,6 +115,17 @@ body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
 .cf-edge { fill: none; stroke: var(--color-text-muted); stroke-width: 2; pointer-events: stroke; cursor: pointer; }
 .cf-edge:hover { stroke: var(--color-error); }
 .cf-edge--preview { stroke: var(--cf-blue); stroke-width: 2.5; stroke-dasharray: 6 5; pointer-events: none; }
+/* Delete badge on each edge — hidden until the edge (or badge) is hovered. */
+.cf-edge__delwrap { overflow: visible; }
+.cf-edge__del {
+  width: 20px; height: 20px; padding: 0; border-radius: 50%;
+  background: var(--color-error); color: #fff; border: 2px solid var(--color-bg-void);
+  font-size: 11px; line-height: 1; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; transition: opacity var(--transition-fast);
+}
+.cf-edge-group:hover .cf-edge__del { opacity: 1; }
+.cf-edge__del:hover { filter: brightness(1.15); }
 .cf-node {
   position: absolute; display: flex; align-items: center; justify-content: center;
   padding: 0 var(--space-md); text-align: center;

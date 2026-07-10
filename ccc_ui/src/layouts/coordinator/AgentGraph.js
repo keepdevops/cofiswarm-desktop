@@ -30,6 +30,28 @@ export function nodeAt(agents, x, y) {
   return agents.find((a) => x >= a.x && x <= a.x + NODE_W && y >= a.y && y <= a.y + NODE_H);
 }
 
+/**
+ * Gentle leash for a dragged node: it may stray at most one pack-extent (with a
+ * node-sized floor) beyond the bounding box of the OTHER nodes on each axis, so
+ * it can't be flung into empty space and shrink the whole graph to a dot. Pure;
+ * returns the clamped {x, y} (top-left, node-space). No-op when it's the only node.
+ */
+export function clampToPack(agents, id, x, y) {
+  const others = agents.filter((a) => (a.id ?? a.name) !== id);
+  if (others.length === 0) return { x, y };
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  others.forEach((a) => {
+    minX = Math.min(minX, a.x); minY = Math.min(minY, a.y);
+    maxX = Math.max(maxX, a.x + NODE_W); maxY = Math.max(maxY, a.y + NODE_H);
+  });
+  const leashX = Math.max(maxX - minX, NODE_W * 2);
+  const leashY = Math.max(maxY - minY, NODE_H * 3);
+  return {
+    x: Math.min(Math.max(x, minX - leashX), maxX - NODE_W + leashX),
+    y: Math.min(Math.max(y, minY - leashY), maxY - NODE_H + leashY),
+  };
+}
+
 const nodeCenter = (a) => ({ x: a.x + NODE_W / 2, y: a.y + NODE_H / 2 });
 
 // Point where the ray from center `c` toward `to` exits c's node rectangle.
@@ -44,8 +66,9 @@ function borderPoint(c, to) {
 // Curved edge anchored to the node borders based on their relative positions,
 // so the arrowhead always meets the target from the correct side (works for
 // horizontal, vertical, diagonal and back-edges alike). The slight perpendicular
-// bow keeps opposing a→b / b→a edges from overlapping.
-function edgePath(a, b) {
+// bow keeps opposing a→b / b→a edges from overlapping. Returns both the SVG path
+// and the curve midpoint (t=0.5) so the delete badge can sit on the line.
+function edgeGeom(a, b) {
   const ca = nodeCenter(a), cb = nodeCenter(b);
   const s = borderPoint(ca, cb), e = borderPoint(cb, ca);
   const dx = e.x - s.x, dy = e.y - s.y;
@@ -53,7 +76,8 @@ function edgePath(a, b) {
   const off = Math.min(26, len * 0.12);
   const cx = (s.x + e.x) / 2 + (-dy / len) * off;
   const cy = (s.y + e.y) / 2 + (dx / len) * off;
-  return `M ${s.x} ${s.y} Q ${cx} ${cy} ${e.x} ${e.y}`;
+  const mid = { x: 0.25 * s.x + 0.5 * cx + 0.25 * e.x, y: 0.25 * s.y + 0.5 * cy + 0.25 * e.y };
+  return { d: `M ${s.x} ${s.y} Q ${cx} ${cy} ${e.x} ${e.y}`, mid };
 }
 
 export default function AgentGraph({
@@ -69,11 +93,22 @@ export default function AgentGraph({
   const [connecting, setConnecting] = useState(null);
   const byId = useMemo(() => Object.fromEntries(agents.map((a) => [a.id, a])), [agents]);
 
-  // Content bounding box (from 0,0 to the far edge of the rightmost/lowest node).
+  // Content bounding box anchored to the actual node extent (min→max, not 0→max)
+  // and padded on all sides. `origin` is the top-left of that box in node-space;
+  // nodes/edges render relative to it so the graph can grow — and be dragged —
+  // symmetrically in every direction instead of hitting a hard 0,0 wall on the
+  // left/top (which made leftward drags feel clamped vs. free rightward ones).
   const content = useMemo(() => {
-    let w = 0, h = 0;
-    agents.forEach((a) => { w = Math.max(w, a.x + NODE_W); h = Math.max(h, a.y + NODE_H); });
-    return { w: w + PAD, h: h + PAD };
+    if (agents.length === 0) return { w: 0, h: 0, originX: 0, originY: 0 };
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    agents.forEach((a) => {
+      minX = Math.min(minX, a.x); minY = Math.min(minY, a.y);
+      maxX = Math.max(maxX, a.x + NODE_W); maxY = Math.max(maxY, a.y + NODE_H);
+    });
+    return {
+      w: (maxX - minX) + PAD * 2, h: (maxY - minY) + PAD * 2,
+      originX: minX - PAD, originY: minY - PAD,
+    };
   }, [agents]);
 
   // Track the visible area so the graph can be scaled to fit it.
@@ -101,15 +136,15 @@ export default function AgentGraph({
   // visible without scrolling.
   const { scale, offsetX, offsetY } = computeFit(content, area);
 
-  // Map a screen point into content coordinates (undo centering, scroll, scale).
+  // Map a screen point into node-space (undo centering, scroll, scale, origin).
   const toContent = useCallback((clientX, clientY) => {
     const el = areaRef.current;
     const rect = el.getBoundingClientRect();
     return {
-      x: (clientX - rect.left - offsetX + el.scrollLeft) / scale,
-      y: (clientY - rect.top - offsetY + el.scrollTop) / scale,
+      x: (clientX - rect.left - offsetX + el.scrollLeft) / scale + content.originX,
+      y: (clientY - rect.top - offsetY + el.scrollTop) / scale + content.originY,
     };
-  }, [offsetX, offsetY, scale]);
+  }, [offsetX, offsetY, scale, content.originX, content.originY]);
 
   const onPointerDown = useCallback((e, agent) => {
     if (addEdgeMode) { onNodeEdgeClick(agent.id); return; }
@@ -143,9 +178,13 @@ export default function AgentGraph({
     }
     if (!drag.current) return;
     const p = toContent(e.clientX, e.clientY);
-    onMove(drag.current.id, Math.max(0, p.x - drag.current.dx), Math.max(0, p.y - drag.current.dy));
+    // No 0,0 clamp — the padded min→max content box lets nodes move freely in
+    // every direction (left/up included). A gentle pack leash keeps a node from
+    // being flung so far it shrinks the whole graph to a dot.
+    const c = clampToPack(agents, drag.current.id, p.x - drag.current.dx, p.y - drag.current.dy);
+    onMove(drag.current.id, c.x, c.y);
     force((n) => n + 1);
-  }, [connecting, onMove, toContent]);
+  }, [connecting, agents, onMove, toContent]);
 
   // Delete key removes the selected node (ignored while typing in a field).
   useEffect(() => {
@@ -187,7 +226,8 @@ export default function AgentGraph({
           transform: `scale(${scale})`, transformOrigin: 'top left',
         }}
       >
-        <svg className="cf-graph-svg" width={content.w} height={content.h} aria-hidden="true">
+        <svg className="cf-graph-svg" width={content.w} height={content.h}
+          viewBox={`${content.originX} ${content.originY} ${content.w} ${content.h}`} aria-hidden="true">
           <defs>
             <marker id="cf-arrow" viewBox="0 0 10 10" refX="8.5" refY="5"
               markerWidth="8" markerHeight="8" orient="auto-start-reverse">
@@ -197,14 +237,28 @@ export default function AgentGraph({
           {edges.map((edge) => {
             const a = byId[edge.from], b = byId[edge.to];
             if (!a || !b) return null;
+            const { d, mid } = edgeGeom(a, b);
             return (
-              <path
-                key={edge.id}
-                className="cf-edge"
-                d={edgePath(a, b)}
-                markerEnd="url(#cf-arrow)"
-                onClick={(e) => { e.stopPropagation(); onDeleteEdge(edge.id); }}
-              />
+              <g key={edge.id} className="cf-edge-group">
+                <path
+                  className="cf-edge"
+                  d={d}
+                  markerEnd="url(#cf-arrow)"
+                  onClick={(e) => { e.stopPropagation(); onDeleteEdge(edge.id); }}
+                />
+                {/* Hover-revealed delete badge sitting on the edge midpoint. */}
+                <foreignObject x={mid.x - 10} y={mid.y - 10} width="20" height="20"
+                  className="cf-edge__delwrap">
+                  <button
+                    type="button"
+                    className="cf-edge__del"
+                    title="Delete edge"
+                    aria-label={`Delete edge from ${a.name} to ${b.name}`}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => { e.stopPropagation(); onDeleteEdge(edge.id); }}
+                  >✕</button>
+                </foreignObject>
+              </g>
             );
           })}
           {connecting && byId[connecting.from] && (
@@ -222,7 +276,7 @@ export default function AgentGraph({
             <div
               key={agent.id}
               className={`cf-node${active ? ' cf-node--active' : ''}${linkSource ? ' cf-node--linking' : ''}`}
-              style={{ left: agent.x, top: agent.y, width: NODE_W, height: NODE_H }}
+              style={{ left: agent.x - content.originX, top: agent.y - content.originY, width: NODE_W, height: NODE_H }}
               onPointerDown={(e) => onPointerDown(e, agent)}
               onClick={(e) => e.stopPropagation()}
             >

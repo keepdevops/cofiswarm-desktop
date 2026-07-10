@@ -239,7 +239,7 @@ export default function ConfigureAgents({
             </p>
           ) : (
             <p className="cf-graph__legend">
-              Drag nodes to move • Drag a node’s ○ handle onto another to connect • Select a node then ✕ (or Delete) to remove it • Click an edge to delete it
+              Drag nodes to move • Drag a node’s ○ handle onto another to connect • Select a node then ✕ (or Delete) to remove it • Hover an edge and click its ✕ (or click the edge) to delete it
             </p>
           )}
         </section>

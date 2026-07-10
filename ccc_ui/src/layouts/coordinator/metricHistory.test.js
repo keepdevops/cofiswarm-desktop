@@ -34,14 +34,14 @@ test('appendSample coalesces to a 1s cadence and derives usage/tps', () => {
   const readings = (tp) => [{ port: 8001, names: ['A'], backend: 'llama', usage: 0.5, tokens_predicted_total: tp }];
   let buf = new Map();
   buf = appendSample(buf, readings(100), t0);            // first sample (tps null — no baseline)
-  buf = appendSample(buf, readings(150), t0 + 250);      // within 1s window → coalesced out
+  buf = appendSample(buf, readings(150), t0 + 250);      // within 1s window → coalesced out (baseline held at 100)
   buf = appendSample(buf, readings(400), t0 + SAMPLE_MS); // accepted 1s later
   const s = historyForPort(buf, 8001);
   expect(s).toHaveLength(2);
   expect(s[0]).toMatchObject({ usage: 50, tps: null });
-  // dt = 1s, counter 150→400 across the window baseline (lastRaw refreshed) = 250 tok/s
+  // dt = 1s; baseline stays at the last accepted sample (100), so 100→400 = 300 tok/s
   expect(s[1].usage).toBe(50);
-  expect(s[1].tps).toBe(250);
+  expect(s[1].tps).toBe(300);
 });
 
 test('appendSample caps each series at capacity (ring buffer)', () => {
