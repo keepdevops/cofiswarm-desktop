@@ -362,3 +362,18 @@ body[data-theme="light"] .cf-agents__title { color: var(--color-text-body); }
 .cf-chart__collecting { font-size: var(--font-size-xs); color: var(--color-text-muted); }
 
 
+
+/* --- Per-model memory panel (CoordinatorMemoryPanel): cost + reclaim + live KV --- */
+.cf-mem { margin: 0 0 var(--space-lg); padding: var(--space-md) var(--space-lg); background: var(--cf-card); border: 1px solid var(--cf-card-border); border-left-width: 3px; border-left-color: var(--cf-blue); border-radius: 12px; }
+.cf-mem__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap; margin-bottom: var(--space-sm); }
+.cf-mem__title { font-size: var(--font-size-sm); font-weight: 700; color: var(--color-text-body); margin: 0; }
+.cf-mem__proj { font-size: var(--font-size-sm); color: var(--color-text-muted); }
+.cf-mem__count { color: var(--color-text-muted); opacity: 0.8; font-variant-numeric: tabular-nums; }
+.cf-mem__reclaim { color: var(--cf-blue); font-weight: 600; }
+.cf-mem__na { color: var(--color-text-muted); opacity: 0.6; font-size: var(--font-size-xs); }
+.cf-mem__note { font-size: var(--font-size-xs); color: var(--color-text-muted); margin: var(--space-sm) 0 0; }
+.cf-mem__kv { display: flex; align-items: center; gap: var(--space-sm); min-width: 8rem; }
+.cf-mem__bar { position: relative; flex: 1 1 auto; height: 8px; min-width: 3rem; background: var(--cf-card-border); border-radius: 999px; overflow: hidden; }
+.cf-mem__barfill { position: absolute; inset: 0 auto 0 0; height: 100%; background: var(--cf-blue); border-radius: 999px; transition: width var(--transition-fast); }
+.cf-mem__barfill--hot { background: var(--color-warn); }
+.cf-mem__kvlabel { font-size: var(--font-size-xs); color: var(--color-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }

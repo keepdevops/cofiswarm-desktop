@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import WorkspaceAgents from './WorkspaceAgents';
+import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
 import CoordinatorBody from './CoordinatorBody';
 import SessionSwitcher from './SessionSwitcher';
 import { updateOrchestrateHistory } from '../../api/orchestrateApi';
@@ -32,7 +33,7 @@ const entryToReply = (entry) => {
  */
 export default function Workspace({
   patternName, agents, online, activeAgents = [], kvReadings = [], kvHistory = new Map(),
-  responses, finalAnswer, loading, error, currentSession,
+  responses, finalAnswer, loading, error, currentSession, risk = null,
   history = [], onSubmit, onConfigure, onClearSession, onSwitchSession,
 }) {
   const [tab, setTab] = useState('session');
@@ -247,7 +248,10 @@ export default function Workspace({
           </div>
         </div>
       ) : (
-        <WorkspaceAgents roster={roster} kvReadings={kvReadings} kvHistory={kvHistory} />
+        <>
+          <CoordinatorMemoryPanel risk={risk} kvReadings={kvReadings} />
+          <WorkspaceAgents roster={roster} kvReadings={kvReadings} kvHistory={kvHistory} />
+        </>
       )}
     </div>
   );
