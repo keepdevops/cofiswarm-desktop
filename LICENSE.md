@@ -1,23 +1,26 @@
-# License
+# Cofiswarm License
 
-**Cofiswarm / Matrix Swarm is proprietary commercial software — not open source.**
-All rights reserved © 2026 Coficube (Bret Kuhne). `SPDX: LicenseRef-Coficube-Proprietary`
+**Proprietary Commercial Software**  
+© 2026 Coficube (Bret Kuhne). All Rights Reserved.  
+**SPDX-License-Identifier: LicenseRef-Coficube-Proprietary**
 
-Use requires a paid license. Choose the agreement that matches your deployment:
+Cofiswarm / Matrix Swarm is proprietary commercial software. Use requires a valid paid license.
 
-| Your use | License | Billing | Agreement |
-|---|---|---|---|
-| **One device, non-networked** (local desktop, single user) | Desktop | one-time (perpetual) | [legal/LICENSE-DESKTOP.md](legal/LICENSE-DESKTOP.md) |
-| **Networked / server / multi-user** | Server | subscription (recurring) | [legal/LICENSE-SERVER.md](legal/LICENSE-SERVER.md) |
+## License Options
 
-No rights are granted except under one of the agreements above. You may not copy,
-redistribute, resell, reverse-engineer, or operate the Software except as a valid
-license permits. The Software is activated with a signed License Key issued at
-purchase.
+| Use Case                        | License Type     | Billing Model     | Agreement File                          |
+|---------------------------------|------------------|-------------------|-----------------------------------------|
+| One device, non-networked       | Desktop          | One-time perpetual| [legal/LICENSE-DESKTOP.md](legal/LICENSE-DESKTOP.md) |
+| Networked / Server / Multi-user | Server           | Subscription      | [legal/LICENSE-SERVER.md](legal/LICENSE-SERVER.md) |
 
-**Purchase / contact:** bret@coficube.com
+**Contact for licensing:** bret@coficube.com
 
-**Third-party components** bundled with the Software remain under their own licenses
-(e.g. `cpp-httplib` and `nlohmann/json`, MIT — see the notices in those files).
+---
 
-> The license texts in `legal/` are attorney-review templates; finalize before sale.
+## Third-Party Notices
+
+See [NOTICE](NOTICE) for MIT-licensed components (cpp-httplib, nlohmann/json, etc.).
+
+---
+
+This software is **Commercial Computer Software** as defined in DFARS 227.7202. U.S. Government rights are limited to those in the applicable commercial license agreement.
