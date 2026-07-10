@@ -4,6 +4,7 @@
     brewctl up [--no-rag]       Bring up the full stack: pgvector + RAG sidecar + proxy + UI.
     brewctl down [--full]       Stop UI/proxy/coordinator/workers/sidecar (+pgvector with --full).
     brewctl check               Show running llama-server processes + RAM/port/model.
+    brewctl reap [--dry-run]    Kill ORPHANED llama-servers (ports no live agent uses).
     brewctl launch              Start proxy + UI only (no pgvector, no sidecar).
     brewctl shutdown            Stop UI, proxy, coordinator, and worker processes.
     brewctl rag index <path>    Walk path, chunk, embed, upsert into pgvector.
@@ -35,7 +36,7 @@ sys.path.insert(0, str(REPO / "ccc_inf"))
 sys.path.insert(0, str(REPO))
 
 from orchestration.lifecycle import (  # noqa: E402
-    rag_embedder, run_check, run_down, run_launch, run_shutdown, run_up,
+    rag_embedder, run_check, run_down, run_launch, run_reap, run_shutdown, run_up,
 )
 from orchestration.rag import chunk_text, retrieve  # noqa: E402
 from orchestration.rag.embed import HashEmbedder, MLXEmbedder  # noqa: E402
@@ -185,6 +186,9 @@ def main() -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("check", help="Show running llama-server processes")
+    rp = sub.add_parser("reap", help="Kill orphaned llama-servers no live agent uses")
+    rp.add_argument("--dry-run", action="store_true",
+                    help="Show what would be killed without killing.")
     sub.add_parser("agents", help="List coordinator agents and backend overrides")
     sub.add_parser("launch", help="Start proxy + UI only")
     sub.add_parser("shutdown", help="Stop UI, proxy, coordinator, workers")
@@ -233,6 +237,8 @@ def main() -> int:
 
     if args.cmd == "check":
         return run_check()
+    if args.cmd == "reap":
+        return run_reap(apply=not args.dry_run)
     if args.cmd == "agents":
         return _show_agents()
     if args.cmd == "launch":
