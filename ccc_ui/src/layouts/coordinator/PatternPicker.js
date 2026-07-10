@@ -2,7 +2,7 @@ import React from 'react';
 import { PATTERNS, PATTERN_ICONS } from './coordinatorData';
 
 /**
- * Step 1 — "Choose Coordinator Pattern". A responsive grid of selectable
+ * Step 1 — "Choose Coordinator". A responsive grid of selectable
  * pattern cards (single-select radio) and a Configure Pattern CTA that is
  * disabled until one is chosen.
  */
@@ -16,15 +16,14 @@ export default function PatternPicker({ selected, onSelect, onNext }) {
           disabled={!selected}
           onClick={onNext}
         >
-          Configure Pattern <span aria-hidden="true">→</span>
+          Configure Agents <span aria-hidden="true">→</span>
         </button>
       </div>
 
       <header className="cf-hero">
-        <h1 className="cf-hero__title">Choose Coordinator Pattern</h1>
+        <h1 className="cf-hero__title">Choose Coordinator</h1>
         <p className="cf-hero__sub">
-          Select <strong>one</strong> architecture pattern. It defines how agents
-          will collaborate.
+          It defines how agents will collaborate.
         </p>
       </header>
 
