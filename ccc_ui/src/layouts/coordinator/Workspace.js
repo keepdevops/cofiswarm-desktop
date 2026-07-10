@@ -194,7 +194,7 @@ export default function Workspace({
           onClick={() => setTab('session')}>💬 Session</button>
         <button type="button" role="tab" aria-selected={tab === 'agents'}
           className={`cf-tab${tab === 'agents' ? ' cf-tab--active' : ''}`}
-          onClick={() => setTab('agents')}>👥 Agents <span className="cf-count">{roster.length}</span></button>
+          onClick={() => setTab('agents')}>📊 Live Statistics <span className="cf-count">{roster.length}</span></button>
       </div>
 
       {tab === 'session' ? (

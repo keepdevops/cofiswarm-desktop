@@ -13,7 +13,7 @@ function renderWorkspace(props = {}) {
   );
 }
 
-const openAgents = () => fireEvent.click(screen.getByRole('tab', { name: /Agents/i }));
+const openAgents = () => fireEvent.click(screen.getByRole('tab', { name: /Statistics/i }));
 const rows = (c) => c.querySelectorAll('.cf-agentrow');
 
 test('Agents tab shows Active Agents with a row + cache bar per agent', () => {

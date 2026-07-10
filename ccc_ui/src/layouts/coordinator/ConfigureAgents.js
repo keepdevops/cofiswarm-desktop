@@ -162,7 +162,7 @@ export default function ConfigureAgents({
         left={(
         <aside className="cf-roster">
           <div className="cf-roster__head">
-            <h2 className="cf-roster__title">Agents in Workflow</h2>
+            <h2 className="cf-roster__title">Agents in Workspace</h2>
             <span className="cf-roster__synced">Synced with graph</span>
           </div>
           <button type="button" className="cf-btn cf-btn--ghost cf-btn--sm cf-roster__add"

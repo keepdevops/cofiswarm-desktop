@@ -12,7 +12,7 @@ export default function PatternPicker({ selected, onSelect, onNext }) {
       <div className="cf-patterns__top">
         <button
           type="button"
-          className="cf-btn cf-btn--primary cf-btn--lg"
+          className="cf-btn cf-btn--primary"
           disabled={!selected}
           onClick={onNext}
         >
