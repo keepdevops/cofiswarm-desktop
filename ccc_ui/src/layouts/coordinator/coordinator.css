@@ -151,22 +151,26 @@ body[data-theme="light"] .cf-pattern-card__name { color: var(--color-text-body);
   display: inline-flex; align-items: center; gap: 6px;
   font-family: inherit; font-size: var(--font-size-sm); font-weight: 600;
   padding: var(--btn-pad-md); border-radius: 999px;
-  border: 1px solid var(--cf-card-border);
-  background: transparent; color: var(--color-text-body);
+  border: 1px solid var(--cf-blue);
+  background: var(--cf-blue); color: #fff;
   cursor: pointer; transition: all var(--transition-fast);
 }
-.cf-btn:hover { border-color: var(--color-border-emphasis); }
+.cf-btn:hover { filter: brightness(1.08); border-color: var(--cf-blue); }
 .cf-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .cf-btn--sm { padding: var(--btn-pad-sm); font-size: var(--font-size-xs); }
 .cf-btn--lg { padding: var(--btn-pad-lg); font-size: var(--font-size-md); }
-.cf-btn--primary { background: var(--cf-blue); border-color: var(--cf-blue); color: #fff; }
-.cf-btn--primary:hover { filter: brightness(1.08); border-color: var(--cf-blue); }
-.cf-btn--light { background: #fff; border-color: #fff; color: #0d1117; box-shadow: 0 0 18px rgba(255,255,255,0.25); }
-.cf-btn--light:hover { filter: brightness(0.95); }
-.cf-btn--ghost { background: transparent; }
-.cf-btn--warn { color: var(--color-warn); border-color: transparent; }
-.cf-btn--warn:hover { border-color: var(--color-warn); }
-.cf-btn--on { border-color: var(--cf-blue); color: var(--cf-blue); }
+/* All button variants share the primary blue treatment for a uniform look. */
+.cf-btn--primary,
+.cf-btn--light,
+.cf-btn--ghost,
+.cf-btn--warn,
+.cf-btn--on { background: var(--cf-blue); border-color: var(--cf-blue); color: #fff; }
+.cf-btn--primary:hover,
+.cf-btn--light:hover,
+.cf-btn--ghost:hover,
+.cf-btn--warn:hover,
+.cf-btn--on:hover { filter: brightness(1.08); border-color: var(--cf-blue); }
+.cf-btn--on { filter: brightness(1.12); }
 
 /* CodeMirror snippet toolbar (SwarmEditor): Edit / Copy / Open / Save. */
 .matrix-editor-toolbar {

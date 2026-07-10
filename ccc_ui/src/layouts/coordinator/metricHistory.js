@@ -80,12 +80,14 @@ export function appendSample(buffer, kvReadings, now, capacity = HISTORY_CAP) {
     seenPorts.add(port);
     const prev = next.get(port) || { samples: [], lastAt: 0, lastRaw: null };
 
-    // Coalesce: only accept one sample per SAMPLE_MS window.
-    if (now - prev.lastAt < SAMPLE_MS) {
-      // Still refresh lastRaw so the next accepted diff uses a fresh baseline.
-      next.set(port, { ...prev, lastRaw: reading });
-      return;
-    }
+    // Coalesce: only accept one sample per SAMPLE_MS window. Keep the last
+    // ACCEPTED reading as the diff baseline (do NOT refresh lastRaw here):
+    // refreshing it every ~250ms poll shrinks the baseline to the final
+    // sub-window, so the tps divides a ~250ms token delta by the ~1s dt — and
+    // reads 0 whenever that last sub-window generated nothing, which looks like
+    // "tok/s isn't updating" on a bursty llama-server. Holding the baseline lets
+    // the next accepted sample average tok/s over the full ~1s window.
+    if (now - prev.lastAt < SAMPLE_MS) return;
 
     const dtSecs = prev.lastAt ? (now - prev.lastAt) / 1000 : 0;
     const sample = {

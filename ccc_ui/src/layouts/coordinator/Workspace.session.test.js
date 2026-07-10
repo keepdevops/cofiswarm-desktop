@@ -21,7 +21,7 @@ test('+ New Session clears the transcript back to a fresh greeting', () => {
 
   fireEvent.click(screen.getByRole('button', { name: /New Session/i }));
   expect(bubbles(container)).toHaveLength(1);              // reset to greeting
-  expect(screen.getByText(/Research & Strategy Session #2/)).toBeTruthy(); // numbered
+  expect(screen.getByText(/Prompt Session #2/)).toBeTruthy(); // numbered
 
 });
 

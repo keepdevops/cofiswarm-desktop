@@ -169,13 +169,13 @@ export default function Workspace({
       <div className="cf-workspace__top">
         <div>
           <h1 className="cf-workspace__title">
-            Workspace <span className={`cf-live${online ? '' : ' cf-live--off'}`}>{liveLabel}</span>
+            Workspace Prompt <span className={`cf-live${online ? '' : ' cf-live--off'}`}>{liveLabel}</span>
           </h1>
           <p className="cf-workspace__sub">{patternName}</p>
         </div>
         <div className="cf-configure__actions">
           <button type="button" className="cf-btn cf-btn--ghost" onClick={onConfigure}>
-            <span aria-hidden="true">‹</span> Configure Pattern
+            <span aria-hidden="true">←</span> Configure Agents
           </button>
           <SessionSwitcher
             history={history}
@@ -202,7 +202,7 @@ export default function Workspace({
           <div className="cf-session__head">
             <div>
               <h2 className="cf-session__title">
-                Research &amp; Strategy Session{session > 1 ? ` #${session}` : ''}
+                Prompt Session{session > 1 ? ` #${session}` : ''}
               </h2>
               <p className="cf-session__sub">
                 Multi-agent orchestration active

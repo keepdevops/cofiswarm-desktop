@@ -128,13 +128,13 @@ export default function ConfigureAgents({
         </h1>
         <div className="cf-configure__actions">
           <button type="button" className="cf-btn cf-btn--ghost" onClick={onBack}>
-            <span aria-hidden="true">‹</span> Back to Patterns
+            <span aria-hidden="true">←</span> Choose Coordinator
           </button>
           <button type="button" className="cf-btn cf-btn--light" onClick={onLaunch}
             disabled={launching || agents.length === 0}>
             {launching || deployStatus === 'deploying'
               ? 'Launching…'
-              : <>Launch Workspace <span aria-hidden="true">→</span></>}
+              : <>Workspace Prompt <span aria-hidden="true">→</span></>}
           </button>
         </div>
       </div>

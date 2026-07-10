@@ -1,13 +1,20 @@
 .toast-container {
   position: fixed;
   top: var(--space-md);
-  right: var(--space-md);
+  /* Center on the header line rather than the top-right corner. */
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
   z-index: 9999;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: var(--space-sm);
-  max-width: 380px;
-  width: 100%;
+  /* Clamp to the viewport so toasts never run off the right/left edge,
+     even on narrow browsers or long messages. */
+  width: min(380px, calc(100vw - var(--space-md) * 2));
+  max-width: calc(100vw - var(--space-md) * 2);
+  box-sizing: border-box;
   pointer-events: none;
 }
 
@@ -22,11 +29,15 @@
   font-size: var(--font-size-sm);
   pointer-events: all;
   animation: toast-in 200ms ease forwards;
+  /* Fill the clamped container and never grow past it. */
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 @keyframes toast-in {
-  from { opacity: 0; transform: translateX(24px); }
-  to   { opacity: 1; transform: translateX(0); }
+  from { opacity: 0; transform: translateY(-12px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 .toast--success {
@@ -58,7 +69,9 @@
 
 .toast-msg {
   flex: 1;
+  min-width: 0; /* allow the flex item to shrink & wrap instead of overflowing */
   line-height: 1.4;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 
