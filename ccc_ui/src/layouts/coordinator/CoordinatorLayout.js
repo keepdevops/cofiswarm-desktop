@@ -291,6 +291,7 @@ export default function CoordinatorLayout(props) {
           autotune={autotune}
           tunedPlan={tunedPlan}
           onAutotune={applyAutotune}
+          kvReadings={kvReadings}
           onResetGraph={() => applyTopology(pattern)}
           onRestoreDefaults={restoreDefaults}
           showRounds={graphHasCycle}
@@ -313,6 +314,7 @@ export default function CoordinatorLayout(props) {
           activeAgents={activeAgents}
           kvReadings={kvReadings}
           kvHistory={kvHistory}
+          risk={wizardRisk}
           responses={responses}
           finalAnswer={finalAnswer}
           loading={loading}

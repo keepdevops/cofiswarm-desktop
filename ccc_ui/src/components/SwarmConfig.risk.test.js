@@ -87,6 +87,20 @@ describe('computeRiskEstimate — basics', () => {
     );
     expect(e.totalKvGb).toBeGreaterThan(0);
   });
+
+  it('each group carries weightGb and reclaimGb (weights + its KV)', () => {
+    const e = computeRiskEstimate(
+      [makeRole('reviewer', 2048)],
+      new Set(['reviewer']),
+      { reviewer: '/m/llama-7b.gguf' },
+      MODELS,
+    );
+    const g = e.groups[0];
+    // 7B → 7 × 0.55 = 3.85 GB weight; reclaim = weight + this group's KV.
+    expect(g.weightGb).toBeCloseTo(3.85, 2);
+    expect(g.reclaimGb).toBeCloseTo(g.weightGb + g.kvGb, 5);
+    expect(g.reclaimGb).toBeGreaterThan(g.kvGb);
+  });
 });
 
 // ---------------------------------------------------------------------------
