@@ -380,7 +380,6 @@ ccc_scripts/
   ├─ build_swarm_config.py  Merge ccc_config/agents/*.json → swarm-config.json
   ├─ migrate_swarm_config.py  Split legacy swarm-config.json → ccc_config/agents/
   └─ rag-docker-compose.sh  pgvector stack wrapper (up/down/psql/nuke/…)
-ccc_test/           Test scripts + standalone harnesses
 craco.config.js     CRA override — relocates the app to ccc_ui/ (incl. jest paths)
 swarm-config.json   Generated merged agent config
 docs/               Documentation

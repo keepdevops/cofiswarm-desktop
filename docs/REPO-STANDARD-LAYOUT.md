@@ -232,7 +232,7 @@ cofiswarm-<role>/
 ├── scripts/
 │   ├── build.sh
 │   └── install.sh                       # optional host install to /opt/cofiswarm
-└── test/                                # required — see §15
+└── test/                                # required — unit + integration
 ```
 
 ### 5.2 Go control-plane service
@@ -257,8 +257,7 @@ Applies to: `launcher`, `slot-manager`, `kvpool`, `observer`, `zmq-bridge`,
 ├── go.sum
 └── test/
     ├── unit/
-    ├── integration/
-    └── standalone/                      # §15 — mirrors FHS for this role
+    └── integration/
 ```
 
 ### 5.3 C++ service / infer image
@@ -571,10 +570,8 @@ install -d -o cofiswarm -g cofiswarm -m 0750 \
 - [ ] `configs/<role>.yaml.example` → `/etc/cofiswarm/<role>/`
 - [ ] `deploy/Dockerfile` + `docker-compose.fragment.yml`
 - [ ] `deploy/systemd/cofiswarm-<role>.service`
-- [ ] `test/standalone/` — full FHS mirror for this role (§15)
-- [ ] `test/scripts/{init,reset,assert-layout}.sh`
-- [ ] `Makefile` targets: `build`, `test`, `test-standalone`, `image`, `lint`
-- [ ] `.github/workflows/ci.yml` runs `make test` + `make test-standalone`
+- [ ] `Makefile` targets: `build`, `test`, `image`, `lint`
+- [ ] `.github/workflows/ci.yml` runs `make test`
 - [ ] Register in `cofiswarm-deploy/repos.json`
 - [ ] Document state dir under `/var/lib/cofiswarm/<role>/`
 - [ ] Non-root `cofiswarm` user in image
@@ -589,228 +586,7 @@ install -d -o cofiswarm -g cofiswarm -m 0750 \
 | **Host FHS** | `/opt/cofiswarm/<role>` | `/etc/cofiswarm/<role>` | `/var/lib/cofiswarm/<role>` | `/var/log/cofiswarm/<role>` |
 | **Container** | `/app` | `/etc/cofiswarm/<role>` | `/var/lib/cofiswarm/<role>` | stdout → observer |
 | **Git repo** | `cmd/` `src/` | `configs/*.example` | — (stateless image) | — |
-| **Git test** | `test/standalone/opt/...` | `test/standalone/etc/...` | `test/standalone/var/lib/...` | `test/standalone/var/log/...` |
 
 All cofiswarm repos should be **stateless images + mounted `/var/lib`**, config
 in **`/etc/cofiswarm`**, binaries in **`/app/bin`** or **`/opt/cofiswarm`**.
 
----
-
-## 15. Test directory — mirror every standalone FHS path
-
-Every repo **must** include `test/standalone/`, a miniature copy of the five
-production FHS roots. Tests never write to real `/opt`, `/etc`, `/var`, or
-`/run` on the host.
-
-### 15.1 Rule
-
-| Production path | Test mirror (in repo) |
-|-----------------|------------------------|
-| `/opt/cofiswarm/<role>/` | `test/standalone/opt/cofiswarm/<role>/` |
-| `/etc/cofiswarm/<role>/` | `test/standalone/etc/cofiswarm/<role>/` |
-| `/var/lib/cofiswarm/<role>/` | `test/standalone/var/lib/cofiswarm/<role>/` |
-| `/var/log/cofiswarm/<role>/` | `test/standalone/var/log/cofiswarm/<role>/` |
-| `/run/cofiswarm/` | `test/standalone/run/cofiswarm/` |
-
-**Shared paths** (config, models, profiles) use the same prefix:
-
-| Production | Test mirror |
-|------------|-------------|
-| `/etc/cofiswarm/config/` | `test/standalone/etc/cofiswarm/config/` |
-| `/etc/cofiswarm/profiles/` | `test/standalone/etc/cofiswarm/profiles/` |
-| `/var/lib/cofiswarm/models/` | `test/standalone/var/lib/cofiswarm/models/` |
-
-### 15.2 Standard `test/` layout (every repo)
-
-```
-test/
-├── README.md                            # how to run; env vars
-├── unit/                                # no filesystem; mocks only
-├── integration/                         # may call test-standalone root
-├── standalone/                          # committed skeleton + gitignored runtime
-│   ├── opt/cofiswarm/<role>/
-│   │   └── bin/                         # populated by `make build` in CI
-│   ├── etc/cofiswarm/<role>/
-│   │   ├── <role>.yaml                  # from configs/*.example
-│   │   └── <role>.env
-│   ├── var/lib/cofiswarm/<role>/        # fixture state; .gitkeep
-│   ├── var/log/cofiswarm/<role>/        # .gitkeep
-│   └── run/cofiswarm/                   # .gitkeep; ephemeral in CI
-├── fixtures/                            # golden JSON/SSE; copied into standalone
-│   ├── sessions.json
-│   └── pressure-snapshot.json
-└── scripts/
-    ├── init-standalone.sh               # mkdir, copy fixtures, build binary
-    ├── reset-standalone.sh              # wipe var/lib, var/log, run
-    └── assert-layout.sh                 # fail CI if FHS tree incomplete
-```
-
-### 15.3 Environment — point services at test root
-
-```bash
-# test/scripts/env.sh (sourced by init-standalone.sh and integration tests)
-export COFISWARM_TEST_ROOT="$(cd "$(dirname "$0")/../standalone" && pwd)"
-export COFISWARM_OPT_ROOT="${COFISWARM_TEST_ROOT}/opt/cofiswarm"
-export COFISWARM_ETC_ROOT="${COFISWARM_TEST_ROOT}/etc/cofiswarm"
-export COFISWARM_VAR_LIB="${COFISWARM_TEST_ROOT}/var/lib/cofiswarm"
-export COFISWARM_VAR_LOG="${COFISWARM_TEST_ROOT}/var/log/cofiswarm"
-export COFISWARM_RUN_ROOT="${COFISWARM_TEST_ROOT}/run/cofiswarm"
-
-# Service under test (example: dispatch)
-export COFISWARM_DISPATCH_CONFIG="${COFISWARM_ETC_ROOT}/dispatch/dispatch.yaml"
-export COFISWARM_DISPATCH_STATE="${COFISWARM_VAR_LIB}/dispatch"
-export COFISWARM_DISPATCH_LOG="${COFISWARM_VAR_LOG}/dispatch"
-```
-
-Services accept overrides:
-
-```yaml
-# configs/dispatch.yaml.example
-paths:
-  config: /etc/cofiswarm/dispatch
-  state: /var/lib/cofiswarm/dispatch
-  log: /var/log/cofiswarm/dispatch
-```
-
-Tests pass the `COFISWARM_*_ROOT` equivalents via flags or env.
-
-### 15.4 `assert-layout.sh` (required in every repo)
-
-Validates the five standalone roots exist for `<role>`:
-
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-ROLE="${1:?usage: assert-layout.sh <role>}"
-ROOT="$(cd "$(dirname "$0")/../standalone" && pwd)"
-for base in opt etc var/lib var/log run; do
-  case "$base" in
-    opt)    dir="${ROOT}/opt/cofiswarm/${ROLE}" ;;
-    etc)    dir="${ROOT}/etc/cofiswarm/${ROLE}" ;;
-    var/lib) dir="${ROOT}/var/lib/cofiswarm/${ROLE}" ;;
-    var/log) dir="${ROOT}/var/log/cofiswarm/${ROLE}" ;;
-    run)    dir="${ROOT}/run/cofiswarm" ;;
-  esac
-  [[ -d "$dir" ]] || { echo "missing: $dir"; exit 1; }
-done
-echo "ok: standalone layout for ${ROLE}"
-```
-
-### 15.5 Makefile targets
-
-```makefile
-test: test-unit test-standalone-layout
-test-unit:
-	go test ./...    # or pytest, npm test, ctest
-
-test-standalone-layout:
-	./test/scripts/assert-layout.sh $(ROLE)
-
-test-standalone: test-standalone-layout
-	./test/scripts/init-standalone.sh
-	go test -tags=integration ./test/integration/...
-	./test/scripts/reset-standalone.sh
-```
-
-### 15.6 `.gitignore` (per repo)
-
-```
-test/standalone/opt/cofiswarm/*/bin/*
-!test/standalone/opt/cofiswarm/*/bin/.gitkeep
-test/standalone/var/lib/**/*
-!test/standalone/var/lib/**/.gitkeep
-test/standalone/var/log/**/*
-!test/standalone/var/log/**/.gitkeep
-test/standalone/run/**/*
-!test/standalone/run/**/.gitkeep
-```
-
-Commit: **directory skeleton**, **fixture configs**, **`.gitkeep`**.  
-Ignore: **runtime state**, **built binaries**, **test logs**.
-
-### 15.7 Per-role `test/standalone` minimum
-
-| Repo | `etc/cofiswarm/<role>/` | `var/lib/cofiswarm/<role>/` fixtures |
-|------|-------------------------|--------------------------------------|
-| `dispatch` | `dispatch.yaml` | `sessions/`, `history/` sample JSON |
-| `slot-manager` | `slot-manager.yaml` | `endpoints.json` |
-| `kvpool` | `kvpool.yaml` | empty or policy snapshot |
-| `agent-registry` | `agent-registry.yaml` | `agents/` dir mirroring config |
-| `config` | N/A — use `etc/cofiswarm/config/` | `agents/*.json` |
-| `infer-llama` | `infer-llama.env` | stub model path under `models/llama/` |
-| `infer-mlx` | `infer-mlx.yaml` | `cache/` |
-| `rag` | `rag.yaml` | `index/` minimal |
-| `observer` | `observer.yaml` | `plugins/*.yaml` |
-| `ui` | `ui.env` | — |
-| `gateway` | `nginx.conf` fragment | — |
-
-### 15.8 `cofiswarm-deploy` — full-stack test standalone
-
-Deploy owns the **union** of all service mirrors for e2e:
-
-```
-cofiswarm-deploy/test/
-├── standalone/                          # full stack FHS mirror
-│   ├── opt/cofiswarm/                   # all roles
-│   ├── etc/cofiswarm/                   # all roles + config + profiles
-│   ├── var/lib/cofiswarm/               # all state dirs
-│   ├── var/log/cofiswarm/
-│   └── run/cofiswarm/
-├── fixtures/
-│   └── profile-8gb/                     # full etc + config snapshot
-├── integration/
-│   └── compose-test.sh
-└── scripts/
-    ├── init-standalone-full.sh
-    ├── reset-standalone-full.sh
-    └── assert-layout-full.sh            # every role from repos.json
-```
-
-`cofiswarm-e2e` imports this tree or clones deploy’s `test/standalone` via
-submodule / CI artifact.
-
-### 15.9 `cofiswarm-e2e` layout
-
-```
-cofiswarm-e2e/
-├── test/
-│   ├── standalone/                      # symlink or copy from deploy in CI
-│   ├── integration/
-│   │   ├── mode_smoke.sh
-│   │   └── kv_pressure_gate.sh
-│   └── scripts/
-│       └── env.sh                       # COFISWARM_TEST_ROOT → deploy mirror
-└── Makefile
-```
-
-### 15.10 CI order
-
-1. `assert-layout.sh` — tree exists  
-2. `init-standalone.sh` — copy fixtures, build binary into `test/standalone/opt/...`  
-3. `unit` — fast  
-4. `integration` — service reads `COFISWARM_TEST_ROOT`  
-5. `reset-standalone.sh` — clean mutable dirs  
-6. (deploy only) `compose -f compose/test.integration.yml up --abort-on-container-exit`
-
-### 15.11 Monorepo interim (cofiswarmdev)
-
-Until repos split, mirror under repo root:
-
-```
-test/standalone/
-├── opt/cofiswarm/
-├── etc/cofiswarm/
-├── var/lib/cofiswarm/
-├── var/log/cofiswarm/
-└── run/cofiswarm/
-```
-
-Legacy files map into test fixtures:
-
-| Legacy | Test fixture path |
-|--------|-------------------|
-| `sessions.json` | `test/standalone/var/lib/cofiswarm/dispatch/sessions/sessions.json` |
-| `history.json` | `test/standalone/var/lib/cofiswarm/dispatch/history/history.json` |
-| `config/agents/` | `test/standalone/etc/cofiswarm/config/agents/` |
-| `swarm-config.json` | `test/standalone/etc/cofiswarm/config/swarm-config.json` |
-| `agent_logs/` | `test/standalone/var/log/cofiswarm/agent_logs/` |
