@@ -8,6 +8,8 @@ dependencies:
   - mlx
   - mlx-lm
   - pip:
+    # transformers 5.13.0 broke mlx-lm's AutoTokenizer.register (str has no __module__); pin below it
+    - transformers==5.12.1
     - structlog
     - prometheus-client
     - mlx-embedding-models
