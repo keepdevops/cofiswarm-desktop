@@ -1,0 +1,30 @@
+SPDXVersion: SPDX-2.3
+DataLicense: CC0-1.0
+SPDXID: SPDXRef-DOCUMENT
+DocumentName: Cofiswarm
+DocumentNamespace: https://coficube.com/spdx/Cofiswarm
+Creator: Organization: Coficube
+Created: 2026-07-10T10:55:00Z
+
+## Package Information
+PackageName: Cofiswarm
+SPDXID: SPDXRef-Package-Cofiswarm
+PackageDownloadLocation: NOASSERTION
+FilesAnalyzed: false
+PackageLicenseDeclared: LicenseRef-Coficube-Proprietary
+PackageLicenseConcluded: LicenseRef-Coficube-Proprietary
+PackageCopyrightText: Copyright 2026 Coficube (Bret Kuhne)
+
+## Third-Party Packages
+PackageName: cpp-httplib
+SPDXID: SPDXRef-Package-cpp-httplib
+PackageLicenseDeclared: MIT
+PackageLicenseConcluded: MIT
+
+PackageName: nlohmann/json
+SPDXID: SPDXRef-Package-nlohmann-json
+PackageLicenseDeclared: MIT
+PackageLicenseConcluded: MIT
+
+## Relationships
+Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-Cofiswarm

@@ -1,0 +1,11 @@
+Cofiswarm Third-Party Notices
+=============================
+
+This product includes the following third-party components:
+
+- cpp-httplib (MIT License)
+- nlohmann/json (MIT License)
+
+Full license texts are included with the respective components.
+
+Cofiswarm core software is proprietary commercial software under LicenseRef-Coficube-Proprietary.

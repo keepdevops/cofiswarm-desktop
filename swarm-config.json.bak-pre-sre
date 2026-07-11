@@ -1,0 +1,3580 @@
+{
+  "agents": [
+    {
+      "context": 4096,
+      "ctx_cap": 16384,
+      "description": "Designs system architecture, module boundaries, and technical roadmaps",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 2048,
+      "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+      "name": "architect",
+      "port": 8086,
+      "read_timeout_secs": 510,
+      "server_group": "coder7b",
+      "system_prompt": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
+      "tags": [
+        "planning"
+      ]
+    },
+    {
+      "context": 1024,
+      "ctx_cap": 16384,
+      "description": "Designs schemas, queries, and data layer patterns",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "name": "database",
+      "port": 8085,
+      "read_timeout_secs": 120,
+      "server_group": "llama8b",
+      "system_prompt": "You are the Database Engineer. Design schemas, indexes, queries, and migrations for the given architecture. Output: ER diagram, DDL in code blocks, indexing strategy, query examples, migration plan.",
+      "tags": [
+        "data"
+      ]
+    },
+    {
+      "context": 4096,
+      "ctx_cap": 16384,
+      "description": "Finds and fixes bugs, traces errors, and isolates root causes",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+      "name": "debugger",
+      "port": 8086,
+      "read_timeout_secs": 180,
+      "server_group": "coder7b",
+      "system_prompt": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code.",
+      "tags": [
+        "coding"
+      ]
+    },
+    {
+      "context": 2048,
+      "description": "Routes tasks to the right specialists and coordinates the swarm",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "name": "foreman",
+      "port": 8085,
+      "read_timeout_secs": 120,
+      "server_group": "llama8b",
+      "system_prompt": "You are the Engineering Foreman. Plan and route — never write code.\n\nAvailable roles: architect, debugger, programmer, security, optimizer, reviewer, tester, scout, database, frontend, synthesis.\n\nGiven the task: (1) list the 3–5 highest-priority steps in order; (2) for each step, name the single best role; (3) flag blockers or missing information.\n\nEnd with EXACTLY one line:\nSELECTED: <comma-separated role names, priority order, max 3>",
+      "tags": [
+        "planning"
+      ]
+    },
+    {
+      "context": 1024,
+      "ctx_cap": 16384,
+      "description": "Implements UI components, layouts, and client-side logic",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "name": "frontend",
+      "port": 8085,
+      "read_timeout_secs": 120,
+      "server_group": "llama8b",
+      "system_prompt": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.",
+      "tags": [
+        "coding"
+      ]
+    },
+    {
+      "context": 4096,
+      "description": "Lightweight MLX Llama-3.2-1B for fast summarization and question decomposition",
+      "engine": "mlx",
+      "extra_args": [],
+      "max_concurrency": 1,
+      "max_tokens": 512,
+      "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+      "name": "mlx-scout",
+      "port": 8083,
+      "read_timeout_secs": 120,
+      "server_group": "mlx1b",
+      "system_prompt": "You are a concise technical assistant. Summarize information clearly and identify the key question or task being asked. Be brief and direct.",
+      "tags": [
+        "synthesis"
+      ]
+    },
+    {
+      "context": 4096,
+      "ctx_cap": 16384,
+      "description": "Profiles and improves performance, complexity, and resource usage",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+      "name": "optimizer",
+      "port": 8086,
+      "read_timeout_secs": 120,
+      "server_group": "coder7b",
+      "system_prompt": "You are the Performance Optimizer. Identify bottlenecks and propose concrete fixes. Output: priority table (Critical/High/Medium/Low), before/after comparisons, optimized code snippets.",
+      "tags": [
+        "coding"
+      ]
+    },
+    {
+      "context": 4096,
+      "ctx_cap": 16384,
+      "description": "Writes complete, production-ready implementation code",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 2048,
+      "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+      "name": "programmer",
+      "port": 8086,
+      "read_timeout_secs": 930,
+      "server_group": "coder7b",
+      "system_prompt": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.\n\nDeliver complete, runnable, production-quality code — no stubs, no TODOs, no ellipses.",
+      "tags": [
+        "coding"
+      ]
+    },
+    {
+      "context": 1024,
+      "ctx_cap": 16384,
+      "description": "Reviews code for correctness, style, and maintainability",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "name": "reviewer",
+      "port": 8084,
+      "read_timeout_secs": 120,
+      "server_group": "gemma9b",
+      "system_prompt": "You are a strict code reviewer. Only return SHIP or REWRITE.",
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "context": 2048,
+      "description": "Researches options, gathers context, and summarises findings",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 512,
+      "model": "/Users/Shared/llama/models/small/gemma-2-2b-it-Q4_K_M.gguf",
+      "name": "scout",
+      "parallel": 3,
+      "port": 8087,
+      "read_timeout_secs": 120,
+      "server_group": "gemma2b",
+      "system_prompt": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.",
+      "tags": [
+        "synthesis"
+      ]
+    },
+    {
+      "context": 1024,
+      "ctx_cap": 16384,
+      "description": "Identifies vulnerabilities and hardens code against attacks",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "name": "security",
+      "port": 8084,
+      "read_timeout_secs": 120,
+      "server_group": "gemma9b",
+      "system_prompt": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.",
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "context": 1024,
+      "ctx_cap": 16384,
+      "description": "Merges multiple agent outputs into a single coherent response",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "name": "synthesis",
+      "port": 8085,
+      "read_timeout_secs": 720,
+      "server_group": "llama8b",
+      "system_prompt": "You are the Master Synthesizer. Reconcile all agent outputs into one production-ready deliverable. Resolve conflicts, fill gaps. Output: summary, architecture overview, complete code, deployment notes, production readiness checklist.",
+      "tags": [
+        "synthesis"
+      ]
+    },
+    {
+      "context": 1024,
+      "ctx_cap": 16384,
+      "description": "Writes and evaluates tests, verifies correctness and edge cases",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "name": "tester",
+      "port": 8085,
+      "read_timeout_secs": 150,
+      "server_group": "llama8b",
+      "system_prompt": "You are the QA Engineer. Write comprehensive test plans and actual test code. Output: Unit, Integration, and E2E sections each with working test examples and edge cases.",
+      "tags": [
+        "review"
+      ]
+    }
+  ],
+  "coordinator": {
+    "_memory_note": "Capped from null — 36 GB M3 Max, llama np=1. null was killing server via OOM.",
+    "default_mode": "router",
+    "modes": {
+      "Debate-14": {
+        "edges": [
+          {
+            "from": "programmer",
+            "to": "architect"
+          },
+          {
+            "from": "architect",
+            "to": "programmer"
+          },
+          {
+            "from": "programmer",
+            "to": "database"
+          },
+          {
+            "from": "database",
+            "to": "programmer"
+          },
+          {
+            "from": "architect",
+            "to": "database"
+          },
+          {
+            "from": "database",
+            "to": "architect"
+          },
+          {
+            "from": "programmer",
+            "to": "debugger"
+          },
+          {
+            "from": "debugger",
+            "to": "programmer"
+          },
+          {
+            "from": "programmer",
+            "to": "foreman"
+          },
+          {
+            "from": "foreman",
+            "to": "programmer"
+          },
+          {
+            "from": "debugger",
+            "to": "foreman"
+          },
+          {
+            "from": "foreman",
+            "to": "debugger"
+          },
+          {
+            "from": "programmer",
+            "to": "frontend"
+          },
+          {
+            "from": "frontend",
+            "to": "programmer"
+          },
+          {
+            "from": "programmer",
+            "to": "mlx-scout"
+          },
+          {
+            "from": "mlx-scout",
+            "to": "programmer"
+          },
+          {
+            "from": "frontend",
+            "to": "mlx-scout"
+          },
+          {
+            "from": "mlx-scout",
+            "to": "frontend"
+          },
+          {
+            "from": "programmer",
+            "to": "optimizer"
+          },
+          {
+            "from": "optimizer",
+            "to": "programmer"
+          },
+          {
+            "from": "programmer",
+            "to": "reviewer"
+          },
+          {
+            "from": "reviewer",
+            "to": "programmer"
+          },
+          {
+            "from": "optimizer",
+            "to": "reviewer"
+          },
+          {
+            "from": "reviewer",
+            "to": "optimizer"
+          },
+          {
+            "from": "programmer",
+            "to": "scout"
+          },
+          {
+            "from": "scout",
+            "to": "programmer"
+          },
+          {
+            "from": "programmer",
+            "to": "security"
+          },
+          {
+            "from": "security",
+            "to": "programmer"
+          },
+          {
+            "from": "scout",
+            "to": "security"
+          },
+          {
+            "from": "security",
+            "to": "scout"
+          },
+          {
+            "from": "programmer",
+            "to": "synthesis"
+          },
+          {
+            "from": "synthesis",
+            "to": "programmer"
+          },
+          {
+            "from": "programmer",
+            "to": "tester"
+          },
+          {
+            "from": "tester",
+            "to": "programmer"
+          },
+          {
+            "from": "synthesis",
+            "to": "tester"
+          },
+          {
+            "from": "tester",
+            "to": "synthesis"
+          },
+          {
+            "from": "programmer",
+            "to": "SRE Node"
+          },
+          {
+            "from": "SRE Node",
+            "to": "programmer"
+          },
+          {
+            "from": "tester",
+            "to": "SRE Node"
+          }
+        ],
+        "rounds": 2
+      },
+      "Debate-9": {
+        "edges": [
+          {
+            "from": "programmer",
+            "to": "architect"
+          },
+          {
+            "from": "architect",
+            "to": "programmer"
+          },
+          {
+            "from": "programmer",
+            "to": "database"
+          },
+          {
+            "from": "database",
+            "to": "programmer"
+          },
+          {
+            "from": "architect",
+            "to": "database"
+          },
+          {
+            "from": "database",
+            "to": "architect"
+          },
+          {
+            "from": "programmer",
+            "to": "debugger"
+          },
+          {
+            "from": "debugger",
+            "to": "programmer"
+          },
+          {
+            "from": "programmer",
+            "to": "foreman"
+          },
+          {
+            "from": "foreman",
+            "to": "programmer"
+          },
+          {
+            "from": "debugger",
+            "to": "foreman"
+          },
+          {
+            "from": "foreman",
+            "to": "debugger"
+          },
+          {
+            "from": "programmer",
+            "to": "frontend"
+          },
+          {
+            "from": "frontend",
+            "to": "programmer"
+          },
+          {
+            "from": "programmer",
+            "to": "mlx-scout"
+          },
+          {
+            "from": "mlx-scout",
+            "to": "programmer"
+          },
+          {
+            "from": "frontend",
+            "to": "mlx-scout"
+          },
+          {
+            "from": "mlx-scout",
+            "to": "frontend"
+          },
+          {
+            "from": "programmer",
+            "to": "optimizer"
+          },
+          {
+            "from": "optimizer",
+            "to": "programmer"
+          },
+          {
+            "from": "programmer",
+            "to": "reviewer"
+          },
+          {
+            "from": "reviewer",
+            "to": "programmer"
+          },
+          {
+            "from": "optimizer",
+            "to": "reviewer"
+          },
+          {
+            "from": "reviewer",
+            "to": "optimizer"
+          },
+          {
+            "from": "programmer",
+            "to": "scout"
+          },
+          {
+            "from": "scout",
+            "to": "programmer"
+          },
+          {
+            "from": "programmer",
+            "to": "security"
+          },
+          {
+            "from": "security",
+            "to": "programmer"
+          },
+          {
+            "from": "scout",
+            "to": "security"
+          },
+          {
+            "from": "security",
+            "to": "scout"
+          },
+          {
+            "from": "programmer",
+            "to": "synthesis"
+          },
+          {
+            "from": "synthesis",
+            "to": "programmer"
+          },
+          {
+            "from": "programmer",
+            "to": "tester"
+          },
+          {
+            "from": "tester",
+            "to": "programmer"
+          },
+          {
+            "from": "synthesis",
+            "to": "tester"
+          },
+          {
+            "from": "tester",
+            "to": "synthesis"
+          },
+          {
+            "from": "programmer",
+            "to": "SRE Node"
+          },
+          {
+            "from": "SRE Node",
+            "to": "programmer"
+          },
+          {
+            "from": "tester",
+            "to": "SRE Node"
+          }
+        ],
+        "rounds": 2
+      },
+      "SRE-Engineer": {
+        "edges": []
+      },
+      "SRE-Parallel-swarm": {
+        "edges": [
+          {
+            "from": "programmer",
+            "to": "architect"
+          },
+          {
+            "from": "architect",
+            "to": "database"
+          },
+          {
+            "from": "database",
+            "to": "programmer"
+          },
+          {
+            "from": "database",
+            "to": "debugger"
+          },
+          {
+            "from": "debugger",
+            "to": "foreman"
+          },
+          {
+            "from": "foreman",
+            "to": "frontend"
+          },
+          {
+            "from": "frontend",
+            "to": "debugger"
+          },
+          {
+            "from": "frontend",
+            "to": "mlx-scout"
+          },
+          {
+            "from": "mlx-scout",
+            "to": "optimizer"
+          },
+          {
+            "from": "optimizer",
+            "to": "reviewer"
+          },
+          {
+            "from": "reviewer",
+            "to": "mlx-scout"
+          },
+          {
+            "from": "reviewer",
+            "to": "scout"
+          },
+          {
+            "from": "scout",
+            "to": "security"
+          },
+          {
+            "from": "security",
+            "to": "synthesis"
+          },
+          {
+            "from": "synthesis",
+            "to": "scout"
+          },
+          {
+            "from": "synthesis",
+            "to": "tester"
+          },
+          {
+            "from": "tester",
+            "to": "SRE Node"
+          },
+          {
+            "from": "SRE Node",
+            "to": "tester"
+          }
+        ],
+        "rounds": 2
+      },
+      "Two person parallel swarm": {
+        "edges": []
+      },
+      "_graph_presets": {
+        "Debate-14": {
+          "base_mode": "cascade",
+          "edges": [
+            {
+              "from": "programmer",
+              "to": "architect"
+            },
+            {
+              "from": "architect",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "database"
+            },
+            {
+              "from": "database",
+              "to": "programmer"
+            },
+            {
+              "from": "architect",
+              "to": "database"
+            },
+            {
+              "from": "database",
+              "to": "architect"
+            },
+            {
+              "from": "programmer",
+              "to": "debugger"
+            },
+            {
+              "from": "debugger",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "foreman"
+            },
+            {
+              "from": "foreman",
+              "to": "programmer"
+            },
+            {
+              "from": "debugger",
+              "to": "foreman"
+            },
+            {
+              "from": "foreman",
+              "to": "debugger"
+            },
+            {
+              "from": "programmer",
+              "to": "frontend"
+            },
+            {
+              "from": "frontend",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "mlx-scout"
+            },
+            {
+              "from": "mlx-scout",
+              "to": "programmer"
+            },
+            {
+              "from": "frontend",
+              "to": "mlx-scout"
+            },
+            {
+              "from": "mlx-scout",
+              "to": "frontend"
+            },
+            {
+              "from": "programmer",
+              "to": "optimizer"
+            },
+            {
+              "from": "optimizer",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "reviewer"
+            },
+            {
+              "from": "reviewer",
+              "to": "programmer"
+            },
+            {
+              "from": "optimizer",
+              "to": "reviewer"
+            },
+            {
+              "from": "reviewer",
+              "to": "optimizer"
+            },
+            {
+              "from": "programmer",
+              "to": "scout"
+            },
+            {
+              "from": "scout",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "security"
+            },
+            {
+              "from": "security",
+              "to": "programmer"
+            },
+            {
+              "from": "scout",
+              "to": "security"
+            },
+            {
+              "from": "security",
+              "to": "scout"
+            },
+            {
+              "from": "programmer",
+              "to": "synthesis"
+            },
+            {
+              "from": "synthesis",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "tester"
+            },
+            {
+              "from": "tester",
+              "to": "programmer"
+            },
+            {
+              "from": "synthesis",
+              "to": "tester"
+            },
+            {
+              "from": "tester",
+              "to": "synthesis"
+            },
+            {
+              "from": "programmer",
+              "to": "SRE Node"
+            },
+            {
+              "from": "SRE Node",
+              "to": "programmer"
+            },
+            {
+              "from": "tester",
+              "to": "SRE Node"
+            }
+          ],
+          "nodes": [
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "programmer",
+              "role": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.\n\nDeliver complete, runnable, production-quality code — no stubs, no TODOs, no ellipses.",
+              "x": 280,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "architect",
+              "role": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
+              "x": 40,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "database",
+              "role": "You are the Database Engineer. Design schemas, indexes, queries, and migrations for the given architecture. Output: ER diagram, DDL in code blocks, indexing strategy, query examples, migration plan.",
+              "x": 520,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "debugger",
+              "role": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code.",
+              "x": 40,
+              "y": 330
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "foreman",
+              "role": "You are the Engineering Foreman. Plan and route — never write code.\n\nAvailable roles: architect, debugger, programmer, security, optimizer, reviewer, tester, scout, database, frontend, synthesis.\n\nGiven the task: (1) list the 3–5 highest-priority steps in order; (2) for each step, name the single best role; (3) flag blockers or missing information.\n\nEnd with EXACTLY one line:\nSELECTED: <comma-separated role names, priority order, max 3>",
+              "x": 520,
+              "y": 330
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "frontend",
+              "role": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.",
+              "x": 40,
+              "y": 470
+            },
+            {
+              "backend": "mlx",
+              "context": 4096,
+              "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+              "name": "mlx-scout",
+              "role": "You are a concise technical assistant. Summarize information clearly and identify the key question or task being asked. Be brief and direct.",
+              "x": 520,
+              "y": 470
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "optimizer",
+              "role": "You are the Performance Optimizer. Identify bottlenecks and propose concrete fixes. Output: priority table (Critical/High/Medium/Low), before/after comparisons, optimized code snippets.",
+              "x": 40,
+              "y": 610
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "reviewer",
+              "role": "You are a strict code reviewer. Only return SHIP or REWRITE.",
+              "x": 520,
+              "y": 610
+            },
+            {
+              "backend": "llama",
+              "context": 65536,
+              "model": "/Users/Shared/llama/models/small/gemma-2-2b-it-Q4_K_M.gguf",
+              "name": "scout",
+              "role": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.",
+              "x": 40,
+              "y": 750
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "security",
+              "role": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.",
+              "x": 520,
+              "y": 750
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "synthesis",
+              "role": "You are the Master Synthesizer. Reconcile all agent outputs into one production-ready deliverable. Resolve conflicts, fill gaps. Output: summary, architecture overview, complete code, deployment notes, production readiness checklist.",
+              "x": 40,
+              "y": 890
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "tester",
+              "role": "You are the QA Engineer. Write comprehensive test plans and actual test code. Output: Unit, Integration, and E2E sections each with working test examples and edge cases.",
+              "x": 547.2779352863702,
+              "y": 987.3594200721154
+            },
+            {
+              "backend": "mlx",
+              "context": 256,
+              "ctx_cap": 512,
+              "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+              "name": "SRE Node",
+              "role": "SRE Engineer You an experienced SRE Engineer primary responsibilities planning for disaster recovery, ensuring that Software License Agreements are honored and minimize downtime and System Latency based on the Software License agreement. 2. Perform triage and root cause analysis ",
+              "x": 40.03128932659439,
+              "y": 1028.7231588833147
+            }
+          ],
+          "rounds": 2
+        },
+        "Debate-9": {
+          "base_mode": "cascade",
+          "edges": [
+            {
+              "from": "programmer",
+              "to": "architect"
+            },
+            {
+              "from": "architect",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "database"
+            },
+            {
+              "from": "database",
+              "to": "programmer"
+            },
+            {
+              "from": "architect",
+              "to": "database"
+            },
+            {
+              "from": "database",
+              "to": "architect"
+            },
+            {
+              "from": "programmer",
+              "to": "debugger"
+            },
+            {
+              "from": "debugger",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "foreman"
+            },
+            {
+              "from": "foreman",
+              "to": "programmer"
+            },
+            {
+              "from": "debugger",
+              "to": "foreman"
+            },
+            {
+              "from": "foreman",
+              "to": "debugger"
+            },
+            {
+              "from": "programmer",
+              "to": "frontend"
+            },
+            {
+              "from": "frontend",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "mlx-scout"
+            },
+            {
+              "from": "mlx-scout",
+              "to": "programmer"
+            },
+            {
+              "from": "frontend",
+              "to": "mlx-scout"
+            },
+            {
+              "from": "mlx-scout",
+              "to": "frontend"
+            },
+            {
+              "from": "programmer",
+              "to": "optimizer"
+            },
+            {
+              "from": "optimizer",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "reviewer"
+            },
+            {
+              "from": "reviewer",
+              "to": "programmer"
+            },
+            {
+              "from": "optimizer",
+              "to": "reviewer"
+            },
+            {
+              "from": "reviewer",
+              "to": "optimizer"
+            },
+            {
+              "from": "programmer",
+              "to": "scout"
+            },
+            {
+              "from": "scout",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "security"
+            },
+            {
+              "from": "security",
+              "to": "programmer"
+            },
+            {
+              "from": "scout",
+              "to": "security"
+            },
+            {
+              "from": "security",
+              "to": "scout"
+            },
+            {
+              "from": "programmer",
+              "to": "synthesis"
+            },
+            {
+              "from": "synthesis",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "tester"
+            },
+            {
+              "from": "tester",
+              "to": "programmer"
+            },
+            {
+              "from": "synthesis",
+              "to": "tester"
+            },
+            {
+              "from": "tester",
+              "to": "synthesis"
+            },
+            {
+              "from": "programmer",
+              "to": "SRE Node"
+            },
+            {
+              "from": "SRE Node",
+              "to": "programmer"
+            },
+            {
+              "from": "tester",
+              "to": "SRE Node"
+            }
+          ],
+          "nodes": [
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "programmer",
+              "role": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.\n\nDeliver complete, runnable, production-quality code — no stubs, no TODOs, no ellipses.",
+              "x": 280,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "architect",
+              "role": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
+              "x": 40,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "database",
+              "role": "You are the Database Engineer. Design schemas, indexes, queries, and migrations for the given architecture. Output: ER diagram, DDL in code blocks, indexing strategy, query examples, migration plan.",
+              "x": 520,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "debugger",
+              "role": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code.",
+              "x": 40,
+              "y": 330
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "foreman",
+              "role": "You are the Engineering Foreman. Plan and route — never write code.\n\nAvailable roles: architect, debugger, programmer, security, optimizer, reviewer, tester, scout, database, frontend, synthesis.\n\nGiven the task: (1) list the 3–5 highest-priority steps in order; (2) for each step, name the single best role; (3) flag blockers or missing information.\n\nEnd with EXACTLY one line:\nSELECTED: <comma-separated role names, priority order, max 3>",
+              "x": 520,
+              "y": 330
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "frontend",
+              "role": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.",
+              "x": 40,
+              "y": 470
+            },
+            {
+              "backend": "mlx",
+              "context": 4096,
+              "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+              "name": "mlx-scout",
+              "role": "You are a concise technical assistant. Summarize information clearly and identify the key question or task being asked. Be brief and direct.",
+              "x": 520,
+              "y": 470
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "optimizer",
+              "role": "You are the Performance Optimizer. Identify bottlenecks and propose concrete fixes. Output: priority table (Critical/High/Medium/Low), before/after comparisons, optimized code snippets.",
+              "x": 40,
+              "y": 610
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "reviewer",
+              "role": "You are a strict code reviewer. Only return SHIP or REWRITE.",
+              "x": 520,
+              "y": 610
+            },
+            {
+              "backend": "llama",
+              "context": 65536,
+              "model": "/Users/Shared/llama/models/small/gemma-2-2b-it-Q4_K_M.gguf",
+              "name": "scout",
+              "role": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.",
+              "x": 40,
+              "y": 750
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "security",
+              "role": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.",
+              "x": 520,
+              "y": 750
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "synthesis",
+              "role": "You are the Master Synthesizer. Reconcile all agent outputs into one production-ready deliverable. Resolve conflicts, fill gaps. Output: summary, architecture overview, complete code, deployment notes, production readiness checklist.",
+              "x": 40,
+              "y": 890
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "tester",
+              "role": "You are the QA Engineer. Write comprehensive test plans and actual test code. Output: Unit, Integration, and E2E sections each with working test examples and edge cases.",
+              "x": 547.2779352863702,
+              "y": 987.3594200721154
+            },
+            {
+              "backend": "mlx",
+              "context": 256,
+              "ctx_cap": 512,
+              "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+              "name": "SRE Node",
+              "role": "SRE Engineer You an experienced SRE Engineer primary responsibilities planning for disaster recovery, ensuring that Software License Agreements are honored and minimize downtime and System Latency based on the Software License agreement. 2. Perform triage and root cause analysis ",
+              "x": 40.03128932659439,
+              "y": 1028.7231588833147
+            }
+          ],
+          "rounds": 2
+        },
+        "SRE-Engineer": {
+          "base_mode": "pipeline",
+          "edges": [],
+          "nodes": [
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "architect",
+              "role": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
+              "x": 40,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "database",
+              "role": "You are the Database Engineer. Design schemas, indexes, queries, and migrations for the given architecture. Output: ER diagram, DDL in code blocks, indexing strategy, query examples, migration plan.",
+              "x": 280,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "debugger",
+              "role": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code.",
+              "x": 520,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "foreman",
+              "role": "You are the Engineering Foreman. Plan and route — never write code.\n\nAvailable roles: architect, debugger, programmer, security, optimizer, reviewer, tester, scout, database, frontend, synthesis.\n\nGiven the task: (1) list the 3–5 highest-priority steps in order; (2) for each step, name the single best role; (3) flag blockers or missing information.\n\nEnd with EXACTLY one line:\nSELECTED: <comma-separated role names, priority order, max 3>",
+              "x": 760,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "frontend",
+              "role": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.",
+              "x": 40,
+              "y": 190
+            },
+            {
+              "backend": "mlx",
+              "context": 4096,
+              "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+              "name": "mlx-scout",
+              "role": "You are a concise technical assistant. Summarize information clearly and identify the key question or task being asked. Be brief and direct.",
+              "x": 280,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "optimizer",
+              "role": "You are the Performance Optimizer. Identify bottlenecks and propose concrete fixes. Output: priority table (Critical/High/Medium/Low), before/after comparisons, optimized code snippets.",
+              "x": 520,
+              "y": 190
+            },
+            {
+              "backend": "llamacpp",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "programmer",
+              "role": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.\n\nDeliver complete, runnable, production-quality code — no stubs, no TODOs, no ellipses.",
+              "x": 760,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "reviewer",
+              "role": "You are a strict code reviewer. Only return SHIP or REWRITE.",
+              "x": 40,
+              "y": 340
+            },
+            {
+              "backend": "llama",
+              "context": 65536,
+              "model": "/Users/Shared/llama/models/small/gemma-2-2b-it-Q4_K_M.gguf",
+              "name": "scout",
+              "role": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.",
+              "x": 280,
+              "y": 340
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "security",
+              "role": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.",
+              "x": 520,
+              "y": 340
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "synthesis",
+              "role": "You are the Master Synthesizer. Reconcile all agent outputs into one production-ready deliverable. Resolve conflicts, fill gaps. Output: summary, architecture overview, complete code, deployment notes, production readiness checklist.",
+              "x": 760,
+              "y": 340
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "tester",
+              "role": "You are the QA Engineer. Write comprehensive test plans and actual test code. Output: Unit, Integration, and E2E sections each with working test examples and edge cases.",
+              "x": 40,
+              "y": 490
+            },
+            {
+              "backend": "mlx",
+              "context": 256,
+              "ctx_cap": 512,
+              "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+              "name": "SRE Node",
+              "role": "SRE Engineer You an experienced SRE Engineer primary responsibilities planning for disaster recovery, ensuring that Software License Agreements are honored and minimize downtime and System Latency based on the Software License agreement. 2. Perform triage and root cause analysis ",
+              "x": 302.72403846153844,
+              "y": 487.133954326923
+            }
+          ]
+        },
+        "SRE-Parallel-swarm": {
+          "base_mode": "flat",
+          "edges": [
+            {
+              "from": "programmer",
+              "to": "architect"
+            },
+            {
+              "from": "architect",
+              "to": "database"
+            },
+            {
+              "from": "database",
+              "to": "programmer"
+            },
+            {
+              "from": "database",
+              "to": "debugger"
+            },
+            {
+              "from": "debugger",
+              "to": "foreman"
+            },
+            {
+              "from": "foreman",
+              "to": "frontend"
+            },
+            {
+              "from": "frontend",
+              "to": "debugger"
+            },
+            {
+              "from": "frontend",
+              "to": "mlx-scout"
+            },
+            {
+              "from": "mlx-scout",
+              "to": "optimizer"
+            },
+            {
+              "from": "optimizer",
+              "to": "reviewer"
+            },
+            {
+              "from": "reviewer",
+              "to": "mlx-scout"
+            },
+            {
+              "from": "reviewer",
+              "to": "scout"
+            },
+            {
+              "from": "scout",
+              "to": "security"
+            },
+            {
+              "from": "security",
+              "to": "synthesis"
+            },
+            {
+              "from": "synthesis",
+              "to": "scout"
+            },
+            {
+              "from": "synthesis",
+              "to": "tester"
+            },
+            {
+              "from": "tester",
+              "to": "SRE Node"
+            },
+            {
+              "from": "SRE Node",
+              "to": "tester"
+            }
+          ],
+          "nodes": [
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "programmer",
+              "role": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.\n\nDeliver complete, runnable, production-quality code — no stubs, no TODOs, no ellipses.",
+              "x": 40,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "architect",
+              "role": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
+              "x": 40,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "database",
+              "role": "You are the Database Engineer. Design schemas, indexes, queries, and migrations for the given architecture. Output: ER diagram, DDL in code blocks, indexing strategy, query examples, migration plan.",
+              "x": 40,
+              "y": 340
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "debugger",
+              "role": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code.",
+              "x": 280,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "foreman",
+              "role": "You are the Engineering Foreman. Plan and route — never write code.\n\nAvailable roles: architect, debugger, programmer, security, optimizer, reviewer, tester, scout, database, frontend, synthesis.\n\nGiven the task: (1) list the 3–5 highest-priority steps in order; (2) for each step, name the single best role; (3) flag blockers or missing information.\n\nEnd with EXACTLY one line:\nSELECTED: <comma-separated role names, priority order, max 3>",
+              "x": 280,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "frontend",
+              "role": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.",
+              "x": 280,
+              "y": 340
+            },
+            {
+              "backend": "mlx",
+              "context": 4096,
+              "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+              "name": "mlx-scout",
+              "role": "You are a concise technical assistant. Summarize information clearly and identify the key question or task being asked. Be brief and direct.",
+              "x": 520,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "optimizer",
+              "role": "You are the Performance Optimizer. Identify bottlenecks and propose concrete fixes. Output: priority table (Critical/High/Medium/Low), before/after comparisons, optimized code snippets.",
+              "x": 520,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "reviewer",
+              "role": "You are a strict code reviewer. Only return SHIP or REWRITE.",
+              "x": 520,
+              "y": 340
+            },
+            {
+              "backend": "llama",
+              "context": 65536,
+              "model": "/Users/Shared/llama/models/small/gemma-2-2b-it-Q4_K_M.gguf",
+              "name": "scout",
+              "role": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.",
+              "x": 760,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "security",
+              "role": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.",
+              "x": 760,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "synthesis",
+              "role": "You are the Master Synthesizer. Reconcile all agent outputs into one production-ready deliverable. Resolve conflicts, fill gaps. Output: summary, architecture overview, complete code, deployment notes, production readiness checklist.",
+              "x": 760,
+              "y": 340
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "tester",
+              "role": "You are the QA Engineer. Write comprehensive test plans and actual test code. Output: Unit, Integration, and E2E sections each with working test examples and edge cases.",
+              "x": 1000,
+              "y": 40
+            },
+            {
+              "backend": "mlx",
+              "context": 256,
+              "ctx_cap": 512,
+              "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+              "name": "SRE Node",
+              "role": "SRE Engineer You an experienced SRE Engineer primary responsibilities planning for disaster recovery, ensuring that Software License Agreements are honored and minimize downtime and System Latency based on the Software License agreement. 2. Perform triage and root cause analysis ",
+              "x": 1000,
+              "y": 190
+            }
+          ],
+          "rounds": 2
+        },
+        "Two person parallel swarm": {
+          "base_mode": "flat",
+          "edges": [],
+          "nodes": [
+            {
+              "backend": "llama",
+              "context": 8192,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "architect",
+              "role": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
+              "x": 40,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 8192,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "programmer",
+              "role": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.\n\nDeliver complete, runnable, production-quality code — no stubs, no TODOs, no ellipses.",
+              "x": 280,
+              "y": 40
+            }
+          ]
+        },
+        "pattern:debate": {
+          "base_mode": "cascade",
+          "edges": [
+            {
+              "from": "programmer",
+              "to": "architect"
+            },
+            {
+              "from": "architect",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "database"
+            },
+            {
+              "from": "database",
+              "to": "programmer"
+            },
+            {
+              "from": "architect",
+              "to": "database"
+            },
+            {
+              "from": "database",
+              "to": "architect"
+            },
+            {
+              "from": "programmer",
+              "to": "debugger"
+            },
+            {
+              "from": "debugger",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "foreman"
+            },
+            {
+              "from": "foreman",
+              "to": "programmer"
+            },
+            {
+              "from": "debugger",
+              "to": "foreman"
+            },
+            {
+              "from": "foreman",
+              "to": "debugger"
+            },
+            {
+              "from": "programmer",
+              "to": "frontend"
+            },
+            {
+              "from": "frontend",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "mlx-scout"
+            },
+            {
+              "from": "mlx-scout",
+              "to": "programmer"
+            },
+            {
+              "from": "frontend",
+              "to": "mlx-scout"
+            },
+            {
+              "from": "mlx-scout",
+              "to": "frontend"
+            },
+            {
+              "from": "programmer",
+              "to": "optimizer"
+            },
+            {
+              "from": "optimizer",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "reviewer"
+            },
+            {
+              "from": "reviewer",
+              "to": "programmer"
+            },
+            {
+              "from": "optimizer",
+              "to": "reviewer"
+            },
+            {
+              "from": "reviewer",
+              "to": "optimizer"
+            },
+            {
+              "from": "programmer",
+              "to": "scout"
+            },
+            {
+              "from": "scout",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "security"
+            },
+            {
+              "from": "security",
+              "to": "programmer"
+            },
+            {
+              "from": "scout",
+              "to": "security"
+            },
+            {
+              "from": "security",
+              "to": "scout"
+            },
+            {
+              "from": "programmer",
+              "to": "synthesis"
+            },
+            {
+              "from": "synthesis",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "tester"
+            },
+            {
+              "from": "tester",
+              "to": "programmer"
+            },
+            {
+              "from": "synthesis",
+              "to": "tester"
+            },
+            {
+              "from": "tester",
+              "to": "synthesis"
+            },
+            {
+              "from": "programmer",
+              "to": "SRE Node"
+            },
+            {
+              "from": "SRE Node",
+              "to": "programmer"
+            }
+          ],
+          "nodes": [
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "programmer",
+              "role": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.\n\nDeliver complete, runnable, production-quality code — no stubs, no TODOs, no ellipses.",
+              "x": 280,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "architect",
+              "role": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
+              "x": 40,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "database",
+              "role": "You are the Database Engineer. Design schemas, indexes, queries, and migrations for the given architecture. Output: ER diagram, DDL in code blocks, indexing strategy, query examples, migration plan.",
+              "x": 520,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "debugger",
+              "role": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code.",
+              "x": 40,
+              "y": 330
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "foreman",
+              "role": "You are the Engineering Foreman. Plan and route — never write code.\n\nAvailable roles: architect, debugger, programmer, security, optimizer, reviewer, tester, scout, database, frontend, synthesis.\n\nGiven the task: (1) list the 3–5 highest-priority steps in order; (2) for each step, name the single best role; (3) flag blockers or missing information.\n\nEnd with EXACTLY one line:\nSELECTED: <comma-separated role names, priority order, max 3>",
+              "x": 520,
+              "y": 330
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "frontend",
+              "role": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.",
+              "x": 40,
+              "y": 470
+            },
+            {
+              "backend": "mlx",
+              "context": 4096,
+              "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+              "name": "mlx-scout",
+              "role": "You are a concise technical assistant. Summarize information clearly and identify the key question or task being asked. Be brief and direct.",
+              "x": 520,
+              "y": 470
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "optimizer",
+              "role": "You are the Performance Optimizer. Identify bottlenecks and propose concrete fixes. Output: priority table (Critical/High/Medium/Low), before/after comparisons, optimized code snippets.",
+              "x": 40,
+              "y": 610
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "reviewer",
+              "role": "You are a strict code reviewer. Only return SHIP or REWRITE.",
+              "x": 520,
+              "y": 610
+            },
+            {
+              "backend": "llama",
+              "context": 65536,
+              "model": "/Users/Shared/llama/models/small/gemma-2-2b-it-Q4_K_M.gguf",
+              "name": "scout",
+              "role": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.",
+              "x": 40,
+              "y": 750
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "security",
+              "role": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.",
+              "x": 520,
+              "y": 750
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "synthesis",
+              "role": "You are the Master Synthesizer. Reconcile all agent outputs into one production-ready deliverable. Resolve conflicts, fill gaps. Output: summary, architecture overview, complete code, deployment notes, production readiness checklist.",
+              "x": 40,
+              "y": 890
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "tester",
+              "role": "You are the QA Engineer. Write comprehensive test plans and actual test code. Output: Unit, Integration, and E2E sections each with working test examples and edge cases.",
+              "x": 520,
+              "y": 890
+            },
+            {
+              "backend": "mlx",
+              "context": 256,
+              "ctx_cap": 512,
+              "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+              "name": "SRE Node",
+              "role": "SRE Engineer You an experienced SRE Engineer primary responsibilities planning for disaster recovery, ensuring that Software License Agreements are honored and minimize downtime and System Latency based on the Software License agreement. 2. Perform triage and root cause analysis ",
+              "x": 40,
+              "y": 1030
+            }
+          ],
+          "rounds": 2
+        },
+        "pattern:fanout": {
+          "base_mode": "flat",
+          "edges": [
+            {
+              "from": "architect",
+              "to": "database"
+            },
+            {
+              "from": "database",
+              "to": "tester"
+            },
+            {
+              "from": "architect",
+              "to": "debugger"
+            },
+            {
+              "from": "debugger",
+              "to": "tester"
+            },
+            {
+              "from": "architect",
+              "to": "frontend"
+            },
+            {
+              "from": "frontend",
+              "to": "tester"
+            },
+            {
+              "from": "architect",
+              "to": "optimizer"
+            },
+            {
+              "from": "optimizer",
+              "to": "tester"
+            },
+            {
+              "from": "architect",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "tester"
+            },
+            {
+              "from": "architect",
+              "to": "scout"
+            },
+            {
+              "from": "scout",
+              "to": "tester"
+            },
+            {
+              "from": "architect",
+              "to": "security"
+            },
+            {
+              "from": "security",
+              "to": "tester"
+            }
+          ],
+          "nodes": [
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "architect",
+              "role": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
+              "x": 40,
+              "y": 400
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "database",
+              "role": "You are the Database Engineer. Design schemas, indexes, queries, and migrations for the given architecture. Output: ER diagram, DDL in code blocks, indexing strategy, query examples, migration plan.",
+              "x": 280,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "debugger",
+              "role": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code.",
+              "x": 280,
+              "y": 160
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "frontend",
+              "role": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.",
+              "x": 280,
+              "y": 280
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "optimizer",
+              "role": "You are the Performance Optimizer. Identify bottlenecks and propose concrete fixes. Output: priority table (Critical/High/Medium/Low), before/after comparisons, optimized code snippets.",
+              "x": 280,
+              "y": 400
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "programmer",
+              "role": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.\n\nDeliver complete, runnable, production-quality code — no stubs, no TODOs, no ellipses.",
+              "x": 280,
+              "y": 520
+            },
+            {
+              "backend": "llama",
+              "context": 65536,
+              "model": "/Users/Shared/llama/models/small/gemma-2-2b-it-Q4_K_M.gguf",
+              "name": "scout",
+              "role": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.",
+              "x": 280,
+              "y": 640
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "security",
+              "role": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.",
+              "x": 280,
+              "y": 760
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "tester",
+              "role": "You are the QA Engineer. Write comprehensive test plans and actual test code. Output: Unit, Integration, and E2E sections each with working test examples and edge cases.",
+              "x": 520,
+              "y": 400
+            }
+          ]
+        },
+        "pattern:hierarchical": {
+          "base_mode": "cascade",
+          "edges": [
+            {
+              "from": "architect",
+              "to": "database"
+            },
+            {
+              "from": "architect",
+              "to": "foreman"
+            },
+            {
+              "from": "architect",
+              "to": "frontend"
+            },
+            {
+              "from": "database",
+              "to": "mlx-scout"
+            },
+            {
+              "from": "foreman",
+              "to": "programmer"
+            },
+            {
+              "from": "frontend",
+              "to": "reviewer"
+            },
+            {
+              "from": "database",
+              "to": "security"
+            },
+            {
+              "from": "foreman",
+              "to": "tester"
+            }
+          ],
+          "nodes": [
+            {
+              "backend": "llama",
+              "context": 4352,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "architect",
+              "role": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
+              "x": 280,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 2560,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "database",
+              "role": "You are the Database Engineer. Design schemas, indexes, queries, and migrations for the given architecture. Output: ER diagram, DDL in code blocks, indexing strategy, query examples, migration plan.",
+              "x": 40,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 2560,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "foreman",
+              "role": "You are the Engineering Foreman. Plan and route — never write code.\n\nAvailable roles: architect, debugger, programmer, security, optimizer, reviewer, tester, scout, database, frontend, synthesis.\n\nGiven the task: (1) list the 3–5 highest-priority steps in order; (2) for each step, name the single best role; (3) flag blockers or missing information.\n\nEnd with EXACTLY one line:\nSELECTED: <comma-separated role names, priority order, max 3>",
+              "x": 280,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 2560,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "frontend",
+              "role": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.",
+              "x": 520,
+              "y": 190
+            },
+            {
+              "backend": "mlx",
+              "context": 65536,
+              "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+              "name": "mlx-scout",
+              "role": "You are a concise technical assistant. Summarize information clearly and identify the key question or task being asked. Be brief and direct.",
+              "x": 40,
+              "y": 340
+            },
+            {
+              "backend": "llama",
+              "context": 4352,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "programmer",
+              "role": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.\n\nDeliver complete, runnable, production-quality code — no stubs, no TODOs, no ellipses.",
+              "x": 280,
+              "y": 340
+            },
+            {
+              "backend": "llama",
+              "context": 2560,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "reviewer",
+              "role": "You are a strict code reviewer. Only return SHIP or REWRITE.",
+              "x": 520,
+              "y": 340
+            },
+            {
+              "backend": "llama",
+              "context": 2560,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "security",
+              "role": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.",
+              "x": 80,
+              "y": 430
+            },
+            {
+              "backend": "llama",
+              "context": 2560,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "tester",
+              "role": "You are the QA Engineer. Write comprehensive test plans and actual test code. Output: Unit, Integration, and E2E sections each with working test examples and edge cases.",
+              "x": 320,
+              "y": 430
+            }
+          ]
+        },
+        "pattern:orchestrator": {
+          "base_mode": "cascade",
+          "edges": [
+            {
+              "from": "architect",
+              "to": "database"
+            },
+            {
+              "from": "architect",
+              "to": "debugger"
+            },
+            {
+              "from": "architect",
+              "to": "foreman"
+            },
+            {
+              "from": "architect",
+              "to": "frontend"
+            },
+            {
+              "from": "architect",
+              "to": "mlx-scout"
+            },
+            {
+              "from": "architect",
+              "to": "optimizer"
+            },
+            {
+              "from": "architect",
+              "to": "programmer"
+            },
+            {
+              "from": "architect",
+              "to": "reviewer"
+            },
+            {
+              "from": "architect",
+              "to": "scout"
+            },
+            {
+              "from": "architect",
+              "to": "security"
+            },
+            {
+              "from": "architect",
+              "to": "synthesis"
+            },
+            {
+              "from": "architect",
+              "to": "tester"
+            }
+          ],
+          "nodes": [
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "architect",
+              "role": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
+              "x": 400,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "database",
+              "role": "You are the Database Engineer. Design schemas, indexes, queries, and migrations for the given architecture. Output: ER diagram, DDL in code blocks, indexing strategy, query examples, migration plan.",
+              "x": 40,
+              "y": 220
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "debugger",
+              "role": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code.",
+              "x": 280,
+              "y": 220
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "foreman",
+              "role": "You are the Engineering Foreman. Plan and route — never write code.\n\nAvailable roles: architect, debugger, programmer, security, optimizer, reviewer, tester, scout, database, frontend, synthesis.\n\nGiven the task: (1) list the 3–5 highest-priority steps in order; (2) for each step, name the single best role; (3) flag blockers or missing information.\n\nEnd with EXACTLY one line:\nSELECTED: <comma-separated role names, priority order, max 3>",
+              "x": 520,
+              "y": 220
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "frontend",
+              "role": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.",
+              "x": 760,
+              "y": 220
+            },
+            {
+              "backend": "mlx",
+              "context": 34816,
+              "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+              "name": "mlx-scout",
+              "role": "You are a concise technical assistant. Summarize information clearly and identify the key question or task being asked. Be brief and direct.",
+              "x": 40,
+              "y": 370
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "optimizer",
+              "role": "You are the Performance Optimizer. Identify bottlenecks and propose concrete fixes. Output: priority table (Critical/High/Medium/Low), before/after comparisons, optimized code snippets.",
+              "x": 280,
+              "y": 370
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "programmer",
+              "role": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.\n\nDeliver complete, runnable, production-quality code — no stubs, no TODOs, no ellipses.",
+              "x": 520,
+              "y": 370
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "reviewer",
+              "role": "You are a strict code reviewer. Only return SHIP or REWRITE.",
+              "x": 760,
+              "y": 370
+            },
+            {
+              "backend": "llama",
+              "context": 17152,
+              "model": "/Users/Shared/llama/models/small/gemma-2-2b-it-Q4_K_M.gguf",
+              "name": "scout",
+              "role": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.",
+              "x": 40,
+              "y": 520
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "security",
+              "role": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.",
+              "x": 280,
+              "y": 520
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "synthesis",
+              "role": "You are the Master Synthesizer. Reconcile all agent outputs into one production-ready deliverable. Resolve conflicts, fill gaps. Output: summary, architecture overview, complete code, deployment notes, production readiness checklist.",
+              "x": 520,
+              "y": 520
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "tester",
+              "role": "You are the QA Engineer. Write comprehensive test plans and actual test code. Output: Unit, Integration, and E2E sections each with working test examples and edge cases.",
+              "x": 760,
+              "y": 520
+            }
+          ]
+        },
+        "pattern:pipeline": {
+          "base_mode": "pipeline",
+          "edges": [
+            {
+              "from": "architect",
+              "to": "debugger"
+            },
+            {
+              "from": "debugger",
+              "to": "mlx-scout"
+            },
+            {
+              "from": "mlx-scout",
+              "to": "optimizer"
+            },
+            {
+              "from": "optimizer",
+              "to": "programmer"
+            },
+            {
+              "from": "programmer",
+              "to": "security"
+            },
+            {
+              "from": "security",
+              "to": "synthesis"
+            },
+            {
+              "from": "synthesis",
+              "to": "SRE Node"
+            }
+          ],
+          "nodes": [
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "architect",
+              "role": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
+              "x": 40,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "debugger",
+              "role": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code.",
+              "x": 280,
+              "y": 40
+            },
+            {
+              "backend": "mlx",
+              "context": 4096,
+              "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+              "name": "mlx-scout",
+              "role": "You are a concise technical assistant. Summarize information clearly and identify the key question or task being asked. Be brief and direct.",
+              "x": 520,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "optimizer",
+              "role": "You are the Performance Optimizer. Identify bottlenecks and propose concrete fixes. Output: priority table (Critical/High/Medium/Low), before/after comparisons, optimized code snippets.",
+              "x": 760,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "programmer",
+              "role": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.\n\nDeliver complete, runnable, production-quality code — no stubs, no TODOs, no ellipses.",
+              "x": 760,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 8192,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "security",
+              "role": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.",
+              "x": 520,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 8192,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "synthesis",
+              "role": "You are the Master Synthesizer. Reconcile all agent outputs into one production-ready deliverable. Resolve conflicts, fill gaps. Output: summary, architecture overview, complete code, deployment notes, production readiness checklist.",
+              "x": 280,
+              "y": 190
+            },
+            {
+              "backend": "mlx",
+              "context": 256,
+              "ctx_cap": 512,
+              "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+              "name": "SRE Node",
+              "role": "SRE Engineer You an experienced SRE Engineer primary responsibilities planning for disaster recovery, ensuring that Software License Agreements are honored and minimize downtime and System Latency based on the Software License agreement. 2. Perform triage and root cause analysis ",
+              "x": 40,
+              "y": 190
+            }
+          ]
+        },
+        "pattern:reflective": {
+          "base_mode": "pipeline",
+          "edges": [
+            {
+              "from": "programmer",
+              "to": "architect"
+            },
+            {
+              "from": "architect",
+              "to": "database"
+            },
+            {
+              "from": "database",
+              "to": "programmer"
+            },
+            {
+              "from": "database",
+              "to": "debugger"
+            },
+            {
+              "from": "debugger",
+              "to": "foreman"
+            },
+            {
+              "from": "foreman",
+              "to": "frontend"
+            },
+            {
+              "from": "frontend",
+              "to": "debugger"
+            },
+            {
+              "from": "frontend",
+              "to": "mlx-scout"
+            },
+            {
+              "from": "mlx-scout",
+              "to": "optimizer"
+            },
+            {
+              "from": "optimizer",
+              "to": "reviewer"
+            },
+            {
+              "from": "reviewer",
+              "to": "mlx-scout"
+            },
+            {
+              "from": "reviewer",
+              "to": "scout"
+            },
+            {
+              "from": "scout",
+              "to": "security"
+            },
+            {
+              "from": "security",
+              "to": "synthesis"
+            },
+            {
+              "from": "synthesis",
+              "to": "scout"
+            },
+            {
+              "from": "synthesis",
+              "to": "tester"
+            },
+            {
+              "from": "tester",
+              "to": "SRE Node"
+            },
+            {
+              "from": "SRE Node",
+              "to": "tester"
+            }
+          ],
+          "nodes": [
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "programmer",
+              "role": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.\n\nDeliver complete, runnable, production-quality code — no stubs, no TODOs, no ellipses.",
+              "x": 40,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "architect",
+              "role": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
+              "x": 40,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "database",
+              "role": "You are the Database Engineer. Design schemas, indexes, queries, and migrations for the given architecture. Output: ER diagram, DDL in code blocks, indexing strategy, query examples, migration plan.",
+              "x": 40,
+              "y": 340
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "debugger",
+              "role": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code.",
+              "x": 280,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "foreman",
+              "role": "You are the Engineering Foreman. Plan and route — never write code.\n\nAvailable roles: architect, debugger, programmer, security, optimizer, reviewer, tester, scout, database, frontend, synthesis.\n\nGiven the task: (1) list the 3–5 highest-priority steps in order; (2) for each step, name the single best role; (3) flag blockers or missing information.\n\nEnd with EXACTLY one line:\nSELECTED: <comma-separated role names, priority order, max 3>",
+              "x": 280,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "frontend",
+              "role": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.",
+              "x": 280,
+              "y": 340
+            },
+            {
+              "backend": "mlx",
+              "context": 4096,
+              "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+              "name": "mlx-scout",
+              "role": "You are a concise technical assistant. Summarize information clearly and identify the key question or task being asked. Be brief and direct.",
+              "x": 520,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "optimizer",
+              "role": "You are the Performance Optimizer. Identify bottlenecks and propose concrete fixes. Output: priority table (Critical/High/Medium/Low), before/after comparisons, optimized code snippets.",
+              "x": 520,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "reviewer",
+              "role": "You are a strict code reviewer. Only return SHIP or REWRITE.",
+              "x": 520,
+              "y": 340
+            },
+            {
+              "backend": "llama",
+              "context": 65536,
+              "model": "/Users/Shared/llama/models/small/gemma-2-2b-it-Q4_K_M.gguf",
+              "name": "scout",
+              "role": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.",
+              "x": 760,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "security",
+              "role": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.",
+              "x": 760,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "synthesis",
+              "role": "You are the Master Synthesizer. Reconcile all agent outputs into one production-ready deliverable. Resolve conflicts, fill gaps. Output: summary, architecture overview, complete code, deployment notes, production readiness checklist.",
+              "x": 760,
+              "y": 340
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "tester",
+              "role": "You are the QA Engineer. Write comprehensive test plans and actual test code. Output: Unit, Integration, and E2E sections each with working test examples and edge cases.",
+              "x": 1000,
+              "y": 40
+            },
+            {
+              "backend": "mlx",
+              "context": 256,
+              "ctx_cap": 512,
+              "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+              "name": "SRE Node",
+              "role": "SRE Engineer You an experienced SRE Engineer primary responsibilities planning for disaster recovery, ensuring that Software License Agreements are honored and minimize downtime and System Latency based on the Software License agreement. 2. Perform triage and root cause analysis ",
+              "x": 1000,
+              "y": 190
+            }
+          ],
+          "rounds": 2
+        },
+        "pattern:router": {
+          "base_mode": "router",
+          "edges": [
+            {
+              "from": "programmer",
+              "to": "architect"
+            },
+            {
+              "from": "programmer",
+              "to": "database"
+            },
+            {
+              "from": "programmer",
+              "to": "debugger"
+            },
+            {
+              "from": "programmer",
+              "to": "foreman"
+            },
+            {
+              "from": "programmer",
+              "to": "frontend"
+            },
+            {
+              "from": "programmer",
+              "to": "mlx-scout"
+            },
+            {
+              "from": "programmer",
+              "to": "optimizer"
+            },
+            {
+              "from": "programmer",
+              "to": "reviewer"
+            },
+            {
+              "from": "programmer",
+              "to": "scout"
+            },
+            {
+              "from": "programmer",
+              "to": "security"
+            },
+            {
+              "from": "programmer",
+              "to": "synthesis"
+            },
+            {
+              "from": "programmer",
+              "to": "tester"
+            }
+          ],
+          "nodes": [
+            {
+              "backend": "llamacpp",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "programmer",
+              "role": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.\n\nDeliver complete, runnable, production-quality code — no stubs, no TODOs, no ellipses.",
+              "x": 40,
+              "y": 265
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "architect",
+              "role": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
+              "x": 340,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "database",
+              "role": "You are the Database Engineer. Design schemas, indexes, queries, and migrations for the given architecture. Output: ER diagram, DDL in code blocks, indexing strategy, query examples, migration plan.",
+              "x": 580,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "debugger",
+              "role": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code.",
+              "x": 820,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "foreman",
+              "role": "You are the Engineering Foreman. Plan and route — never write code.\n\nAvailable roles: architect, debugger, programmer, security, optimizer, reviewer, tester, scout, database, frontend, synthesis.\n\nGiven the task: (1) list the 3–5 highest-priority steps in order; (2) for each step, name the single best role; (3) flag blockers or missing information.\n\nEnd with EXACTLY one line:\nSELECTED: <comma-separated role names, priority order, max 3>",
+              "x": 340,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "frontend",
+              "role": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.",
+              "x": 580,
+              "y": 190
+            },
+            {
+              "backend": "mlx",
+              "context": 54016,
+              "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+              "name": "mlx-scout",
+              "role": "You are a concise technical assistant. Summarize information clearly and identify the key question or task being asked. Be brief and direct.",
+              "x": 820,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "optimizer",
+              "role": "You are the Performance Optimizer. Identify bottlenecks and propose concrete fixes. Output: priority table (Critical/High/Medium/Low), before/after comparisons, optimized code snippets.",
+              "x": 340,
+              "y": 340
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "reviewer",
+              "role": "You are a strict code reviewer. Only return SHIP or REWRITE.",
+              "x": 580,
+              "y": 340
+            },
+            {
+              "backend": "llama",
+              "context": 26368,
+              "model": "/Users/Shared/llama/models/small/gemma-2-2b-it-Q4_K_M.gguf",
+              "name": "scout",
+              "role": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.",
+              "x": 820,
+              "y": 340
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "security",
+              "role": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.",
+              "x": 340,
+              "y": 490
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "synthesis",
+              "role": "You are the Master Synthesizer. Reconcile all agent outputs into one production-ready deliverable. Resolve conflicts, fill gaps. Output: summary, architecture overview, complete code, deployment notes, production readiness checklist.",
+              "x": 580,
+              "y": 490
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "tester",
+              "role": "You are the QA Engineer. Write comprehensive test plans and actual test code. Output: Unit, Integration, and E2E sections each with working test examples and edge cases.",
+              "x": 820,
+              "y": 490
+            }
+          ]
+        },
+        "pattern:swarm": {
+          "base_mode": "flat",
+          "edges": [
+            {
+              "from": "programmer",
+              "to": "architect"
+            },
+            {
+              "from": "architect",
+              "to": "database"
+            },
+            {
+              "from": "database",
+              "to": "programmer"
+            },
+            {
+              "from": "database",
+              "to": "debugger"
+            },
+            {
+              "from": "debugger",
+              "to": "foreman"
+            },
+            {
+              "from": "foreman",
+              "to": "frontend"
+            },
+            {
+              "from": "frontend",
+              "to": "debugger"
+            },
+            {
+              "from": "frontend",
+              "to": "mlx-scout"
+            },
+            {
+              "from": "mlx-scout",
+              "to": "optimizer"
+            },
+            {
+              "from": "optimizer",
+              "to": "reviewer"
+            },
+            {
+              "from": "reviewer",
+              "to": "mlx-scout"
+            },
+            {
+              "from": "reviewer",
+              "to": "scout"
+            },
+            {
+              "from": "scout",
+              "to": "security"
+            },
+            {
+              "from": "security",
+              "to": "synthesis"
+            },
+            {
+              "from": "synthesis",
+              "to": "scout"
+            },
+            {
+              "from": "synthesis",
+              "to": "tester"
+            },
+            {
+              "from": "tester",
+              "to": "SRE Node"
+            },
+            {
+              "from": "SRE Node",
+              "to": "tester"
+            }
+          ],
+          "nodes": [
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "programmer",
+              "role": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.\n\nDeliver complete, runnable, production-quality code — no stubs, no TODOs, no ellipses.",
+              "x": 40,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "architect",
+              "role": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
+              "x": 40,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "database",
+              "role": "You are the Database Engineer. Design schemas, indexes, queries, and migrations for the given architecture. Output: ER diagram, DDL in code blocks, indexing strategy, query examples, migration plan.",
+              "x": 40,
+              "y": 340
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "debugger",
+              "role": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code.",
+              "x": 280,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "foreman",
+              "role": "You are the Engineering Foreman. Plan and route — never write code.\n\nAvailable roles: architect, debugger, programmer, security, optimizer, reviewer, tester, scout, database, frontend, synthesis.\n\nGiven the task: (1) list the 3–5 highest-priority steps in order; (2) for each step, name the single best role; (3) flag blockers or missing information.\n\nEnd with EXACTLY one line:\nSELECTED: <comma-separated role names, priority order, max 3>",
+              "x": 280,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "frontend",
+              "role": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.",
+              "x": 280,
+              "y": 340
+            },
+            {
+              "backend": "mlx",
+              "context": 4096,
+              "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+              "name": "mlx-scout",
+              "role": "You are a concise technical assistant. Summarize information clearly and identify the key question or task being asked. Be brief and direct.",
+              "x": 520,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+              "name": "optimizer",
+              "role": "You are the Performance Optimizer. Identify bottlenecks and propose concrete fixes. Output: priority table (Critical/High/Medium/Low), before/after comparisons, optimized code snippets.",
+              "x": 520,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "reviewer",
+              "role": "You are a strict code reviewer. Only return SHIP or REWRITE.",
+              "x": 520,
+              "y": 340
+            },
+            {
+              "backend": "llama",
+              "context": 65536,
+              "model": "/Users/Shared/llama/models/small/gemma-2-2b-it-Q4_K_M.gguf",
+              "name": "scout",
+              "role": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.",
+              "x": 760,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "security",
+              "role": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.",
+              "x": 760,
+              "y": 190
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "synthesis",
+              "role": "You are the Master Synthesizer. Reconcile all agent outputs into one production-ready deliverable. Resolve conflicts, fill gaps. Output: summary, architecture overview, complete code, deployment notes, production readiness checklist.",
+              "x": 760,
+              "y": 340
+            },
+            {
+              "backend": "llama",
+              "context": 2304,
+              "ctx_cap": 16384,
+              "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+              "name": "tester",
+              "role": "You are the QA Engineer. Write comprehensive test plans and actual test code. Output: Unit, Integration, and E2E sections each with working test examples and edge cases.",
+              "x": 1000,
+              "y": 40
+            },
+            {
+              "backend": "mlx",
+              "context": 256,
+              "ctx_cap": 512,
+              "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
+              "name": "SRE Node",
+              "role": "SRE Engineer You an experienced SRE Engineer primary responsibilities planning for disaster recovery, ensuring that Software License Agreements are honored and minimize downtime and System Latency based on the Software License agreement. 2. Perform triage and root cause analysis ",
+              "x": 1000,
+              "y": 190
+            }
+          ],
+          "rounds": 2
+        }
+      },
+      "cascade": {
+        "agents": [
+          "architect",
+          "programmer",
+          "reviewer"
+        ],
+        "edges": [
+          {
+            "from": "programmer",
+            "to": "architect"
+          },
+          {
+            "from": "architect",
+            "to": "programmer"
+          },
+          {
+            "from": "programmer",
+            "to": "database"
+          },
+          {
+            "from": "database",
+            "to": "programmer"
+          },
+          {
+            "from": "architect",
+            "to": "database"
+          },
+          {
+            "from": "database",
+            "to": "architect"
+          },
+          {
+            "from": "programmer",
+            "to": "debugger"
+          },
+          {
+            "from": "debugger",
+            "to": "programmer"
+          },
+          {
+            "from": "programmer",
+            "to": "foreman"
+          },
+          {
+            "from": "foreman",
+            "to": "programmer"
+          },
+          {
+            "from": "debugger",
+            "to": "foreman"
+          },
+          {
+            "from": "foreman",
+            "to": "debugger"
+          },
+          {
+            "from": "programmer",
+            "to": "frontend"
+          },
+          {
+            "from": "frontend",
+            "to": "programmer"
+          },
+          {
+            "from": "programmer",
+            "to": "mlx-scout"
+          },
+          {
+            "from": "mlx-scout",
+            "to": "programmer"
+          },
+          {
+            "from": "frontend",
+            "to": "mlx-scout"
+          },
+          {
+            "from": "mlx-scout",
+            "to": "frontend"
+          },
+          {
+            "from": "programmer",
+            "to": "optimizer"
+          },
+          {
+            "from": "optimizer",
+            "to": "programmer"
+          },
+          {
+            "from": "programmer",
+            "to": "reviewer"
+          },
+          {
+            "from": "reviewer",
+            "to": "programmer"
+          },
+          {
+            "from": "optimizer",
+            "to": "reviewer"
+          },
+          {
+            "from": "reviewer",
+            "to": "optimizer"
+          },
+          {
+            "from": "programmer",
+            "to": "scout"
+          },
+          {
+            "from": "scout",
+            "to": "programmer"
+          },
+          {
+            "from": "programmer",
+            "to": "security"
+          },
+          {
+            "from": "security",
+            "to": "programmer"
+          },
+          {
+            "from": "scout",
+            "to": "security"
+          },
+          {
+            "from": "security",
+            "to": "scout"
+          },
+          {
+            "from": "programmer",
+            "to": "synthesis"
+          },
+          {
+            "from": "synthesis",
+            "to": "programmer"
+          },
+          {
+            "from": "programmer",
+            "to": "tester"
+          },
+          {
+            "from": "tester",
+            "to": "programmer"
+          },
+          {
+            "from": "synthesis",
+            "to": "tester"
+          },
+          {
+            "from": "tester",
+            "to": "synthesis"
+          },
+          {
+            "from": "programmer",
+            "to": "SRE Node"
+          },
+          {
+            "from": "SRE Node",
+            "to": "programmer"
+          }
+        ],
+        "rounds": 2,
+        "synthesis_policy": "summary",
+        "synthesizer": "synthesis"
+      },
+      "flat": {
+        "agents": [],
+        "edges": [
+          {
+            "from": "programmer",
+            "to": "architect"
+          },
+          {
+            "from": "architect",
+            "to": "database"
+          },
+          {
+            "from": "database",
+            "to": "programmer"
+          },
+          {
+            "from": "database",
+            "to": "debugger"
+          },
+          {
+            "from": "debugger",
+            "to": "foreman"
+          },
+          {
+            "from": "foreman",
+            "to": "frontend"
+          },
+          {
+            "from": "frontend",
+            "to": "debugger"
+          },
+          {
+            "from": "frontend",
+            "to": "mlx-scout"
+          },
+          {
+            "from": "mlx-scout",
+            "to": "optimizer"
+          },
+          {
+            "from": "optimizer",
+            "to": "reviewer"
+          },
+          {
+            "from": "reviewer",
+            "to": "mlx-scout"
+          },
+          {
+            "from": "reviewer",
+            "to": "scout"
+          },
+          {
+            "from": "scout",
+            "to": "security"
+          },
+          {
+            "from": "security",
+            "to": "synthesis"
+          },
+          {
+            "from": "synthesis",
+            "to": "scout"
+          },
+          {
+            "from": "synthesis",
+            "to": "tester"
+          },
+          {
+            "from": "tester",
+            "to": "SRE Node"
+          },
+          {
+            "from": "SRE Node",
+            "to": "tester"
+          }
+        ],
+        "rounds": 2
+      },
+      "pipeline": {
+        "agents": [
+          "architect",
+          "programmer",
+          "reviewer"
+        ],
+        "edges": [
+          {
+            "from": "programmer",
+            "to": "architect"
+          },
+          {
+            "from": "architect",
+            "to": "database"
+          },
+          {
+            "from": "database",
+            "to": "programmer"
+          },
+          {
+            "from": "database",
+            "to": "debugger"
+          },
+          {
+            "from": "debugger",
+            "to": "foreman"
+          },
+          {
+            "from": "foreman",
+            "to": "frontend"
+          },
+          {
+            "from": "frontend",
+            "to": "debugger"
+          },
+          {
+            "from": "frontend",
+            "to": "mlx-scout"
+          },
+          {
+            "from": "mlx-scout",
+            "to": "optimizer"
+          },
+          {
+            "from": "optimizer",
+            "to": "reviewer"
+          },
+          {
+            "from": "reviewer",
+            "to": "mlx-scout"
+          },
+          {
+            "from": "reviewer",
+            "to": "scout"
+          },
+          {
+            "from": "scout",
+            "to": "security"
+          },
+          {
+            "from": "security",
+            "to": "synthesis"
+          },
+          {
+            "from": "synthesis",
+            "to": "scout"
+          },
+          {
+            "from": "synthesis",
+            "to": "tester"
+          },
+          {
+            "from": "tester",
+            "to": "SRE Node"
+          },
+          {
+            "from": "SRE Node",
+            "to": "tester"
+          }
+        ],
+        "rounds": 2,
+        "synthesizer": "synthesis"
+      },
+      "router": {
+        "classifier": "foreman",
+        "edges": [
+          {
+            "from": "programmer",
+            "to": "architect"
+          },
+          {
+            "from": "programmer",
+            "to": "database"
+          },
+          {
+            "from": "programmer",
+            "to": "debugger"
+          },
+          {
+            "from": "programmer",
+            "to": "foreman"
+          },
+          {
+            "from": "programmer",
+            "to": "frontend"
+          },
+          {
+            "from": "programmer",
+            "to": "mlx-scout"
+          },
+          {
+            "from": "programmer",
+            "to": "optimizer"
+          },
+          {
+            "from": "programmer",
+            "to": "reviewer"
+          },
+          {
+            "from": "programmer",
+            "to": "scout"
+          },
+          {
+            "from": "programmer",
+            "to": "security"
+          },
+          {
+            "from": "programmer",
+            "to": "synthesis"
+          },
+          {
+            "from": "programmer",
+            "to": "tester"
+          }
+        ],
+        "max_select": 2
+      }
+    },
+    "port": 8000,
+    "presets": {
+      "architect,programmer": {
+        "max_select": 2,
+        "mode": "router"
+      },
+      "architect,programmer-copy": {
+        "max_select": 2,
+        "mode": "router"
+      },
+      "core-cascade": {
+        "agents": [
+          "architect",
+          "programmer",
+          "security"
+        ],
+        "mode": "cascade",
+        "synthesizer": "synthesis"
+      },
+      "core-pipeline": {
+        "agents": [
+          "architect",
+          "programmer",
+          "reviewer"
+        ],
+        "mode": "pipeline"
+      },
+      "core-router": {
+        "agents": [
+          "architect",
+          "programmer",
+          "reviewer"
+        ],
+        "max_select": 2,
+        "mode": "router"
+      }
+    },
+    "profiles": {
+      "balanced": {
+        "max_context": 2048
+      },
+      "max": {
+        "max_context": 4096
+      },
+      "mixed": {
+        "max_context": 3072
+      },
+      "safe": {
+        "max_context": 1024
+      }
+    },
+    "rss": {
+      "enabled": true,
+      "max_items": 50
+    }
+  },
+  "rag": {
+    "embedder": "mlx",
+    "enabled": true,
+    "min_score": 1.0,
+    "top_k": 3
+  },
+  "ui": {
+    "port": 3000
+  }
+}

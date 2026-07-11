@@ -1,0 +1,16 @@
+Cofiswarm Delivery Notice - Commercial Computer Software
+
+This delivery consists of **Commercial Computer Software** as defined in DFARS 227.7202-1 and FAR 2.101.
+
+**Government Rights:**
+The U.S. Government shall have only the rights specified in the commercial license agreements:
+- LICENSE-DESKTOP.md or LICENSE-SERVER.md
+- GOVERNMENT-ADDENDUM.md
+
+No additional rights (including source code or unlimited rights) are granted.
+
+**SPDX-License-Identifier:** LicenseRef-Coficube-Proprietary
+
+© 2026 Coficube (Bret Kuhne). All Rights Reserved.
+
+For licensing questions: bret@coficube.com
