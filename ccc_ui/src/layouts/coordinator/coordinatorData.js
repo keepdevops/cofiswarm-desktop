@@ -34,10 +34,13 @@ export const PATTERNS = [
   { id: 'reflective', name: 'Reflective Loop', desc: 'Agents generate, critique, and iteratively improve their outputs.' },
 ];
 
+// Real local weights served by this stack (from ccc_config/agents/*.json).
+// GGUF files run under llama.cpp; the *-4bit dir runs under MLX.
 export const MODELS = [
-  'claude-3-5-sonnet', 'gpt-4o-2024-08-06', 'groq-llama-3.3-70b',
-  'gemini-2.0-flash', 'grok-3-beta', 'qwen2.5-coder', 'deepseek-v3',
-  'mixtral-8x7b', 'gemma-2-9b',
+  'qwen2.5-coder-7b-instruct-q4_k_m.gguf',
+  'Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf',
+  'gemma-2-2b-it-Q4_K_M.gguf',
+  'Llama-3.2-1B-Instruct-4bit',
 ];
 
 export const BACKENDS = [
@@ -46,24 +49,41 @@ export const BACKENDS = [
   { id: 'llamacpp', label: 'Llama.cpp' },
 ];
 
-// Default roster + execution graph mirrored from the reference design. Node
-// coordinates are the initial graph layout; the wizard clones this so edits
-// never mutate the module-level defaults.
+// Default roster + execution graph seeded from this stack's real agents
+// (ccc_config/agents/*.json): model files, engines, and per-agent context/cap
+// match the shipped config so the offline RiskAdvisor projection reflects real
+// KV. Node coordinates are the initial graph layout; the wizard clones this so
+// edits never mutate the module-level defaults. Ids match live role names, so
+// when the coordinator reports roles the graph maps straight over by name.
 export const DEFAULT_AGENTS = [
-  { id: 'lead', name: 'Lead Orchestrator', model: 'claude-3-5-sonnet', role: 'Decompose goals and delegate to workers', backend: 'mlx', x: 40, y: 40 },
-  { id: 'research', name: 'Research Specialist', model: 'gpt-4o-2024-08-06', role: 'Gather and synthesize external knowledge', backend: 'vllm', x: 300, y: 40 },
-  { id: 'code', name: 'Code & Tool Agent', model: 'groq-llama-3.3-70b', role: 'Code generation and tool execution', backend: 'vllm', x: 560, y: 40 },
-  { id: 'critic', name: 'Critic Validator', model: 'gemini-2.0-flash', role: 'Critique and validate proposed answers', backend: 'mlx', x: 820, y: 40 },
-  { id: 'synth', name: 'Synthesizer', model: 'grok-3-beta', role: 'Merge agent outputs into a final answer', backend: 'mlx', x: 150, y: 230 },
-  { id: 'exec', name: 'Executor', model: 'qwen2.5-coder', role: 'Execute the validated plan', backend: 'llamacpp', x: 410, y: 230 },
+  { id: 'architect', name: 'Architect', model: 'qwen2.5-coder-7b-instruct-q4_k_m.gguf', role: 'Designs system architecture, module boundaries, and technical roadmaps', backend: 'llamacpp', context: 4096, ctx_cap: 16384, x: 40, y: 40 },
+  { id: 'foreman', name: 'Foreman', model: 'Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf', role: 'Routes tasks to the right specialists and coordinates the swarm', backend: 'llamacpp', context: 2048, x: 300, y: 40 },
+  { id: 'scout', name: 'Scout', model: 'gemma-2-2b-it-Q4_K_M.gguf', role: 'Researches options, gathers context, and summarises findings', backend: 'llamacpp', context: 2048, x: 560, y: 40 },
+  { id: 'mlx-scout', name: 'MLX Scout', model: 'Llama-3.2-1B-Instruct-4bit', role: 'Lightweight MLX summarization and question decomposition', backend: 'mlx', context: 4096, x: 820, y: 40 },
+  { id: 'programmer', name: 'Programmer', model: 'qwen2.5-coder-7b-instruct-q4_k_m.gguf', role: 'Writes complete, production-ready implementation code', backend: 'llamacpp', context: 4096, ctx_cap: 16384, x: 40, y: 230 },
+  { id: 'database', name: 'Database', model: 'Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf', role: 'Designs schemas, queries, and data layer patterns', backend: 'llamacpp', context: 1024, ctx_cap: 16384, x: 300, y: 230 },
+  { id: 'frontend', name: 'Frontend', model: 'Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf', role: 'Implements UI components, layouts, and client-side logic', backend: 'llamacpp', context: 1024, ctx_cap: 16384, x: 560, y: 230 },
+  { id: 'optimizer', name: 'Optimizer', model: 'qwen2.5-coder-7b-instruct-q4_k_m.gguf', role: 'Profiles and improves performance, complexity, and resource usage', backend: 'llamacpp', context: 4096, ctx_cap: 16384, x: 820, y: 230 },
+  { id: 'debugger', name: 'Debugger', model: 'qwen2.5-coder-7b-instruct-q4_k_m.gguf', role: 'Finds and fixes bugs, traces errors, and isolates root causes', backend: 'llamacpp', context: 4096, ctx_cap: 16384, x: 40, y: 420 },
+  { id: 'reviewer', name: 'Reviewer', model: 'Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf', role: 'Reviews code for correctness, style, and maintainability', backend: 'llamacpp', context: 1024, ctx_cap: 16384, x: 300, y: 420 },
+  { id: 'tester', name: 'Tester', model: 'Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf', role: 'Writes and evaluates tests, verifies correctness and edge cases', backend: 'llamacpp', context: 1024, ctx_cap: 16384, x: 560, y: 420 },
+  { id: 'security', name: 'Security', model: 'Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf', role: 'Identifies vulnerabilities and hardens code against attacks', backend: 'llamacpp', context: 1024, ctx_cap: 16384, x: 820, y: 420 },
+  { id: 'synthesis', name: 'Synthesizer', model: 'Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf', role: 'Merges multiple agent outputs into a single coherent response', backend: 'llamacpp', context: 1024, ctx_cap: 16384, x: 40, y: 610 },
 ];
 
 export const DEFAULT_EDGES = [
-  { id: 'e1', from: 'lead', to: 'research' },
-  { id: 'e2', from: 'research', to: 'code' },
-  { id: 'e3', from: 'code', to: 'critic' },
-  { id: 'e4', from: 'lead', to: 'synth' },
-  { id: 'e5', from: 'lead', to: 'exec' },
+  { id: 'e1', from: 'foreman', to: 'architect' },
+  { id: 'e2', from: 'foreman', to: 'scout' },
+  { id: 'e3', from: 'foreman', to: 'mlx-scout' },
+  { id: 'e4', from: 'architect', to: 'programmer' },
+  { id: 'e5', from: 'programmer', to: 'database' },
+  { id: 'e6', from: 'programmer', to: 'frontend' },
+  { id: 'e7', from: 'programmer', to: 'optimizer' },
+  { id: 'e8', from: 'programmer', to: 'debugger' },
+  { id: 'e9', from: 'debugger', to: 'reviewer' },
+  { id: 'e10', from: 'reviewer', to: 'tester' },
+  { id: 'e11', from: 'tester', to: 'security' },
+  { id: 'e12', from: 'security', to: 'synthesis' },
 ];
 
 export const NODE_W = 190;
