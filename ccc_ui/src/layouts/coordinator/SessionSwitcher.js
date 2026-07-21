@@ -56,7 +56,7 @@ export default function SessionSwitcher({ history = [], currentSessionId, onPick
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        ⟲ Sessions <span className="cf-count">{sessions.length}</span>
+        ⟲ Prompt History <span className="cf-count">{sessions.length}</span>
       </button>
       {open && (
         <ul className="cf-sessions__menu" role="listbox" aria-label="Past sessions">

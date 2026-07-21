@@ -190,7 +190,7 @@ export default function Workspace({
             {deploying ? 'Launching…' : <>🚀 Launch Agent Swarm</>}
           </button>
           <button type="button" className="cf-btn cf-btn--ghost" onClick={newSession}>
-            + New Session
+            + New Prompt
           </button>
         </div>
       </div>

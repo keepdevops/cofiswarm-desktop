@@ -25,7 +25,7 @@ test('editing a history-backed reply persists through to history.json by runId',
   render(<Workspace patternName="Router" agents={agents} onConfigure={() => {}} history={history} />);
 
   // Switch to the past session so the reply is rebuilt with its server runId.
-  fireEvent.click(screen.getByRole('button', { name: /Sessions/i }));
+  fireEvent.click(screen.getByRole('button', { name: /Prompt History/i }));
   fireEvent.click(screen.getByText(/ask/));
 
   // Edit the fenced block.

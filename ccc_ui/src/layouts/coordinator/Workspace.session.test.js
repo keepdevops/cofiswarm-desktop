@@ -19,7 +19,7 @@ test('+ New Session clears the transcript back to a fresh greeting', () => {
   fireEvent.click(screen.getByRole('button', { name: /Send/i }));
   expect(bubbles(container).length).toBeGreaterThan(1);
 
-  fireEvent.click(screen.getByRole('button', { name: /New Session/i }));
+  fireEvent.click(screen.getByRole('button', { name: /New Prompt/i }));
   expect(bubbles(container)).toHaveLength(1);              // reset to greeting
   expect(screen.getByText(/Prompt Session #2/)).toBeTruthy(); // numbered
 
@@ -28,7 +28,7 @@ test('+ New Session clears the transcript back to a fresh greeting', () => {
 test('+ New Session clears the live coordinator session via onClearSession', () => {
   const onClearSession = jest.fn();
   renderWorkspace({ onClearSession });
-  fireEvent.click(screen.getByRole('button', { name: /New Session/i }));
+  fireEvent.click(screen.getByRole('button', { name: /New Prompt/i }));
   expect(onClearSession).toHaveBeenCalledTimes(1);
 });
 
@@ -40,7 +40,7 @@ const history = [
 
 test('Sessions switcher lists distinct sessions from history', () => {
   renderWorkspace({ history });
-  fireEvent.click(screen.getByRole('button', { name: /Sessions/i }));
+  fireEvent.click(screen.getByRole('button', { name: /Prompt History/i }));
   // Two distinct sessions, labelled by their first prompt.
   expect(screen.getByText(/first ask/)).toBeTruthy();
   expect(screen.getByText(/other session/)).toBeTruthy();
@@ -49,7 +49,7 @@ test('Sessions switcher lists distinct sessions from history', () => {
 test('picking a past session rebuilds the transcript and re-points the session', () => {
   const onSwitchSession = jest.fn();
   const { container } = renderWorkspace({ history, onSwitchSession });
-  fireEvent.click(screen.getByRole('button', { name: /Sessions/i }));
+  fireEvent.click(screen.getByRole('button', { name: /Prompt History/i }));
   fireEvent.click(screen.getByText(/first ask/));
 
   expect(onSwitchSession).toHaveBeenCalledWith('s1');
@@ -60,5 +60,5 @@ test('picking a past session rebuilds the transcript and re-points the session',
 
 test('switcher is absent when there is no history', () => {
   renderWorkspace();
-  expect(screen.queryByRole('button', { name: /Sessions/i })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Prompt History/i })).toBeNull();
 });
