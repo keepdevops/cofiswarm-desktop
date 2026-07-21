@@ -256,7 +256,10 @@ export default function CoordinatorLayout(props) {
       }
       reset();
       onClearSession?.();      // start every launch on a fresh coordinator session
-      setStep(STEPS.WORKSPACE);
+      // No navigation here: launching runs from the Workspace page's "Launch
+      // Agent Swarm" button, so we stay put. The ↻ LIVE badge + deploy status on
+      // that page surface the result. Reaching the Workspace is a separate manual
+      // step ("Workspace Prompt →" on Configure).
     } catch (err) {
       console.error('CoordinatorLayout: launch failed:', err);
       setLaunchError(err.message || 'Launch failed unexpectedly.');
@@ -301,7 +304,7 @@ export default function CoordinatorLayout(props) {
           onSaveGraph={saveGraphAs}
           onLoadGraph={loadGraph}
           onBack={() => setStep(STEPS.PATTERN)}
-          onLaunch={handleLaunch}
+          onLaunch={() => setStep(STEPS.WORKSPACE)}
         />
       )}
 
@@ -325,6 +328,11 @@ export default function CoordinatorLayout(props) {
           onClearSession={onClearSession}
           onSwitchSession={onSwitchSession}
           onConfigure={() => setStep(STEPS.CONFIGURE)}
+          onLaunch={handleLaunch}
+          launching={launching}
+          deployStatus={deployStatus}
+          deployMsg={statusMsg}
+          launchError={launchError}
         />
       )}
     </div>

@@ -2,6 +2,7 @@ import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import WorkspaceAgents from './WorkspaceAgents';
 import CoordinatorBody from './CoordinatorBody';
 import SessionSwitcher from './SessionSwitcher';
+import DeployProgress from './DeployProgress';
 import { updateOrchestrateHistory } from '../../api/orchestrateApi';
 
 const greeting = (session, patternName, count) => ({
@@ -34,6 +35,7 @@ export default function Workspace({
   patternName, agents, online, activeAgents = [], kvReadings = [], kvHistory = new Map(),
   responses, finalAnswer, loading, error, currentSession,
   history = [], onSubmit, onConfigure, onClearSession, onSwitchSession,
+  onLaunch, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
 }) {
   const [tab, setTab] = useState('session');
   const [session, setSession] = useState(1);
@@ -163,6 +165,7 @@ export default function Workspace({
   const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
   const roster = activeAgents.length > 0 ? activeAgents : agents;
   const liveLabel = online ? '↻ LIVE' : '○ OFFLINE';
+  const deploying = launching || deployStatus === 'deploying';
 
   return (
     <div className="cf-screen cf-workspace">
@@ -182,11 +185,26 @@ export default function Workspace({
             currentSessionId={currentSession?.sessionId}
             onPick={switchSession}
           />
+          <button type="button" className="cf-btn cf-btn--light" onClick={onLaunch}
+            disabled={!onLaunch || deploying || agents.length === 0}>
+            {deploying ? 'Launching…' : <>🚀 Launch Agent Swarm</>}
+          </button>
           <button type="button" className="cf-btn cf-btn--ghost" onClick={newSession}>
             + New Session
           </button>
         </div>
       </div>
+
+      {/* Launch feedback: never fail silently — show progress while deploying and
+          surface any launch error inline (mirrors the Configure screen). */}
+      {deploying && (
+        deployStatus === 'error'
+          ? <p className="cf-deploy-status cf-deploy-status--error">Launch error: {deployMsg}</p>
+          : <DeployProgress label="Starting servers…" />
+      )}
+      {launchError && deployStatus !== 'error' && !deploying && (
+        <p className="cf-deploy-status cf-deploy-status--error">Launch error: {launchError}</p>
+      )}
 
       <div className="cf-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === 'session'}
