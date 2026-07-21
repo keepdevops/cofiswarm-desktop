@@ -35,7 +35,7 @@ export default function Workspace({
   patternName, agents, online, activeAgents = [], kvReadings = [], kvHistory = new Map(),
   responses, finalAnswer, loading, error, currentSession,
   history = [], onSubmit, onConfigure, onClearSession, onSwitchSession,
-  onLaunch, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
+  onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
 }) {
   const [tab, setTab] = useState('session');
   const [session, setSession] = useState(1);
@@ -186,7 +186,7 @@ export default function Workspace({
             onPick={switchSession}
           />
           <button type="button" className="cf-btn cf-btn--light" onClick={onLaunch}
-            disabled={!onLaunch || deploying || agents.length === 0}>
+            disabled={!onLaunch || deploying || launched || agents.length === 0}>
             {deploying ? 'Launching…' : <>🚀 Launch Agent Swarm</>}
           </button>
           <button type="button" className="cf-btn cf-btn--ghost" onClick={newSession}>

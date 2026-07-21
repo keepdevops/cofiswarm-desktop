@@ -41,6 +41,10 @@ export default function CoordinatorLayout(props) {
   const [rounds, setRounds] = useState(2);
   const [launching, setLaunching] = useState(false);
   const [launchError, setLaunchError] = useState(null);
+  // Sticky across wizard steps: once a launch succeeds the Launch button stays
+  // grayed (can't re-fire the swarm). Lives here — not in Workspace — so leaving
+  // to Configure and back doesn't remount it away. Reset on a fresh launch/error.
+  const [launched, setLaunched] = useState(false);
   const seededRef = useRef(false);
   const appliedPatternRef = useRef(null);
 
@@ -206,6 +210,7 @@ export default function CoordinatorLayout(props) {
   const handleLaunch = useCallback(async () => {
     setLaunching(true);
     setLaunchError(null);
+    setLaunched(false);
     try {
       const result = await launch(pattern, agents);
       // Only advance to the Workspace on success. On failure, stay on Configure
@@ -255,6 +260,7 @@ export default function CoordinatorLayout(props) {
         }
       }
       reset();
+      setLaunched(true);       // launch succeeded → keep the Launch button grayed
       onClearSession?.();      // start every launch on a fresh coordinator session
       // No navigation here: launching runs from the Workspace page's "Launch
       // Agent Swarm" button, so we stay put. The ↻ LIVE badge + deploy status on
@@ -329,6 +335,7 @@ export default function CoordinatorLayout(props) {
           onSwitchSession={onSwitchSession}
           onConfigure={() => setStep(STEPS.CONFIGURE)}
           onLaunch={handleLaunch}
+          launched={launched}
           launching={launching}
           deployStatus={deployStatus}
           deployMsg={statusMsg}
