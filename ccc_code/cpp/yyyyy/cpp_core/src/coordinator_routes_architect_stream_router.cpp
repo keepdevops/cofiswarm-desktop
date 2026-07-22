@@ -19,9 +19,17 @@ void run_stream_router_mode(const std::vector<Agent>& agents,
     if (classifier_name.empty() || !by_name.count(classifier_name)) {
         if (!agents.empty()) classifier_name = agents.front().name;
     }
+    // Merge/classifier roles are not user-facing responders: `synthesis` is the
+    // cascade merge step and `foreman` is the routing classifier. Routing a user
+    // prompt to either yields a non-answer (and runs synthesis on the heavy shared
+    // server, hitting the agent time budget). Keep them out of the routable set.
+    auto is_non_routable = [](const std::string& n) {
+        return n == "synthesis" || n == "foreman";
+    };
     std::vector<std::string> choices;
     for (const auto& a : agents) {
-        if (a.name != classifier_name) choices.push_back(a.name);
+        if (a.name == classifier_name || is_non_routable(a.name)) continue;
+        choices.push_back(a.name);
     }
     // Degenerate swarm: nothing to route to besides the classifier — stream that
     // lone agent directly instead of classifying (which would yield empty output).
@@ -56,7 +64,8 @@ void run_stream_router_mode(const std::vector<Agent>& agents,
         } catch (...) { raw = ""; }
     }
     std::unordered_set<std::string> valid_names;
-    for (const auto& kv : by_name) valid_names.insert(kv.first);
+    for (const auto& kv : by_name)
+        if (!is_non_routable(kv.first)) valid_names.insert(kv.first);
     std::vector<std::string> picked = parse_router_selected_agents(
         raw, max_select, valid_names, classifier_name);
     if (picked.empty() && !choices.empty()) picked.push_back(choices.front());

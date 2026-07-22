@@ -248,6 +248,7 @@ c++ -std=c++17 -O2 -o "$ROOT/proxy" \
   "$CPP_SRC/host_memory.cpp" \
   "$CPP_SRC/proxy_configure_kill_prepare.cpp" \
   "$CPP_SRC/proxy_configure_coordinator_startup.cpp" \
+  "$CPP_SRC/proxy_shutdown_swarm.cpp" \
   "$CPP_SRC/proxy_validate.cpp" \
   "$CPP_SRC/proxy_validate_vllm.cpp" \
   "$CPP_SRC/proxy_validate_gguf.cpp" \

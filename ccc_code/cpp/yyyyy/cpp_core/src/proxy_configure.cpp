@@ -36,6 +36,10 @@ ConfigureResult handle_configure(const json& request_body, const std::string& pr
     // flag, or it would permanently lock out all future configures.
     struct ActiveGuard { ~ActiveGuard() { g_configure_progress.active.store(false); } } _active_guard;
 
+    // Fresh launch clears any cancellation left by a prior shutdown, so this
+    // configure runs to completion unless a NEW shutdown fires during it.
+    g_configure_cancel.store(false);
+
     if (!request_body.contains("agents") || !request_body["agents"].is_array()
         || request_body["agents"].empty())
         return {false, 400, {{"error", "agents array required"}}};
@@ -89,6 +93,12 @@ ConfigureResult handle_configure(const json& request_body, const std::string& pr
         }
     }
 
+    // Shutdown may have fired between the gate and here. Bail before spawning so
+    // we don't bring servers up right after they were reaped.
+    if (g_configure_cancel.load())
+        return {false, 503, {{"error", "Launch cancelled — swarm was shut down."},
+                             {"code", "LAUNCH_CANCELLED"}}};
+
     spawn_inference_servers(diff.to_spawn, proj);
 
     int health_timeout = 240;
@@ -96,6 +106,16 @@ ConfigureResult handle_configure(const json& request_body, const std::string& pr
         if (kv.second.backend == "docker-vllm") { health_timeout = 600; break; }
     }
     auto failed = proxy_configure_wait_for_health(diff.to_spawn, health_timeout);
+    // A shutdown during the health-wait aborts it early (see wait_for_health).
+    // Reap any inference servers this launch spawned (shutdown's pkill already
+    // did, but a race could have respawned one) and stop — no coordinator respawn.
+    if (g_configure_cancel.load()) {
+        std::vector<int> spawned;
+        for (const auto& kv : diff.to_spawn) spawned.push_back(kv.first);
+        proxy_configure_prepare_and_kill_ports(spawned, proj);
+        return {false, 503, {{"error", "Launch cancelled — swarm was shut down."},
+                             {"code", "LAUNCH_CANCELLED"}}};
+    }
     if (!failed.empty()) {
         json fa = json::array();
         std::string fl;
@@ -117,6 +137,16 @@ ConfigureResult handle_configure(const json& request_body, const std::string& pr
                       + std::to_string(failed[0]) + ".log. Ports not ready: " + fl + hint},
             {"failedPorts", fa}
         }};
+    }
+
+    // Final gate before the coordinator respawn: if shutdown fired after health
+    // passed, do NOT bring the coordinator back. Reap the just-spawned servers too.
+    if (g_configure_cancel.load()) {
+        std::vector<int> spawned;
+        for (const auto& kv : diff.to_spawn) spawned.push_back(kv.first);
+        proxy_configure_prepare_and_kill_ports(spawned, proj);
+        return {false, 503, {{"error", "Launch cancelled — swarm was shut down."},
+                             {"code", "LAUNCH_CANCELLED"}}};
     }
 
     proxy_configure_spawn_coordinator(proj);

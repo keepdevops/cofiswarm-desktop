@@ -19,8 +19,12 @@ void proxy_configure_spawn_coordinator(const std::string& proj) {
     // double-binds the port via SO_REUSEPORT — the kernel then routes some requests
     // to it, and it probes the default (now-dead) ports ("agent X port N not
     // responding", 0 agents answer). Killing by port catches it regardless of argv.
-    std::string kill_cmd = "lsof -ti:" + std::to_string(g_env.coordinator_port) +
-                           " | xargs kill -9 2>/dev/null";
+    // LISTEN-only: a bare `lsof -ti:PORT` also returns CLIENTS connected to the
+    // port — including the proxy's own forwarded connection to the coordinator —
+    // so an unfiltered kill -9 can take the proxy down mid-reconfigure. Filtering
+    // to the listening socket kills exactly the (old) coordinator.
+    std::string kill_cmd = "lsof -nP -iTCP:" + std::to_string(g_env.coordinator_port) +
+                           " -sTCP:LISTEN -t | xargs kill -9 2>/dev/null";
     if (system(kill_cmd.c_str()) == -1)
         std::cerr << "[Configure] Warning: failed to run coordinator-port cleanup ("
                   << kill_cmd << ")\n";

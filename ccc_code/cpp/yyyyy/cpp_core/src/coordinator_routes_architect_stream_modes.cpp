@@ -74,8 +74,10 @@ void run_agent_turn(const Agent* a, const std::string& prompt,
     }
     flush_batch();
     if (timed_out)
+        // Mode-neutral: this per-agent wall-clock cap applies to every parallel
+        // fan-out path (router + cascade + pipeline-staged), not just cascade.
         write_event("token", nlohmann::json({{"agent", a->name},
-            {"delta", "\n[… stopped at cascade time budget]"}}).dump());
+            {"delta", "\n[… stopped at agent time budget]"}}).dump());
     {
         std::lock_guard<std::mutex> lk(out_mu);
         outputs[a->name] = assembled;

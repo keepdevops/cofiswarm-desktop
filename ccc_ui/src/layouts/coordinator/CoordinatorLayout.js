@@ -7,6 +7,7 @@ import PatternPicker from './PatternPicker';
 import ConfigureAgents from './ConfigureAgents';
 import Workspace from './Workspace';
 import { setModeEdges } from '../../api/modesApi';
+import { shutdownSwarm } from '../../api/configureApi';
 import { useBrewConfig } from '../useBrewConfig';
 import { useDeploy } from '../../components/SwarmConfig.deploy';
 import { useCoordinatorWiring } from './useCoordinatorWiring';
@@ -45,6 +46,12 @@ export default function CoordinatorLayout(props) {
   // grayed (can't re-fire the swarm). Lives here — not in Workspace — so leaving
   // to Configure and back doesn't remount it away. Reset on a fresh launch/error.
   const [launched, setLaunched] = useState(false);
+  // Hard-stop the swarm from the Workspace "Shutdown Agent Swarm" button. In
+  // flight while the proxy reaps servers; ref guard coalesces a double-click into
+  // a single POST without disabling the (always-clickable) button.
+  const [shuttingDown, setShuttingDown] = useState(false);
+  const [shutdownError, setShutdownError] = useState(null);
+  const shuttingDownRef = useRef(false);
   const seededRef = useRef(false);
   const appliedPatternRef = useRef(null);
 
@@ -274,6 +281,29 @@ export default function CoordinatorLayout(props) {
     }
   }, [launch, pattern, agents, edges, online, rounds, graphHasCycle, reset, graphPresets, onModeChange, onClearSession]);
 
+  // Hard-stop the running swarm. Reaps every inference server + the coordinator
+  // via the proxy, then re-enables Launch (setLaunched(false)) and drops the live
+  // session — the coordinator is gone. Stays on the Workspace page (no nav). The
+  // ↻ LIVE badge flips to ○ OFFLINE on the next online poll. No confirm by design
+  // (the button is meant to be clickable at any time).
+  const handleShutdown = useCallback(async () => {
+    if (shuttingDownRef.current) return;   // coalesce a double-click
+    shuttingDownRef.current = true;
+    setShuttingDown(true);
+    setShutdownError(null);
+    try {
+      await shutdownSwarm();
+      setLaunched(false);      // swarm is down → allow launching again
+      onClearSession?.();      // coordinator is gone → drop the live session
+    } catch (err) {
+      console.error('CoordinatorLayout: shutdown failed:', err);
+      setShutdownError(err.message || 'Shutdown failed unexpectedly.');
+    } finally {
+      shuttingDownRef.current = false;
+      setShuttingDown(false);
+    }
+  }, [onClearSession]);
+
   return (
     <div className="layout-coordinator">
       <CoordinatorHeader
@@ -340,6 +370,9 @@ export default function CoordinatorLayout(props) {
           deployStatus={deployStatus}
           deployMsg={statusMsg}
           launchError={launchError}
+          onShutdown={handleShutdown}
+          shuttingDown={shuttingDown}
+          shutdownError={shutdownError}
         />
       )}
     </div>

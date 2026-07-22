@@ -36,6 +36,7 @@ export default function Workspace({
   responses, finalAnswer, loading, error, currentSession,
   history = [], onSubmit, onConfigure, onClearSession, onSwitchSession,
   onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
+  onShutdown, shuttingDown = false, shutdownError = null,
 }) {
   const [tab, setTab] = useState('session');
   const [session, setSession] = useState(1);
@@ -189,6 +190,10 @@ export default function Workspace({
             disabled={!onLaunch || deploying || launched || agents.length === 0}>
             {deploying ? 'Launching…' : <>🚀 Launch Agent Swarm</>}
           </button>
+          <button type="button" className="cf-btn cf-btn--ghost cf-btn--danger" onClick={onShutdown}
+            disabled={!onShutdown}>
+            {shuttingDown ? 'Shutting down…' : <>⏹ Shutdown Agent Swarm</>}
+          </button>
           <button type="button" className="cf-btn cf-btn--ghost" onClick={newSession}>
             + New Prompt
           </button>
@@ -204,6 +209,9 @@ export default function Workspace({
       )}
       {launchError && deployStatus !== 'error' && !deploying && (
         <p className="cf-deploy-status cf-deploy-status--error">Launch error: {launchError}</p>
+      )}
+      {shutdownError && (
+        <p className="cf-deploy-status cf-deploy-status--error">Shutdown error: {shutdownError}</p>
       )}
 
       <div className="cf-tabs" role="tablist">

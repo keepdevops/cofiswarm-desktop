@@ -8,6 +8,8 @@
 
 // Definition of the global progress tracker declared in the header.
 ConfigureProgress g_configure_progress;
+// Definition of the configure cancellation token (see header).
+std::atomic<bool> g_configure_cancel{false};
 
 std::vector<int> proxy_configure_wait_for_health(
     const std::map<int, PortGroup>& pgs,
@@ -78,6 +80,15 @@ std::vector<int> proxy_configure_wait_for_health(
     };
 
     while (std::chrono::steady_clock::now() < deadline) {
+        // Shutdown requested mid-wait: abort immediately (the servers we are
+        // polling were just reaped) so the launch doesn't hang the full timeout
+        // and never reaches the coordinator respawn. Report the not-yet-ready
+        // ports as failed so handle_configure bails out.
+        if (g_configure_cancel.load()) {
+            std::vector<int> remaining;
+            for (const auto& [port, g] : pgs) if (!ready.count(port)) remaining.push_back(port);
+            return remaining;
+        }
         auto failed = check_remaining();
         if (failed.empty()) return {};
         std::this_thread::sleep_for(std::chrono::seconds(2));

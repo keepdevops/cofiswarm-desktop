@@ -125,3 +125,24 @@ export async function clearCache() {
     throw e;
   }
 }
+
+/**
+ * Hard-stop the running swarm: the proxy reaps every inference server
+ * (llama/mlx/vllm/docker) and kills the coordinator by port, leaving the proxy +
+ * UI up. Unconditional and safe to call at any time (idempotent — a no-op when
+ * nothing is running). Backend route: POST /api/shutdown-swarm.
+ */
+export async function shutdownSwarm() {
+  try {
+    const res = await fetch(`${API_BASE}/shutdown-swarm`, { method: 'POST' });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      throw new Error(d.error || `Shutdown failed: ${res.status}`);
+    }
+    invalidateModelsCache();
+    return res.json();
+  } catch (e) {
+    console.error('[configureApi] shutdownSwarm failed:', e);
+    throw e;
+  }
+}
