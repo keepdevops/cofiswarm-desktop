@@ -8,7 +8,7 @@
 # seconds. When an agent exceeds it the coordinator cancels that stream, keeps
 # its partial output, and releases the synthesis barrier so a slow/runaway
 # proposer can't stall the whole run. 0 disables the cap (built-in default 90).
-export MATRIX_CASCADE_AGENT_DEADLINE_SECS=90
+export MATRIX_CASCADE_AGENT_DEADLINE_SECS=180
 
 # Bind host for the coordinator and proxy listeners. Default 0.0.0.0 so the
 # server/dev stack is reachable on the LAN. Non-networked desktop/license
@@ -36,3 +36,5 @@ unset _matrix_env_local
 _ccc_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PYTHONPATH="${_ccc_root}/ccc_inf:${PYTHONPATH:-}"
 unset _ccc_root
+export HF_HUB_OFFLINE=1
+export TRANSFORMERS_OFFLINE=1

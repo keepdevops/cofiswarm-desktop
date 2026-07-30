@@ -91,6 +91,23 @@ export default function CoordinatorLayout(props) {
 
   // Named execution-graph presets: per-pattern auto-restore + Save/Save As/Load.
   const graphPresets = useGraphPresets({ online, setAgents, setEdges, setRounds });
+  // Wiping the drawn graph un-loads the named preset it came from. Without this
+  // the ◆ badge keeps claiming a preset whose edges are gone, and 💾 Save (which
+  // saves IN PLACE while a name is loaded) silently overwrites it with the reset
+  // topology. Stable useState setter, so callbacks that depend on it keep their
+  // identity.
+  const { setLoadedName } = graphPresets;
+
+  // Does the LOADED named graph override the coordinator's defaults at launch?
+  // Off by default and session-local (never persisted with the preset): loading a
+  // graph draws it into the wizard, but the coordinator keeps running the
+  // pattern's base mode with its stored edges untouched until this is switched on
+  // explicitly. Cleared alongside loadedName — an unloaded preset can't override.
+  const [overrideMode, setOverrideMode] = useState(false);
+  const clearLoadedGraph = useCallback(() => {
+    setLoadedName(null);
+    setOverrideMode(false);
+  }, [setLoadedName]);
 
   // Auto-tune plan: lowered per-agent contexts that fit the roster under budget.
   // Same inputs/deps as wizardRisk so the advisor panel stays in sync with the
@@ -181,23 +198,46 @@ export default function CoordinatorLayout(props) {
   // only re-lays edges over the current roster.
   const restoreDefaults = useCallback(() => {
     const roster = rolesToAgents(brewConfig.roles, brewConfig.roleModels);
+    clearLoadedGraph();
     setAgents(roster);
     applyTopology(pattern, roster);
     setTunedPlan(null); // drop the sticky Auto-tune table — roster is back to defaults
-  }, [brewConfig.roles, brewConfig.roleModels, applyTopology, pattern]);
+  }, [brewConfig.roles, brewConfig.roleModels, applyTopology, pattern, clearLoadedGraph]);
 
   // Save the current graph as a named preset (Save As with an explicit name, or
   // Save-in-place under the loaded preset when name is omitted). Returns the
   // save promise so the toolbar can reflect success/failure.
+  // Payload for `target`. Saving IN PLACE over a loaded preset keeps that
+  // preset's original base_mode: custom_modes::apply only honours base_mode at
+  // FIRST registration, so rewriting it to whatever pattern card happens to be
+  // selected drifts the stored value away from the mode the graph was built for.
+  // Save As under a new name takes the current pattern's mode.
+  const payloadFor = useCallback((target) => {
+    const p = graphPresets.payload(pattern, agents, edges, rounds, graphHasCycle);
+    return (target === graphPresets.loadedName && graphPresets.loadedBase)
+      ? { ...p, base_mode: graphPresets.loadedBase }
+      : p;
+  }, [graphPresets, pattern, agents, edges, rounds, graphHasCycle]);
+
   const saveGraphAs = useCallback((name) => {
     const target = name || graphPresets.loadedName;
     if (!target) return Promise.resolve(false);
-    return graphPresets.saveAs(
-      target, graphPresets.payload(pattern, agents, edges, rounds, graphHasCycle));
-  }, [graphPresets, pattern, agents, edges, rounds, graphHasCycle]);
+    return graphPresets.saveAs(target, payloadFor(target));
+  }, [graphPresets, payloadFor]);
 
-  const loadGraph = useCallback(
-    (name) => graphPresets.load(name, agents), [graphPresets, agents]);
+  // Loading a graph never carries the previous selection's override with it —
+  // each newly loaded preset starts inert until explicitly switched on.
+  const loadGraph = useCallback((name) => {
+    setOverrideMode(false);
+    return graphPresets.load(name, agents, brewConfig.roles);
+  }, [graphPresets, agents, brewConfig.roles]);
+
+  // The coordinator mode this launch will actually run: the pattern's base mode,
+  // or the loaded graph's own mode when the override is on. Surfaced on Configure
+  // so the choice is visible BEFORE leaving for the Workspace Prompt.
+  const baseMode = PATTERN_TO_MODE[pattern] || pattern || '';
+  const overrideActive = Boolean(graphPresets.loadedName) && overrideMode;
+  const effectiveMode = overrideActive ? graphPresets.loadedName : baseMode;
 
   // Entering Configure lays out the pattern's relationships — but only when the
   // pattern changed since the last apply, so returning to an already-configured
@@ -205,14 +245,15 @@ export default function CoordinatorLayout(props) {
   const goConfigure = useCallback(async () => {
     if (!pattern) return;
     if (appliedPatternRef.current !== pattern) {
+      clearLoadedGraph();    // new pattern → the loaded preset's graph is gone
       applyTopology(pattern);
       // Rehydrate the per-pattern auto-saved graph (added nodes + positions +
       // edges) over the default topology, and refresh the saved-graph picker.
-      await graphPresets.restore(pattern, agents);
+      await graphPresets.restore(pattern, agents, brewConfig.roles);
     }
     graphPresets.refresh();
     setStep(STEPS.CONFIGURE);
-  }, [pattern, applyTopology, graphPresets, agents]);
+  }, [pattern, applyTopology, graphPresets, agents, brewConfig.roles, clearLoadedGraph]);
 
   const handleLaunch = useCallback(async () => {
     setLaunching(true);
@@ -236,30 +277,39 @@ export default function CoordinatorLayout(props) {
       //      real modes, so it must use the mode name, not the pattern id).
       //   2. the full graph snapshot (nodes + positions + edges + rounds) → the
       //      ungated per-pattern preset, so added nodes rehydrate on return.
+      //
+      // Write 1 is SKIPPED when a named graph is loaded with the override off:
+      // that combination means "leave the coordinator's defaults alone", and this
+      // write would otherwise stamp the loaded graph's edges onto the shared base
+      // mode. With no preset loaded the drawn graph IS the intent, so it persists
+      // as before. Write 2 is the wizard's own store — always safe.
       if (online) {
-        const nameById = Object.fromEntries(agents.map((a) => [a.id, a.name]));
-        const wire = edges
-          .map((e) => ({ from: nameById[e.from], to: nameById[e.to] }))
-          .filter((e) => e.from && e.to);
-        const mode = PATTERN_TO_MODE[pattern] || pattern;
         const roundsOpt = graphHasCycle ? { rounds } : {};
-        try {
-          await setModeEdges(mode, wire, roundsOpt);
-        } catch (err) {
-          console.error('CoordinatorLayout: persist mode edges failed:', err);
+        const touchesDefaults = !graphPresets.loadedName || overrideMode;
+        if (touchesDefaults) {
+          const nameById = Object.fromEntries(agents.map((a) => [a.id, a.name]));
+          const wire = edges
+            .map((e) => ({ from: nameById[e.from], to: nameById[e.to] }))
+            .filter((e) => e.from && e.to);
+          try {
+            await setModeEdges(baseMode, wire, roundsOpt);
+          } catch (err) {
+            console.error('CoordinatorLayout: persist mode edges failed:', err);
+          }
         }
         await graphPresets.autosave(
           pattern, graphPresets.payload(pattern, agents, edges, rounds, graphHasCycle));
 
-        // Phase 4: when a named graph is loaded, run it as its OWN coordinator
-        // mode — re-save the preset (registers/refreshes the custom mode + its
-        // edges), then activate that mode so the coordinator executes this exact
-        // graph instead of the shared base mode. Best-effort.
-        if (graphPresets.loadedName) {
+        // Phase 4: when a named graph is loaded AND the user switched the override
+        // on, run it as its OWN coordinator mode — re-save the preset (registers/
+        // refreshes the custom mode + its edges), then activate that mode so the
+        // coordinator executes this exact graph instead of the shared base mode.
+        // Best-effort. Override off → the pattern's base mode (already set by
+        // launch()) stands.
+        if (overrideActive) {
           try {
             await graphPresets.saveAs(
-              graphPresets.loadedName,
-              graphPresets.payload(pattern, agents, edges, rounds, graphHasCycle));
+              graphPresets.loadedName, payloadFor(graphPresets.loadedName));
             await onModeChange?.(graphPresets.loadedName);
           } catch (err) {
             console.error('CoordinatorLayout: activate custom graph mode failed:', err);
@@ -279,7 +329,8 @@ export default function CoordinatorLayout(props) {
     } finally {
       setLaunching(false);
     }
-  }, [launch, pattern, agents, edges, online, rounds, graphHasCycle, reset, graphPresets, onModeChange, onClearSession]);
+  }, [launch, pattern, agents, edges, online, rounds, graphHasCycle, reset, graphPresets,
+      onModeChange, onClearSession, baseMode, overrideMode, overrideActive, payloadFor]);
 
   // Hard-stop the running swarm. Reaps every inference server + the coordinator
   // via the proxy, then re-enables Launch (setLaunched(false)) and drops the live
@@ -330,7 +381,7 @@ export default function CoordinatorLayout(props) {
           autotune={autotune}
           tunedPlan={tunedPlan}
           onAutotune={applyAutotune}
-          onResetGraph={() => applyTopology(pattern)}
+          onResetGraph={() => { clearLoadedGraph(); applyTopology(pattern); }}
           onRestoreDefaults={restoreDefaults}
           showRounds={graphHasCycle}
           rounds={rounds}
@@ -339,6 +390,10 @@ export default function CoordinatorLayout(props) {
           loadedGraphName={graphPresets.loadedName}
           onSaveGraph={saveGraphAs}
           onLoadGraph={loadGraph}
+          overrideMode={overrideMode}
+          onToggleOverride={setOverrideMode}
+          baseMode={baseMode}
+          effectiveMode={effectiveMode}
           onBack={() => setStep(STEPS.PATTERN)}
           onLaunch={() => setStep(STEPS.WORKSPACE)}
         />
@@ -347,6 +402,7 @@ export default function CoordinatorLayout(props) {
       {step === STEPS.WORKSPACE && (
         <Workspace
           patternName={patternName}
+          activeMode={activeMode}
           agents={agents}
           online={online}
           activeAgents={activeAgents}

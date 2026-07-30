@@ -8,7 +8,7 @@
   "max_tokens": 512,
   "model": "/Users/Shared/llama/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",
   "name": "mlx-scout",
-  "port": 8083,
+  "port": 8082,
   "read_timeout_secs": 120,
   "server_group": "mlx1b",
   "system_prompt": "You are a concise technical assistant. Summarize information clearly and identify the key question or task being asked. Be brief and direct.",

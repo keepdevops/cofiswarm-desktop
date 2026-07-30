@@ -58,14 +58,6 @@ export const DEFAULT_AGENTS = [
   { id: 'exec', name: 'Executor', model: 'qwen2.5-coder', role: 'Execute the validated plan', backend: 'llamacpp', x: 410, y: 230 },
 ];
 
-export const DEFAULT_EDGES = [
-  { id: 'e1', from: 'lead', to: 'research' },
-  { id: 'e2', from: 'research', to: 'code' },
-  { id: 'e3', from: 'code', to: 'critic' },
-  { id: 'e4', from: 'lead', to: 'synth' },
-  { id: 'e5', from: 'lead', to: 'exec' },
-];
-
 export const NODE_W = 190;
 export const NODE_H = 74;
 
@@ -122,39 +114,51 @@ export function rolesToAgents(roles, roleModels = {}) {
  */
 export function graphSnapshot(agents) {
   return {
-    nodes: (agents || []).map((a) => ({
-      name: a.name,
-      model: a.model || '',
-      backend: a.backend || 'mlx',
-      role: a.role || '',
-      x: Number(a.x) || 0,
-      y: Number(a.y) || 0,
-      ...(Number(a.context) > 0 ? { context: Number(a.context) } : {}),
-      ...(Number(a.ctx_cap) > 0 ? { ctx_cap: Number(a.ctx_cap) } : {}),
-      ...(a.temperature != null && Number.isFinite(Number(a.temperature))
-        ? { temperature: Number(a.temperature) } : {}),
-    })),
+    nodes: (agents || []).map((a) => {
+      const node = {
+        name: a.name,
+        model: a.model || '',
+        backend: a.backend || 'mlx',
+        role: a.role || '',
+        x: Number(a.x) || 0,
+        y: Number(a.y) || 0,
+      };
+      // Per-agent KV levers ride along so a saved graph restores the contexts it
+      // was tuned with. Omitted rather than zeroed when unset: sanitize_graph
+      // whitelists these two by number, and a restored node with no `context` is
+      // what build_port_groups chokes on at deploy.
+      if (Number(a.context) > 0) node.context = Number(a.context);
+      if (Number(a.ctx_cap) > 0) node.ctx_cap = Number(a.ctx_cap);
+      return node;
+    }),
   };
 }
-
 /**
- * Rebuild wizard agent nodes from a saved graph snapshot. Node id === name so
- * edges (persisted by name) map straight back; positions fall back to the grid.
+ * Rebuild wizard agent nodes from a saved graph snapshot. Topology (name, model,
+ * role, x/y) comes from the preset node; per-agent context/ctx_cap/temperature are
+ * taken from the live role by name (falling back to the node only for drawn-only
+ * nodes absent from the live config), so a stale preset can't clobber the running
+ * swarm. temperature guards on finiteness because 0 is a valid (deterministic) value.
  */
-export function nodesToAgents(nodes) {
-  return (Array.isArray(nodes) ? nodes : []).map((n, i) => ({
-    id: n.name,
-    name: n.name,
-    model: n.model || '',
-    role: n.role || `${n.name} agent`,
-    backend: n.backend || 'mlx',
-    context: Number(n.context) > 0 ? Number(n.context) : undefined,
-    ctx_cap: Number(n.ctx_cap) > 0 ? Number(n.ctx_cap) : undefined,
-    temperature: n.temperature != null && Number.isFinite(Number(n.temperature))
-      ? Number(n.temperature) : undefined,
-    x: Number.isFinite(n.x) ? n.x : 40 + (i % 4) * 260,
-    y: Number.isFinite(n.y) ? n.y : 40 + Math.floor(i / 4) * 190,
-  }));
+export function nodesToAgents(nodes, liveRoles = []) {
+  const liveByName = new Map((liveRoles || []).map((r) => [r.name, r]));
+  const pickNum = (v) => (Number(v) > 0 ? Number(v) : undefined);
+  const pickTemp = (v) =>
+    (v != null && Number.isFinite(Number(v)) ? Number(v) : undefined);
+  return (Array.isArray(nodes) ? nodes : []).map((n, i) => {
+    const live = liveByName.get(n.name);
+    return {
+      id: n.name,
+      name: n.name,
+      model: n.model || '',
+      role: n.role || `${n.name} agent`,
+      backend: n.backend || 'mlx',
+      context: pickNum(live?.context) ?? pickNum(n.context),
+      ctx_cap: pickNum(live?.ctx_cap) ?? pickNum(n.ctx_cap), 
+      temperature: pickTemp(live?.temperature) ?? pickTemp(n.temperature),
+      x: Number.isFinite(n.x) ? n.x : 40 + (i % 4) * 260,
+      y: Number.isFinite(n.y) ? n.y : 40 + Math.floor(i / 4) * 190,
+    };
+  });
 }
-
 export { shortModel };

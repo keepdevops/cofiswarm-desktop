@@ -1,0 +1,6 @@
+# Encoded video and intermediate frames are large binaries — regenerate them
+# with `npm run build` rather than committing them.
+dist/
+work/
+node_modules/
+package-lock.json

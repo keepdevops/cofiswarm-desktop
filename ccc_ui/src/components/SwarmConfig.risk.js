@@ -23,11 +23,6 @@ export function riskBandId(band) {
   return typeof band === 'object' ? band.id : band;
 }
 
-export function riskBandLabel(band) {
-  if (!band) return 'LOW';
-  return typeof band === 'object' ? band.label : String(band).toUpperCase();
-}
-
 export function computeRiskEstimate(roles, selected, roleModels, models, hostMemory = null, activeMode = null, deployedAgents = []) {
   const { groups, readyAgents } = buildRiskGroups(roles, selected, roleModels, models);
   const computed         = scoreGroups(groups, models);

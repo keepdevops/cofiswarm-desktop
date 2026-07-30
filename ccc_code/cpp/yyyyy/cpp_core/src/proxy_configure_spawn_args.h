@@ -58,7 +58,10 @@ inline std::vector<std::string> build_llama_args(const PortGroup& g,
         args.push_back("--model-draft");
         args.push_back(g.draft_model);
         if (g.draft_max > 0) {
-            args.push_back("--draft-max");
+            // --draft-max was REMOVED from llama.cpp; passing it aborts argument
+            // parsing ("the argument has been removed") and the server never
+            // starts. --spec-draft-n-max is the replacement.
+            args.push_back("--spec-draft-n-max");
             args.push_back(std::to_string(g.draft_max));
         }
     }

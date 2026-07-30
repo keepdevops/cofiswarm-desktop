@@ -32,7 +32,7 @@ const entryToReply = (entry) => {
  * demo), so the composer always yields visible feedback.
  */
 export default function Workspace({
-  patternName, agents, online, activeAgents = [], kvReadings = [], kvHistory = new Map(),
+  patternName, activeMode = null, agents, online, activeAgents = [], kvReadings = [], kvHistory = new Map(),
   responses, finalAnswer, loading, error, currentSession,
   history = [], onSubmit, onConfigure, onClearSession, onSwitchSession,
   onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
@@ -175,7 +175,10 @@ export default function Workspace({
           <h1 className="cf-workspace__title">
             Workspace Prompt <span className={`cf-live${online ? '' : ' cf-live--off'}`}>{liveLabel}</span>
           </h1>
-          <p className="cf-workspace__sub">{patternName}</p>
+          {/* patternName is the wizard CARD; activeMode is what the coordinator
+              actually runs — a launched named graph runs as its own mode, so the
+              two differ and only the second one governs the prompt. */}
+          <p className="cf-workspace__sub">{patternName}{activeMode ? ` · ${activeMode}` : ''}</p>
         </div>
         <div className="cf-configure__actions">
           <button type="button" className="cf-btn cf-btn--ghost" onClick={onConfigure}>

@@ -103,6 +103,10 @@ body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
 .cf-graph__presets { display: flex; gap: var(--space-sm); flex-wrap: wrap; align-items: center; margin-bottom: var(--space-sm); }
 .cf-graph__load { padding: var(--btn-pad-sm); font-size: var(--font-size-xs); background: var(--cf-card); color: inherit; border: 1px solid var(--cf-card-border); border-radius: 6px; max-width: 12rem; }
 .cf-graph__loaded { font-size: var(--font-size-xs); color: var(--cf-blue); display: inline-flex; align-items: center; gap: var(--space-xs); }
+/* Effective coordinator mode for this launch. Muted while the loaded graph is
+   inert (defaults win); highlighted once the override is switched on. */
+.cf-graph__effmode { font-size: var(--font-size-xs); color: var(--color-text-muted); display: inline-flex; align-items: center; gap: var(--space-xs); }
+.cf-graph__effmode--on { color: var(--cf-blue); }
 
 /* overflow is hidden, not auto: the graph always scales to fit (scale ≤ 1:1), so
    scrollbars are never needed. With `auto`, sub-pixel rounding at the fit boundary

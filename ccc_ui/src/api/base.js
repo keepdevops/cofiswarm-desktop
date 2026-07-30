@@ -6,7 +6,7 @@
 function normalizeApiBase() {
   const raw = process.env.REACT_APP_API_BASE;
   if (raw === undefined || raw === '') {
-    return 'http://localhost:3002/api';
+    return 'http://127.0.0.1:3002/api';
   }
   const trimmed = raw.trim().replace(/\/+$/, '');
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
@@ -28,32 +28,12 @@ function normalizeMlxApiBase() {
     return raw.trim().replace(/\/+$/, '');
   }
   if (process.env.NODE_ENV === 'development') {
-    return 'http://localhost:3002/api/mlx';
+    return 'http://127.0.0.1:3002/api/mlx';
   }
   return '/api/mlx';
 }
 
 export const MLX_API_BASE = normalizeMlxApiBase();
-
-/**
- * Base URL for the RAG ingest sidecar (orchestration/rag/service.py).
- * Default: http://127.0.0.1:8001 — set REACT_APP_RAG_INGEST_BASE to override.
- * NB: use the literal IPv4 loopback, not "localhost". The sidecar binds
- * 127.0.0.1 (IPv4) only, but macOS resolves "localhost" to ::1 (IPv6) first,
- * so a "localhost" fetch is refused and the document list comes back empty.
- */
-export const RAG_INGEST_BASE = (process.env.REACT_APP_RAG_INGEST_BASE
-  || 'http://127.0.0.1:8001').replace(/\/+$/, '');
-
-/**
- * Base URL for the session file workspace sidecar (orchestration/files/service.py).
- * Default: http://127.0.0.1:8002 — set REACT_APP_FILES_BASE to override.
- * NB: use the literal IPv4 loopback, not "localhost" — the sidecar binds
- * 127.0.0.1 (IPv4) only, but macOS resolves "localhost" to ::1 (IPv6) first,
- * so a "localhost" fetch is refused.
- */
-export const FILES_BASE = (process.env.REACT_APP_FILES_BASE
-  || 'http://127.0.0.1:8002').replace(/\/+$/, '');
 
 /** Concurrent callers await one in-flight request (App + CONFIGURE + panels). */
 const inflight = new Map();

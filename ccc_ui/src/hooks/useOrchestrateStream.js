@@ -1,5 +1,4 @@
 import { submitOrchestrateStream, saveOrchestrateHistory } from '../api/orchestrateApi';
-import { useTesHistory } from './useTesHistory';
 
 /** RAF-throttled per-agent token accumulator for SSE streams. */
 export function createRafResponseAccumulator(setResponses) {
@@ -30,11 +29,6 @@ export function createRafResponseAccumulator(setResponses) {
  * Python-mode orchestrate SSE path — assembles per-agent tokens, sets final
  * answer/meta, persists history. Returns a Promise resolved on stream done.
  */
-export function useRunOrchestrateStream() {
-  const { record: recordTes } = useTesHistory();
-  return (opts) => runOrchestrateStream({ ...opts, onTes: recordTes });
-}
-
 export function runOrchestrateStream({
   prompt,
   orchestrateMode,

@@ -20,10 +20,13 @@ describe('API_BASE defaults', () => {
     jest.resetModules();
   });
 
-  test('dev default resolves to http://localhost:3002/api when env unset', () => {
+  // Asserts the invariant (loopback host, :3002, /api) rather than the exact
+  // host spelling — localhost and 127.0.0.1 are interchangeable here.
+  test('dev default resolves to the loopback :3002/api when env unset', () => {
     delete process.env.REACT_APP_API_BASE;
     const { API_BASE } = require('./base');
-    expect(API_BASE).toBe('http://localhost:3002/api');
+    expect(API_BASE).toMatch(/^http:\/\/(localhost|127\.0\.0\.1):3002\/api$/);
+    expect(API_BASE).not.toContain('3003');
   });
 
   test('env override is respected and trailing slash is stripped', () => {
@@ -47,11 +50,11 @@ describe('MLX_API_BASE defaults', () => {
     jest.resetModules();
   });
 
-  test('dev default resolves to http://localhost:3002/api/mlx (not :3003)', () => {
+  test('dev default resolves to the loopback :3002/api/mlx (not :3003)', () => {
     delete process.env.REACT_APP_MLX_API_BASE;
     process.env.NODE_ENV = 'development';
     const { MLX_API_BASE } = require('./base');
-    expect(MLX_API_BASE).toBe('http://localhost:3002/api/mlx');
+    expect(MLX_API_BASE).toMatch(/^http:\/\/(localhost|127\.0\.0\.1):3002\/api\/mlx$/);
     expect(MLX_API_BASE).not.toContain('3003');
   });
 
