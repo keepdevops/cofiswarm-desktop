@@ -303,6 +303,7 @@ cat <<EOF
     * cofiswarm-2-launch.sh requires the conda env 'mlx-env' (cofiswarm-check-conda.sh
       matches CONDA_DEFAULT_ENV). A venv install cannot use it — re-run with --conda,
       or call brewctl directly as shown above.
-    * A 'server' license binds 0.0.0.0; 'desktop' (and unlicensed) binds 127.0.0.1.
-      Override with MATRIX_BIND_HOST if the UI can't reach the proxy.
+    * The stack binds 127.0.0.1 (loopback) by default — there is no auth in front
+      of the proxy or coordinator. If you need to reach the UI from another
+      machine, set MATRIX_BIND_HOST=0.0.0.0 and firewall the ports.
 EOF

@@ -130,7 +130,7 @@ const env = {
   MATRIX_ACTIVE_CONFIG: join(runDir, 'matrix-active-config.json'),
   MATRIX_PROJECT_ROOT: runDir,               // proxy reads/writes swarm-config.json, config/, agent_logs/ here
   MATRIX_SLOTS_DIR: slotsDir,
-  MATRIX_BIND_HOST: bindHost,                // desktop=127.0.0.1 (non-networked), server=0.0.0.0
+  MATRIX_BIND_HOST: bindHost,                // loopback unless explicitly overridden
   // Glue so the C++ services reach the Python sidecars:
   MLX_COORD_PORT: String(orchPort),          // proxy → orchestrate sidecar (/api/orchestrate*)
   ORCH_SIDECAR_PORT: String(orchPort),       // orchestrate sidecar's own port

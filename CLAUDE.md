@@ -94,13 +94,23 @@ Conda env **`mlx-env`** (`environment.yml`, python 3.11, mlx-lm via pip). This e
 *required* here — and it sets `CC=/opt/homebrew/opt/llvm/bin/clang`, which **breaks the Go
 builds in `~/cofiswarm`**. Deactivate it before working in that lineage.
 
-## Licensing (affects runtime behaviour)
+## Licensing — enforcement removed
 
-- Key at `~/.matrix/license.key` (mode `0600`); activate with `matrix activate <key>`.
-- Verified against `licensing/pubkey.pem`, bound to a device fingerprint, 14-day server grace.
-- **License type picks the bind host**: `desktop` → `127.0.0.1` (non-networked),
-  `server` → `0.0.0.0`. Override with `MATRIX_BIND_HOST`.
-- Unlicensed falls back to `desktop`. A "why can't anything reach it" bug is usually this.
+The runtime **no longer enforces a licence**. `resolveLicense()` is gone from
+`bin/matrix.mjs`, the stack starts unconditionally, and `matrix activate` is a
+no-op that says so. The *terms* in `legal/` are unchanged — this is still
+proprietary software; only the technical gate went away.
+
+The signing/verification tooling is still present and functional, so do not
+delete it casually: `bin/license.mjs` is the **single verify implementation**,
+imported by `licensing/license.mjs`, `licensing/issue.mjs`, and
+`licensing-server/smoke.mjs`.
+
+**Bind host no longer comes from the licence.** It is `127.0.0.1` in both paths —
+`matrix.mjs` defaults to it, and `ccc_scripts/matrix-env.sh` (which `brewctl`
+sources) exports it. Neither the proxy nor the coordinator has any auth in front
+of it, so `0.0.0.0` is an explicit `MATRIX_BIND_HOST` opt-in. A "why can't
+anything reach it from another machine" report is usually this, working correctly.
 
 ## The cutover to cofiswarm-deploy
 
