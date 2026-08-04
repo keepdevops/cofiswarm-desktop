@@ -9,14 +9,34 @@ mkdir -p "$ROOT/build/modes"
 # C++ sources live under cpp_core/src/ (moved from src2/ in Phase 1).
 CPP_SRC="$ROOT/cpp_core/src"
 
-# Single source of truth for the build version: package.json (one level up
-# from ROOT). Injected into the coordinator as MATRIX_VERSION so /api/version
-# reports the same version installs resolve from. Falls back to "dev".
-PKG_JSON="$ROOT/../package.json"
-MATRIX_VERSION="dev"
-if [ -f "$PKG_JSON" ]; then
-  v="$(sed -nE 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' "$PKG_JSON" | head -1)"
-  [ -n "$v" ] && MATRIX_VERSION="$v"
+# Single source of truth for the build version: the repo's package.json. Injected
+# into the coordinator as MATRIX_VERSION so /api/version reports the version
+# installs resolve from.
+#
+# It is NOT simply "$ROOT/.." — `npm run build:bin` copies this script into
+# ccc_code/cpp/yyyyy/_distbuild/, which makes ROOT=ccc_code/cpp/yyyyy and
+# ROOT/../package.json a path that does not exist. That silently stamped every
+# npm-driven build as "dev". Resolve it by walking up to the package.json that
+# actually belongs to this product, and say so loudly when it can't be found.
+MATRIX_VERSION="${MATRIX_VERSION:-${npm_package_version:-}}"
+if [ -z "$MATRIX_VERSION" ]; then
+  d="$ROOT"
+  while [ "$d" != "/" ]; do
+    if [ -f "$d/package.json" ] && grep -q '"@keepdevops/matrix"' "$d/package.json"; then
+      PKG_JSON="$d/package.json"
+      break
+    fi
+    d="$(dirname "$d")"
+  done
+  if [ -n "${PKG_JSON:-}" ]; then
+    MATRIX_VERSION="$(sed -nE 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' "$PKG_JSON" | head -1)"
+    echo "package.json=${PKG_JSON}"
+  fi
+fi
+if [ -z "$MATRIX_VERSION" ]; then
+  MATRIX_VERSION="dev"
+  echo "⚠️  no @keepdevops/matrix package.json found above $ROOT — stamping MATRIX_VERSION=dev." >&2
+  echo "⚠️  /api/version will report 'dev'. Set MATRIX_VERSION=x.y.z to override." >&2
 fi
 VERSION_FLAG=(-DMATRIX_VERSION="\"${MATRIX_VERSION}\"")
 echo "MATRIX_VERSION=${MATRIX_VERSION}"
