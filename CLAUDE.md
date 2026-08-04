@@ -1,0 +1,139 @@
+# cofiswarmdev — Matrix Swarm
+
+Local-first multi-agent LLM workbench, shipped as the npm package **`@keepdevops/matrix`**
+(bin: `matrix` → `ccc_scripts/bin/matrix.mjs`). Targets a **single local PC**: Apple Silicon
+macOS, or Linux x64/arm64. Intel macOS is unsupported — the CLI refuses to run.
+
+This is a **commercial, licensed product**, not just a repo. Treat `legal/`, `licensing/`,
+and `licensing-server/` as production code.
+
+## Do not confuse with the sibling lineages
+
+| Path | Lineage | Target |
+|---|---|---|
+| `~/cofiswarmdev/` | this one, root `329dab9` | **single local PC — M3 / Linux** |
+| `~/cofiswarm/repos/` | 44 standalone Go repos | networked, multi-host |
+| `~/matrix-project/` | root `e69dd56` | unrelated third lineage |
+
+Separate codebases with unrelated git roots — they do not merge. `cofiswarm-deploy/repos.json`
+names this repo as the `monorepo` the Go components were extracted from; that is **provenance,
+not a sync target**. A newer commit date on one lineage does not make another stale.
+
+**But they are bridged at runtime** (Sprint 14 cutover) — see below.
+
+## Layout
+
+```
+ccc_code/cpp/       C++ coordinator + proxy source (cpp_core/)
+ccc_config/         agents/, coordinator.json, system_cluster.yaml
+ccc_docker/         Dockerfiles (dev, metal, vllm-metal), pgvector/, production/
+ccc_inf/            backends/ + orchestration/ (Python: lifecycle, rag/store.py)
+ccc_scripts/        brewctl, bin/matrix.mjs, build + launch scripts
+ccc_test/           assert-layout.sh, standalone/ FHS mirror
+ccc_ui/             React app (src/, public/, splash/)
+coordinator/ proxy/ built C++ services
+licensing/ legal/ licensing-server/   license issue + verify + activation server
+```
+
+## Architecture & ports
+
+```
+React UI :3000 ──▶ proxy :3002 (C++) ──▶ coordinator :8000 (C++) ──▶ agent backends
+                                          ├─ modes: flat · pipeline · cascade · router
+                                          ├─ per-mode rosters · presets · circuit breaker
+                                          └─ SSE streaming · conversation threads
+orchestrate sidecar :3003        rag ingest :8001
+```
+
+Overridable via `MATRIX_UI_PORT`, `MATRIX_PROXY_PORT`, `MATRIX_COORDINATOR_PORT`,
+`ORCH_SIDECAR_PORT`, `RAG_INGEST_PORT`, or `--port` / `--coordinator-port` / `--ui-port` /
+`--orchestrate-port` / `--rag-port`.
+
+**The C++ `coordinator` and `proxy` are live and central here.** In the `~/cofiswarm` Go
+lineage the equivalents are archived — do not carry that judgement across. Extending them
+in this repo is normal work.
+
+## RAG is pgvector here — not sqlite-vec
+
+Verified in code: `ccc_inf/orchestration/rag/store.py`, `ccc_code/cpp/yyyyy/cpp_core/src/rag_client.cpp`.
+Zero `sqlite-vec` references in this repo. It runs as a **Docker container** (`ccc_docker/pgvector/`).
+
+The `~/cofiswarm` Go lineage went serverless sqlite-vec and purged pgvector; **that migration
+did not happen here.** Do not "fix" this repo to sqlite-vec.
+
+RAG ops go through `brewctl rag`: `index` · `query` · `sources` · `delete` · `purge-files` · `health`.
+Embedders are `hash` or `mlx` (**not** `nomic` — that is the Go lineage's embedder).
+`brewctl rag index` additionally requires `RAG_ALLOW_FILE_INGEST=1`.
+
+## Running it
+
+`brewctl` (`ccc_scripts/brewctl.py`) is the local orchestrator:
+
+```bash
+./ccc_scripts/brewctl up --no-index   # pgvector + sidecar + proxy + UI
+./ccc_scripts/brewctl down
+./ccc_scripts/brewctl check           # running llama-server processes
+./ccc_scripts/brewctl agents          # roster + backend overrides
+./ccc_scripts/brewctl shutdown        # stop UI, proxy, coordinator, workers
+```
+
+`ccc_scripts/cofiswarm-2-launch.sh` is the blessed wrapper — it checks conda, pins
+`MATRIX_LLAMA_SERVER`, then runs `brewctl up --no-index`.
+
+**`--no-index` is a privacy control, not an optimisation.** It keeps the repo from being
+crawled so application source never leaks into the vector store. RAG is fed only by live
+`/ingest-agent` (`agent://…`) and the sessions backfill. To index a directory, do it
+deliberately: `./brewctl up --index-path DIR`.
+
+Dev UI only: `npm start` (craco, :3000). C++ binaries: `npm run build:bin`.
+`npm publish` is deliberately blocked by `prepublishOnly`.
+
+## Environment
+
+Conda env **`mlx-env`** (`environment.yml`, python 3.11, mlx-lm via pip). This env is
+*required* here — and it sets `CC=/opt/homebrew/opt/llvm/bin/clang`, which **breaks the Go
+builds in `~/cofiswarm`**. Deactivate it before working in that lineage.
+
+## Licensing (affects runtime behaviour)
+
+- Key at `~/.matrix/license.key` (mode `0600`); activate with `matrix activate <key>`.
+- Verified against `licensing/pubkey.pem`, bound to a device fingerprint, 14-day server grace.
+- **License type picks the bind host**: `desktop` → `127.0.0.1` (non-networked),
+  `server` → `0.0.0.0`. Override with `MATRIX_BIND_HOST`.
+- Unlicensed falls back to `desktop`. A "why can't anything reach it" bug is usually this.
+
+## The cutover to cofiswarm-deploy
+
+`matrix up` / `matrix down` **do not run this repo's stack**. They delegate to
+`~/cofiswarm/repos/cofiswarm-deploy/scripts/stack-up.sh` (or `stack-down.sh`), located via
+`COFISWARM_REPOS_ROOT`. If that repo is absent the CLI exits 2.
+
+Escape hatches: `--legacy` or `MATRIX_LEGACY=1` restores the in-repo path.
+`COFISWARM_CUTOVER=1` makes even a bare `matrix` delegate.
+
+So "the two lineages are separate" is true of the **code**, not the **lifecycle** — since
+Sprint 14 this CLI's bring-up path runs the Go stack. Check which one you are actually
+starting before debugging a bring-up. Editing this repo and then running `matrix up` will
+**not** exercise your changes.
+
+Two further couplings, so the full picture is on record:
+
+- `ccc_scripts/scaffold-all-repos.sh` scaffolds `~/cofiswarm/repos/cofiswarm-*` and the FHS
+  host layout — the generator for the Go lineage lives *here*.
+- Going the other way, ~18 signoff/release gates in `cofiswarm-deploy/test/scripts/` read
+  `MONO="${MONOREPO:-$HOME/cofiswarmdev}"`; `test-release-tag-gate.sh` requires this repo to
+  carry tag `v1.1.0-migration`. Their everyday `make test` does not touch us.
+
+Everything else is severed: no shared git history, no code imports either way, different RAG
+stores. Independent at development and test time; coupled at bring-up and release time.
+
+## Gotchas
+
+- **`MATRIX_LLAMA_SERVER` default is broken.** `/Users/Shared/llama/llama-server` (Apr 2026)
+  has a dangling `@rpath` to `llama.cpp/build/bin/libmtmd.0.dylib` and crashes on load. Use
+  `/Users/Shared/llama/llama.cpp-master/build/bin/llama-server`, which ships its dylibs alongside.
+- `matrix` exits 1 if `bin/proxy` or `bin/coordinator` are missing — run `npm run build:bin`.
+- The `Makefile` has exactly one target (`observer-zmq-parity`); real build/test logic is in
+  `ccc_scripts/`. Do not look for `make test` here.
+- Layout gate: `./ccc_test/scripts/assert-layout.sh [role]`.
+- 250–300 LOC per file; no silent failures — every error path logs explicitly.
