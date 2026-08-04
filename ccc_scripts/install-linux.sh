@@ -15,11 +15,17 @@
 #                    a venv — required by ccc_scripts/cofiswarm-2-launch.sh
 #   --python BIN     python interpreter to use (default: python3)
 #   -h, --help       this help
+#
+# Env:
+#   MATRIX_PREFIX    install tree root (default: /opt/matrix, which is already
+#                    the built-in Linux model dir — no override needed there)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=./install-linux-pkgs.sh
 source "$(dirname "$0")/install-linux-pkgs.sh"
+# shellcheck source=./install-linux-tree.sh
+source "$(dirname "$0")/install-linux-tree.sh"
 
 ASSUME_YES=0; CHECK_ONLY=0; DO_BUILD=1; DO_PYTHON=1; USE_CONDA=0; PY=python3
 MISSING=()
@@ -37,14 +43,14 @@ while [ $# -gt 0 ]; do
     --no-python)  DO_PYTHON=0 ;;
     --conda)      USE_CONDA=1 ;;
     --python)     shift; PY="${1:?--python needs an interpreter}" ;;
-    -h|--help)    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)    sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) err "unknown flag: $1"; exit 2 ;;
   esac
   shift
 done
 export ASSUME_YES
 
-# ── 1/6  Platform gate ───────────────────────────────────────────────────────
+# ── 1/7  Platform gate ───────────────────────────────────────────────────────
 [ "$(uname -s)" = "Linux" ] || { err "this installer is Linux-only (found $(uname -s)). On macOS use: npm install && npm run build:bin"; exit 1; }
 case "$(uname -m)" in
   x86_64|aarch64|arm64) : ;;
@@ -53,7 +59,7 @@ esac
 log "platform Linux/$(uname -m) ✓   repo root: $ROOT"
 detect_pkg_mgr || exit 1
 
-# ── 2/6  Hard prerequisites we do NOT auto-install ───────────────────────────
+# ── 2/7  Hard prerequisites we do NOT auto-install ───────────────────────────
 # Distro nodejs is routinely older than 18; installing it would silently give a
 # broken stack, so this fails loudly with the real fix instead.
 NVM_HINT="    curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash && nvm install 22"
@@ -72,7 +78,7 @@ else
   gate_fail
 fi
 
-# ── 3/6  Build + runtime system packages ─────────────────────────────────────
+# ── 3/7  Build + runtime system packages ─────────────────────────────────────
 need() { command -v "$1" >/dev/null 2>&1 || MISSING+=("$2"); }
 need c++         toolchain
 need cmake       cmake
@@ -172,6 +178,21 @@ command -v ninja >/dev/null 2>&1 \
 command -v docker >/dev/null 2>&1 \
   || warn "docker not on PATH — pgvector/RAG will be unavailable (brewctl up --no-index still works)."
 
+# ── 4/7  On-disk install tree ────────────────────────────────────────────────
+# Created BEFORE the expensive npm + C++ build: it needs sudo, and discovering a
+# permissions problem after a ten-minute build wastes the whole run.
+if [ "$CHECK_ONLY" -eq 1 ]; then
+  # Same trick as the package stage — report the command, never run it. A
+  # function-call assignment prefix would leak back into the caller, so flip the
+  # flag explicitly and restore it.
+  _prev_yes="$ASSUME_YES"; ASSUME_YES=0
+  create_install_tree || PREFLIGHT_FAIL=1
+  ASSUME_YES="$_prev_yes"
+else
+  create_install_tree || exit 1
+  write_env_local "$ROOT/ccc_scripts/matrix-env.local.sh" || exit 1
+fi
+
 if [ "$CHECK_ONLY" -eq 1 ]; then
   if [ "$PREFLIGHT_FAIL" -eq 1 ]; then
     err "--check-only: preflight FAILED — resolve the items above, then re-run with --yes."
@@ -181,7 +202,7 @@ if [ "$CHECK_ONLY" -eq 1 ]; then
   exit 0
 fi
 
-# ── 4/6  Node deps + native binaries ─────────────────────────────────────────
+# ── 5/7  Node deps + native binaries ─────────────────────────────────────────
 if [ "$DO_BUILD" -eq 1 ]; then
   log "installing Node dependencies (npm install)…"
   ( cd "$ROOT" && npm install ) || { err "npm install failed — see the output above."; exit 1; }
@@ -210,7 +231,7 @@ else
   log "--no-build: skipping npm install + build:bin."
 fi
 
-# ── 5/6  Python sidecar venv ─────────────────────────────────────────────────
+# ── 6/7  Python sidecar venv ─────────────────────────────────────────────────
 # requirements.txt carries PEP 508 markers on mlx / mlx-lm, so pip resolves them
 # away here — no stripped copy needed. The sidecars run fine without them (the
 # MLX embedder and MLX backends stay unavailable — use the hash embedder).
@@ -268,7 +289,7 @@ else
   log "--no-python: skipping venv — orchestrate modes and RAG will be disabled."
 fi
 
-# ── 6/6  Pre-flight ──────────────────────────────────────────────────────────
+# ── 7/7  Pre-flight ──────────────────────────────────────────────────────────
 # brewctl imports orchestration.*, so it must run under the interpreter that
 # actually has the sidecar deps — not whatever python3 is on PATH.
 if [ "$DO_PYTHON" -eq 1 ] && [ "$USE_CONDA" -eq 1 ]; then
@@ -290,10 +311,18 @@ cat <<EOF
 
 [install-linux] done. Next steps:
 
-  1. Point at a working llama-server build (the packaged default is often broken):
-       export MATRIX_LLAMA_SERVER=/path/to/llama.cpp/build/bin/llama-server
-  2. Place GGUF models where the proxy scans them (default /Users/Shared/llama/models;
-     override with MATRIX_MODELS_DIR).
+  1. Build llama.cpp into the tree (add -DGGML_CUDA=ON for NVIDIA):
+       git clone https://github.com/ggml-org/llama.cpp $MATRIX_PREFIX/llama.cpp
+       cmake -S $MATRIX_PREFIX/llama.cpp -B $MATRIX_PREFIX/llama.cpp/build
+       cmake --build $MATRIX_PREFIX/llama.cpp/build -j\$(nproc)
+     MATRIX_LLAMA_SERVER already points at the binary this produces.
+  2. Drop GGUF models into the tier the shipped configs expect (override the
+     $MATRIX_PREFIX/models default with MATRIX_MODEL_DIR):
+       $MATRIX_PREFIX/models/small/    gemma-2-2b-it-Q4_K_M.gguf       (scout)
+       $MATRIX_PREFIX/models/medium/   Meta-Llama-3.1-8B-Instruct-...  (most agents)
+       $MATRIX_PREFIX/models/large/    Qwen2.5-14B-Instruct-...        (highquality)
+       $MATRIX_PREFIX/models/embed/    RAG embedder
+     vLLM, if you use it, installs into $MATRIX_PREFIX/vllm (x86_64 + NVIDIA).
   3. Activate your license:   node ccc_scripts/bin/matrix.mjs activate <your-license-key>
   4. Launch the stack:        $LAUNCH_HINT
   5. Open:                    http://localhost:3000   → CONFIGURE → LAUNCH SWARM
