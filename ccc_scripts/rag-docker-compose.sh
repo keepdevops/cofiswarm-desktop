@@ -21,7 +21,9 @@ PGUSER_="${RAG_PG_USER:-matrix}"
 PGDB="${RAG_PG_DB:-matrix_rag}"
 WAIT_SECS="${RAG_PG_WAIT_SECS:-90}"
 
-die() { echo "FATAL: $*" >&2; exit "${2:-1}"; }
+# $1 is the message, $2 the optional exit code — "$*" would print the code as
+# part of the message.
+die() { echo "FATAL: $1" >&2; exit "${2:-1}"; }
 
 # `docker compose` (v2+ plugin) vs the legacy standalone `docker-compose`.
 # Resolved once into an array so quoting survives the two-word form.
@@ -29,8 +31,14 @@ COMPOSE=()
 resolve_compose() {
     command -v docker >/dev/null 2>&1 || \
         die "docker not found on PATH — install Docker to run the pgvector store" 2
-    docker info >/dev/null 2>&1 || \
-        die "docker daemon unreachable — is Docker running, and is $USER in the docker group?" 2
+    # The remedy differs per OS, so name the right one rather than the Linux
+    # one everywhere — there is no docker group on macOS.
+    if ! docker info >/dev/null 2>&1; then
+        case "$(uname -s)" in
+            Darwin) die "docker daemon unreachable — start Docker Desktop" 2 ;;
+            *)      die "docker daemon unreachable — is the engine running, and is $USER in the docker group?" 2 ;;
+        esac
+    fi
     [ -f "$COMPOSE_FILE" ] || die "compose file missing at $COMPOSE_FILE" 2
 
     if docker compose version >/dev/null 2>&1; then
