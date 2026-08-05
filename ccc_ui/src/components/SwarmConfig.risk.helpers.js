@@ -1,5 +1,5 @@
 import { shortName } from './SwarmConfig.helpers';
-import { parseModelSizeBillions } from './SwarmConfig.layoutHelpers';
+import { parseModelSizeBillions, agentGroupKey } from './SwarmConfig.layoutHelpers';
 
 export function kvGbPer1kTokens(modelSizeB, engine) {
   if (engine === 'mlx')  return 0.08;
@@ -15,14 +15,14 @@ export function kvGbPer1kTokens(modelSizeB, engine) {
 export function buildRiskGroups(roles, selected, roleModels, models) {
   const groups = {};
   let readyAgents = 0;
-  for (const role of roles) {
+  for (const role of (Array.isArray(roles) ? roles : [])) {
     if (!selected.has(role.name)) continue;
     const modelPath = roleModels[role.name];
     if (!modelPath) continue;
     readyAgents += 1;
     const modelMeta   = models.find(m => m.path === modelPath);
     const agentEngine = modelMeta?.backend || role.backend || role.engine || 'llama';
-    const key         = `${agentEngine}:${modelPath}:${role.server_group || ''}`;
+    const key         = agentGroupKey(agentEngine, modelPath, role.server_group);
     const roleContext = Number(role.context) > 0 ? Number(role.context) : 2048;
     if (!groups[key]) {
       groups[key] = { key, engine: agentEngine, modelPath,

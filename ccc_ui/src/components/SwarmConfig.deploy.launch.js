@@ -47,7 +47,10 @@ export async function runDeploy({
     return { ok: false, error: new Error('Launch blocked: projected OOM risk too high.') };
   }
   if (riskEstimate.liveRamHigh && riskEstimate.band.id !== 'high') {
-    const ok = window.confirm(`Live host RAM is already ${riskEstimate.liveUsedGb?.toFixed(1)} GB — above the ${RAM_WARN_GB} GB warn threshold. Adding KV cache will increase pressure. Continue?`);
+    // Quote the threshold this host was actually judged against, not the
+    // fallback constant — liveRamHigh is already derived from the live total.
+    const warnGb = (riskEstimate.warnGb ?? RAM_WARN_GB).toFixed(1);
+    const ok = window.confirm(`Live host RAM is already ${riskEstimate.liveUsedGb?.toFixed(1)} GB — above the ${warnGb} GB warn threshold. Adding KV cache will increase pressure. Continue?`);
     if (!ok) return { ok: false, cancelled: true };
   }
   if (riskEstimate.band.id === 'high') {

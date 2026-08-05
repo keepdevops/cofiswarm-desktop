@@ -4,7 +4,7 @@ import {
 } from '../api/swarmApi';
 import { PROFILE_CUSTOM, PROFILE_SAFE } from '../components/SwarmConfig.helpers';
 import { computeLayout } from '../components/SwarmConfig.layoutHelpers';
-import { computeRiskEstimate, RAM_WARN_GB } from '../components/SwarmConfig.risk';
+import { computeRiskEstimate, resolveRamBudget } from '../components/SwarmConfig.risk';
 import { useBrewRoleHandlers } from './useBrewRoleHandlers';
 
 const VLLM_PRESTARTED = [
@@ -62,7 +62,16 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
     Promise.all([fetchSwarmConfig(), fetchModels(), activeAgentsPromise])
       .then(([config, modelList, liveAgents]) => {
         if (cancelled) return;
-        setRoles(config.agents);
+        // A config without an `agents` array is a real failure mode, not a
+        // shape quirk: /api/swarm-config serves whatever swarm-config.json
+        // holds, and a stub (model_dir/llama_server only) has no roster. Log
+        // it loudly and keep roles an array so the panel degrades to "no
+        // agents" instead of crashing every consumer downstream.
+        if (!Array.isArray(config.agents)) {
+          console.error('useBrewConfig: swarm-config has no agents[] roster; got keys:',
+            Object.keys(config || {}));
+        }
+        setRoles(Array.isArray(config.agents) ? config.agents : []);
         if (config.coordinator?.profiles) setProfileThresholds(config.coordinator.profiles);
         setModels(modelList);
         setSelected(new Set(liveAgents.map(a => a.name)));
@@ -73,7 +82,11 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
         setRoleModels(preselected);
         const mem = hostMemoryRef.current;
         const liveUsedGb = mem?.ok && Number.isFinite(mem.used_gb) ? mem.used_gb : null;
-        const defaultProfile = liveUsedGb !== null && liveUsedGb > RAM_WARN_GB
+        // Threshold from this host's own total, not the fallback constant: on a
+        // small machine the frozen 28 GB warn line never trips, so a host under
+        // real pressure would still default to CUSTOM instead of SAFE.
+        const { warnGb } = resolveRamBudget(mem);
+        const defaultProfile = liveUsedGb !== null && liveUsedGb > warnGb
           ? PROFILE_SAFE : (liveAgents.length > 0 ? PROFILE_CUSTOM : PROFILE_SAFE);
         setActiveProfile(defaultProfile);
         autoAttemptRef.current = 0;

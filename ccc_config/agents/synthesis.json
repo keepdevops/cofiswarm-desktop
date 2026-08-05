@@ -8,7 +8,7 @@
   "flash_attn": true,
   "gpu_layers": 99,
   "max_tokens": 1024,
-  "model": "/Users/Shared/llama/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+  "model": "/opt/matrix/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
   "name": "synthesis",
   "port": 8085,
   "read_timeout_secs": 720,

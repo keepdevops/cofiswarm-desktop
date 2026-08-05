@@ -1,10 +1,8 @@
 import {
   RAM_MODEL_GB,
   RAM_OS_GB,
-  RAM_WARN_GB,
-  RAM_BLOCK_GB,
-  RAM_TOTAL_GB,
   getRiskBand,
+  resolveRamBudget,
   riskBandId,
 } from '../components/SwarmConfig.risk';
 import { getModeMemoryWeight } from './modeManifest';
@@ -45,7 +43,11 @@ export function resolveRamGb({ activeAgents, activeMode, hostMemory }) {
 export function assessMemoryPressure({ activeAgents = [], activeMode, kvReadings = [], hostMemory = null }) {
   const agentCount = activeAgents.length;
   const { ramGb, ramSource } = resolveRamGb({ activeAgents, activeMode, hostMemory });
-  const band = getRiskBand(ramGb);
+  // Band against THIS host's RAM when we can read it. Previously this banded
+  // every machine against the 36 GB fallback, so an 11 GB host was told a
+  // 30 GB projection was comfortable.
+  const { ramTotalGb, budgetVerified, warnGb, blockGb } = resolveRamBudget(hostMemory);
+  const band = getRiskBand(ramGb, ramTotalGb, budgetVerified);
   const bandId = riskBandId(band);
   const kvMax = maxKvUsage(kvReadings);
   const modeWeight = getModeMemoryWeight(activeMode);
@@ -57,13 +59,13 @@ export function assessMemoryPressure({ activeAgents = [], activeMode, kvReadings
 
   if (bandId === 'high') {
     warnings.push(
-      `${ramLabel} ~${ramGb.toFixed(1)}GB exceeds ${RAM_BLOCK_GB}GB — risk of OOM on ${RAM_TOTAL_GB}GB machine`,
+      `${ramLabel} ~${ramGb.toFixed(1)}GB exceeds ${blockGb.toFixed(1)}GB — risk of OOM on ${ramTotalGb.toFixed(0)}GB machine`,
     );
     actions.push('Open CONFIGURE and switch to SAFE profile');
     actions.push('Reduce agent roster or context windows');
   } else if (bandId === 'medium') {
     warnings.push(
-      `${ramLabel} ~${ramGb.toFixed(1)}GB — ${RAM_WARN_GB}GB warn threshold on ${RAM_TOTAL_GB}GB budget`,
+      `${ramLabel} ~${ramGb.toFixed(1)}GB — ${warnGb.toFixed(1)}GB warn threshold on ${ramTotalGb.toFixed(0)}GB budget`,
     );
     actions.push('Consider SAFE profile or fewer agents');
   }
@@ -89,6 +91,8 @@ export function assessMemoryPressure({ activeAgents = [], activeMode, kvReadings
     estimatedRamGb: ramGb,
     ramSource,
     hostMemory,
+    ramTotalGb,
+    budgetVerified,
     band,
     bandId,
     agentCount,

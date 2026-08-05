@@ -6,18 +6,31 @@ export function parseModelSizeBillions(modelPath) {
   return m ? Number(m[1]) : null;
 }
 
+/**
+ * Mirror of ports_assign::assign_key (proxy_configure_ports_assign.h) so the UI
+ * groups agents exactly the way the deploy path will. For llama, server_group is
+ * a UI-only label: the same GGUF is one server regardless of it, and keying on
+ * it here made the risk estimate count one shared load once per label.
+ * Other backends keep server_group in the key, as the C++ does.
+ * Pinned by tests/cpp/test_port_assign.cpp.
+ */
+export function agentGroupKey(engine, modelPath, serverGroup) {
+  if (engine === 'llama') return `${engine}:${modelPath}`;
+  return `${engine}:${modelPath}:${serverGroup || ''}`;
+}
+
 export function computeLayout(roles, selected, roleModels, models) {
   const keyToPort = {};
   let nextPort = 8080;
   const groups = {};
 
-  for (const role of roles) {
+  for (const role of (Array.isArray(roles) ? roles : [])) {
     if (!selected.has(role.name)) continue;
     const model = roleModels[role.name];
     if (!model) continue;
     const modelMeta = models.find(m => m.path === model);
     const agentEngine = modelMeta?.backend || role.backend || role.engine || 'llama';
-    const key = `${agentEngine}:${model}:${role.server_group || ''}`;
+    const key = agentGroupKey(agentEngine, model, role.server_group);
     if (!keyToPort[key]) keyToPort[key] = nextPort++;
     const port = keyToPort[key];
     if (!groups[port]) {
