@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import signal
 import subprocess
 import time
@@ -11,13 +12,39 @@ logger = logging.getLogger(__name__)
 
 
 def lsof_pids_on_port(port: int) -> list[int]:
+    """PIDs holding a TCP port. lsof ships with macOS but is not guaranteed on
+    a minimal Linux install, so fall back to ss (iproute2) then fuser — with
+    none of them available, shutdown would silently leave ports bound."""
     try:
         out = subprocess.run(
             ["lsof", "-ti", f":{port}"],
             capture_output=True, text=True, check=False,
         )
+    except FileNotFoundError:
+        return _ss_pids_on_port(port)
+    return [int(p) for p in out.stdout.split() if p.strip().isdigit()]
+
+
+def _ss_pids_on_port(port: int) -> list[int]:
+    try:
+        out = subprocess.run(
+            ["ss", "-tanp", f"sport = :{port}"],
+            capture_output=True, text=True, check=False,
+        )
+    except FileNotFoundError:
+        return _fuser_pids_on_port(port)
+    # ss prints users:(("proxy",pid=1234,fd=7)) — one entry per socket.
+    return sorted({int(p) for p in re.findall(r"pid=(\d+)", out.stdout)})
+
+
+def _fuser_pids_on_port(port: int) -> list[int]:
+    try:
+        out = subprocess.run(
+            ["fuser", "-n", "tcp", str(port)],
+            capture_output=True, text=True, check=False,
+        )
     except FileNotFoundError as exc:
-        logger.error("lsof not available: %s", exc)
+        logger.error("no lsof, ss or fuser to inspect port %d: %s", port, exc)
         return []
     return [int(p) for p in out.stdout.split() if p.strip().isdigit()]
 

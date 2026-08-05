@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import logging
 import os
+import platform
+import re
 import subprocess
 from pathlib import Path
 
@@ -10,11 +12,21 @@ from ._proc import kill_pids, lsof_pids_on_port, pgrep_pids
 
 logger = logging.getLogger(__name__)
 
+REPO = Path(__file__).resolve().parents[3]
+
+# The proxy/coordinator are spawned as <bin_dir>/proxy with bin_dir defaulting
+# to REPO (see launch.py), so match on this repo's own path — the old
+# "matrix-project/proxy" is the third lineage's layout and matched nothing here
+# on either OS, leaving both daemons to the port sweep below.
+_bin_dir = os.environ.get("MATRIX_BIN_DIR", "").strip() or str(REPO)
+# pgrep -f takes an ERE, and a filesystem path is full of metacharacters.
+_BIN_DIR = re.escape(_bin_dir.rstrip("/"))
+
 PATTERNS = [
     ("npm.*start", "npm start (UI)"),
     ("serve.*3000", "static serve"),
-    ("matrix-project/proxy", "proxy"),
-    ("matrix-project/coordinator", "coordinator"),
+    (rf"{_BIN_DIR}/proxy", "proxy"),
+    (rf"{_BIN_DIR}/coordinator", "coordinator"),
     ("llama-server", "llama-server"),
     ("llama_server", "llama_server"),
     ("mlx_lm", "mlx_lm"),
@@ -46,6 +58,27 @@ DISABLED_PLIST = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
+def _disable_launchd() -> None:
+    """Park the dashboard launchd job disabled — macOS only.
+
+    Linux has no launchctl: running this unconditionally created a bogus
+    ~/Library/LaunchAgents tree and then raised FileNotFoundError out of
+    subprocess.run (check=False does not cover a missing executable), so
+    `brewctl down` traced back after killing the processes. There is no
+    systemd unit to stop on Linux, so the whole step is skipped there.
+    """
+    if platform.system() != "Darwin":
+        print("  launchd: skipped (not macOS)")
+        return
+    LAUNCHD_PLIST.parent.mkdir(parents=True, exist_ok=True)
+    LAUNCHD_PLIST.write_text(DISABLED_PLIST)
+    try:
+        subprocess.run(["launchctl", "unload", str(LAUNCHD_PLIST)],
+                       capture_output=True, check=False)
+    except FileNotFoundError as exc:
+        logger.error("launchctl not available: %s", exc)
+
+
 def run_shutdown() -> int:
     print("=" * 60)
     for pattern, label in PATTERNS:
@@ -66,10 +99,7 @@ def run_shutdown() -> int:
         print(f"  port {port} still holds pids={pids}; killing")
         kill_pids(pids)
 
-    LAUNCHD_PLIST.parent.mkdir(parents=True, exist_ok=True)
-    LAUNCHD_PLIST.write_text(DISABLED_PLIST)
-    subprocess.run(["launchctl", "unload", str(LAUNCHD_PLIST)],
-                   capture_output=True, check=False)
+    _disable_launchd()
 
     print("-" * 60)
     blocked = lsof_pids_on_port(3000)

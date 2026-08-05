@@ -78,7 +78,16 @@ Embedders are `hash` or `mlx` (**not** `nomic` — that is the Go lineage's embe
 ```
 
 `ccc_scripts/cofiswarm-2-launch.sh` is the blessed wrapper — it checks conda, pins
-`MATRIX_LLAMA_SERVER`, then runs `brewctl up --no-index`.
+`MATRIX_LLAMA_SERVER` (per-OS, see Gotchas), then runs `brewctl up --no-index`.
+`cofiswarm-3-down.sh` is its counterpart: `brewctl down`, stop the pgvector container
+if Docker is present, then `brewctl check`.
+
+Both wrappers, and the `run_shutdown()` they reach through `brewctl`, run on **macOS and
+Linux**. Platform-specific steps are branched, not assumed: the launchd plist unload is
+Darwin-only (on Linux there is no unit to stop), and port lookup falls back `lsof` → `ss`
+→ `fuser` since lsof is standard on macOS but optional on a minimal Linux install.
+`ccc_scripts/matrix-kill.sh` is the cross-platform blunt instrument for when `brewctl down`
+itself cannot run — it pkills the stack and frees every port the services bind.
 
 **`--no-index` is a privacy control, not an optimisation.** It keeps the repo from being
 crawled so application source never leaks into the vector store. RAG is fed only by live
@@ -139,9 +148,17 @@ stores. Independent at development and test time; coupled at bring-up and releas
 
 ## Gotchas
 
-- **`MATRIX_LLAMA_SERVER` default is broken.** `/Users/Shared/llama/llama-server` (Apr 2026)
-  has a dangling `@rpath` to `llama.cpp/build/bin/libmtmd.0.dylib` and crashes on load. Use
-  `/Users/Shared/llama/llama.cpp-master/build/bin/llama-server`, which ships its dylibs alongside.
+- **`MATRIX_LLAMA_SERVER` is resolved per-OS by `cofiswarm-2-launch.sh`**, from `uname -s`:
+  - **macOS** → `/Users/Shared/llama/llama.cpp-master/build/bin/llama-server`. Do *not*
+    use `/Users/Shared/llama/llama-server` (Apr 2026) — it has a dangling `@rpath` to
+    `llama.cpp/build/bin/libmtmd.0.dylib` and crashes on load; the `llama.cpp-master`
+    build ships its dylibs alongside the binary.
+  - **Linux** → `${MATRIX_PREFIX:-/opt/matrix}/llama.cpp/build/bin/llama-server`, the path
+    `install-linux-tree.sh` builds and writes into the profile.
+  - Any other `uname -s` exits 1. A preset `MATRIX_LLAMA_SERVER` wins, and so does
+    `matrix-env.local.sh` (gitignored, sourced later by `brewctl`) — that is where a
+    non-default build belongs. A missing binary only warns: the UI and proxy come up
+    without it, and only the model-serving agents fail.
 - `matrix` exits 1 if `bin/proxy` or `bin/coordinator` are missing — run `npm run build:bin`.
 - The `Makefile` has exactly one target (`observer-zmq-parity`); real build/test logic is in
   `ccc_scripts/`. Do not look for `make test` here.
