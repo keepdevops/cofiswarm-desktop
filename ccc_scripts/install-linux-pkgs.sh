@@ -124,6 +124,12 @@ ensure_pkgs() {
   local names=() n p
   for n in "$@"; do
     p="$(pkgs_for "$n")"
+    # Unquoted on purpose: pkgs_for returns a SPACE-SEPARATED list for the
+    # logical names that map to several packages ("gcc-c++ make", "python3
+    # python3-venv python3-dev"). Word-splitting here is what turns that string
+    # into one array element per package; quoting would append it as a single
+    # bogus element and hand the installer a package name with spaces in it.
+    # shellcheck disable=SC2206
     [ -n "$p" ] && names+=($p)
   done
   if [ "${#names[@]}" -eq 0 ]; then
@@ -147,11 +153,20 @@ ensure_pkgs() {
     err "sudo not found and not running as root — cannot install: ${names[*]}"
     return 1
   fi
+  # $sudo_cmd is a command PREFIX ("sudo " or empty), not an argument — it has to
+  # split into a separate word to run, and quoting it would look for a program
+  # literally named "sudo apt-get".
+  # shellcheck disable=SC2086
   [ "$PKG_MGR" = "apt" ] && { ${sudo_cmd}apt-get update || { err "apt-get update failed."; return 1; }; }
 
   log "installing: ${names[*]}"
+  # $sudo_cmd and $PKG_INSTALL are unquoted for the same reason: both are
+  # multi-word command strings ("sudo ", "apt-get install -y") that must split.
+  # "${names[@]}" IS quoted — its elements were already split into one package
+  # per element above, so re-splitting them here would only corrupt a name that
+  # happened to contain whitespace or a glob character.
   # shellcheck disable=SC2086
-  ${sudo_cmd}${PKG_INSTALL} ${names[@]} || { err "package install failed: $cmd"; return 1; }
+  ${sudo_cmd}${PKG_INSTALL} "${names[@]}" || { err "package install failed: $cmd"; return 1; }
 }
 
 # ── prometheus-cpp ───────────────────────────────────────────────────────────
