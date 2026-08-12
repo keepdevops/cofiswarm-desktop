@@ -95,7 +95,9 @@ python3 scripts/build_swarm_config.py
 
 Merges `config/coordinator.json` and all `config/agents/*.json` into `swarm-config.json` (and `public/swarm-config.json`). Run after editing any agent file or the coordinator config.
 
-Pre-built variants (`swarm-config-16gb.json`, `swarm-config-32gb.json`, `swarm-config-8agents-text-image.json`) are included — copy one over `swarm-config.json` if it matches your hardware.
+Pre-built variants (`swarm-config-12gb.json`, `swarm-config-16gb.json`, `swarm-config-32gb.json`, `swarm-config-8agents-text-image.json`) are included — copy one over `swarm-config.json` if it matches your hardware.
+
+`swarm-config-12gb.json` is the smallest supported tier: 3B + 1B models on two `llama-server` instances, and **CPU-first** (`gpu_layers: 0`, doubled read timeouts). Use it on a 12 GB Linux box or VM with no GPU; set `gpu_layers` to 99 if the host does have one.
 
 ---
 

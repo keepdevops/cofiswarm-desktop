@@ -6,6 +6,7 @@ Stdlib-only — no psutil dependency.
 from __future__ import annotations
 
 import logging
+import os
 import platform
 import re
 import shutil
@@ -17,6 +18,15 @@ logger = logging.getLogger(__name__)
 
 # Conservative fallback when detection fails (Windows / unknown).
 _FALLBACK_AVAILABLE_GB = 16.0
+
+# Mirrors cofiswarm-2-launch.sh: the Linux llama-server install prefix.
+_DEFAULT_MATRIX_PREFIX = "/opt/matrix"
+# Devices that prove a discrete GPU is present without shelling out.
+_GPU_DEVICE_PATHS = (
+    "/proc/driver/nvidia/version",  # NVIDIA kernel module loaded
+    "/dev/nvidiactl",               # NVIDIA UVM control device
+    "/dev/kfd",                     # AMD ROCm compute device
+)
 
 _MEMINFO_KB = re.compile(r"^(\w+):\s+(\d+)\s+kB$")
 _DARWIN_PAGE_RE = re.compile(r"page size of (\d+) bytes")
@@ -161,24 +171,76 @@ def docker_vllm_reachable(ports: tuple[int, ...] = (8080, 8081, 8082, 8083)) -> 
     return any(_port_open("127.0.0.1", p) for p in ports)
 
 
+def llama_server_path() -> str | None:
+    """Resolve llama-server the way cofiswarm-2-launch.sh does.
+
+    PATH alone is not enough: the blessed Linux install puts the binary at
+    ``$MATRIX_PREFIX/llama.cpp/build/bin/llama-server`` and never symlinks it,
+    so a `shutil.which` probe misses it on every stock install.
+    """
+    env_path = os.environ.get("MATRIX_LLAMA_SERVER", "").strip()
+    if env_path:
+        if os.path.isfile(env_path) and os.access(env_path, os.X_OK):
+            return env_path
+        logger.warning("MATRIX_LLAMA_SERVER=%s is not an executable file", env_path)
+
+    prefix = os.environ.get("MATRIX_PREFIX", "").strip() or _DEFAULT_MATRIX_PREFIX
+    candidate = os.path.join(prefix, "llama.cpp", "build", "bin", "llama-server")
+    if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+        return candidate
+
+    return shutil.which("llama-server")
+
+
+def gpu_present() -> bool:
+    """True when this host has a GPU that could hold model weights in VRAM.
+
+    Darwin is always true (Metal over unified memory). On Linux, `nvidia-smi`
+    can be installed without a working GPU and absent on a machine that has
+    one, so the kernel device nodes are checked as well.
+    """
+    if platform.system() == "Darwin":
+        return True
+    if shutil.which("nvidia-smi"):
+        return True
+    return any(os.path.exists(p) for p in _GPU_DEVICE_PATHS)
+
+
 def preferred_backend() -> str:
-    """Platform-aware default inference backend for Python orchestration modes."""
+    """Platform-aware default inference backend for Python orchestration modes.
+
+    Never returns "vllm" on a host with no GPU. The old final fallback did
+    exactly that, so a CPU-only Linux box (no nvidia-smi, llama-server off
+    PATH) was billed the 1.15x vLLM VRAM surcharge against RAM it does not
+    have, blocking every orchestration mode.
+    """
     sys_name = platform.system()
     if sys_name == "Darwin":
         return "mlx"
+
+    has_gpu = gpu_present()
     if sys_name == "Linux":
-        if shutil.which("nvidia-smi") and docker_vllm_reachable():
+        if has_gpu and docker_vllm_reachable():
             return "vllm"
-        if shutil.which("llama-server"):
+        if llama_server_path():
             return "llama.cpp"
-        return "vllm"
-    if shutil.which("llama-server"):
+        if has_gpu:
+            return "vllm"
+        logger.warning(
+            "no GPU and no llama-server found — defaulting to CPU llama.cpp")
         return "llama.cpp"
+
+    if not llama_server_path():
+        logger.warning("llama-server not found on %s — assuming CPU llama.cpp", sys_name)
     return "llama.cpp"
 
 
 def mode_memory_weight_scale() -> float:
-    """Adjust per-mode memoryWeight on non-MLX platforms (vLLM VRAM overhead)."""
+    """Adjust per-mode memoryWeight on non-MLX platforms (vLLM VRAM overhead).
+
+    The surcharge is VRAM-specific, so it applies only when the resolved
+    backend is actually vLLM — which now requires a GPU to be present.
+    """
     if platform.system() == "Darwin":
         return 1.0
     backend = preferred_backend()
@@ -194,13 +256,32 @@ _MODE_MEMORY_WEIGHT: dict[str, float] = {
     "critic_debate": 2.0,
     "tree_of_thought": 3.0,
 }
+# GB charged per unit of mode weight. Calibrated against the 16 GB tier, whose
+# roster runs 8B models — one weight unit is roughly "another concurrent model
+# context of that size".
 _GB_PER_WEIGHT = 4.0
+# …which makes it wrong below that tier: the 12 GB tier ships 3B/1B models, so
+# charging 8B-sized units blocked map_reduce and tree_of_thought outright on a
+# host that can run them fine. Scale the unit with the host, capped so 16 GB and
+# larger machines keep the calibrated 4.0 exactly.
+_GB_PER_WEIGHT_REFERENCE_HOST_GB = 16.0
+
+
+def gb_per_weight(total_gb: float | None = None) -> float:
+    """Per-weight GB cost for this host — smaller hosts run smaller models."""
+    if total_gb is None:
+        snap = get_host_memory_snapshot()
+        total_gb = snap.get("total_gb") if snap.get("ok") else None
+    if not total_gb or total_gb <= 0:
+        return _GB_PER_WEIGHT
+    ratio = min(1.0, float(total_gb) / _GB_PER_WEIGHT_REFERENCE_HOST_GB)
+    return _GB_PER_WEIGHT * ratio
 
 
 def required_memory_gb(mode_id: str) -> float:
     """Host RAM (GB) required before starting a Python orchestration mode."""
     weight = _MODE_MEMORY_WEIGHT.get(mode_id, 2.0)
-    return weight * _GB_PER_WEIGHT * mode_memory_weight_scale()
+    return weight * gb_per_weight() * mode_memory_weight_scale()
 
 
 def check_mode_memory_ok(mode_id: str) -> tuple[bool, str | None]:

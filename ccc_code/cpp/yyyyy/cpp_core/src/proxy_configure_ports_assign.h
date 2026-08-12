@@ -1,5 +1,6 @@
 #pragma once
 #include "proxy_configure_ports.h"
+#include "gpu_detect.h"
 #include <algorithm>
 #include <iostream>
 #include <set>
@@ -46,7 +47,10 @@ inline bool merge_group(PortGroup& g, const nlohmann::json& a,
     int agent_n_batch = a.value("n_batch", 0);
     if (g.model.empty()) {
         float gmu = a.value("gpu_mem_util", 0.75f);
-        int default_gpu_layers = (bk == "llama") ? 99 : 0;
+        // Host-derived, not a flat 99: a CPU-only box must not be told to
+        // offload every layer to a GPU it does not have. An explicit per-agent
+        // "gpu_layers" still wins — see gpu_detect.h.
+        int default_gpu_layers = gpu_detect::default_gpu_layers(bk);
         g = {model, bk, a["context"].get<int>(), a.value("gpu_layers", default_gpu_layers), 0, gmu, {}, "", 0};
         g.n_batch = agent_n_batch;
     } else {

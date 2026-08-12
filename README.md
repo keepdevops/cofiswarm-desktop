@@ -130,8 +130,9 @@ it with Matrix Swarm for parallel planning + deep execution.
   published by the in-process MLX build).
 - **SAVE CODE** — export every agent's code blocks to one timestamped file.
 - **Pre-built swarm configs** — `swarm-config.json` (generated; see below),
-  plus authored variants `swarm-config-16gb.json`, `swarm-config-32gb.json`,
-  `swarm-config-8agents-text-image.json`.
+  plus authored variants `swarm-config-12gb.json` (smallest supported tier —
+  CPU-only Linux and 12 GB VMs), `swarm-config-16gb.json`,
+  `swarm-config-32gb.json`, `swarm-config-8agents-text-image.json`.
 - **Per-agent config source of truth** — edit `config/agents/<name>.json`
   (one file per agent) and `config/coordinator.json`, then run
   `python3 scripts/build_swarm_config.py` to regenerate `swarm-config.json`

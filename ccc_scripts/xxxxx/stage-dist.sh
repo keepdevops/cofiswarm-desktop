@@ -26,6 +26,7 @@ python3 "$ROOT/ccc_scripts/build_swarm_config.py"
 find "$DIST/web" -name '*.map' -delete
 
 cp "$ROOT/swarm-config.json"                    "$DIST/config/default.json"
+cp "$ROOT/swarm-config-12gb.json"               "$DIST/config/12gb.json"
 cp "$ROOT/swarm-config-16gb.json"               "$DIST/config/16gb.json"
 cp "$ROOT/swarm-config-32gb.json"               "$DIST/config/32gb.json"
 cp "$ROOT/swarm-config-8agents-text-image.json" "$DIST/config/8agents.json"

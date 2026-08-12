@@ -145,6 +145,12 @@ c++ -std=c++17 -O0 -g -o "$ROOT/test_port_assign" \
   -I"$CPP_SRC"
 ls -lart "$ROOT/test_port_assign"
 
+echo "Building test_gpu_layers_default..."  # fix 4: --n-gpu-layers default follows the host
+c++ -std=c++17 -O0 -g -o "$ROOT/test_gpu_layers_default" \
+  "$ROOT/tests/cpp/test_gpu_layers_default.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_gpu_layers_default"
+
 echo "Building test_sse_usage_capture..."
 c++ -std=c++17 -O0 -g -o "$ROOT/test_sse_usage_capture" \
   "$ROOT/tests/cpp/test_sse_usage_capture.cpp" \

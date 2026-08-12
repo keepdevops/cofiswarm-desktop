@@ -1,6 +1,9 @@
-import { computeRiskEstimate } from './SwarmConfig.risk';
+import { computeRiskEstimate, resolveOsFloorGb } from './SwarmConfig.risk';
 
-const RAM_OS_GB = 4;
+// Derived, not hardcoded: the floor now scales with the host (resolveOsFloorGb),
+// so a re-tier of RAM_OS_GB / RAM_TOTAL_GB must not silently invalidate these.
+// With no hostMemory the estimator bands against the fallback total.
+const RAM_OS_GB = resolveOsFloorGb();
 // New formula: OS + model_weight_estimate + KV + mode_overhead (no fixed RAM_MODEL_GB base)
 
 // ---------------------------------------------------------------------------
@@ -534,7 +537,8 @@ describe('computeRiskEstimate — activeMode overhead', () => {
 // ---------------------------------------------------------------------------
 
 describe('computeRiskEstimate — live RAM baseline', () => {
-  const ACTUAL_RAM_OS_GB = 6; // the real OS floor in SwarmConfig.risk (16 GB tier)
+  // The floor is host-relative now: min(RAM_OS_GB, total * RAM_OS_MAX_RATIO).
+  const ACTUAL_RAM_OS_GB = resolveOsFloorGb(36);
   const roles = [makeRole('architect')];
   const selected = new Set(['architect']);
   const roleModels = { architect: '/m/llama-7b.gguf' }; // 4 GB

@@ -1,5 +1,5 @@
 {
-  "_ram_tier": "16GB/24GB \u2014 M2 16GB, M2 Pro 16-24GB, M4 16-24GB, M4 Pro 24GB. 3B+2B models only, 9 agents across 3 ports. ~8.3 GB total, ~3.7 GB headroom on 16 GB.",
+  "_ram_tier": "16GB/24GB \u2014 M2 16GB, M2 Pro 16-24GB, M4 16-24GB, M4 Pro 24GB. 8B + 2B models, 9 agents folding onto 2 llama-server instances (the proxy keys llama groups by model path, so the four configured ports collapse to one per distinct model).",
   "agents": [
     {
       "name": "architect",

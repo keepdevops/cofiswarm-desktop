@@ -190,3 +190,22 @@ def test_load_agents_sorts_by_name(tmp_path):
         }))
     agents = build_swarm_config.load_agents(agents_dir)
     assert [a["name"] for a in agents] == ["alpha", "mango", "zeta"]
+
+
+def test_agents_do_not_pin_gpu_layers() -> None:
+    """Fix 4: the --n-gpu-layers default must stay host-derived.
+
+    Every agent used to hardcode gpu_layers=99, which overrides the proxy's
+    detection (gpu_detect.h) and tells a CPU-only host to offload all layers to
+    a GPU it does not have. Leaving the key out lets each host decide: 99 on
+    Apple Silicon / NVIDIA / ROCm, 0 when no GPU is found.
+    """
+    pinned = []
+    for path in sorted(AGENTS_DIR.glob("*.json")):
+        data = json.loads(path.read_text())
+        if "gpu_layers" in data:
+            pinned.append(f"{path.name}={data['gpu_layers']}")
+    assert not pinned, (
+        "agent profiles must not pin gpu_layers (host detection decides): "
+        + ", ".join(pinned)
+    )

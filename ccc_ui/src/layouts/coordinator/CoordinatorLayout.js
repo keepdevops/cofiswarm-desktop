@@ -76,7 +76,7 @@ export default function CoordinatorLayout(props) {
   const wizardRisk = useMemo(() => {
     const roles = agents.map((a) => ({
       name: a.name, model: a.model, engine: a.backend,
-      context: a.context, ctx_cap: a.ctx_cap,
+      context: a.context, ctx_cap: a.ctx_cap, flash_attn: a.flash_attn,
     }));
     const selected = new Set(agents.map((a) => a.name));
     const roleModels = Object.fromEntries(
