@@ -7,7 +7,8 @@
 # Usage:  bash ccc_scripts/install-linux.sh [flags]
 #
 # Flags:
-#   --yes            install missing system packages with sudo (default: report only)
+#   --yes            install missing system packages with sudo, and Node via nvm
+#                    (default: report the commands only)
 #   --check-only     preflight only — never install, never build
 #   --no-build       skip `npm install` + `npm run build:bin`
 #   --no-python      skip the Python sidecar venv (C++-only: no orchestrate, no RAG)
@@ -19,6 +20,8 @@
 # Env:
 #   MATRIX_PREFIX    install tree root (default: /opt/matrix, which is already
 #                    the built-in Linux model dir — no override needed there)
+#   MATRIX_NODE_VERSION  Node major to install via nvm (default: 22 LTS)
+#   NODE_MAJOR_MIN       lowest Node major accepted as already-good (default: 22)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -26,6 +29,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$(dirname "$0")/install-linux-pkgs.sh"
 # shellcheck source=./install-linux-tree.sh
 source "$(dirname "$0")/install-linux-tree.sh"
+# shellcheck source=./install-linux-node.sh
+source "$(dirname "$0")/install-linux-node.sh"
 
 ASSUME_YES=0; CHECK_ONLY=0; DO_BUILD=1; DO_PYTHON=1; USE_CONDA=0; PY=python3
 MISSING=()
@@ -43,7 +48,7 @@ while [ $# -gt 0 ]; do
     --no-python)  DO_PYTHON=0 ;;
     --conda)      USE_CONDA=1 ;;
     --python)     shift; PY="${1:?--python needs an interpreter}" ;;
-    -h|--help)    sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)    sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) err "unknown flag: $1"; exit 2 ;;
   esac
   shift
@@ -59,23 +64,23 @@ esac
 log "platform Linux/$(uname -m) ✓   repo root: $ROOT"
 detect_pkg_mgr || exit 1
 
-# ── 2/7  Hard prerequisites we do NOT auto-install ───────────────────────────
-# Distro nodejs is routinely older than 18; installing it would silently give a
-# broken stack, so this fails loudly with the real fix instead.
-NVM_HINT="    curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash && nvm install 22"
-if command -v node >/dev/null 2>&1; then
-  NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
-  if [ "$NODE_MAJOR" -lt 18 ]; then
-    err "Node $(node -v) is too old — need ≥ 18. Install via nvm:"
-    hint "$NVM_HINT"
-    gate_fail
-  else
-    log "node $(node -v) ✓"
-  fi
+# ── 2/7  Node.js ─────────────────────────────────────────────────────────────
+# Distro nodejs is routinely EOL (apt still ships Node 18 on several releases),
+# so this installs a pinned Node via nvm rather than through the package manager
+# — see install-linux-node.sh for why nvm and why 22.
+#
+# Same --check-only trick as the package and tree stages below: report the exact
+# commands, install nothing. A function-call assignment prefix would leak the
+# flag back into the caller, so flip it explicitly and restore it.
+if [ "$CHECK_ONLY" -eq 1 ]; then
+  _prev_yes="$ASSUME_YES"; ASSUME_YES=0
+  ensure_node || gate_fail
+  ASSUME_YES="$_prev_yes"
 else
-  err "Node not found — need ≥ 18. Install via nvm or NodeSource:"
-  hint "$NVM_HINT"
-  gate_fail
+  ensure_node || gate_fail
+  # Pinned for every later `nvm use` in this repo. Best-effort: a read-only
+  # checkout must not fail an install that has otherwise succeeded.
+  write_nvmrc "$ROOT/.nvmrc" || warn "could not write .nvmrc — continuing."
 fi
 
 # ── 3/7  Build + runtime system packages ─────────────────────────────────────
