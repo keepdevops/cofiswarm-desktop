@@ -1,0 +1,33 @@
+# Conda environment for Matrix Swarm on Linux (x64 / arm64).
+#
+# This is environment.yml minus the Apple-only pieces:
+#   * the 'apple' channel
+#   * the pip: block (mlx, mlx-lm, mlx-embedding-models) — Apple-Silicon wheels
+#     with no Linux build.
+#
+# The env NAME stays 'mlx-env' on purpose, however odd it reads here:
+# ccc_scripts/cofiswarm-check-conda.sh matches CONDA_DEFAULT_ENV against that
+# exact string, and ccc_scripts/cofiswarm-2-launch.sh refuses to run without it.
+# Renaming this breaks the blessed launcher.
+#
+# Usage:  conda env create -f environment-linux.yml   (or mamba / micromamba)
+#
+# Without mlx the MLX RAG embedder and MLX agent backends are unavailable —
+# use the hash embedder and GGUF/llama.cpp or vLLM agents.
+name: mlx-env
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  # Orchestration control plane
+  - pydantic>=2
+  - structlog>=24
+  - prometheus_client>=0.20
+  - asyncpg>=0.29
+  - aiohttp>=3.9
+  - pyyaml>=6
+  # RAG / embedding stack
+  - numpy>=1.26
+  - pytest>=8
+  - pytest-asyncio>=0.23
+  - pip

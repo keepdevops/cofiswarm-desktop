@@ -24,7 +24,7 @@
  * - Stress: 100 random mixed-engine risk estimates — totalRamGb >= baseline, band always valid
  */
 import { computeLayout, computeRiskEstimate as _risk, chooseModelForRole, parseModelSizeBillions } from './SwarmConfig.helpers';
-import { computeRiskEstimate } from './SwarmConfig.risk';
+import { computeRiskEstimate, resolveOsFloorGb } from './SwarmConfig.risk';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -358,7 +358,8 @@ describe('computeLayout stress — 200 random mixed-engine configs', () => {
 // ---------------------------------------------------------------------------
 
 describe('computeRiskEstimate stress — 100 random mixed-engine configs', () => {
-  const RAM_OS_GB = 9; // updated: measured 7.2 GB wired + 2.5 GB processes
+  // Host-relative floor (no hostMemory here → the fallback tier's floor).
+  const RAM_OS_GB = resolveOsFloorGb();
 
   it('totalRamGb >= baseline when agents ready, band always valid, no NaN', () => {
     const failures = [];
@@ -395,8 +396,10 @@ describe('computeRiskEstimate stress — 100 random mixed-engine configs', () =>
       if (e.readyAgents > 0 && e.totalRamGb < RAM_OS_GB) {
         failures.push(`run ${i}: totalRamGb ${e.totalRamGb} < OS baseline ${RAM_OS_GB}`);
       }
-      // totalRamGb must equal OS + model weights + KV (no fixed base)
-      const expected = RAM_OS_GB + e.modelWeightRamGb + e.totalKvGb;
+      // totalRamGb must equal OS + model weights + KV + per-server overhead.
+      // The overhead term is separate from kvGb on purpose — it does not shrink
+      // with context, so it cannot live inside the per-token rate.
+      const expected = RAM_OS_GB + e.modelWeightRamGb + e.totalKvGb + e.serverOverheadGb;
       if (Math.abs(e.totalRamGb - expected) > 0.001) {
         failures.push(`run ${i}: totalRamGb ${e.totalRamGb.toFixed(4)} !== OS+weights+KV ${expected.toFixed(4)}`);
       }

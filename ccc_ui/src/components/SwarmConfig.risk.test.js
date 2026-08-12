@@ -1,6 +1,9 @@
-import { computeRiskEstimate } from './SwarmConfig.risk';
+import { computeRiskEstimate, resolveOsFloorGb } from './SwarmConfig.risk';
 
-const RAM_OS_GB = 4;
+// Derived, not hardcoded: the floor now scales with the host (resolveOsFloorGb),
+// so a re-tier of RAM_OS_GB / RAM_TOTAL_GB must not silently invalidate these.
+// With no hostMemory the estimator bands against the fallback total.
+const RAM_OS_GB = resolveOsFloorGb();
 // New formula: OS + model_weight_estimate + KV + mode_overhead (no fixed RAM_MODEL_GB base)
 
 // ---------------------------------------------------------------------------
@@ -548,7 +551,8 @@ describe('computeRiskEstimate — activeMode overhead', () => {
 // ---------------------------------------------------------------------------
 
 describe('computeRiskEstimate — live RAM baseline', () => {
-  const ACTUAL_RAM_OS_GB = 9; // the real OS floor in SwarmConfig.risk
+  // The floor is host-relative now: min(RAM_OS_GB, total * RAM_OS_MAX_RATIO).
+  const ACTUAL_RAM_OS_GB = resolveOsFloorGb(36);
   const roles = [makeRole('architect')];
   const selected = new Set(['architect']);
   const roleModels = { architect: '/m/llama-7b.gguf' }; // 4 GB
@@ -563,10 +567,14 @@ describe('computeRiskEstimate — live RAM baseline', () => {
 
   it('subtracts the currently-deployed swarm weight so a re-deploy is not double-counted', () => {
     const deployed = [{ name: 'old', model: '/m/codestral-22b.gguf', engine: 'llama' }]; // ~14 GB
+    // used_gb sits far enough above the floor that the subtraction is what the
+    // assertion actually observes: 25 - 14 = 11, well clear of the 6 GB floor.
+    // (At the old 36 GB tier this used 20, which now lands exactly on the floor
+    // and would pass without the subtraction ever happening.)
     const e = computeRiskEstimate(
-      roles, selected, roleModels, MODELS, { ok: true, total_gb: 36, used_gb: 20 }, null, deployed);
+      roles, selected, roleModels, MODELS, { ok: true, total_gb: 36, used_gb: 25 }, null, deployed);
     expect(e.deployedWeightGb).toBeCloseTo(14, 1);
-    expect(e.baselineGb).toBeCloseTo(ACTUAL_RAM_OS_GB, 5); // 20 - 14 = 6 → floored at OS (9)
+    expect(e.baselineGb).toBeCloseTo(11, 5);
   });
 
   it('never drops the baseline below the OS floor', () => {

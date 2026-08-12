@@ -26,6 +26,9 @@ function presetEdges(preset, roster) {
  */
 export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
   const [loadedName, setLoadedName] = useState(null);
+  // The loaded preset's OWN base_mode, so an in-place save doesn't rewrite it to
+  // whatever pattern card happens to be selected (see payloadFor in the layout).
+  const [loadedBase, setLoadedBase] = useState(null);
   const [presets, setPresets] = useState([]);
 
   const refresh = useCallback(async () => {
@@ -55,13 +58,13 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
   // topology. Keeps the defaults when nothing is saved or the preset has no
   // edges. Does NOT change loadedName (an implicit pattern graph, not a named
   // preset). Best-effort.
-  const restore = useCallback(async (patternId, roster) => {
+  const restore = useCallback(async (patternId, roster, liveRoles = []) => {
     if (!online) return;
     try {
       const preset = await fetchGraphPreset(patternKey(patternId));
       if (!preset) return;
       const nodes = Array.isArray(preset.nodes) ? preset.nodes : [];
-      const effective = nodes.length ? nodesToAgents(nodes) : roster;
+      const effective = nodes.length ? nodesToAgents(nodes, liveRoles) : roster;
       if (nodes.length) setAgents(effective);
       const edges = presetEdges(preset, effective);
       if (edges.length) setEdges(edges);
@@ -73,17 +76,18 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
 
   // Explicitly load a named preset — replaces roster + edges wholesale and marks
   // it as the loaded graph so a subsequent Save overwrites it in place.
-  const load = useCallback(async (name, fallbackRoster) => {
+  const load = useCallback(async (name, fallbackRoster, liveRoles = []) => {
     if (!online || !name) return;
     try {
       const preset = await fetchGraphPreset(name);
       if (!preset) return;
       const nodes = Array.isArray(preset.nodes) ? preset.nodes : [];
-      const roster = nodes.length ? nodesToAgents(nodes) : fallbackRoster;
+      const roster = nodes.length ? nodesToAgents(nodes, liveRoles) : fallbackRoster;
       if (nodes.length) setAgents(roster);
       setEdges(presetEdges(preset, roster));
       if (Number.isInteger(preset.rounds) && preset.rounds >= 1) setRounds(preset.rounds);
       setLoadedName(name);
+      setLoadedBase(preset.base_mode || null);
     } catch (err) {
       console.error('useGraphPresets: load failed:', err);
     }
@@ -96,6 +100,9 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
     try {
       await saveGraphPreset(name, graphPayload);
       setLoadedName(name);
+      // Save As under a NEW name re-bases: the payload just written becomes this
+      // preset's base, so a later in-place save can't carry the old one over.
+      setLoadedBase(graphPayload?.base_mode || null);
       await refresh();
       return true;
     } catch (err) {
@@ -111,5 +118,8 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
     catch (err) { console.error('useGraphPresets: autosave failed:', err); }
   }, []);
 
-  return { loadedName, setLoadedName, presets, refresh, payload, restore, load, saveAs, autosave };
+  return {
+    loadedName, setLoadedName, loadedBase, presets, refresh,
+    payload, restore, load, saveAs, autosave,
+  };
 }

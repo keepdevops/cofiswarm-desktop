@@ -3,6 +3,7 @@
 #include "proxy_routes_logs.h"
 #include "proxy_configure.h"
 #include "proxy_configure_health.h"
+#include "proxy_shutdown_swarm.h"
 #include "proxy_file_io.h"
 #include "proxy_models_scan.h"
 #include "proxy_routes_convert.h"
@@ -84,6 +85,17 @@ void register_proxy_routes(httplib::Server& svr, const std::string& proj_root) {
     svr.Get("/api/configure/status", [&cors](const httplib::Request&, httplib::Response& res) {
         cors(res);
         res.set_content(g_configure_progress.to_json().dump(), "application/json");
+    });
+
+    svr.Post("/api/shutdown-swarm", [&cors](const httplib::Request&, httplib::Response& res) {
+        cors(res);
+        try {
+            res.set_content(proxy_shutdown_swarm().dump(), "application/json");
+        } catch (const std::exception& e) {
+            std::cerr << "[Shutdown] Error: " << e.what() << "\n";
+            res.status = 500;
+            res.set_content(json{{"error", std::string(e.what())}}.dump(), "application/json");
+        }
     });
 
     svr.Get("/api/memory", [&cors](const httplib::Request&, httplib::Response& res) {

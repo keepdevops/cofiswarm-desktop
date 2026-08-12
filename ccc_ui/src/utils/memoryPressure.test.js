@@ -4,7 +4,11 @@ import {
   maxKvUsage,
   resolveRamGb,
 } from './memoryPressure';
+import { RAM_MODEL_GB, RAM_OS_GB } from '../components/SwarmConfig.risk';
 import { getModeMemoryWeight } from './modeManifest';
+
+// estimateDeployedRamGb has no host reading, so it uses the flat tier constants.
+const TIER_BASELINE_GB = RAM_MODEL_GB + RAM_OS_GB;
 
 const agents = (n) => Array.from({ length: n }, (_, i) => ({ name: `agent${i}`, backend: 'llama' }));
 
@@ -22,7 +26,7 @@ describe('getModeMemoryWeight', () => {
 describe('estimateDeployedRamGb', () => {
   it('baseline with two agents is near model+OS budget', () => {
     const gb = estimateDeployedRamGb(agents(2), 'flat');
-    expect(gb).toBeCloseTo(26, 0);
+    expect(gb).toBeCloseTo(TIER_BASELINE_GB, 5);
   });
 
   it('adds overhead for extra agents and heavy modes', () => {
@@ -63,7 +67,7 @@ describe('resolveRamGb', () => {
       hostMemory: { ok: false },
     });
     expect(r.ramSource).toBe('estimate');
-    expect(r.ramGb).toBeCloseTo(26, 0);
+    expect(r.ramGb).toBeCloseTo(TIER_BASELINE_GB, 5);
   });
 });
 

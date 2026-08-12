@@ -171,6 +171,11 @@ body[data-theme="light"] .cf-pattern-card__name { color: var(--color-text-body);
 .cf-btn--warn:hover,
 .cf-btn--on:hover { filter: brightness(1.08); border-color: var(--cf-blue); }
 .cf-btn--on { filter: brightness(1.12); }
+/* Destructive action (Shutdown Agent Swarm): red treatment, overrides the shared
+   blue above. Token-driven so it tracks the theme's error color. */
+.cf-btn--danger,
+.cf-btn--danger:hover { background: var(--color-error); border-color: var(--color-error); color: #fff; }
+.cf-btn--danger:hover { filter: brightness(1.08); }
 
 /* CodeMirror snippet toolbar (SwarmEditor): Edit / Copy / Open / Save. */
 .matrix-editor-toolbar {

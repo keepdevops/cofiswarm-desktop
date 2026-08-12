@@ -91,6 +91,10 @@ __pycache__/
 __cmake_systeminformation/
 ccc_code/cpp/yyyyy/cpp_core/build/
 
+# CMake build tree for the native binaries (ccc_scripts/yyyyy/build_cpp_cmake.sh).
+# Holds the object files and the FetchContent copy of prometheus-cpp under _deps/.
+ccc_code/cpp/yyyyy/build-cmake/
+
 # license signing private key (backend-only secret)
 licensing/keys/
 

@@ -56,7 +56,10 @@ export default function MetricChart({ samples = [], tpsLabel = 'tok/s' }) {
       usagePath: pathFrom(usagePts),
       tpsPath: pathFrom(tpsPts),
       lastUsage: [...usages].reverse().find((v) => v != null) ?? null,
-      lastTps: [...tpses].reverse().find((v) => v != null) ?? null,
+      lastTps: 
+        [...tpses].reverse().find((v) => v != null && v > 0) ??
+        [...tpses].reverse().find((v) => v != null) ??
+        null,
       maxTps,
     };
   }, [samples]);

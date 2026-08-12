@@ -1,0 +1,157 @@
+{
+  "$comment": "Single source of truth for the hero video. capture.mjs drives `action`, overlay.mjs renders `chapter`/`caption`/`highlight`, player/index.html builds its chapter menu from the emitted timeline.json. Edit copy here — never in the scripts.",
+  "video": {
+    "width": 1600,
+    "height": 900,
+    "fps": 30,
+    "url": "http://localhost:3000/?layout=coordinator",
+    "theme": "dark"
+  },
+  "pacing": {
+    "settle": 0.45,
+    "captionFade": 0.35,
+    "typeDelay": 45
+  },
+  "beats": [
+    {
+      "id": "01-brand",
+      "chapter": "CofiSwarm",
+      "caption": "Local multi-agent swarms. Your metal, your models.",
+      "action": "brand",
+      "hold": 3,
+      "highlight": null,
+      "position": "center"
+    },
+    {
+      "id": "02-patterns",
+      "chapter": "1 · Choose a coordinator",
+      "caption": "Eight coordination patterns — the pattern decides how agents collaborate.",
+      "action": "showPatterns",
+      "hold": 3.5,
+      "highlight": ".cf-pattern-grid",
+      "position": "top"
+    },
+    {
+      "id": "03-pick",
+      "chapter": "1 · Choose a coordinator",
+      "caption": "Orchestrator: one lead decomposes the goal and delegates to specialists.",
+      "action": "pickPattern",
+      "pattern": "orchestrator",
+      "hold": 3,
+      "highlight": ".cf-pattern-card--active",
+      "position": "bottom"
+    },
+    {
+      "id": "04-configure",
+      "chapter": "2 · Shape the swarm",
+      "caption": "The roster seeds from your live swarm config — real local models, real backends.",
+      "action": "goConfigure",
+      "hold": 3.5,
+      "highlight": ".cf-roster",
+      "position": "right"
+    },
+    {
+      "id": "05-graph",
+      "chapter": "2 · Shape the swarm",
+      "caption": "The execution graph is the pattern, drawn. Nodes are agents, edges are flow.",
+      "action": "showGraph",
+      "hold": 3.5,
+      "highlight": ".cf-graph",
+      "position": "left"
+    },
+    {
+      "id": "06-edge",
+      "chapter": "2 · Shape the swarm",
+      "caption": "Draw your own edge and the coordinator runs it as a DAG.",
+      "action": "drawEdge",
+      "hold": 4,
+      "highlight": ".cf-graph",
+      "position": "left"
+    },
+    {
+      "id": "07-risk",
+      "chapter": "3 · Fit it in RAM",
+      "caption": "The risk advisor projects KV-cache footprint before you spend a byte.",
+      "action": "showRisk",
+      "hold": 4,
+      "highlight": ".cf-risk",
+      "position": "bottom"
+    },
+    {
+      "id": "08-presets",
+      "chapter": "3 · Fit it in RAM",
+      "caption": "Save a graph by name and reload it — or run it as its own coordinator mode.",
+      "action": "showPresets",
+      "hold": 3,
+      "highlight": ".cf-graph__presets",
+      "position": "left"
+    },
+    {
+      "id": "09-launch",
+      "chapter": "4 · Launch",
+      "caption": "One click spawns every inference server, folded onto shared models.",
+      "action": "launch",
+      "hold": 5,
+      "highlight": ".cf-workspace__top",
+      "position": "bottom"
+    },
+    {
+      "id": "10-prompt",
+      "chapter": "5 · Run it",
+      "caption": "Prompt the team, not a model.",
+      "action": "prompt",
+      "text": "Design a rate limiter for a multi-tenant API and critique the tradeoffs.",
+      "hold": 2.5,
+      "highlight": ".cf-composer",
+      "position": "top"
+    },
+    {
+      "id": "11-stream",
+      "chapter": "5 · Run it",
+      "caption": "Agents stream in parallel; the synthesizer merges them into one answer.",
+      "action": "watchStream",
+      "startWithin": 20,
+      "answerBudget": 600,
+      "scrollSeconds": 15,
+      "hold": 2.5,
+      "highlight": ".cf-session__body",
+      "position": "top"
+    },
+    {
+      "id": "12-stats",
+      "chapter": "6 · Watch the metal",
+      "caption": "Live cache pressure per agent, per backend — MLX, vLLM and llama.cpp.",
+      "action": "showStats",
+      "hold": 4,
+      "highlight": ".cf-cachesum",
+      "position": "bottom"
+    },
+    {
+      "id": "13-chart",
+      "chapter": "6 · Watch the metal",
+      "caption": "Expand any agent for cache usage and tok/s over time.",
+      "action": "expandChart",
+      "hold": 4.5,
+      "highlight": ".cf-chart-wrap",
+      "position": "top"
+    },
+    {
+      "id": "14-shutdown",
+      "chapter": "6 · Watch the metal",
+      "caption": "Tear the whole swarm down just as fast. Nothing left running.",
+      "action": "shutdown",
+      "hold": 4,
+      "highlight": ".cf-btn--danger",
+      "position": "bottom"
+    },
+    {
+      "id": "15-outro",
+      "chapter": "CofiSwarm",
+      "caption": "Eight patterns. Your models. One machine.",
+      "action": "outro",
+      "hold": 3,
+      "highlight": null,
+      "position": "center"
+    }
+  ]
+}

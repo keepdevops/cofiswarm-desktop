@@ -32,11 +32,40 @@ def _get_json(url: str, timeout: float) -> dict | None:
         return None
 
 
+def _proxy_answers(url: str, timeout: float) -> bool:
+    """True if the proxy returned *any* HTTP response, error statuses included.
+
+    Readiness here means "the HTTP server is accepting and serving", not "the
+    request succeeded" — an error status still proves the proxy is up, whereas
+    a refused connection does not. _get_json() cannot express that distinction:
+    it folds HTTPError (a URLError subclass) into the same None as a dead
+    socket, which is what made the old probe unable to tell them apart.
+    """
+    try:
+        with urllib.request.urlopen(url, timeout=timeout):
+            return True
+    except urllib.error.HTTPError as exc:
+        logger.debug("GET %s answered HTTP %s — proxy is up", url, exc.code)
+        return True
+    except (urllib.error.URLError, OSError) as exc:
+        logger.debug("GET %s failed: %s", url, exc)
+        return False
+
+
 def _wait_for_proxy(base: str, deadline_loops: int) -> bool:
-    """Poll /api/version until the proxy answers (1s between attempts)."""
+    """Poll the proxy until it answers (1s between attempts).
+
+    Probes /api/configure/status, NOT /api/version. /api/version is forwarded to
+    the coordinator, which stays offline ("Coordinator offline. Deploy a swarm
+    configuration first.", HTTP 503) until something POSTs /api/configure — which
+    is precisely what this function gates. Waiting on it was a deadlock: on a cold
+    boot the engines could never start headlessly, only from the UI.
+    /api/configure/status is served by the proxy itself and answers 200 with
+    {"active": false, "ports": {}} while the coordinator is still down.
+    """
     import time
     for _ in range(deadline_loops):
-        if _get_json(f"{base}/api/version", timeout=2) is not None:
+        if _proxy_answers(f"{base}/api/configure/status", timeout=2):
             return True
         time.sleep(1)
     return False

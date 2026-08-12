@@ -47,6 +47,12 @@ def test_preset_save_apply_delete(matrix):
     s, j = matrix.get('/api/presets')
     assert list(j.keys()) == ['router-fast']
 
+    # Clean up the survivor too — presets are mirrored to presets/<name>.json.
+    s, j = matrix.delete('/api/presets/router-fast')
+    assert s == 200 and j['removed'] is True
+    s, j = matrix.get('/api/presets')
+    assert j == {}
+
 
 def test_preset_drops_unknown_agents(matrix):
     matrix.put('/api/presets/has-ghost', {
@@ -57,3 +63,8 @@ def test_preset_drops_unknown_agents(matrix):
     assert s == 200
     assert j['applied']['agents'] == ['architect']  # ghost dropped
     assert 'ghost-agent' in j['unknown']
+
+    # Clean up: presets are mirrored to presets/<name>.json on disk, so leaving
+    # this behind strands a stray preset the coordinator reloads at startup.
+    s, j = matrix.delete('/api/presets/has-ghost')
+    assert s == 200 and j['removed'] is True

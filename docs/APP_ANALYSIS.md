@@ -157,7 +157,7 @@ Per-agent config is the **source of truth** in `config/agents/<name>.json`
 placeholders, expanded at load time, **failing loudly** on any unresolved var.
 `python3 scripts/build_swarm_config.py` regenerates the gitignored
 `swarm-config.json` build artifact (and its `public/` copy). Authored variants:
-`swarm-config-16gb.json`, `swarm-config-32gb.json`,
+`swarm-config-12gb.json`, `swarm-config-16gb.json`, `swarm-config-32gb.json`,
 `swarm-config-8agents-text-image.json`.
 
 ---

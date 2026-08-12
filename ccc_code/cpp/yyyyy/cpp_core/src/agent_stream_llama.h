@@ -185,6 +185,13 @@ inline std::string stream_mlx(const Agent& agent,
         {"max_tokens",  agent.max_tokens},
         {"temperature", agent.temperature},
         {"stream",      true},
+        // mlx_lm.server omits `usage` from streamed responses unless this is set
+        // (verified on 0.31.3). Without it prompt/completion counts fall back to
+        // the char/4 estimate below and prompt-cache reuse is unobservable —
+        // mlx-lm exposes no /metrics or /slots, so the final SSE frame is the
+        // only place those numbers exist. Unknown body keys are ignored by
+        // older builds, so this degrades to the previous behaviour.
+        {"stream_options", {{"include_usage", true}}},
         {"stop",        {"<|im_end|>", "<|im_start|>", "<|eot_id|>", "<|endoftext|>"}},
     };
 
@@ -230,6 +237,7 @@ inline std::string stream_mlx(const Agent& agent,
         // MS-72: prefer real usage counts; fall back to char estimate
         long ptoks = static_cast<long>((system_prompt.size() + prompt.size()) / 4 + 1);
         long ctoks = static_cast<long>(accumulated.size() / 4 + 1);
+        long cached = -1;  // -1 = backend didn't report it; 0 is a real cold-cache value
         if (!last_data.empty()) {
             try {
                 auto j = json::parse(last_data);
@@ -237,12 +245,21 @@ inline std::string stream_mlx(const Agent& agent,
                     auto& u = j["usage"];
                     if (u.contains("prompt_tokens"))     ptoks = u["prompt_tokens"].get<long>();
                     if (u.contains("completion_tokens")) ctoks = u["completion_tokens"].get<long>();
+                    // Prompt-cache reuse — the only cache signal mlx-lm exposes.
+                    // Mirrors the llama path above (stream_llama).
+                    if (u.contains("prompt_tokens_details")
+                        && u["prompt_tokens_details"].contains("cached_tokens"))
+                        cached = u["prompt_tokens_details"]["cached_tokens"].get<long>();
                 }
-            } catch (...) {}
+            } catch (const std::exception& e) {
+                std::cerr << "[mlx_stream] " << agent.name
+                          << " usage parse failed: " << e.what()
+                          << " — falling back to char estimate" << std::endl;
+            }
         }
         mlx_inflight::record_completion(agent.port, secs, ctoks);
         double ms    = std::chrono::duration<double, std::milli>(t_end - t_start).count();
-        agent_metrics::record(agent.name, ms, ctoks, -1);
+        agent_metrics::record(agent.name, ms, ctoks, ptoks, cached);
         token_ledger::add(session_context::current(), ptoks, ctoks);
 #ifdef MATRIX_MLX_NATIVE_COORD
         // MS-149: record assistant response in the MLX session store

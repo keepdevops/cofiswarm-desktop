@@ -6,9 +6,16 @@ import React, { useState, useCallback } from 'react';
  * graph can be named, reloaded, and reused across patterns. `onSaveGraph(name)`
  * saves under an explicit name (Save As) or, when called with no name, in place
  * under the currently-loaded preset. `onLoadGraph(name)` hydrates a preset.
+ *
+ * The ⚡ Override toggle decides what the LOADED graph does to the coordinator at
+ * launch. Off (the default): the coordinator's stored defaults are left alone —
+ * the pattern's base mode runs and its saved edges stay untouched. On: the graph
+ * is registered as its own coordinator mode and activated, and its edges are
+ * written through. Only meaningful while a named preset is loaded.
  */
 export default function GraphPresetBar({
   savedGraphs = [], loadedGraphName, onSaveGraph, onLoadGraph,
+  overrideMode = false, onToggleOverride, baseMode = '', effectiveMode = '',
 }) {
   const [busy, setBusy] = useState(false);
 
@@ -54,7 +61,24 @@ export default function GraphPresetBar({
         Save As…
       </button>
       {loadedGraphName && (
-        <span className="cf-graph__loaded" title="Loaded graph">◆ {loadedGraphName}</span>
+        <>
+          <span className="cf-graph__loaded" title="Loaded graph">◆ {loadedGraphName}</span>
+          <button type="button"
+            className={`cf-btn cf-btn--ghost cf-btn--sm${overrideMode ? ' cf-btn--on' : ''}`}
+            onClick={() => onToggleOverride?.(!overrideMode)}
+            disabled={busy || !onToggleOverride}
+            aria-pressed={overrideMode}
+            title={overrideMode
+              ? `Override ON — this graph runs as its own coordinator mode, replacing the "${baseMode}" default`
+              : `Override OFF — the coordinator's "${baseMode}" defaults run unchanged`}>
+            ⚡ Override Coordinator: {overrideMode ? 'ON' : 'OFF'}
+          </button>
+          {/* Say what will actually run BEFORE the user leaves for Workspace
+              Prompt — the coordinator's active mode is only visible after launch. */}
+          <span className={`cf-graph__effmode${overrideMode ? ' cf-graph__effmode--on' : ''}`}>
+            → launches as <strong>{effectiveMode || baseMode}</strong>
+          </span>
+        </>
       )}
     </div>
   );

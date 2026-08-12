@@ -1,4 +1,4 @@
-# Matrix Swarm
+# Matrix Swarm.
 
 [![npm version](https://img.shields.io/npm/v/@keepdevops/matrix?style=flat-square&logo=npm&color=00ccff)](https://www.npmjs.com/package/@keepdevops/matrix)
 [![npm downloads](https://img.shields.io/npm/dm/@keepdevops/matrix?style=flat-square&color=8a8a99&label=downloads)](https://www.npmjs.com/package/@keepdevops/matrix)
@@ -130,8 +130,9 @@ it with Matrix Swarm for parallel planning + deep execution.
   published by the in-process MLX build).
 - **SAVE CODE** — export every agent's code blocks to one timestamped file.
 - **Pre-built swarm configs** — `swarm-config.json` (generated; see below),
-  plus authored variants `swarm-config-16gb.json`, `swarm-config-32gb.json`,
-  `swarm-config-8agents-text-image.json`.
+  plus authored variants `swarm-config-12gb.json` (smallest supported tier —
+  CPU-only Linux and 12 GB VMs), `swarm-config-16gb.json`,
+  `swarm-config-32gb.json`, `swarm-config-8agents-text-image.json`.
 - **Per-agent config source of truth** — edit `config/agents/<name>.json`
   (one file per agent) and `config/coordinator.json`, then run
   `python3 scripts/build_swarm_config.py` to regenerate `swarm-config.json`
@@ -204,8 +205,8 @@ from-source developer setup (build binaries + `brewctl up`).
 - **For MLX**: `pip install mlx-lm` (Apple Silicon only). MLX routes are handled natively by the C++ coordinator — no separate Python process required.
 - **For vLLM**: Docker Desktop with Model Runner enabled (shared OpenAI-compatible endpoint on port 12434).
 - **For RAG**: Docker Desktop for the pgvector container (`docker compose -f ccc_docker/pgvector/docker-compose.yml up -d`).
-- **Distribution (`npm i -g @keepdevops/matrix`)**: the published package bundles the C++ binaries (`dist/bin/`, fetched per-platform on install) **and** the Python sidecars (`dist/python/`); `postinstall` builds a venv from `dist/python/requirements.txt` and `matrix` launches the orchestrate (:3003) + rag-ingest (:8001) sidecars alongside the coordinator/proxy. The orchestrate modes + MLX RAG embedder require **macOS/arm64 + Python 3** (mlx is Apple-Silicon only), and RAG needs the pgvector container. If the venv can't be built, `matrix` runs C++-only with orchestrate modes + RAG disabled.
-- **GGUF / MLX model files on disk.** Agent profiles reference models via `${MATRIX_MODEL_DIR}/...` (defaults to `/Users/Shared/llama/models` via `scripts/matrix-env.sh`). Override with `export MATRIX_MODEL_DIR=/your/path`, or set per-agent in the UI.
+- **Distribution (`npm i -g @keepdevops/matrix`)**: the published package bundles the C++ binaries (`dist/bin/`, fetched per-platform on install) **and** the Python sidecars (`dist/python/`); `postinstall` builds a venv from `dist/python/requirements.txt` and `matrix` launches the orchestrate (:3003) + rag-ingest (:8001) sidecars alongside the coordinator/proxy. The venv builds on **macOS/arm64 and Linux alike** — `requirements.txt` carries PEP 508 markers on `mlx`/`mlx-lm`, so pip skips them off Apple Silicon. Orchestrate modes need only **Python 3**; the **MLX RAG embedder and MLX backends** are the Apple-Silicon-only parts (use the `hash` embedder elsewhere). RAG needs the pgvector container. If the venv can't be built at all, `matrix` runs C++-only with orchestrate modes + RAG disabled.
+- **GGUF / MLX model files on disk.** Agent profiles reference models via `${MATRIX_MODEL_DIR}/...` (defaults to `/Users/Shared/llama/models` on macOS, `/opt/matrix/models` on Linux). Override with `export MATRIX_MODEL_DIR=/your/path`, or set per-agent in the UI.
 
 See **[INSTALL.md](INSTALL.md)** for step-by-step new-machine setup, or
 **[docs/xxxxx/SETUP.md](docs/xxxxx/SETUP.md)** for a full prerequisites walkthrough and troubleshooting guide.
@@ -214,7 +215,7 @@ See **[INSTALL.md](INSTALL.md)** for step-by-step new-machine setup, or
 
 ```bash
 # 1. Build the C++ production binaries (coordinator + proxy; modes → build/libmatrix_modes.a; matrix_config_service)
-npm run build:bin    # wraps ccc_scripts/yyyyy/build_cpp_binaries.sh
+npm run build:bin    # CMake build via ccc_scripts/yyyyy/build_cpp_cmake.sh
 #    (C++ unit-test binaries are built separately — and only when you need them — via:)
 #    bash ccc_scripts/yyyyy/build_cpp_tests.sh
 
@@ -291,7 +292,8 @@ normalised and saved as `swarm-config.validated.json`.
 |---|---|
 | `npm start` | React dev server on `:3000` |
 | `npm run build` | Production React build |
-| `npm run build:bin` | Build C++ coordinator + proxy (`ccc_scripts/yyyyy/build_cpp_binaries.sh`) |
+| `npm run build:bin` | Build C++ coordinator + proxy — CMake (`ccc_scripts/yyyyy/build_cpp_cmake.sh`) |
+| `npm run build:bin:legacy` | Same, via the older hand-rolled `build_cpp_binaries.sh` |
 | `npm run stage:dist` | Bundle for npm publish (`scripts/stage-dist.sh`) |
 | `npm test` | Run the component test suite once (no watch) |
 
@@ -375,7 +377,8 @@ ccc_docker/
 ccc_scripts/
   ├─ brewctl              Unified Python CLI (check/launch/shutdown/up/down/rag)
   ├─ bin/matrix.mjs       npm CLI launcher (`matrix`)
-  ├─ yyyyy/build_cpp_binaries.sh  C++ production build (via `npm run build:bin`)
+  ├─ yyyyy/build_cpp_cmake.sh     C++ production build — CMake (via `npm run build:bin`)
+  ├─ yyyyy/build_cpp_binaries.sh  Legacy hand-rolled build (`npm run build:bin:legacy`)
   ├─ yyyyy/build_cpp_tests.sh     C++ unit-test binaries (built separately)
   ├─ build_swarm_config.py  Merge ccc_config/agents/*.json → swarm-config.json
   ├─ migrate_swarm_config.py  Split legacy swarm-config.json → ccc_config/agents/
@@ -561,7 +564,7 @@ isolated ports and runs the real coordinator binary — no real models needed.
 ## License
 
 **Proprietary commercial software — not open source.** All rights reserved
-© 2026 Coficube (Bret Kuhne). Use requires a paid license and a signed License Key:
+© 2026 Coficube (Bret Kuhne). Use requires a paid license:
 
 - **Desktop** — single device, non-networked, **one-time** purchase (perpetual):
   [legal/LICENSE-DESKTOP.md](legal/LICENSE-DESKTOP.md)
@@ -571,3 +574,9 @@ isolated ports and runs the real coordinator binary — no real models needed.
 See [LICENSE.md](LICENSE.md). Purchase / contact: **keepdevops@gmail.com**. Bundled
 third-party components (e.g. cpp-httplib, nlohmann/json) remain under their own MIT
 licenses.
+
+> **Note:** the licence terms above are unchanged, but the runtime **no longer
+> enforces** them — the key check was removed from `matrix.mjs`, so the stack
+> starts without activation and `matrix activate` is now a no-op. The signing and
+> verification tooling (`licensing/`, `licensing-server/`) is still present and
+> functional; nothing re-enables the gate on its own.

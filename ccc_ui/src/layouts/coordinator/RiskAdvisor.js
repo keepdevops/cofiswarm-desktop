@@ -20,17 +20,23 @@ import React from 'react';
 // plan) and the resolved view (what was applied), so both render identically.
 function TuneTable({ plan }) {
   if (!plan || (plan.perGroupChanges || []).length === 0) return null;
+  // A weight-bound roster is fitted by swapping models, not just contexts. The
+  // Model column only appears when that happened, so the ordinary context-only
+  // plan reads exactly as before — but a swap can never be applied unseen.
+  const swaps = plan.perGroupChanges.filter((c) => c.toModel).length;
   return (
     <div className="cf-risk__tablewrap">
       <table className="cf-risk__table">
         <caption className="cf-risk__caption">
           Auto-tune adjusts {plan.perGroupChanges.length} group
-          {plan.perGroupChanges.length > 1 ? 's' : ''}, landing at
+          {plan.perGroupChanges.length > 1 ? 's' : ''}
+          {swaps > 0 && ` (${swaps} moved to a smaller model)`}, landing at
           {' '}~{plan.afterGb.toFixed(1)} GB.
         </caption>
         <thead>
           <tr>
             <th scope="col">Group</th>
+            {swaps > 0 && <th scope="col">Model</th>}
             <th scope="col" className="cf-risk__num">Context</th>
             <th scope="col" className="cf-risk__num">Tuned</th>
           </tr>
@@ -38,7 +44,10 @@ function TuneTable({ plan }) {
         <tbody>
           {plan.perGroupChanges.map((c) => (
             <tr key={c.modelLabel}>
-              <td>{c.modelLabel}</td>
+              <td>{c.toModel || c.modelLabel}</td>
+              {swaps > 0 && (
+                <td>{c.toModel ? `${c.fromModel} → ${c.toModel}` : '—'}</td>
+              )}
               <td className="cf-risk__num">{c.fromCtx}</td>
               <td className="cf-risk__num">{c.toCtx}</td>
             </tr>
@@ -68,7 +77,10 @@ export default function RiskAdvisor({ risk, autotune, tunedPlan, onAutotune, onR
           )}
         </div>
         <p className="cf-risk__lede">
-          Auto-tune applied — contexts lowered to fit the budget. Edit an agent to re-tune.
+          Auto-tune applied —{' '}
+          {(stickyPlan.modelSwapCount || 0) > 0
+            ? 'contexts lowered and heavy groups moved to smaller models'
+            : 'contexts lowered'} to fit the budget. Edit an agent to re-tune.
         </p>
         <TuneTable plan={stickyPlan} />
         <div className="cf-risk__actions">
@@ -87,7 +99,12 @@ export default function RiskAdvisor({ risk, autotune, tunedPlan, onAutotune, onR
   const canTune = autotune && autotune.feasible && !autotune.alreadyUnder
     && Object.keys(autotune.tuned || {}).length > 0;
 
-  const tuneLabel = 'Auto-tune to fit budget';
+  // Name the model swap in the button itself — "auto-tune" reads as a context
+  // nudge, and changing which model an agent runs is a bigger commitment.
+  const swapCount = autotune?.modelSwapCount || 0;
+  const tuneLabel = swapCount > 0
+    ? `Auto-tune to fit budget (swaps ${swapCount} model${swapCount > 1 ? 's' : ''})`
+    : 'Auto-tune to fit budget';
 
   return (
     <section className={`cf-risk cf-risk--${bandId}`} aria-label="Memory risk advisor">

@@ -388,7 +388,8 @@ runs the real coordinator binary on port 18000. No real models needed — runs i
 | `MATRIX_ACTIVE_CONFIG` | `~/.matrix/run/matrix-active-config.json` | Where the proxy stages the deployed config. |
 | `MATRIX_SOURCE_CONFIG` | (unset) | If set, coordinator mirrors per-mode + preset edits to this path so they survive UI redeploy. |
 | `MATRIX_MODEL_DIR` | `/Users/Shared/llama/models` (Darwin) | Root for model paths. Agent profiles under `config/agents/*.json` reference models via `${MATRIX_MODEL_DIR}/...`; the loader (`orchestration/manager.py`) and `scripts/build_swarm_config.py` expand the variable at load time and fail loudly on unresolved `${VAR}`. Also scanned by the proxy for model discovery. |
-| `MATRIX_LLAMA_SERVER` | (resolved from PATH) | Path to `llama-server` binary. |
+| `MATRIX_LLAMA_SERVER` | (resolved from PATH) | Path to `llama-server` binary. Also probed by `orchestration/memory_utils.py` before `PATH`, since the blessed Linux install lives at `$MATRIX_PREFIX/llama.cpp/build/bin/llama-server` and is never symlinked. |
+| `MATRIX_DEFAULT_GPU_LAYERS` | (host-detected) | Default `--n-gpu-layers` for llama groups when an agent has no `gpu_layers` key. Unset, the proxy detects the host (`gpu_detect.h`): `99` on Apple Silicon (Metal) or when an NVIDIA/ROCm device is present, `0` on a CPU-only host. Set this when you have a GPU the device-node probe can't see (e.g. Vulkan on an iGPU). An explicit per-agent `gpu_layers` still wins over both. |
 | `MATRIX_MLX_PYTHON` | (resolved) | Python interpreter that has `mlx_lm` installed. |
 | `MATRIX_SYNTHESIS_MAX_PROMPT_TOKENS` | `1400` | Approximate max prompt size for pipeline/cascade/stream **synthesis** (concatenated agent outputs). Lower if synthesizer uses a small `--ctx-size`; raise when you increase model context. |
 | `RAG_DSN` | (unset) | PostgreSQL DSN for the pgvector RAG store. Overrides the compiled-in default. |

@@ -1,5 +1,4 @@
 /* src/App.css */
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap');
 
 /* ── Button System ──────────────────────────────────────────────────────── */
 .btn {
@@ -320,7 +319,7 @@ h1 {
 }
 
 .cm-scroller {
-  font-family: 'JetBrains Mono', monospace !important;
+  font-family: var(--font-mono) !important;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -722,7 +721,7 @@ h1 {
   background: var(--panel-bg, rgba(13, 17, 23, 0.85));
   border: 1px solid var(--panel-border, #1f2937);
   border-radius: 4px;
-  font-family: var(--mono-font, "SF Mono", "Menlo", monospace);
+  font-family: var(--font-mono);
   font-size: 9px;
   color: var(--panel-fg, var(--color-text-body));
 }

@@ -30,6 +30,16 @@ struct ConfigureProgress {
         ports[port] = state;
     }
 
+    // Wipe per-port progress. Used by the swarm shutdown path after reaping. Does
+    // NOT touch `active` — that is the configure in-flight gate, owned solely by
+    // handle_configure's RAII guard. Clearing it here would let a second configure
+    // race an in-flight one (double-coordinator wedge). Shutdown instead cancels an
+    // in-flight configure via g_configure_cancel below.
+    void clear() {
+        std::lock_guard<std::mutex> lk(mu);
+        ports.clear();
+    }
+
     json to_json() const {
         std::lock_guard<std::mutex> lk(mu);
         json p = json::object();
@@ -40,6 +50,12 @@ struct ConfigureProgress {
 };
 
 extern ConfigureProgress g_configure_progress;
+
+// Cancellation token for an in-flight configure/launch. Set by the swarm shutdown
+// path so a launch that is mid-spawn (or mid health-wait) aborts instead of
+// respawning the servers + coordinator after shutdown has just reaped them.
+// handle_configure clears it at the start of each fresh launch.
+extern std::atomic<bool> g_configure_cancel;
 
 std::vector<int> proxy_configure_wait_for_health(
     const std::map<int, PortGroup>& pgs, int timeout_secs);

@@ -3,6 +3,7 @@ import WorkspaceAgents from './WorkspaceAgents';
 import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
 import CoordinatorBody from './CoordinatorBody';
 import SessionSwitcher from './SessionSwitcher';
+import DeployProgress from './DeployProgress';
 import { updateOrchestrateHistory } from '../../api/orchestrateApi';
 
 const greeting = (session, patternName, count) => ({
@@ -32,9 +33,11 @@ const entryToReply = (entry) => {
  * demo), so the composer always yields visible feedback.
  */
 export default function Workspace({
-  patternName, agents, online, activeAgents = [], kvReadings = [], kvHistory = new Map(),
+  patternName, activeMode = null, agents, online, activeAgents = [], kvReadings = [], kvHistory = new Map(),
   responses, finalAnswer, loading, error, currentSession, risk = null,
   history = [], onSubmit, onConfigure, onClearSession, onSwitchSession,
+  onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
+  onShutdown, shuttingDown = false, shutdownError = null,
 }) {
   const [tab, setTab] = useState('session');
   const [session, setSession] = useState(1);
@@ -164,6 +167,7 @@ export default function Workspace({
   const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
   const roster = activeAgents.length > 0 ? activeAgents : agents;
   const liveLabel = online ? '↻ LIVE' : '○ OFFLINE';
+  const deploying = launching || deployStatus === 'deploying';
 
   return (
     <div className="cf-screen cf-workspace">
@@ -172,7 +176,10 @@ export default function Workspace({
           <h1 className="cf-workspace__title">
             Workspace Prompt <span className={`cf-live${online ? '' : ' cf-live--off'}`}>{liveLabel}</span>
           </h1>
-          <p className="cf-workspace__sub">{patternName}</p>
+          {/* patternName is the wizard CARD; activeMode is what the coordinator
+              actually runs — a launched named graph runs as its own mode, so the
+              two differ and only the second one governs the prompt. */}
+          <p className="cf-workspace__sub">{patternName}{activeMode ? ` · ${activeMode}` : ''}</p>
         </div>
         <div className="cf-configure__actions">
           <button type="button" className="cf-btn cf-btn--ghost" onClick={onConfigure}>
@@ -183,11 +190,33 @@ export default function Workspace({
             currentSessionId={currentSession?.sessionId}
             onPick={switchSession}
           />
+          <button type="button" className="cf-btn cf-btn--light" onClick={onLaunch}
+            disabled={!onLaunch || deploying || launched || agents.length === 0}>
+            {deploying ? 'Launching…' : <>🚀 Launch Agent Swarm</>}
+          </button>
+          <button type="button" className="cf-btn cf-btn--ghost cf-btn--danger" onClick={onShutdown}
+            disabled={!onShutdown}>
+            {shuttingDown ? 'Shutting down…' : <>⏹ Shutdown Agent Swarm</>}
+          </button>
           <button type="button" className="cf-btn cf-btn--ghost" onClick={newSession}>
-            + New Session
+            + New Prompt
           </button>
         </div>
       </div>
+
+      {/* Launch feedback: never fail silently — show progress while deploying and
+          surface any launch error inline (mirrors the Configure screen). */}
+      {deploying && (
+        deployStatus === 'error'
+          ? <p className="cf-deploy-status cf-deploy-status--error">Launch error: {deployMsg}</p>
+          : <DeployProgress label="Starting servers…" />
+      )}
+      {launchError && deployStatus !== 'error' && !deploying && (
+        <p className="cf-deploy-status cf-deploy-status--error">Launch error: {launchError}</p>
+      )}
+      {shutdownError && (
+        <p className="cf-deploy-status cf-deploy-status--error">Shutdown error: {shutdownError}</p>
+      )}
 
       <div className="cf-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === 'session'}
