@@ -4,7 +4,7 @@
     brewctl up [--no-rag]       Bring up the full stack: pgvector + RAG sidecar + proxy + UI.
     brewctl down [--full]       Stop UI/proxy/coordinator/workers/sidecar (+pgvector with --full).
     brewctl check               Show running llama-server processes + RAM/port/model.
-    brewctl reap [--dry-run]    Kill ORPHANED llama-servers (ports no live agent uses).
+    brewctl reap [--dry-run]    Kill ORPHANED model servers (llama/MLX/vLLM on ports no live agent uses).
     brewctl launch              Start proxy + UI only (no pgvector, no sidecar).
     brewctl shutdown            Stop UI, proxy, coordinator, and worker processes.
     brewctl rag index <path>    Walk path, chunk, embed, upsert into pgvector.
@@ -39,7 +39,7 @@ from orchestration.lifecycle import (  # noqa: E402
     rag_embedder, run_check, run_down, run_launch, run_reap, run_shutdown, run_up,
 )
 from orchestration.rag import chunk_text, retrieve  # noqa: E402
-from orchestration.rag.embed import HashEmbedder, MLXEmbedder  # noqa: E402
+from orchestration.rag.embed import HashEmbedder, LlamaEmbedder, MLXEmbedder  # noqa: E402
 from orchestration.rag.store import (  # noqa: E402
     PgVectorStore, UpsertRow, file_ingest_allowed,
 )
@@ -54,6 +54,8 @@ INDEXABLE = {".py", ".cpp", ".cc", ".cxx", ".h", ".hpp", ".c",
 def _pick_embedder(name: str):
     if name == "mlx":
         return MLXEmbedder()
+    if name == "llama":
+        return LlamaEmbedder()
     if name == "hash":
         return HashEmbedder()
     raise ValueError(f"unknown embedder: {name}")

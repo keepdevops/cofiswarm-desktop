@@ -26,7 +26,7 @@ from typing import Any
 from aiohttp import web
 
 from orchestration.rag import chunk_text
-from orchestration.rag.embed import HashEmbedder, MLXEmbedder
+from orchestration.rag.embed import HashEmbedder, LlamaEmbedder, MLXEmbedder
 from orchestration.rag.migrate import apply_migrations
 from orchestration.rag.retrieve import retrieve
 from orchestration.rag.store import PgVectorStore, UpsertRow
@@ -42,6 +42,8 @@ SAFE_SEG_RE = re.compile(r"[^A-Za-z0-9._-]")
 def _pick_embedder(name: str):
     if name == "mlx":
         return MLXEmbedder()
+    if name == "llama":
+        return LlamaEmbedder()
     if name == "hash":
         return HashEmbedder()
     raise web.HTTPBadRequest(reason=f"unknown embedder: {name}")
@@ -184,8 +186,10 @@ async def handle_ingest_agent(request: web.Request) -> web.Response:
 async def handle_embed(request: web.Request) -> web.Response:
     """POST /embed {"texts": [...]} → {"vectors": [[...], ...]}
 
-    Used by the C++ coordinator when embedder == "mlx" so that semantic
-    embeddings are computed here in Python and returned as a JSON array.
+    Used by the C++ coordinator for any embedder it cannot compute itself
+    (mlx, llama) so that query-time vectors come from the SAME embedder that
+    produced the stored ones. A mismatch here is silent: distances still
+    compute, they are just meaningless.
     """
     try:
         body = await request.json()
@@ -307,7 +311,7 @@ def main() -> None:
     p.add_argument("--host", default=os.environ.get("RAG_INGEST_HOST", "127.0.0.1"))
     p.add_argument("--port", type=int,
                    default=int(os.environ.get("RAG_INGEST_PORT", "8001")))
-    p.add_argument("--embedder", choices=["hash", "mlx"],
+    p.add_argument("--embedder", choices=["hash", "mlx", "llama"],
                    default=os.environ.get("RAG_INGEST_EMBEDDER", "hash"))
     args = p.parse_args()
     web.run_app(make_app(args.embedder), host=args.host, port=args.port)

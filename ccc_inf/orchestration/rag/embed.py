@@ -1,15 +1,26 @@
-"""Embedding interface + a deterministic hash-based fallback for tests/CI.
+"""Embedding interface + the per-platform production embedders.
 
-The production embedder loads an MLX model (e.g. bge-base-en-v1.5, 768-d). The
-fallback HashEmbedder produces deterministic 768-d vectors from token hashes —
-useful for tests and as a placeholder when MLX/model weights aren't available.
+Three implementations, one per situation:
+  * MLXEmbedder   — macOS/Metal. Needs mlx_embedding_models, which is Apple-only.
+  * LlamaEmbedder — Linux/CUDA (and any llama.cpp build). Talks to a dedicated
+                    `llama-server --embedding` over /v1/embeddings.
+  * HashEmbedder  — deterministic token hashes. Tests/CI only; NO semantics.
+
+All three emit 768-d vectors to match the chunks.embedding vector(768) column.
+Ingest and query must use the SAME one — mixing them puts documents and queries
+in different vector spaces and retrieval silently returns nonsense.
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
+import json
 import logging
 import math
+import os
 import time
+import urllib.error
+import urllib.request
 from abc import ABC, abstractmethod
 from typing import Sequence
 
@@ -115,6 +126,93 @@ class MLXEmbedder(Embedder):
             return [list(map(float, row)) for row in arr]
         except Exception as exc:
             logger.error("MLXEmbedder.embed failed for %d texts: %s",
+                         len(texts), exc)
+            raise
+        finally:
+            RAG_EMBED_SECONDS.observe(time.perf_counter() - start)
+
+
+class LlamaEmbedder(Embedder):
+    """llama.cpp-backed embedder — the Linux/CUDA counterpart to MLXEmbedder.
+
+    Posts to a dedicated `llama-server --embedding --pooling mean` on its
+    OpenAI-compatible /v1/embeddings route, so the same CUDA build that serves
+    the chat agents also produces embeddings, on the GPU, with no extra runtime.
+
+    Default model is bge-base-en-v1.5 (768-d), which matches the
+    chunks.embedding vector(768) column exactly — no migration needed.
+
+    This exists because neither alternative works here: MLXEmbedder imports
+    mlx_embedding_models (Apple Silicon only), and HashEmbedder is a bag of
+    token hashes with no semantics. On Linux this is the only embedder that
+    produces meaningful vectors.
+    """
+
+    DEFAULT_URL = "http://127.0.0.1:8090"
+    DEFAULT_DIM = 768
+
+    def __init__(self, base_url: str | None = None, dim: int | None = None,
+                 batch_size: int = 32, timeout: float = 120.0) -> None:
+        self.base_url = (base_url or os.environ.get("RAG_EMBED_URL")
+                         or self.DEFAULT_URL).rstrip("/")
+        self.dim = dim or self.DEFAULT_DIM
+        self.batch_size = batch_size
+        self.timeout = timeout
+
+    def _post_batch(self, texts: list[str]) -> list[list[float]]:
+        """Blocking POST of one batch. Raises on any failure — never returns
+        partial or zero vectors, which would silently poison the vector store."""
+        payload = json.dumps({"input": texts}).encode()
+        req = urllib.request.Request(
+            f"{self.base_url}/v1/embeddings", data=payload,
+            headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                body = json.loads(resp.read().decode())
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode(errors="replace")[:300]
+            logger.error("LlamaEmbedder HTTP %s from %s: %s",
+                         exc.code, self.base_url, detail)
+            raise
+        except (urllib.error.URLError, OSError) as exc:
+            logger.error("LlamaEmbedder cannot reach %s: %s — is the embedding "
+                         "server running? (brewctl up starts it)", self.base_url, exc)
+            raise
+
+        rows = body.get("data")
+        if not isinstance(rows, list) or len(rows) != len(texts):
+            logger.error("LlamaEmbedder: expected %d embeddings, got %r",
+                         len(texts), (len(rows) if isinstance(rows, list) else rows))
+            raise ValueError("embedding count mismatch from llama-server")
+
+        # The server tags each row with its input index; do not trust list order.
+        rows = sorted(rows, key=lambda r: r.get("index", 0))
+        out: list[list[float]] = []
+        for r in rows:
+            vec = r.get("embedding")
+            if not isinstance(vec, list) or len(vec) != self.dim:
+                logger.error("LlamaEmbedder: expected dim %d, got %s. The served "
+                             "model must match the chunks.embedding column.",
+                             self.dim, (len(vec) if isinstance(vec, list) else type(vec)))
+                raise ValueError("embedding dimension mismatch")
+            out.append([float(x) for x in vec])
+        return out
+
+    async def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        from orchestration.telemetry.metrics import RAG_EMBED_SECONDS
+
+        if not texts:
+            return []
+        start = time.perf_counter()
+        try:
+            out: list[list[float]] = []
+            batch = list(texts)
+            for i in range(0, len(batch), self.batch_size):
+                chunk = batch[i:i + self.batch_size]
+                out.extend(await asyncio.to_thread(self._post_batch, chunk))
+            return out
+        except Exception as exc:
+            logger.error("LlamaEmbedder.embed failed for %d texts: %s",
                          len(texts), exc)
             raise
         finally:

@@ -49,6 +49,35 @@ def _fuser_pids_on_port(port: int) -> list[int]:
     return [int(p) for p in out.stdout.split() if p.strip().isdigit()]
 
 
+def ps_command(pid: int) -> str:
+    """Full command line of a pid; empty when it has already exited."""
+    try:
+        out = subprocess.run(
+            ["ps", "-p", str(pid), "-o", "command="],
+            capture_output=True, text=True, check=False,
+        )
+    except FileNotFoundError as exc:
+        logger.error("ps not available, cannot read command for %d: %s", pid, exc)
+        return ""
+    return out.stdout.strip()
+
+
+def ps_rss_mb(pid: int) -> int:
+    """Resident set size in MB; 0 when the pid is gone or ps is unavailable."""
+    try:
+        out = subprocess.run(
+            ["ps", "-p", str(pid), "-o", "rss="],
+            capture_output=True, text=True, check=False,
+        )
+        return int(out.stdout.strip() or "0") // 1024
+    except FileNotFoundError as exc:
+        logger.error("ps not available, cannot read RSS for %d: %s", pid, exc)
+        return 0
+    except ValueError as exc:
+        logger.error("unparseable ps RSS for %d: %s", pid, exc)
+        return 0
+
+
 def pgrep_pids(pattern: str) -> list[int]:
     try:
         out = subprocess.run(

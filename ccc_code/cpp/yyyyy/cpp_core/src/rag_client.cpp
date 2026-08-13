@@ -32,12 +32,18 @@ std::vector<Hit> retrieve(const Settings& s, const std::string& query) {
     std::vector<double> emb;
     if (s.embedder == "hash") {
         emb = hash_embed(query);
-    } else if (s.embedder == "mlx" || s.embedder == "bge") {
+    } else if (s.embedder == "mlx" || s.embedder == "bge" || s.embedder == "llama") {
+        // All three delegate to the ingest sidecar's /embed route rather than
+        // embedding here: the sidecar owns the one embedder instance that also
+        // produced the stored vectors, so query and corpus cannot drift apart.
+        // (mlx_embed is named for its first caller; the route is embedder-agnostic.)
+        // "llama" is the Linux/CUDA path — a llama-server --embedding behind
+        // LlamaEmbedder. See orchestration/rag/embed.py.
         emb = mlx_embed(s.embed_url, query);
         if (emb.empty()) return hits;
     } else {
         std::cerr << "❌ [rag] unknown embedder '" << s.embedder
-                  << "'; supported: hash, mlx, bge" << std::endl;
+                  << "'; supported: hash, mlx, bge, llama" << std::endl;
         return hits;
     }
     std::string lit = vec_literal(emb);

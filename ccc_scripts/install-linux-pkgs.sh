@@ -77,6 +77,16 @@ pkgs_for() {
     pacman:prometheus) echo "" ;;  # AUR only → in-tree build
     zypper:prometheus) echo "" ;;
 
+    # CUDA toolkit (nvcc). Optional: only an NVIDIA box needs it, and only to
+    # build llama.cpp with -DGGML_CUDA=ON. The distro package is often several
+    # releases behind the driver — which is fine (a new driver runs old CUDA)
+    # but does constrain the host compiler, so install-linux-cuda.sh probes nvcc
+    # for the g++ it will accept instead of assuming the default one works.
+    apt:cuda)         echo "nvidia-cuda-toolkit" ;;
+    dnf:cuda)         echo "cuda-toolkit" ;;
+    pacman:cuda)      echo "cuda" ;;
+    zypper:cuda)      echo "cuda-toolkit" ;;
+
     apt:ninja)        echo "ninja-build" ;;
     dnf:ninja)        echo "ninja-build" ;;
     pacman:ninja)     echo "ninja" ;;
@@ -85,6 +95,13 @@ pkgs_for() {
     *:cmake)          echo "cmake" ;;
     *:git)            echo "git" ;;
     *:curl)           echo "curl" ;;
+
+    # raw=<pkg> — pass a literal package name straight through, so a caller that
+    # computes a name this table cannot enumerate still goes through the one
+    # install policy (ASSUME_YES, sudo, apt-get update) instead of shelling out
+    # its own. Used for the versioned g++ a given CUDA release demands.
+    *:raw=*)          echo "${1#raw=}" ;;
+
     *)                echo "" ;;
   esac
 }
