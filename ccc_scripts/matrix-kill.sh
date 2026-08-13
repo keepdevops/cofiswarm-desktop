@@ -25,8 +25,12 @@ pkill -f "orchestration.mlx_coordinator.sidecar|orchestration.files.service|zmq_
 
 # Free every port the stack binds: 3000 UI, 3002 proxy, 3003 orchestrate
 # sidecar, 8000 coordinator, 8001 RAG ingest, 8002 files sidecar,
-# 5560/5561 ZMQ XSUB/XPUB.
-PORTS=(3000 3002 3003 8000 8001 8002 5560 5561)
+# 8090 RAG embedding server, 5560/5561 ZMQ XSUB/XPUB.
+#
+# 8090 honours RAG_EMBED_PORT the same way lifecycle/full.py does — the embedder
+# is a llama-server, so the pkill above usually gets it, but not when the
+# operator points MATRIX_LLAMA_SERVER at a differently-named binary.
+PORTS=(3000 3002 3003 8000 8001 8002 "${RAG_EMBED_PORT:-8090}" 5560 5561)
 
 # fuser is Linux-only (macOS does not ship it); lsof is on macOS by default but
 # optional on a minimal Linux install. Pick whichever exists, once, up front.

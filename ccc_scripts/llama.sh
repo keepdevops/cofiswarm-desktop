@@ -2,6 +2,18 @@
 # =============================================
 # llama.cpp Build Script for M3 Mac - Fixed v3 (mlx-env safe)
 # =============================================
+#
+# macOS only, and it has to say so: every path here is the /Users/Shared macOS
+# layout and the build parallelism comes from `sysctl -n hw.logicalcpu`, which
+# does not exist on Linux. Run on Linux it would sudo-chown a bogus /Users tree
+# and then build with an empty -j. The Linux builder is a separate script.
+if [ "$(uname -s)" != "Darwin" ]; then
+    echo "llama.sh builds llama.cpp for macOS only (this host is $(uname -s))." >&2
+    echo "On Linux use: ./ccc_scripts/install-linux.sh (which sources" >&2
+    echo "install-linux-llama.sh), or ./ccc_scripts/build-llama-cuda.sh for a" >&2
+    echo "standalone CUDA build." >&2
+    exit 1
+fi
 
 BASE_DIR="/Users/Shared/llama"
 LLAMA_DIR="$BASE_DIR/llama.cpp-master"

@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 from ._proc import kill_pids, lsof_pids_on_port
-from .launch import run_launch
+from .launch import _source_env_file, run_launch
 from .shutdown import run_shutdown
 
 logger = logging.getLogger(__name__)
@@ -24,7 +24,56 @@ SIDECAR_PORT = 8001
 RAG_WRAPPER = REPO / "ccc_scripts" / "rag-docker-compose.sh"
 SIDECAR_SCRIPT = REPO / "ccc_scripts" / "rag-ingest-server.py"
 COORD_CONFIG = REPO / "ccc_config" / "coordinator.json"
-VALID_EMBEDDERS = {"hash", "mlx"}
+PROJECT_ENV = REPO / "ccc_scripts" / "matrix-env.sh"
+VALID_EMBEDDERS = {"hash", "mlx", "llama"}
+
+# Shell bookkeeping that `source ...; env` always reports differently from our
+# own process; copying it back would rewrite our notion of cwd.
+_ENV_SKIP = {"_", "SHLVL", "PWD", "OLDPWD"}
+
+
+def _embed_port() -> int:
+    """Port for the llama-server --embedding instance, read on every call.
+
+    Not a module constant: RAG_EMBED_PORT arrives from matrix-env.local.sh, which
+    _load_project_env() applies at run_up/run_down — after import froze it.
+    """
+    raw = os.environ.get("RAG_EMBED_PORT", "8090").strip()
+    try:
+        return int(raw)
+    except ValueError:
+        logger.error("RAG_EMBED_PORT=%r is not an integer — using 8090", raw)
+        return 8090
+
+
+def _load_project_env() -> None:
+    """Apply matrix-env.sh (and the matrix-env.local.sh it sources) to os.environ.
+
+    run_launch() overlays the same file, but only at the *end* of run_up — long
+    after the RAG phase read MATRIX_LLAMA_SERVER / RAG_EMBED_MODEL / RAG_EMBED_PORT
+    out of os.environ. Without this the embedding server sees none of the machine's
+    overrides and up dies on an empty MATRIX_LLAMA_SERVER that local.sh does set.
+    Only cofiswarm-2-launch.sh hid it, by exporting the variable itself first.
+    """
+    overlay = _source_env_file(PROJECT_ENV)
+    if not overlay:
+        logger.warning("no environment overlay from %s", PROJECT_ENV)
+        return
+    for key, value in overlay.items():
+        if key in _ENV_SKIP or os.environ.get(key) == value:
+            continue
+        os.environ[key] = value
+
+
+def _platform_default_embedder() -> str:
+    """Embedder to use when nothing configures one.
+
+    Platform-specific because the embedders are: MLXEmbedder imports
+    mlx_embedding_models, which exists only on Apple Silicon, so defaulting a
+    Linux box to 'mlx' guarantees an ImportError on the first embed. 'llama'
+    runs anywhere llama.cpp does, which on this repo's Linux path is every host.
+    """
+    return "mlx" if sys.platform == "darwin" else "llama"
 
 
 def rag_embedder() -> str:
@@ -35,8 +84,10 @@ def rag_embedder() -> str:
     embedder — otherwise ingested documents and queries land in different 768-d
     vector spaces and retrieval silently returns irrelevant chunks (no dimension
     error is raised). Resolution order:
-        RAG_INGEST_EMBEDDER env → config/coordinator.json rag.embedder → 'mlx'.
+        RAG_INGEST_EMBEDDER env → config/coordinator.json rag.embedder
+        → platform default ('mlx' on Darwin, 'llama' elsewhere).
     """
+    fallback = _platform_default_embedder()
     env = os.environ.get("RAG_INGEST_EMBEDDER")
     if env in VALID_EMBEDDERS:
         return env
@@ -45,12 +96,12 @@ def rag_embedder() -> str:
         emb = (cfg.get("rag") or {}).get("embedder")
         if emb in VALID_EMBEDDERS:
             return emb
-        logger.error("rag: %s rag.embedder=%r invalid; falling back to 'mlx'",
-                     COORD_CONFIG, emb)
+        logger.error("rag: %s rag.embedder=%r invalid; falling back to %r",
+                     COORD_CONFIG, emb, fallback)
     except Exception as exc:
-        logger.error("rag: could not read embedder from %s: %s; using 'mlx'",
-                     COORD_CONFIG, exc)
-    return "mlx"
+        logger.error("rag: could not read embedder from %s: %s; using %r",
+                     COORD_CONFIG, exc, fallback)
+    return fallback
 
 
 def _run(cmd: list[str], **kw) -> int:
@@ -87,6 +138,84 @@ def _pgvector_up() -> int:
         logger.error("pgvector did not become ready (rc=%d)", rc)
         return rc
     return 0
+
+
+def _embed_server_up() -> int:
+    """Start the llama-server that backs LlamaEmbedder. No-op for other embedders.
+
+    This is a plain embedding server, deliberately NOT an entry in
+    ccc_config/agents/: agents are chat endpoints the coordinator may route a
+    prompt to, and an --embedding server answers no chat request. Keeping it out
+    of the roster is what stops the router from ever selecting it.
+    """
+    if rag_embedder() != "llama":
+        return 0
+    port = _embed_port()
+    if lsof_pids_on_port(port):
+        print(f"Embedding server already on :{port}, skipping spawn")
+        return 0
+
+    binary = os.environ.get("MATRIX_LLAMA_SERVER", "")
+    if not binary or not os.access(binary, os.X_OK):
+        logger.error("MATRIX_LLAMA_SERVER=%r is not executable — cannot start the "
+                     "embedding server", binary)
+        print("FATAL: no usable llama-server for the RAG embedder.")
+        print("  Set MATRIX_LLAMA_SERVER (matrix-env.local.sh), or set")
+        print("  ccc_config/coordinator.json rag.embedder to 'hash', or rag.enabled=false.")
+        return 4
+
+    model_dir = os.environ.get("MATRIX_MODEL_DIR", "/opt/matrix/models")
+    model = os.environ.get("RAG_EMBED_MODEL",
+                           f"{model_dir}/embed/bge-base-en-v1.5-f16.gguf")
+    if not os.path.isfile(model):
+        logger.error("embedding model missing: %s", model)
+        print(f"FATAL: embedding model not found at {model}")
+        print("  Fetch it with: ./ccc_scripts/models_hf.sh   (or set RAG_EMBED_MODEL)")
+        return 5
+
+    # bge-base is 768-d and must stay 768-d: that is the width of the
+    # chunks.embedding vector(768) column. --pooling mean matches how
+    # bge-base-en-v1.5 was trained; changing it changes the vector space.
+    ngl = os.environ.get("RAG_EMBED_GPU_LAYERS", "99")
+    print(f"Starting RAG embedding server on :{port} "
+          f"({os.path.basename(model)}, n_gpu_layers={ngl}) ...")
+    logs = REPO / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    log_fp = open(logs / "rag-embed-server.log", "ab")
+    # bge-base-en-v1.5 was trained at 512 tokens; llama.cpp caps each slot to
+    # that regardless. Ask for 4 slots x 512 explicitly rather than letting a
+    # larger -c be silently truncated ("slot context exceeds the training
+    # context of the model - capping"), which reads like a misconfiguration.
+    # 4 slots also lets the sidecar's batches embed concurrently.
+    proc = subprocess.Popen(
+        [binary, "-m", model, "--embedding", "--pooling", "mean",
+         "-c", "2048", "--parallel", "4",
+         "--n-gpu-layers", ngl, "--fit", "off",
+         "--host", os.environ.get("MATRIX_BIND_HOST", "127.0.0.1"),
+         "--port", str(port)],
+        cwd=REPO, env=os.environ.copy(),
+        stdout=log_fp, stderr=subprocess.STDOUT,
+        start_new_session=True,
+    )
+    if not _wait_port(port, timeout=90.0):
+        logger.error("embedding server did not bind :%d (pid=%d)", port, proc.pid)
+        print(f"FATAL: embedding server pid={proc.pid} never bound :{port}")
+        print("  See logs/rag-embed-server.log")
+        return 6
+    print(f"  embedding server pid={proc.pid} ready")
+    return 0
+
+
+def _embed_server_down() -> None:
+    port = _embed_port()
+    pids = lsof_pids_on_port(port)
+    if not pids:
+        print(f"  no embedding server on :{port}")
+        return
+    print(f"  stopping embedding server :{port} pids={pids}")
+    survivors = kill_pids(pids)
+    if survivors:
+        logger.error("embedding server pids still alive: %s", survivors)
 
 
 def _sidecar_up() -> int:
@@ -145,8 +274,15 @@ def _auto_index(index_path: Path) -> None:
 def run_up(no_rag: bool = False, no_index: bool = False, index_path: Path | None = None) -> int:
     print("=" * 60)
     print("SWARM MATRIX up" + (" (no-rag)" if no_rag else ""))
+    _load_project_env()
     if not no_rag:
         rc = _pgvector_up()
+        if rc != 0:
+            return rc
+        # Before the sidecar: the sidecar's first act is to construct its
+        # embedder, and LlamaEmbedder's first embed() call would fail against a
+        # port nothing is listening on yet.
+        rc = _embed_server_up()
         if rc != 0:
             return rc
         rc = _sidecar_up()
@@ -185,9 +321,13 @@ def _pgvector_down() -> int:
 
 
 def run_down(full: bool = False) -> int:
+    # Same overlay as run_up: _embed_server_down() must look at the port the
+    # server actually bound (RAG_EMBED_PORT), not the 8090 default.
+    _load_project_env()
     rc = run_shutdown()
     print("-" * 60)
     _sidecar_down()
+    _embed_server_down()
     if full:
         rc2 = _pgvector_down()
         if rc2 != 0:

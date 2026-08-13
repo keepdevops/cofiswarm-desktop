@@ -1,13 +1,24 @@
 #!/bin/bash
 # ================================================
 # Cofiswarm 13-Agent Model Downloader for M3 36GB
-# Target: /Users/Shared/llama/models/
-# Organized by size
+# Target: $MATRIX_MODEL_DIR, organized by size
 # ================================================
-
+#
+# Sized for a 36 GB M3; on a smaller Linux box prefer ccc_scripts/models_hf.sh,
+# which fetches only the roster the swarm-config tier actually names.
+#
+# The destination used to be hardcoded to the macOS /Users/Shared/llama/models.
+# On Linux that silently created a bogus /Users tree and parked ~36 GB where
+# nothing looks for it — the coordinator resolves models under MATRIX_MODEL_DIR
+# (/opt/matrix/models by default), so honour that here as models_hf.sh does.
 set -e  # Exit on error
 
-TARGET_DIR="/Users/Shared/llama/models"
+if [ "$(uname -s)" = "Darwin" ]; then
+    _default_model_dir="/Users/Shared/llama/models"
+else
+    _default_model_dir="/opt/matrix/models"
+fi
+TARGET_DIR="${MATRIX_MODEL_DIR:-$_default_model_dir}"
 mkdir -p "$TARGET_DIR"/{small,medium,large}
 cd "$TARGET_DIR"
 

@@ -18,10 +18,25 @@ if [ "${MATRIX_SANITIZE:-}" = "address" ]; then
   echo "AddressSanitizer ENABLED (MATRIX_SANITIZE=address)"
 fi
 
-# libpq (keg-only Homebrew) for rag_embed_test.
-LIBPQ_PREFIX="/opt/homebrew/opt/libpq"
-LIBPQ_INC="$LIBPQ_PREFIX/include"
-LIBPQ_LIB="$LIBPQ_PREFIX/lib"
+# libpq for rag_embed_test, resolved the same way build_cpp_binaries.sh does:
+#   macOS → Homebrew, where libpq is keg-only so it is not on the default path.
+#   Linux → pkg-config (libpq-dev ships libpq.pc). The Homebrew prefix was
+#           hardcoded here, so on Linux <libpq-fe.h> — which lives in
+#           /usr/include/postgresql, not /usr/include — was never found and
+#           rag_embed_test could not compile at all.
+uname_s="$(uname -s)"
+PQ_FLAGS=()
+PQ_LINK=(-lpq)
+if [ "$uname_s" = "Darwin" ]; then
+  BREW_PREFIX="$( (command -v brew >/dev/null 2>&1 && brew --prefix) || echo /opt/homebrew )"
+  PQ_FLAGS=(-I"$BREW_PREFIX/opt/libpq/include" -L"$BREW_PREFIX/opt/libpq/lib")
+elif command -v pkg-config >/dev/null 2>&1 && pkg-config --exists libpq 2>/dev/null; then
+  # Deliberate word-split: pkg-config emits a flag list, not one argument.
+  PQ_FLAGS=($(pkg-config --cflags libpq))
+  PQ_LINK=($(pkg-config --libs libpq))
+else
+  echo "⚠️  libpq not found via pkg-config — linking bare -lpq (run: apt install libpq-dev)" >&2
+fi
 
 # Vendored BLAKE2b (built as C) — rag_embed_test links it. Self-contained build.
 cc -std=c99 -O2 -c -o "$ROOT/build/blake2b.o" "$CPP_SRC/blake2b.c"
@@ -165,7 +180,7 @@ c++ -std=c++17 -O0 -g -o "$ROOT/rag_embed_test" \
   "$CPP_SRC/rag_client_http.cpp" \
   "$ROOT/build/blake2b.o" \
   -I"$CPP_SRC" \
-  -I"$LIBPQ_INC" -L"$LIBPQ_LIB" -lpq
+  "${PQ_FLAGS[@]}" "${PQ_LINK[@]}"
 ls -lart "$ROOT/rag_embed_test"
 
 echo "Tests build complete."

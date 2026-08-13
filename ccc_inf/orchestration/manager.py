@@ -15,10 +15,25 @@ from typing import Any
 
 
 def _default_model_dir() -> str:
-    """Fallback for MATRIX_MODEL_DIR, mirroring scripts/matrix-env.sh."""
+    """Fallback for MATRIX_MODEL_DIR, mirroring cpp_core/src/matrix_env.cpp.
+
+    The C++ coordinator, build_swarm_config.py and this factory each resolve
+    model paths independently, so all three defaults must agree — a disagreement
+    sends them to different directories and the loser silently finds no models.
+
+    The Linux branch used to return "", which `setdefault` then wrote into the
+    environment as an *empty but present* value. That is worse than no default:
+    every later `os.environ.get("MATRIX_MODEL_DIR", "<some fallback>")` in any
+    process that imported this module got "" instead of its own fallback, so
+    absolute model paths silently collapsed to bare "/embed/model.gguf". (The
+    C++ side is immune only because matrix_env.cpp's getenv_or treats empty as
+    unset.) A non-default MATRIX_PREFIX is not consulted here on purpose:
+    install-linux-tree.sh writes MATRIX_MODEL_DIR explicitly in that case, so
+    the default only ever has to cover the stock /opt/matrix layout.
+    """
     if platform.system() == "Darwin":
         return "/Users/Shared/llama/models"
-    return ""
+    return "/opt/matrix/models"
 
 
 os.environ.setdefault("MATRIX_MODEL_DIR", _default_model_dir())

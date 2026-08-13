@@ -1,3 +1,19 @@
+#!/bin/bash
+# Generator: writes convert-to-mlx.sh rather than converting anything itself.
+#
+# macOS arm64 only — the file it emits needs mlx_lm, which does not install on
+# Linux. Guarded here as well as in the emitted script so a Linux run stops
+# before it clobbers anything.
+if [ "$(uname -s)" != "Darwin" ]; then
+    echo "mlx-conversion.sh generates a macOS/MLX script (this host is $(uname -s))." >&2
+    echo "Linux runs GGUF directly through llama-server — no conversion needed." >&2
+    exit 1
+fi
+
+# NOTE: this target path is stale. The tree reorg renamed scripts/ to
+# ccc_scripts/, so the redirect below fails with "No such file or directory"
+# on a checkout that has no ~/cofiswarmdev/scripts. Its output is already
+# checked in as ccc_scripts/convert-to-mlx.sh, which is the file to edit.
 cat > ~/cofiswarmdev/scripts/convert-to-mlx.sh << 'EOF'
 #!/bin/bash
 # ================================================

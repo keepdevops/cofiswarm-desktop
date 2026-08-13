@@ -6,8 +6,19 @@
 
 set -e
 
-# Default search roots (you can edit these)
+# Default search roots (you can edit these). Non-existent roots are skipped by
+# the scan loop below, so both platforms' lists can be present at once — but the
+# configured model dir has to be in here or the scan misses every model the
+# stack actually uses. On Linux that is $MATRIX_MODEL_DIR (default
+# /opt/matrix/models); the /Users/Shared entries are the macOS layout and simply
+# do not exist there.
+if [ "$(uname -s)" = "Darwin" ]; then
+    _default_model_dir="/Users/Shared/llama/models"
+else
+    _default_model_dir="/opt/matrix/models"
+fi
 SEARCH_ROOTS=(
+    "${MATRIX_MODEL_DIR:-$_default_model_dir}"
     "/Users/Shared/Models"
     "/Users/Shared/llama/models"
     "$HOME/Models"
@@ -113,4 +124,4 @@ for root in "${SEARCH_ROOTS[@]}"; do
 done
 
 echo ""
-echo "Ready for fresh model downloads into /Users/Shared/llama/models/"
+echo "Ready for fresh model downloads into ${SEARCH_ROOTS[0]}/"
