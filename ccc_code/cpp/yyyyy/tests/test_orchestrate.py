@@ -325,14 +325,26 @@ class TestOrchestrateStreamEndpoint(AioHTTPTestCase):
 # MS-142: sidecar static contract tests
 # ---------------------------------------------------------------------------
 
+def _orchestration_dir():
+    """Directory of the installed orchestration package.
+
+    Located through the imported package rather than by walking up from this
+    file: these two tests used to hardcode ccc_code/cpp/yyyyy/orchestration,
+    which is where the package lived BEFORE the reorg moved it to ccc_inf/.
+    They then failed on a path that had not existed for some time, while
+    claiming sidecar.py was missing. Asking the package where it is cannot go
+    stale the next time the tree moves.
+    """
+    import pathlib
+
+    import orchestration
+    return pathlib.Path(orchestration.__file__).resolve().parent
+
+
 def test_ms142_sidecar_module_exists():
     """MS-142: orchestration/mlx_coordinator/sidecar.py must exist."""
-    import pathlib
-    sidecar = (
-        pathlib.Path(__file__).resolve().parents[1]
-        / "orchestration" / "mlx_coordinator" / "sidecar.py"
-    )
-    assert sidecar.is_file(), "MS-142: sidecar.py not found"
+    sidecar = _orchestration_dir() / "mlx_coordinator" / "sidecar.py"
+    assert sidecar.is_file(), f"MS-142: sidecar.py not found at {sidecar}"
     src = sidecar.read_text()
     assert "register_orchestrate_routes" in src, "sidecar must register orchestrate routes"
     assert "make_sidecar_app" in src, "sidecar must expose make_sidecar_app()"
@@ -341,11 +353,9 @@ def test_ms142_sidecar_module_exists():
 
 def test_ms142_launch_starts_sidecar():
     """MS-142: launch.py must spawn the orchestrate sidecar."""
-    import pathlib
-    src = (
-        pathlib.Path(__file__).resolve().parents[1]
-        / "orchestration" / "lifecycle" / "launch.py"
-    ).read_text()
+    launch = _orchestration_dir() / "lifecycle" / "launch.py"
+    assert launch.is_file(), f"launch.py not found at {launch}"
+    src = launch.read_text()
     assert "sidecar" in src, "launch.py must start the orchestrate sidecar"
     assert "ORCH_SIDECAR_PORT" in src, "launch.py must respect ORCH_SIDECAR_PORT"
 

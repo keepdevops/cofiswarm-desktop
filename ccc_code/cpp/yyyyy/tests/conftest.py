@@ -23,6 +23,18 @@ import urllib.error
 sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "..", "ccc_inf"))
 from mock_agent import MockAgent  # noqa: E402
+import host_profile  # noqa: E402
+
+
+def pytest_report_header(config):
+    """State the machine at the top of every run.
+
+    Several tests branch on OS, GPU vendor, MLX or a built llama-server, so a
+    failure or a skip is only interpretable alongside the host it happened on.
+    Printing it unconditionally means a pasted log is self-contained — nobody
+    has to ask "what were you running that on".
+    """
+    return f"host: {host_profile.describe()}"
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 COORD_BIN = PROJECT_ROOT / 'coordinator'

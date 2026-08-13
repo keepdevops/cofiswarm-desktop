@@ -2,9 +2,20 @@
 
 
 def test_preset_save_apply_delete(matrix):
-    # Initially empty.
+    # Baseline, NOT emptiness. Presets are mirrored to presets/<name>.json and
+    # reloaded at startup, and the repo ships core-router / core-cascade /
+    # core-pipeline — so this used to assert `== {}` against a store that can
+    # only be empty on a checkout where nobody has ever saved a preset and the
+    # shipped ones are absent. It passed by accident and then failed forever.
+    #
+    # What the test is named for is save → apply → delete, and that is
+    # verifiable additively: the presets this test creates appear, behave, and
+    # disappear, and everything already there is left exactly as it was.
     s, j = matrix.get('/api/presets')
-    assert s == 200 and j == {}
+    assert s == 200
+    baseline = set(j)
+    assert 'design-review' not in baseline and 'router-fast' not in baseline, (
+        f"a previous run left its presets behind: {sorted(baseline)}")
 
     # Save a preset.
     s, j = matrix.put('/api/presets/design-review', {
@@ -21,9 +32,11 @@ def test_preset_save_apply_delete(matrix):
         'max_select': 1,
     })
 
-    # List shows both.
+    # List shows both, and nothing pre-existing was clobbered.
     s, j = matrix.get('/api/presets')
-    assert sorted(j.keys()) == ['design-review', 'router-fast']
+    assert {'design-review', 'router-fast'} <= set(j)
+    assert baseline <= set(j), (
+        f"saving a preset dropped existing ones: missing {sorted(baseline - set(j))}")
 
     # Apply design-review → cascade with that roster + synth.
     s, j = matrix.post('/api/presets/design-review/apply')
@@ -45,13 +58,18 @@ def test_preset_save_apply_delete(matrix):
     s, j = matrix.delete('/api/presets/design-review')
     assert s == 200 and j['removed'] is True
     s, j = matrix.get('/api/presets')
-    assert list(j.keys()) == ['router-fast']
+    assert 'design-review' not in j
+    assert 'router-fast' in j, "deleting one preset removed the other"
 
-    # Clean up the survivor too — presets are mirrored to presets/<name>.json.
+    # Clean up the survivor too — presets are mirrored to presets/<name>.json,
+    # so a leftover here is a real file in the working tree, not just state in
+    # one process.
     s, j = matrix.delete('/api/presets/router-fast')
     assert s == 200 and j['removed'] is True
     s, j = matrix.get('/api/presets')
-    assert j == {}
+    assert set(j) == baseline, (
+        f"store not returned to its starting state: "
+        f"added {sorted(set(j) - baseline)}, lost {sorted(baseline - set(j))}")
 
 
 def test_preset_drops_unknown_agents(matrix):

@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -13,6 +14,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "ccc_scripts"))
 import build_swarm_config  # noqa: E402
+import host_profile  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[4]
 SCRIPT = ROOT / "ccc_scripts" / "build_swarm_config.py"
@@ -100,16 +102,89 @@ def test_generator_matches_committed_output() -> None:
 # Unit tests for pure functions in build_swarm_config
 # ---------------------------------------------------------------------------
 
-def test_default_model_dir_darwin():
-    with patch("platform.system", return_value="Darwin"):
-        result = build_swarm_config._default_model_dir()
-    assert result == "/Users/Shared/llama/models"
+# ---------------------------------------------------------------------------
+# MATRIX_MODEL_DIR default — three implementations that must give one answer
+# ---------------------------------------------------------------------------
+# build_swarm_config.py, orchestration/manager.py and cpp_core/src/matrix_env.cpp
+# each resolve model paths independently. A disagreement is silent: the loser
+# looks in a directory that has no models and reports an empty roster rather
+# than an error.
+#
+# This replaces two tests that asserted a hardcoded literal per platform. One of
+# them ("" for Linux) went stale when build_swarm_config.py adopted
+# /opt/matrix/models and was never updated, so it failed for months while
+# describing the intended behaviour incorrectly. Comparing the implementations
+# against EACH OTHER cannot go stale that way: whichever one moves, the test
+# names the pair that now disagree.
+
+_CPP_ENV = ROOT / "ccc_code" / "cpp" / "yyyyy" / "cpp_core" / "src" / "matrix_env.cpp"
+_DEF_MODEL_RE = re.compile(r'def_model\s*=\s*"([^"]+)"')
 
 
-def test_default_model_dir_linux():
-    with patch("platform.system", return_value="Linux"):
-        result = build_swarm_config._default_model_dir()
-    assert result == ""
+def _cpp_default_model_dirs() -> dict[str, str]:
+    """The def_model literals from matrix_env.cpp, keyed by platform.
+
+    Split on the #ifdef __APPLE__ block rather than taking the first and second
+    match in file order, so reordering the branches cannot silently swap the
+    platforms this test compares.
+    """
+    src = _CPP_ENV.read_text()
+    head, _, rest = src.partition("#ifdef __APPLE__")
+    apple_block, _, rest = rest.partition("#else")
+    other_block, _, _ = rest.partition("#endif")
+
+    apple = _DEF_MODEL_RE.search(apple_block)
+    other = _DEF_MODEL_RE.search(other_block)
+    assert apple and other, (
+        f"could not find both def_model literals in {_CPP_ENV}; the "
+        "#ifdef __APPLE__ block this test parses has changed shape")
+    return {"Darwin": apple.group(1), "Linux": other.group(1)}
+
+
+@pytest.mark.parametrize("system", ["Darwin", "Linux"])
+def test_default_model_dir_matches_cpp(system):
+    """Both Python resolvers agree with matrix_env.cpp, on both platforms."""
+    from orchestration import manager
+
+    expected = _cpp_default_model_dirs()[system]
+    with patch("platform.system", return_value=system):
+        from_script = build_swarm_config._default_model_dir()
+        from_manager = manager._default_model_dir()
+
+    assert from_script == expected, (
+        f"build_swarm_config disagrees with matrix_env.cpp on {system}: "
+        f"{from_script!r} != {expected!r}")
+    assert from_manager == expected, (
+        f"orchestration.manager disagrees with matrix_env.cpp on {system}: "
+        f"{from_manager!r} != {expected!r}")
+
+
+@pytest.mark.parametrize("system", ["Darwin", "Linux"])
+def test_default_model_dir_is_never_empty(system):
+    """The default must be a real absolute path, never "".
+
+    manager.py returned "" on Linux, and the module-level
+    os.environ.setdefault("MATRIX_MODEL_DIR", ...) then wrote that in as an
+    empty-but-PRESENT value. Every later
+    os.environ.get("MATRIX_MODEL_DIR", "<fallback>") in a process that imported
+    it therefore got "" instead of its own fallback, collapsing absolute model
+    paths to bare "/embed/model.gguf". Only the C++ escaped it, because
+    matrix_env.cpp's getenv_or treats empty as unset.
+    """
+    from orchestration import manager
+
+    with patch("platform.system", return_value=system):
+        for name, value in (("build_swarm_config", build_swarm_config._default_model_dir()),
+                            ("manager", manager._default_model_dir())):
+            assert value, f"{name}._default_model_dir() is empty on {system}"
+            assert value.startswith("/"), (
+                f"{name}._default_model_dir() is not absolute on {system}: {value!r}")
+
+
+def test_default_model_dir_matches_this_host():
+    """Unpatched, on the machine actually running the suite."""
+    assert build_swarm_config._default_model_dir() == host_profile.expected_model_dir(), (
+        f"host is {host_profile.describe()}")
 
 
 def test_load_json_parses_valid_file(tmp_path):
@@ -192,20 +267,99 @@ def test_load_agents_sorts_by_name(tmp_path):
     assert [a["name"] for a in agents] == ["alpha", "mango", "zeta"]
 
 
-def test_agents_do_not_pin_gpu_layers() -> None:
-    """Fix 4: the --n-gpu-layers default must stay host-derived.
+# ---------------------------------------------------------------------------
+# gpu_layers across the roster
+# ---------------------------------------------------------------------------
+# This replaces test_agents_do_not_pin_gpu_layers, which asserted that NO agent
+# may set gpu_layers so that gpu_detect.h could decide per host. That rule was
+# written for the failure it prevents — telling a CPU-only box to offload every
+# layer to a GPU it does not have — but it is unsafe as a blanket rule on a
+# discrete-VRAM host: gpu_detect.h sees /dev/nvidiactl and defaults EVERY llama
+# group to 99, so on a 12 GB card the second fully-offloaded server OOMs the
+# GPU. The Linux roster therefore pins all 13 deliberately (see
+# MATRIX_DEFAULT_GPU_LAYERS in matrix-env.local.sh).
+#
+# So the invariant is not "never pin" or "always pin" — it is that the roster is
+# INTERNALLY COHERENT and never asks a host for VRAM it has none of. The
+# original concern survives as test_no_gpu_offload_on_a_cpu_only_host, which
+# asserts it on the hosts where it is actually true.
 
-    Every agent used to hardcode gpu_layers=99, which overrides the proxy's
-    detection (gpu_detect.h) and tells a CPU-only host to offload all layers to
-    a GPU it does not have. Leaving the key out lets each host decide: 99 on
-    Apple Silicon / NVIDIA / ROCm, 0 when no GPU is found.
+def _agent_files() -> list[tuple[str, dict]]:
+    return [(p.name, json.loads(p.read_text()))
+            for p in sorted(AGENTS_DIR.glob("*.json"))]
+
+
+def _llama_agents() -> list[tuple[str, dict]]:
+    """Only llama agents — gpu_layers is a llama.cpp flag and means nothing to
+    an MLX agent, which runs on unified memory with no layer split."""
+    return [(n, d) for n, d in _agent_files() if d.get("engine") == "llama"]
+
+
+def test_agent_gpu_layers_are_valid() -> None:
+    """gpu_layers is an int in range wherever it appears.
+
+    A string "99" survives JSON and reaches the spawn as --n-gpu-layers "99",
+    which llama.cpp accepts, so a type slip here shows up as a memory surprise
+    rather than a parse error.
     """
-    pinned = []
-    for path in sorted(AGENTS_DIR.glob("*.json")):
-        data = json.loads(path.read_text())
-        if "gpu_layers" in data:
-            pinned.append(f"{path.name}={data['gpu_layers']}")
-    assert not pinned, (
-        "agent profiles must not pin gpu_layers (host detection decides): "
-        + ", ".join(pinned)
-    )
+    bad = []
+    for name, data in _agent_files():
+        if "gpu_layers" not in data:
+            continue
+        value = data["gpu_layers"]
+        if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= 999:
+            bad.append(f"{name}={value!r}")
+    assert not bad, "gpu_layers must be an int in 0..999: " + ", ".join(bad)
+
+
+def test_agent_gpu_layers_agree_within_a_server_group() -> None:
+    """Agents sharing a server_group must ask for the same offload.
+
+    A server_group is ONE llama-server process serving every agent in it, so
+    two members disagreeing about gpu_layers is a contradiction the spawn
+    resolves silently by whichever agent it reads first. The loser then runs at
+    an offload nobody chose, and the VRAM projection for the group is wrong.
+    """
+    groups: dict[str, dict[str, int]] = {}
+    for name, data in _llama_agents():
+        group = data.get("server_group")
+        if not group or "gpu_layers" not in data:
+            continue
+        groups.setdefault(group, {})[name] = data["gpu_layers"]
+
+    conflicts = {g: members for g, members in groups.items()
+                 if len(set(members.values())) > 1}
+    assert not conflicts, (
+        "server_group members disagree on gpu_layers (one process, one value): "
+        + "; ".join(f"{g}: {m}" for g, m in conflicts.items()))
+
+
+def test_agent_gpu_layers_are_declared_consistently() -> None:
+    """All llama agents declare gpu_layers, or none do — never a mix.
+
+    The mix is the dangerous state. Agents that omit it fall through to
+    gpu_detect.h (99 on any host with a GPU node) while their neighbours use a
+    hand-budgeted value, so the roster's real VRAM demand stops matching the
+    number anyone reasoned about.
+    """
+    declared = [n for n, d in _llama_agents() if "gpu_layers" in d]
+    absent = [n for n, d in _llama_agents() if "gpu_layers" not in d]
+    assert not (declared and absent), (
+        f"roster is half-pinned — declared: {declared}; absent (host-detected, "
+        f"which is 99 wherever a GPU is present): {absent}")
+
+
+@host_profile.requires_cpu_only
+def test_no_gpu_offload_on_a_cpu_only_host() -> None:
+    """The original rule, asserted on the host where it is actually true.
+
+    With no GPU, a non-zero gpu_layers tells llama.cpp to offload to a device
+    that is not there. Skipped on GPU hosts, where a non-zero value is the
+    operator's VRAM budget and not this test's business.
+    """
+    offloading = [f"{n}={d['gpu_layers']}" for n, d in _llama_agents()
+                  if d.get("gpu_layers", 0)]
+    assert not offloading, (
+        f"host has no GPU ({host_profile.describe()}) but agents ask for "
+        f"offload: {', '.join(offloading)}. Set gpu_layers to 0 for this host, "
+        "or leave MATRIX_DEFAULT_GPU_LAYERS=0 in matrix-env.local.sh.")

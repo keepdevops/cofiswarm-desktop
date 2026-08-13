@@ -108,15 +108,39 @@ async def _purge_pgvector() -> None:
 
 
 async def _seed_pgvector() -> None:
+    """Insert the one fixture chunk this test retrieves.
+
+    RAG_ALLOW_FILE_INGEST has to be set for the duration of the upsert.
+    TEST_SOURCE is a file-like path, not an agent:// history key, and
+    PgVectorStore refuses non-history sources unless that flag is on — the
+    privacy control that stops application source leaking into the vector
+    store. The refusal is a logged warning, not an exception, so before this
+    the seed silently did nothing: the store kept whatever else was in it and
+    the retrieval assertion failed against real session chunks instead of the
+    fixture, which reads like a ranking bug rather than an ingest that never
+    happened.
+
+    Restored afterwards rather than left set, so no later test in the same
+    process inherits permission to write file-sourced chunks.
+    """
     await _purge_pgvector()
     store = PgVectorStore(DSN)
     emb = HashEmbedder()
+    prev = os.environ.get("RAG_ALLOW_FILE_INGEST")
+    os.environ["RAG_ALLOW_FILE_INGEST"] = "1"
     try:
         vecs = await emb.embed([TEST_CONTENT])
-        await store.upsert_chunks([UpsertRow(
+        written = await store.upsert_chunks([UpsertRow(
             source_path=TEST_SOURCE, chunk_idx=0,
             content=TEST_CONTENT, embedding=vecs[0], metadata={})])
+        assert written, (
+            f"fixture chunk {TEST_SOURCE} was not written to {DSN} — the "
+            "retrieval assertions below cannot mean anything without it")
     finally:
+        if prev is None:
+            os.environ.pop("RAG_ALLOW_FILE_INGEST", None)
+        else:
+            os.environ["RAG_ALLOW_FILE_INGEST"] = prev
         await store.close()
 
 
