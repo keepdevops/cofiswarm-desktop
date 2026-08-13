@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   fetchSwarmConfig, fetchModels, fetchAgents, invalidateModelsCache,
 } from '../api/swarmApi';
@@ -13,6 +13,21 @@ const VLLM_PRESTARTED = [
   { port: 8082, model: 'DeepSeek-Coder-V2' },
   { port: 8083, model: 'Phi-4-mini' },
 ];
+
+/**
+ * Do two catalogue fetches describe the same set of models? Compared by path +
+ * size_bytes so a reload that finds nothing new can keep the PREVIOUS array
+ * reference — which matters because that array is a dep of the auto-tune memo
+ * and of the sticky plan's signature. A fresh array every refresh would churn
+ * the solver and drop the user's applied tune table for no reason.
+ */
+function sameModelSet(a, b) {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  const key = (list) => list
+    .map((m) => `${m?.path || m?.name || ''}@${m?.size_bytes || 0}`).sort().join(',');
+  return key(a) === key(b);
+}
 
 function buildConfigLines(layout, selected) {
   const lines = ['swarm: {', `  agents: ${selected.size},`];
@@ -42,11 +57,19 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
   const hostMemoryRef = useRef(hostMemory);
   useEffect(() => { hostMemoryRef.current = hostMemory; }, [hostMemory]);
 
+  // `loadRetries` is a LOAD EPOCH, not just a retry counter: bumping it is the
+  // only thing that re-runs the fetch effect below, so both the bounded
+  // auto-retry and the explicit reloadConfig() path drive it.
+  //
   // Bounded auto-retry: the proxy may still be warming up when the UI mounts
   // (brewctl up races the UI ahead of /api/swarm-config). Silently re-fetch a
   // few times with backoff before surfacing the manual RETRY screen.
   const AUTO_RETRY_MAX = 5;
   const autoAttemptRef = useRef(0);
+  // Throttle window for foreground refreshes, so alt-tabbing repeatedly doesn't
+  // re-run the proxy's filesystem model scan on every focus event.
+  const RELOAD_MIN_MS = 10000;
+  const lastLoadAtRef = useRef(0);
 
   // A manual edit reverts to the custom profile — drop any auto-fit note.
   useEffect(() => { if (activeProfile === PROFILE_CUSTOM) setProfileFit(null); }, [activeProfile]);
@@ -55,6 +78,7 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
     let cancelled = false;
     let retryTimer = null;
     setLoadError('');
+    lastLoadAtRef.current = Date.now();
     const activeAgentsPromise = fetchAgents().catch(e => {
       console.error('useBrewConfig fetchAgents failed:', e);
       return [];
@@ -73,7 +97,7 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
         }
         setRoles(Array.isArray(config.agents) ? config.agents : []);
         if (config.coordinator?.profiles) setProfileThresholds(config.coordinator.profiles);
-        setModels(modelList);
+        setModels(prev => (sameModelSet(prev, modelList) ? prev : modelList));
         setSelected(new Set(liveAgents.map(a => a.name)));
         const running = liveAgents[0];
         setEngine(running ? (running.engine || running.backend || 'llama') : 'llama');
@@ -107,6 +131,47 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
     return () => { cancelled = true; if (retryTimer) clearTimeout(retryTimer); };
   }, [loadRetries]);
 
+  /**
+   * Re-read swarm-config + the model catalogue from the proxy.
+   *
+   * invalidateModelsCache() alone changes no React state, so the 20 s module
+   * cache in api/base.js would clear and nothing would re-fetch — which is why a
+   * model added or deleted on disk stayed invisible until a full page reload,
+   * and why auto-tune kept offering models that were gone. Bumping the load
+   * epoch is what actually re-runs the effect above.
+   *
+   * `force` bypasses the throttle for an explicit user action (the ↻ Refresh
+   * models button); ambient focus refreshes stay throttled.
+   */
+  const reloadConfig = useCallback((force = false) => {
+    const since = Date.now() - lastLoadAtRef.current;
+    if (!force && since < RELOAD_MIN_MS) {
+      console.debug(`useBrewConfig: reload skipped (${since}ms since last load)`);
+      return false;
+    }
+    invalidateModelsCache();
+    setLoadRetries(n => n + 1);
+    return true;
+  }, []);
+
+  // Foreground refresh. The reported workflow is exactly this: alt-tab to a
+  // terminal, remove or add a .gguf, alt-tab back — so returning focus is the
+  // natural moment to re-scan. visibilitychange covers tab switches, which do
+  // not always fire `focus`.
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onFocus = () => reloadConfig();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') reloadConfig();
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [reloadConfig]);
+
   const engineModels = useMemo(() => models.filter(m => m.backend === engine), [models, engine]);
 
   const handlers = useBrewRoleHandlers({
@@ -139,6 +204,7 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
     roles, setRoles, models, selected, setSelected, roleModels, setRoleModels,
     engine, activeProfile, profileThresholds, editingAgent, setEditingAgent,
     loadError, setLoadError, loadRetries, setLoadRetries, invalidateModelsCache,
+    reloadConfig,
     engineModels, riskEstimate, serverLayout, profileFit,
     canDeploy, agentCount, rosterPct, configLines,
     ...handlers,

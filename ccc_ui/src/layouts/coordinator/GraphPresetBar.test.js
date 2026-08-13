@@ -1,0 +1,177 @@
+/**
+ * GraphPresetBar — save failures must reach the user.
+ *
+ * Presets live in the coordinator's /api/graphs store, so a save fails outright
+ * whenever the coordinator is down. useGraphPresets.saveAs reports that by
+ * resolving `false` and logging; this bar used to discard that value, clear its
+ * busy flag, and leave the graph looking saved when nothing had been written.
+ *
+ * Rendered inside the real ToastProvider rather than a mock, so these also prove
+ * the toast actually reaches the DOM.
+ */
+import React from 'react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import GraphPresetBar from './GraphPresetBar';
+import { ToastProvider } from '../../components/ToastManager';
+
+const setup = (props = {}) => {
+  const onSaveGraph = props.onSaveGraph || jest.fn().mockResolvedValue(true);
+  const onLoadGraph = props.onLoadGraph || jest.fn();
+  render(
+    <ToastProvider>
+      <GraphPresetBar
+        savedGraphs={[{ name: 'alpha' }]}
+        onSaveGraph={onSaveGraph}
+        onLoadGraph={onLoadGraph}
+        baseMode="pipeline"
+        effectiveMode="pipeline"
+        {...props}
+      />
+    </ToastProvider>,
+  );
+  return { onSaveGraph, onLoadGraph };
+};
+
+const clickSave = () => fireEvent.click(screen.getByTitle('Save the current graph'));
+const pickGraph = (name) => fireEvent.change(
+  screen.getByTitle('Load a saved graph'), { target: { value: name } });
+
+afterEach(() => jest.restoreAllMocks());
+
+describe('a failed save is surfaced', () => {
+  test('in-place save resolving false raises an error toast naming the graph', async () => {
+    const onSaveGraph = jest.fn().mockResolvedValue(false);
+    setup({ onSaveGraph, loadedGraphName: 'alpha' });
+
+    clickSave();
+
+    await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
+    expect(screen.getByRole('status').textContent).toContain('alpha');
+    expect(screen.getByRole('status').textContent).toContain("Couldn't save");
+  });
+
+  test('a thrown save is caught, logged, and toasted', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const onSaveGraph = jest.fn().mockRejectedValue(new Error('network down'));
+    setup({ onSaveGraph, loadedGraphName: 'alpha' });
+
+    clickSave();
+
+    await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
+    expect(screen.getByRole('status').textContent).toContain('network down');
+    expect(error).toHaveBeenCalledWith('GraphPresetBar: save threw:', expect.any(Error));
+  });
+
+  test('Save As resolving false toasts the name the user typed', async () => {
+    jest.spyOn(window, 'prompt').mockReturnValue('  beta  ');
+    const onSaveGraph = jest.fn().mockResolvedValue(false);
+    setup({ onSaveGraph });
+
+    fireEvent.click(screen.getByText('Save As…'));
+
+    await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
+    expect(onSaveGraph).toHaveBeenCalledWith('beta');
+    expect(screen.getByRole('status').textContent).toContain('beta');
+  });
+
+  test('the button is re-enabled after a failure so the user can retry', async () => {
+    const onSaveGraph = jest.fn().mockResolvedValue(false);
+    setup({ onSaveGraph, loadedGraphName: 'alpha' });
+
+    clickSave();
+    await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
+    expect(screen.getByTitle('Save the current graph').disabled).toBe(false);
+  });
+});
+
+describe('the happy path stays quiet', () => {
+  test('a successful save raises no toast', async () => {
+    const onSaveGraph = jest.fn().mockResolvedValue(true);
+    setup({ onSaveGraph, loadedGraphName: 'alpha' });
+
+    clickSave();
+
+    await waitFor(() => expect(onSaveGraph).toHaveBeenCalled());
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  test('cancelling the Save As prompt does not save or toast', async () => {
+    jest.spyOn(window, 'prompt').mockReturnValue(null);
+    const onSaveGraph = jest.fn();
+    setup({ onSaveGraph });
+
+    fireEvent.click(screen.getByText('Save As…'));
+
+    expect(onSaveGraph).not.toHaveBeenCalled();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  test('in-place save keeps the argument-less call shape', async () => {
+    // CoordinatorLayout.payloadFor identifies a save over the loaded preset in
+    // order to preserve its base_mode; passing a name here would change that.
+    const onSaveGraph = jest.fn().mockResolvedValue(true);
+    setup({ onSaveGraph, loadedGraphName: 'alpha' });
+
+    clickSave();
+
+    await waitFor(() => expect(onSaveGraph).toHaveBeenCalled());
+    expect(onSaveGraph).toHaveBeenCalledWith();
+  });
+
+  test('a successful load raises no toast', async () => {
+    const onLoadGraph = jest.fn().mockResolvedValue(true);
+    setup({ onLoadGraph });
+    pickGraph('alpha');
+    await waitFor(() => expect(onLoadGraph).toHaveBeenCalledWith('alpha'));
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  test('the placeholder option does not trigger a load', () => {
+    const onLoadGraph = jest.fn();
+    setup({ onLoadGraph });
+    pickGraph('');
+    expect(onLoadGraph).not.toHaveBeenCalled();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+});
+
+describe('a failed load is surfaced', () => {
+  test('a load resolving false raises an error toast naming the graph', async () => {
+    const onLoadGraph = jest.fn().mockResolvedValue(false);
+    setup({ onLoadGraph });
+
+    pickGraph('alpha');
+
+    await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
+    const msg = screen.getByRole('status').textContent;
+    expect(msg).toContain("Couldn't load");
+    expect(msg).toContain('alpha');
+    // The load-specific hint — a save can only fail on the store, a load can
+    // also name a graph that has since been deleted.
+    expect(msg).toContain('no longer exists');
+  });
+
+  test('a thrown load is caught, logged, and toasted', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const onLoadGraph = jest.fn().mockRejectedValue(new Error('network down'));
+    setup({ onLoadGraph });
+
+    pickGraph('alpha');
+
+    await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
+    expect(screen.getByRole('status').textContent).toContain('network down');
+    expect(error).toHaveBeenCalledWith('GraphPresetBar: load threw:', expect.any(Error));
+  });
+
+  test('a failed load leaves the picker on the placeholder', async () => {
+    // loadedGraphName stays null, so the controlled select must not appear to
+    // have adopted a graph that was never loaded.
+    const onLoadGraph = jest.fn().mockResolvedValue(false);
+    setup({ onLoadGraph });
+
+    pickGraph('alpha');
+
+    await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
+    expect(screen.getByTitle('Load a saved graph').value).toBe('');
+  });
+});

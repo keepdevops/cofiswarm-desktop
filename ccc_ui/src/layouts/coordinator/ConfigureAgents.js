@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import AgentGraph from './AgentGraph';
 import EditAgentModal from './EditAgentModal';
 import ResizableColumns from './ResizableColumns';
@@ -7,6 +7,7 @@ import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
 import DeployProgress from './DeployProgress';
 import GraphPresetBar from './GraphPresetBar';
 import { shortModel } from './coordinatorData';
+import { unknownModels } from './coordinatorAutotuneKeys';
 
 let seq = 100;
 const nextId = () => `n${seq++}`;
@@ -21,7 +22,7 @@ export default function ConfigureAgents({
   patternName, agents, edges, setAgents, setEdges, onBack, onLaunch,
   models, launching = false, deployStatus = 'idle', deployMsg = '',
   launchError = null, caption = '', onResetGraph, onRestoreDefaults,
-  risk = null, autotune = null, tunedPlan = null, onAutotune, kvReadings = [],
+  risk = null, autotune = null, tunedPlan = null, onAutotune, onReloadModels, kvReadings = [],
   showRounds = false, rounds = 2, onRoundsChange,
   savedGraphs = [], loadedGraphName = null, onSaveGraph, onLoadGraph,
   overrideMode = false, onToggleOverride, baseMode = '', effectiveMode = '',
@@ -122,6 +123,20 @@ export default function ConfigureAgents({
     setEditing(null);
   }, [setAgents]);
 
+  // An agent pointing at a model that is no longer in the scanned catalogue is
+  // charged modelWeightRam's 8B FALLBACK_SIZE_B, so the projection — and every
+  // auto-tune decision built on it — is a guess, and the launch will reject the
+  // agent as unresolved. EditAgentModal deliberately keeps the missing path
+  // selectable so the roster isn't silently rewritten, which means nothing else
+  // in the UI shows this. Flag it here rather than moving the estimator's
+  // fallback, which is the shared oracle for the launch gate.
+  const missingModels = useMemo(() => unknownModels(agents, models), [agents, models]);
+  useEffect(() => {
+    if (missingModels.size === 0) return;
+    console.warn('ConfigureAgents: agents on models missing from the catalogue:',
+      agents.filter((a) => missingModels.has(a.id)).map((a) => `${a.name} → ${a.model}`));
+  }, [missingModels, agents]);
+
   return (
     <div className="cf-screen cf-configure">
       <div className="cf-configure__top">
@@ -177,6 +192,10 @@ export default function ConfigureAgents({
                 <div className="cf-roster__meta">
                   <span className="cf-roster__name">{a.name}</span>
                   <span className="cf-roster__model" title={a.model}>{shortModel(a.model) || a.model}</span>
+                  {missingModels.has(a.id) && (
+                    <span className="cf-roster__warn" role="img" aria-label="Model missing from catalogue"
+                      title="This model is not in the scanned catalogue — memory is estimated and launch will fail. Pick another in Edit.">⚠</span>
+                  )}
                 </div>
                 <div className="cf-roster__btns">
                   <button type="button" className="cf-link" onClick={() => setEditing(a)}>
@@ -209,6 +228,12 @@ export default function ConfigureAgents({
               <button type="button" className="cf-btn cf-btn--warn cf-btn--sm" onClick={restoreDefaults}
                 title="Restore the default agents and relationships, discarding all changes">
                 ⤺ Restore Defaults</button>
+              {onReloadModels && (
+                <button type="button" className="cf-btn cf-btn--ghost cf-btn--sm"
+                  onClick={onReloadModels}
+                  title="Re-scan the models directory. The catalogue also refreshes when this window regains focus.">
+                  ↻ Refresh Models</button>
+              )}
               {showRounds && (
                 <label className="cf-rounds" title="Bounded-iteration rounds for this cyclic graph (feedback loops replay this many times)">
                   ↻ Rounds

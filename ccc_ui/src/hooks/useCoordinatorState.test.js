@@ -329,6 +329,25 @@ describe('useCoordinatorState — agent refresh', () => {
     expect(stateRef.current.activeAgents).not.toBe(ref1);
     cleanup();
   });
+
+  it('new reference when only the MODEL changed', async () => {
+    // activeAgents reaches the Coordinator wizard as `deployedAgents` in both the
+    // risk estimate and the auto-tune plan. The change guard used to compare only
+    // name + backend, so a model swap that kept those left every projection —
+    // and the "~X GB projected" figure — stale for the rest of the session.
+    const { stateRef, cleanup } = mountHook(true);
+    await flush();
+    const ref1 = stateRef.current.activeAgents;
+
+    fetchAgents.mockResolvedValue(
+      makeAgents(['architect', 'programmer'])
+        .map((a, i) => (i === 0 ? { ...a, model: '/m/swapped-70b.gguf' } : a)));
+    await act(async () => { await stateRef.current.refreshAgents(); });
+
+    expect(stateRef.current.activeAgents).not.toBe(ref1);
+    expect(stateRef.current.activeAgents[0].model).toBe('/m/swapped-70b.gguf');
+    cleanup();
+  });
 });
 
 // ---------------------------------------------------------------------------

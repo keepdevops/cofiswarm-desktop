@@ -87,6 +87,9 @@ body[data-theme="light"] .cf-roster__title { color: var(--color-text-body); }
 .cf-roster__meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .cf-roster__name { font-weight: 600; color: var(--color-text-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cf-roster__model { font-size: var(--font-size-xs); color: var(--color-text-muted); }
+/* Agent is on a model the scanner no longer finds — projection is a guess and
+   launch will reject it. See ConfigureAgents' missingModels. */
+.cf-roster__warn { font-size: var(--font-size-xs); margin-left: 0.35rem; cursor: help; }
 .cf-roster__btns { display: flex; align-items: center; gap: var(--space-sm); flex: none; }
 .cf-link { background: none; border: none; color: var(--cf-blue); cursor: pointer; font-family: inherit; font-size: var(--font-size-sm); }
 .cf-trash { background: none; border: none; color: var(--color-error); cursor: pointer; font-size: 1rem; }

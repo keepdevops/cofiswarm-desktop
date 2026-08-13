@@ -7,9 +7,18 @@ export { fetchHostMemory, fetchKvPressure, clearKvCache, checkHealth, setCacheCo
 
 /**
  * Fetch available model files from the models directory.
- * Merges live proxy results with /models.json static list so that known
- * models appear even when the proxy scanner can't verify them.
- * Falls back entirely to /models.json when the proxy is unreachable.
+ *
+ * The live proxy scan is AUTHORITATIVE whenever it answers with anything: it is
+ * disk truth, and /models.json is a fallback, not a supplement. This used to be
+ * a union, which meant a model deleted from disk could never leave the catalogue
+ * — and that catalogue is where planModelDowngrades (coordinatorAutotuneModels)
+ * picks its swap targets, so auto-tune would happily propose moving an agent to
+ * a .gguf that no longer exists, which then fails as `unresolved` in
+ * buildDeployRoster at launch.
+ *
+ * A live response of [] is ambiguous — an empty models dir, or a misconfigured
+ * MATRIX_MODELS_DIR — so that one case still falls back to the static list, but
+ * loudly. Falls back entirely to /models.json when the proxy is unreachable.
  */
 export async function fetchModels() {
   const now = Date.now();
@@ -26,24 +35,27 @@ export async function fetchModels() {
       // proxy not running — fall through to static fallback
     }
 
+    // The scanner answered with real entries — that IS the catalogue. Anything
+    // in /models.json but not here has been removed from disk, and must not be
+    // resurrected.
+    if (liveModels && liveModels.length > 0) {
+      setModelsCache(liveModels);
+      return liveModels;
+    }
+
     const staticRes = await fetch('/models.json');
     const staticModels = staticRes.ok ? await staticRes.json() : [];
 
-    if (!liveModels) {
-      if (!staticModels.length) {
-        throw new Error('Failed to fetch models (proxy and static fallback both unavailable)');
-      }
-      setModelsCache(staticModels);
-      return staticModels;
+    if (liveModels) {
+      console.warn('[fetchModels] proxy scan returned 0 models — falling back to '
+        + '/models.json; check MATRIX_MODELS_DIR if models are installed');
     }
 
-    const livePaths = new Set(liveModels.map(m => m.path));
-    const merged = [...liveModels];
-    for (const m of staticModels) {
-      if (!livePaths.has(m.path)) merged.push(m);
+    if (!staticModels.length) {
+      throw new Error('Failed to fetch models (proxy and static fallback both unavailable)');
     }
-    setModelsCache(merged);
-    return merged;
+    setModelsCache(staticModels);
+    return staticModels;
   });
 }
 
