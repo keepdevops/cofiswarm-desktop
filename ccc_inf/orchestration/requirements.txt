@@ -2,7 +2,7 @@
 #   - orchestration.mlx_coordinator.sidecar  (:3003 orchestrate modes)
 #   - orchestration.rag.service via rag-ingest-server.py  (:8001 RAG embed/index)
 #
-# Pinned to the versions verified working in the mlx-env dev environment.
+# Pinned to the versions verified working in the vllm-env dev environment.
 #
 # mlx / mlx-lm carry PEP 508 environment markers: they are Apple-Silicon
 # (macOS/arm64) wheels and have no Linux build, so pip resolves them away on

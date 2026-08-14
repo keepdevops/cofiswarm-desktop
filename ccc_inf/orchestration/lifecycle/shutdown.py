@@ -1,4 +1,4 @@
-"""brewctl shutdown — stop UI, proxy, coordinator, llama/mlx workers."""
+"""brewctl shutdown — stop UI, proxy, coordinator, and every model engine."""
 from __future__ import annotations
 
 import logging
@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 
 from ._proc import kill_pids, lsof_pids_on_port, pgrep_pids
+from .reap import SERVER_PATTERNS
 
 logger = logging.getLogger(__name__)
 
@@ -22,15 +23,22 @@ _bin_dir = os.environ.get("MATRIX_BIN_DIR", "").strip() or str(REPO)
 # pgrep -f takes an ERE, and a filesystem path is full of metacharacters.
 _BIN_DIR = re.escape(_bin_dir.rstrip("/"))
 
+# Legacy spelling variants the proxy no longer emits but old processes may still
+# carry. reap.SERVER_PATTERNS covers the engines the proxy spawns today.
+_LEGACY_ENGINE_PATTERNS = ("llama_server", "mlx-lm")
+
 PATTERNS = [
     ("npm.*start", "npm start (UI)"),
     ("serve.*3000", "static serve"),
     (rf"{_BIN_DIR}/proxy", "proxy"),
     (rf"{_BIN_DIR}/coordinator", "coordinator"),
-    ("llama-server", "llama-server"),
-    ("llama_server", "llama_server"),
-    ("mlx_lm", "mlx_lm"),
-    ("mlx-lm", "mlx-lm"),
+    # Engines are DERIVED from reap.SERVER_PATTERNS rather than restated. The
+    # two lists were meant to stay in step and a comment said so, but vLLM was
+    # added to reap only: `brewctl down` then left a vLLM engine holding the
+    # entire GPU (11.3 GB of a 12 GB card), and the next launch could not
+    # allocate. Deriving makes that drift impossible instead of merely discouraged.
+    *((pattern, pattern) for pattern in SERVER_PATTERNS),
+    *((pattern, pattern) for pattern in _LEGACY_ENGINE_PATTERNS),
     # MS-142: orchestrate sidecar replaces Python MLX coordinator on :3003
     ("orchestration.mlx_coordinator.sidecar", "orchestrate sidecar"),
     # Session file workspace sidecar on :8002 (CodeMirror editor backend)

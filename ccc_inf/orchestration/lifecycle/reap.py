@@ -44,6 +44,12 @@ SERVER_PATTERNS = (
     "llama_cpp.server",
     "mlx_lm",
     "vllm.entrypoints",
+    # vLLM's engine worker REWRITES its process title to "VLLM::EngineCore", so
+    # its command line contains no trace of "vllm.entrypoints". Killing only the
+    # API server left this orphaned to init still holding the model — the whole
+    # 11.1 GB of a 12 GB card — and the next launch could not allocate. The
+    # weights live HERE, not in the API server process.
+    "VLLM::",
 )
 
 # Every engine is spawned with an explicit --port (proxy_configure_spawn_args.h);
@@ -173,12 +179,20 @@ def run_reap(apply: bool = True) -> int:
                  + [(s, "no port") for s in portless])
 
     for server in portless:
-        # Never killed: no --port means the proxy did not spawn it, so it is
-        # someone's hand-started server and not ours to reap.
-        logger.error("pid %d has no --port in its command line — left running", server.pid)
+        # Never killed: no --port means this sweep cannot tie the process to an
+        # agent, so it is not ours to reap. Usually a hand-started server —
+        # EXCEPT vLLM's engine worker, which rewrites its title to
+        # "VLLM::EngineCore" and carries no arguments at all while holding the
+        # entire model. Its port lives on the API server process, not here.
+        note = (" (vLLM engine worker — holds the weights; its port is on the"
+                " API server process. 'brewctl down' stops it.)"
+                if server.model == "-" and "VLLM::" in ps_command(server.pid)
+                else "")
+        logger.error("pid %d has no --port in its command line — left running%s",
+                     server.pid, note)
     if portless:
         print(f"{len(portless)} server(s) with no --port were LEFT RUNNING "
-              f"(not proxy-spawned — kill by hand if stale)")
+              f"(not attributable to an agent — see the log lines above)")
 
     if not orphans:
         print(f"no orphans: {len(live)} model server(s) all belong to live agents")
