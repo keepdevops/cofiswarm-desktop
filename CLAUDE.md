@@ -181,7 +181,7 @@ Profiles shipped for a 12 GB card, all measured on an RTX 3080 Ti:
 |---|---|---|
 | `vllm` | one vLLM server, all 13 agents | **default**; ~10.6 GB, best concurrency |
 | `balanced` | Coder-7B + Phi-4-mini + 1B on GPU, 14B on CPU | keeps both quality tiers |
-| `balanced-spec` | `balanced` + speculative decoding on the Coder-7B | 1.27x single-request, +734 MB |
+| `balanced-spec` | `balanced` + speculative decoding on the Coder-7B | **1.5-1.8x on code, 0.47x on prose**, +726 MB |
 | `coding` | Coder-14B (4 coding + reasoner) + 1B | best single coding model |
 | `reasoning` | R1-14B + 3B | fast reasoner, **no VRAM left for the RAG embedder** |
 
@@ -199,18 +199,35 @@ do not rank the same way, and it serves 7 of the 13 agents — and **`router1b` 
 
 **`balanced-spec` is `balanced` with llama.cpp's native speculative decoding** on the
 `coder7b` group, driven from `extra_args` — no code path of its own. Measured on the
-RTX 3080 Ti against Coder-7B with `--spec-draft-n-max 8`:
+RTX 3080 Ti against Coder-7B with `--spec-draft-n-max 8`.
 
-| | single request | 4 concurrent | VRAM |
+**It is not a uniform speedup, and it can be a large slowdown.** The gain is
+entirely a function of how predictable the output is to the 0.5B draft: accepted
+draft tokens are nearly free, rejected ones are wasted verification. Same server,
+same prompts, 256 `max_tokens`, median of 3 (`docs/benchmark-data.txt` §6):
+
+| probe | `balanced` | `balanced-spec` | ratio |
 |---|---|---|---|
-| `balanced` | 126.8 tok/s | 293.7 tok/s | 6323 MB |
-| `balanced-spec` | **161.3** | 307.7 | 7057 MB |
+| pure code (write a class) | 123.7 tok/s | **181.1** | **1.46x** |
+| boilerplate (20 dataclasses) | 120.6 | **219.0** | **1.82x** |
+| prose (no code, no lists) | 120.8 | **57.1** | **0.47x — 2.1x SLOWER** |
 
-The gain is a **single-request** one — under a saturated batch the GPU is already busy
-and speculation buys ~5%. So it helps `router` and single-agent chat, and barely moves
-`flat`/`cascade`, where all four coder agents fire at once. It is a separate profile
-rather than the default because 734 MB is a real cost on a 12 GB card: `balanced` runs
-at 10.8 GB, `balanced-spec` at 11.5 GB, leaving ~0.75 GB.
+The baseline is flat at ~121 tok/s whatever the content, as it must be with no
+speculation; only the `-spec` column moves. So an earlier "1.27x single-request"
+reading was a code-shaped prompt, not a general result — on prose-leaning
+workloads the profile is a **net loss** (short 0.52x, medium 0.94x, long 0.68x,
+4-concurrent 0.92x).
+
+Two costs on top of that. Under a **saturated batch** the GPU is already busy and
+speculation buys little either way, so this barely moves `flat`/`cascade` where all
+four coder agents fire at once — it is a `router` / single-agent-chat lever. And
+**+726 MB measured** on the `coder7b` group (5742 → 6468 MiB; `balanced` totals
+10.8 GB, `balanced-spec` 11.5 GB of 12), which is why it is a separate profile
+rather than the default.
+
+**Use it when the coder agents are writing code. Turn it off for prose.** Re-measure
+with `python3 -m bench engine --engine llama-gpu --port 8086 --report FILE` under
+each profile rather than trusting a single number — including these.
 
 Three traps, all found the hard way:
 
