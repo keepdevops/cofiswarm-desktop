@@ -159,6 +159,33 @@ class LlamaEmbedder(Embedder):
         self.batch_size = batch_size
         self.timeout = timeout
 
+    def count_tokens(self, text: str) -> int:
+        """Exact token count from the embedding server's own /tokenize route.
+
+        The chunker needs this because no chars-per-token constant is safe: on
+        this model the ratio runs 6.03 for prose but 1.87 for the ASCII diagrams
+        agents emit, so a fixed estimate either drops chunks or shreds them. An
+        over-long input is rejected outright (HTTP 500), losing the document, so
+        it is worth one extra call to be exact.
+
+        Falls back to the conservative character estimate if /tokenize is
+        unavailable — an older llama-server build, or a different embedder
+        behind RAG_EMBED_URL — rather than failing the ingest.
+        """
+        payload = json.dumps({"content": text}).encode()
+        req = urllib.request.Request(
+            f"{self.base_url}/tokenize", data=payload,
+            headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                return len(json.loads(resp.read().decode())["tokens"])
+        except (urllib.error.URLError, OSError, ValueError, KeyError) as exc:
+            logger.error("LlamaEmbedder /tokenize unavailable at %s (%s) — "
+                         "falling back to the character estimate",
+                         self.base_url, exc)
+            from .chunker import CHARS_PER_TOKEN
+            return int(len(text) / CHARS_PER_TOKEN) + 1
+
     def _post_batch(self, texts: list[str]) -> list[list[float]]:
         """Blocking POST of one batch. Raises on any failure — never returns
         partial or zero vectors, which would silently poison the vector store."""

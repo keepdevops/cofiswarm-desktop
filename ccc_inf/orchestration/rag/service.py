@@ -109,7 +109,12 @@ async def _embed_and_upsert(
                     source_path, dup_of)
         return 0, dup_of
 
-    chunks = chunk_text(source_path, text)
+    # Split against the embedder's real tokenizer when it has one. Without this
+    # the cap is a character estimate, and no single ratio fits both prose and
+    # the ASCII diagrams agents produce — an over-long chunk is rejected by the
+    # server, which fails the whole ingest.
+    chunks = chunk_text(source_path, text,
+                        count_tokens=getattr(embedder, "count_tokens", None))
     if not chunks:
         logger.error("rag-ingest: %s produced 0 chunks", source_path)
         return 0, None
