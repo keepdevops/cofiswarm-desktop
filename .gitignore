@@ -75,6 +75,16 @@ memory_default.json
 # Local swarm-config variant (not part of the tracked profile set)
 /swarm-config-fewmodels.json
 
+# Per-profile monoliths built from ccc_config/rosters/<name>/ by
+# build_swarm_config.py --profile. The ROSTER directories are the tracked
+# source; these assembled files are artifacts, same as swarm-config.json.
+# The 12/16/32gb tier files under public/ are hand-authored and stay tracked.
+/swarm-config-*.json
+/ccc_ui/public/swarm-config-*.json
+!/ccc_ui/public/swarm-config-12gb.json
+!/ccc_ui/public/swarm-config-16gb.json
+!/ccc_ui/public/swarm-config-32gb.json
+
 # Logs
 logs/
 *.log
@@ -85,7 +95,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 
-# Python virtualenvs. The supported environment is conda `mlx-env`
+# Python virtualenvs. The supported environment is conda `vllm-env`
 # (environment.yml); a venv is a local convenience for the Linux install path —
 # the orchestration/RAG deps that back the ingest sidecar and the proxy's
 # embedding calls. It carries ~118 MB of platform-specific binaries and

@@ -1,0 +1,18 @@
+{
+  "agent_id": "synthesis",
+  "backend": "vllm",
+  "context": 16384,
+  "description": "Merges multiple agent outputs into a single coherent response",
+  "engine": "vllm",
+  "gpu_mem_util": 0.86,
+  "max_tokens": 1024,
+  "model": "${MATRIX_MODEL_DIR}/vllm/Qwen2.5-Coder-7B-Instruct-AWQ",
+  "name": "synthesis",
+  "port": 8100,
+  "read_timeout_secs": 720,
+  "server_group": "vllm7b",
+  "system_prompt": "You are the Master Synthesizer. Reconcile all agent outputs into one production-ready deliverable. Resolve conflicts, fill gaps. Output: summary, architecture overview, complete code, deployment notes, production readiness checklist.",
+  "tags": [
+    "synthesis"
+  ]
+}

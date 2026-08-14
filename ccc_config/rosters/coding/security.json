@@ -1,0 +1,21 @@
+{
+  "agent_id": "security",
+  "context": 2048,
+  "ctx_cap": 8192,
+  "description": "Identifies vulnerabilities and hardens code against attacks",
+  "engine": "llama",
+  "extra_args": [],
+  "flash_attn": true,
+  "gpu_layers": 99,
+  "max_tokens": 1024,
+  "model": "${MATRIX_MODEL_DIR}/small/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+  "name": "security",
+  "parallel": 4,
+  "port": 8085,
+  "read_timeout_secs": 120,
+  "server_group": "utility1b",
+  "system_prompt": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.",
+  "tags": [
+    "review"
+  ]
+}

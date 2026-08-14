@@ -1,0 +1,21 @@
+{
+  "agent_id": "architect",
+  "context": 4096,
+  "ctx_cap": 16384,
+  "description": "Designs system architecture, module boundaries, and technical roadmaps",
+  "engine": "llama",
+  "extra_args": [],
+  "flash_attn": true,
+  "gpu_layers": 99,
+  "max_tokens": 2048,
+  "model": "${MATRIX_MODEL_DIR}/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+  "name": "architect",
+  "parallel": 4,
+  "port": 8086,
+  "read_timeout_secs": 510,
+  "server_group": "coder7b",
+  "system_prompt": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
+  "tags": [
+    "planning"
+  ]
+}

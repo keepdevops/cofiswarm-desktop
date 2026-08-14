@@ -434,7 +434,7 @@ python3 ccc_scripts/brewctl rag index . --embedder hash --force
 `psql` (shell into `matrix_rag`), and `nuke` (down + volume wipe).
 Auto-detects `docker compose` vs legacy `docker-compose`.
 
-Conda env: `conda env update -n mlx-env -f environment.yml`.
+Conda env: `conda env update -n vllm-env -f environment.yml`.
 Tests: `pytest tests/modes tests/telemetry tests/rag`.
 
 ### Coordinator RAG hook (opt-in)

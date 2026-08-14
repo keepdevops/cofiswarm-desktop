@@ -1,4 +1,14 @@
-name: mlx-env
+# Control-plane env: brewctl, the orchestration package, the RAG sidecar, pytest.
+# Required whichever engine you serve with — it is not the vLLM backend env
+# (that is 'matrix-vllm', resolved separately by matrix_env.cpp).
+#
+# On Apple Silicon this env additionally carries mlx / mlx-lm via the pip block
+# below, so it doubles as the MLX interpreter; matrix_env.cpp probes it last,
+# after the dedicated 'matrix-mlx' / 'mlx-env' / 'mlx' names.
+#
+# ccc_scripts/cofiswarm-check-conda.sh matches CONDA_DEFAULT_ENV against this
+# name exactly, and cofiswarm-2-launch.sh refuses to run without it.
+name: vllm-env
 channels:
   - conda-forge
   - apple
@@ -13,8 +23,14 @@ dependencies:
   - pyyaml>=6
   # RAG / embedding stack
   - numpy>=1.26
+  # Test deps. requests is test/tooling only — the sidecars never import it, so
+  # it is deliberately NOT in ccc_inf/orchestration/requirements.txt, which is
+  # scoped to sidecar runtime. Without it pytest cannot even COLLECT
+  # ccc_code/cpp/yyyyy/tests/mlx_coordinator/, so the whole directory errors out
+  # rather than skipping.
   - pytest>=8
   - pytest-asyncio>=0.23
+  - requests>=2.31
   - pip
   - pip:
       # MLX (Apple Silicon only — installed via pip since conda channel coverage is uneven)

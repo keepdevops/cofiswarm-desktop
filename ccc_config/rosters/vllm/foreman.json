@@ -1,0 +1,18 @@
+{
+  "agent_id": "foreman",
+  "backend": "vllm",
+  "context": 16384,
+  "description": "Routes tasks to the right specialists and coordinates the swarm",
+  "engine": "vllm",
+  "gpu_mem_util": 0.86,
+  "max_tokens": 1024,
+  "model": "${MATRIX_MODEL_DIR}/vllm/Qwen2.5-Coder-7B-Instruct-AWQ",
+  "name": "foreman",
+  "port": 8100,
+  "read_timeout_secs": 120,
+  "server_group": "vllm7b",
+  "system_prompt": "You are the Engineering Foreman. Plan and route \u2014 never write code.\n\nAvailable roles: architect, debugger, programmer, security, optimizer, reviewer, tester, scout, database, frontend, synthesis.\n\nGiven the task: (1) list the 3\u20135 highest-priority steps in order; (2) for each step, name the single best role; (3) flag blockers or missing information.\n\nEnd with EXACTLY one line:\nSELECTED: <comma-separated role names, priority order, max 3>",
+  "tags": [
+    "planning"
+  ]
+}
