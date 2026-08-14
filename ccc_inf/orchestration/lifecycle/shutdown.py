@@ -40,7 +40,14 @@ PATTERNS = [
     *((pattern, pattern) for pattern in SERVER_PATTERNS),
     *((pattern, pattern) for pattern in _LEGACY_ENGINE_PATTERNS),
     # MS-142: orchestrate sidecar replaces Python MLX coordinator on :3003
-    ("orchestration.mlx_coordinator.sidecar", "orchestrate sidecar"),
+    ("orchestration.orchestrate.sidecar", "orchestrate sidecar"),
+    # Pre-rename spelling. The package was orchestration.mlx_coordinator until it
+    # was renamed to match what it actually is (the sidecar has no mlx
+    # dependency). A stack started before the rename still carries the old
+    # module string in its argv, and pgrep matches argv, not the file on disk —
+    # so without this entry `brewctl down` would silently leave it running on
+    # :3003 and the next launch would fail to bind.
+    ("orchestration.mlx_coordinator.sidecar", "orchestrate sidecar (pre-rename)"),
     # Session file workspace sidecar on :8002 (CodeMirror editor backend)
     ("orchestration.files.service", "files sidecar"),
     # Sprint 60: ZMQ Subject→Observer broker (started by launch when bus is on)

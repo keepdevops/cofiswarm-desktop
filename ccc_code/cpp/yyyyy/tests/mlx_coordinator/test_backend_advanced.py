@@ -5,7 +5,7 @@ import pytest
 from unittest.mock import AsyncMock, MagicMock
 
 from backends.base import GenerateRequest, TokenChunk
-from orchestration.mlx_coordinator.backend import MlxBackend, _inflight, get_pressure
+from orchestration.orchestrate.backend import MlxBackend, _inflight, get_pressure
 
 
 def _reset():
@@ -239,7 +239,7 @@ def test_no_stop_key_when_stop_empty():
 
 def test_inflight_multiple_ports_independent():
     _reset()
-    from orchestration.mlx_coordinator.backend import _inc, _dec
+    from orchestration.orchestrate.backend import _inc, _dec
 
     async def run():
         await _inc(8082)

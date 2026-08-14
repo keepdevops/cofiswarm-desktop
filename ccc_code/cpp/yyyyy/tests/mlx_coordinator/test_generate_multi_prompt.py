@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from backends.base import GenerateRequest, TokenChunk
-from orchestration.mlx_coordinator.backend import MlxBackend, _inflight
+from orchestration.orchestrate.backend import MlxBackend, _inflight
 
 
 def _reset():

@@ -421,7 +421,7 @@ Key behaviours:
 | `POST /api/mlx/modes/active` | Set active mode |
 | `POST /api/mlx/session/clear` | Explicit session flush |
 
-The legacy Python coordinator (`orchestration/mlx_coordinator/service.py`, `:3003`) is **decommissioned** as of MS-144 — it no longer starts on `brewctl up`.
+The legacy Python coordinator (`service.py`, `:3003`) is **decommissioned** as of MS-144 — it no longer starts on `brewctl up`. Its package survived it and was renamed `orchestration/mlx_coordinator/` → `orchestration/orchestrate/` (Aug 2026), since what still runs there is the engine-agnostic orchestrate sidecar, not an MLX coordinator.
 
 ---
 

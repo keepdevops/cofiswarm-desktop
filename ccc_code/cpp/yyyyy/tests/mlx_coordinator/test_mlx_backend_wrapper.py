@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 from backends.base import GenerateRequest, InferenceBackend
-from orchestration.mlx_coordinator.backend import MlxBackend
+from orchestration.orchestrate.backend import MlxBackend
 
 
 def test_mlx_backend_is_inference_backend():

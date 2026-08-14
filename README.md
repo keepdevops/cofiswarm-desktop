@@ -363,7 +363,7 @@ ccc_inf/            Python control plane (infra)
   ├─ backends/      InferenceBackend ABC + per-engine adapters (llama_cpp, mlx, vllm)
   └─ orchestration/
       ├─ manager.py     SwarmFactory: loads ccc_config/agents/*.json (Pydantic)
-      ├─ mlx_coordinator/  Python MLX coordinator (DEPRECATED — use C++ native /api/mlx/*)
+      ├─ orchestrate/   Orchestrate sidecar (:3003) — engine-agnostic, was mlx_coordinator/
       ├─ modes/         Plugin modes: flat/pipeline/cascade/router + …
       ├─ lifecycle/     Process lifecycle helpers
       ├─ telemetry/     structlog JSON logging + Prometheus /metrics

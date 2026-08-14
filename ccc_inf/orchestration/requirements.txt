@@ -1,5 +1,5 @@
 # Runtime dependencies for the bundled Python sidecars:
-#   - orchestration.mlx_coordinator.sidecar  (:3003 orchestrate modes)
+#   - orchestration.orchestrate.sidecar  (:3003 orchestrate modes)
 #   - orchestration.rag.service via rag-ingest-server.py  (:8001 RAG embed/index)
 #
 # Pinned to the versions verified working in the vllm-env dev environment.

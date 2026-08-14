@@ -20,8 +20,23 @@ BIN_DIR="${MATRIX_BIN_DIR:-$REPO}"
 pkill -f "npm start" 2>/dev/null || true
 pkill -f "serve.*3000" 2>/dev/null || true
 pkill -f "${BIN_DIR%/}/(proxy|coordinator)" 2>/dev/null || true
-pkill -f "llama-server|llama_server|mlx_lm|mlx-lm" 2>/dev/null || true
-pkill -f "orchestration.mlx_coordinator.sidecar|orchestration.files.service|zmq_broker" 2>/dev/null || true
+# Every engine that can hold model weights. This list must stay in step with
+# lifecycle/reap.py SERVER_PATTERNS — test_kill_sweep_parity.py enforces it.
+# It is duplicated rather than derived on purpose: this script is the fallback
+# for when the conda env is broken, so it must not need Python to run.
+#
+# vLLM needs BOTH spellings. Its engine worker rewrites its process title to
+# "VLLM::EngineCore", so its command line contains no trace of
+# "vllm.entrypoints" — the weights live in that retitled process, not in the API
+# server. Killing only the API server leaves the whole card allocated to an
+# orphan and the next launch cannot allocate. That is exactly what this file
+# missed until Aug 2026, while reap.py and shutdown.py already covered it.
+pkill -f "llama-server|llama_server|llama_cpp.server|mlx_lm|mlx-lm|vllm.entrypoints|VLLM::" 2>/dev/null || true
+# Both spellings of the orchestrate sidecar: the package was
+# orchestration.mlx_coordinator until it was renamed to match what it is (no mlx
+# dependency). pkill matches argv, not the file on disk, so a stack started
+# before the rename still answers only to the old string.
+pkill -f "orchestration.(orchestrate|mlx_coordinator).sidecar|orchestration.files.service|zmq_broker" 2>/dev/null || true
 
 # Free every port the stack binds: 3000 UI, 3002 proxy, 3003 orchestrate
 # sidecar, 8000 coordinator, 8001 RAG ingest, 8002 files sidecar,

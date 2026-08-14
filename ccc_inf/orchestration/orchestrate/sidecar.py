@@ -4,6 +4,13 @@ Runs on ORCH_SIDECAR_PORT (default 3003). Handles map_reduce, speculative,
 critic_debate, tree_of_thought modes. No mlx dependency; all agents speak
 the OpenAI /v1/chat/completions HTTP API so MlxBackend works for any engine.
 
+That last point is why this package is `orchestration.orchestrate` and not the
+`orchestration.mlx_coordinator` it was called until Aug 2026: the name described
+the decommissioned Python MLX coordinator, not this process, which serves llama
+and vLLM rosters just as well. MlxBackend keeps its name because its documented
+quirks (system prompt merged into the user turn, GET /v1/models as the health
+probe) really are MLX's — it is merely OpenAI-compatible enough to reuse.
+
 Started by brewctl launch; stopped by brewctl shutdown.
 """
 from __future__ import annotations
@@ -16,8 +23,8 @@ from typing import Any
 from aiohttp import web
 
 from orchestration.manager import SwarmFactory
-from orchestration.mlx_coordinator.backend import MlxBackend
-from orchestration.mlx_coordinator.service_orchestrate import register_orchestrate_routes
+from orchestration.orchestrate.backend import MlxBackend
+from orchestration.orchestrate.service_orchestrate import register_orchestrate_routes
 
 logger = logging.getLogger(__name__)
 

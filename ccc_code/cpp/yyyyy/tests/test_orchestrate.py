@@ -9,14 +9,14 @@ from aiohttp.test_utils import AioHTTPTestCase, unittest_run_loop
 
 from backends.base import TokenChunk
 from orchestration.manager import AgentConfig
-from orchestration.mlx_coordinator.backend import MlxBackend
-from orchestration.mlx_coordinator.service_orchestrate import _fetch_rag_chunks
+from orchestration.orchestrate.backend import MlxBackend
+from orchestration.orchestrate.service_orchestrate import _fetch_rag_chunks
 
 
 @pytest.fixture(autouse=True)
 def _orchestrate_memory_guard_pass():
     with patch(
-        "orchestration.mlx_coordinator.service_orchestrate.check_mode_memory_ok",
+        "orchestration.orchestrate.service_orchestrate.check_mode_memory_ok",
         return_value=(True, None),
     ):
         yield
@@ -51,7 +51,7 @@ def _make_agent(agent_id: str) -> AgentConfig:
 
 
 def _make_orchestrate_app(tokens=("ok",)):
-    from orchestration.mlx_coordinator.sidecar import make_sidecar_app
+    from orchestration.orchestrate.sidecar import make_sidecar_app
 
     app = make_sidecar_app()
     agents = {
@@ -96,7 +96,7 @@ async def test_fetch_rag_chunks_returns_chunks_on_200():
     mock_session.__aenter__ = AsyncMock(return_value=mock_session)
     mock_session.__aexit__ = AsyncMock(return_value=False)
 
-    with patch("orchestration.mlx_coordinator.service_orchestrate.aiohttp.ClientSession",
+    with patch("orchestration.orchestrate.service_orchestrate.aiohttp.ClientSession",
                return_value=mock_session):
         chunks = await _fetch_rag_chunks("query", k=2)
     assert chunks == [{"content": "hit"}]
@@ -114,7 +114,7 @@ async def test_fetch_rag_chunks_returns_empty_on_http_error():
     mock_session.__aenter__ = AsyncMock(return_value=mock_session)
     mock_session.__aexit__ = AsyncMock(return_value=False)
 
-    with patch("orchestration.mlx_coordinator.service_orchestrate.aiohttp.ClientSession",
+    with patch("orchestration.orchestrate.service_orchestrate.aiohttp.ClientSession",
                return_value=mock_session):
         chunks = await _fetch_rag_chunks("query")
     assert chunks == []
@@ -122,7 +122,7 @@ async def test_fetch_rag_chunks_returns_empty_on_http_error():
 
 @pytest.mark.asyncio
 async def test_fetch_rag_chunks_returns_empty_on_network_error():
-    with patch("orchestration.mlx_coordinator.service_orchestrate.aiohttp.ClientSession",
+    with patch("orchestration.orchestrate.service_orchestrate.aiohttp.ClientSession",
                side_effect=OSError("connection refused")):
         chunks = await _fetch_rag_chunks("query")
     assert chunks == []
@@ -177,7 +177,7 @@ class TestOrchestrateEndpoint(AioHTTPTestCase):
     @unittest_run_loop
     async def test_orchestrate_memory_guard_returns_503(self):
         with patch(
-            "orchestration.mlx_coordinator.service_orchestrate.check_mode_memory_ok",
+            "orchestration.orchestrate.service_orchestrate.check_mode_memory_ok",
             return_value=(False, "insufficient host memory"),
         ):
             resp = await self.client.post(
@@ -219,7 +219,7 @@ class TestOrchestrateEndpoint(AioHTTPTestCase):
     async def test_orchestrate_injects_rag_when_use_rag(self):
         rag_chunks = [{"source_path": "d.md", "distance": 0.2, "content": "doc"}]
         with patch(
-            "orchestration.mlx_coordinator.service_orchestrate._fetch_rag_chunks",
+            "orchestration.orchestrate.service_orchestrate._fetch_rag_chunks",
             new=AsyncMock(return_value=rag_chunks),
         ):
             resp = await self.client.post(
@@ -342,8 +342,8 @@ def _orchestration_dir():
 
 
 def test_ms142_sidecar_module_exists():
-    """MS-142: orchestration/mlx_coordinator/sidecar.py must exist."""
-    sidecar = _orchestration_dir() / "mlx_coordinator" / "sidecar.py"
+    """MS-142: orchestration/orchestrate/sidecar.py must exist."""
+    sidecar = _orchestration_dir() / "orchestrate" / "sidecar.py"
     assert sidecar.is_file(), f"MS-142: sidecar.py not found at {sidecar}"
     src = sidecar.read_text()
     assert "register_orchestrate_routes" in src, "sidecar must register orchestrate routes"
@@ -364,16 +364,16 @@ def test_ms142_sidecar_make_app_contract():
     """MS-142: make_sidecar_app returns an aiohttp.web.Application."""
     from unittest.mock import AsyncMock, MagicMock, patch
     from aiohttp.web import Application
-    from orchestration.mlx_coordinator.sidecar import make_sidecar_app
+    from orchestration.orchestrate.sidecar import make_sidecar_app
 
-    with patch("orchestration.mlx_coordinator.sidecar.SwarmFactory") as mock_factory:
+    with patch("orchestration.orchestrate.sidecar.SwarmFactory") as mock_factory:
         mock_factory.return_value.load_swarm.return_value = {
             "worker": MagicMock(
                 port=8083, engine="mlx", server_group=None,
                 system_prompt="You are a worker.", max_tokens=512,
             )
         }
-        with patch("orchestration.mlx_coordinator.sidecar.MlxBackend"):
+        with patch("orchestration.orchestrate.sidecar.MlxBackend"):
             app = make_sidecar_app()
 
     assert isinstance(app, Application)
