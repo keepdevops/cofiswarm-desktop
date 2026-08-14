@@ -33,22 +33,26 @@ HF_BASE="${MODELS_HF_BASE:-https://hf-mirror.com}"
 
 # SMALL — routing, summarisation, fast paths
 #
-# Qwen2.5-Coder-0.5B — a speculative DRAFT model for the Coder-7B, same family
-# and tokenizer. OFF by default: nothing in the stack uses it today.
+# Qwen2.5-Coder-0.5B — the speculative DRAFT model for the Coder-7B, same family
+# and tokenizer. REQUIRED by the `balanced-spec` roster profile, whose coder7b
+# group passes it as llama.cpp's --spec-draft-model; llama-server will not start
+# without it. Fetched by default even though the profile is opt-in, because 507 MB
+# is cheap next to the 5-8 GB models here and a missing file turns an opt-in
+# profile into a failed bring-up.
 #
-# It was fetched to test whether the speculative mode's ~7% acceptance was caused
-# by pairing a cross-family drafter (Llama-3.2-1B) with a Coder-7B verifier. It
-# was not. Same family, same tokenizer, same system prompt measured 7.8% — and at
-# temperature 0, fully deterministic, the two models agree on ZERO characters,
-# diverging at the first token (the 0.5B opens with prose, the 7B with a code
-# fence). Two models of different sizes just write different answers when each
-# generates freely; that is not what speculative decoding compares.
+# Measured on an RTX 3080 Ti, Coder-7B target, --spec-draft-n-max 8:
+#     single request   126.8 -> 161.3 tok/s   (1.27x)
+#     4 concurrent     293.7 -> 307.7 tok/s   (1.05x)
+#     VRAM             6323  -> 7057 MiB      (+734)
+# The gain is a single-request one; under a saturated batch the GPU is already
+# busy and speculation buys almost nothing. That suits an interactive workbench,
+# and it is why this is worth 734 MiB on a 12 GB card.
 #
-# Kept because it IS the right draft model for llama.cpp's native speculative
-# support (--draft-model / -md), which does the real thing — the target scores
-# the draft's tokens in one forward pass instead of generating its own. Set true
-# if you wire that up.
-DOWNLOAD_QWEN25_CODER_05B=false
+# NOT to be confused with the Python `speculative` orchestrate mode, which
+# compares two free generations and cannot work — see modes/speculative.py.
+# llama.cpp does the real thing in-process: the target scores the draft's tokens
+# in one forward pass rather than generating its own.
+DOWNLOAD_QWEN25_CODER_05B=true
 DOWNLOAD_LLAMA32_1B=true
 DOWNLOAD_LLAMA32_3B=true
 DOWNLOAD_PHI4_MINI=true

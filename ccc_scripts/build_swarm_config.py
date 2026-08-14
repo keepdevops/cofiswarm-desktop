@@ -117,6 +117,23 @@ def load_agents(agents_dir: Path) -> list[dict]:
                 log.error("%s: unresolved env var in model path: %s", path, cleaned["model"])
                 sys.exit(1)
             cleaned["model"] = expanded
+        # extra_args gets the same treatment as model, for the same reason: it
+        # carries paths now (llama.cpp's --spec-draft-model), and an absolute
+        # /opt/matrix/... path must not be committed to a tracked roster any more
+        # than the model field's would be. Unexpanded, ${MATRIX_MODEL_DIR} would
+        # reach llama-server literally and the spawn would fail at load.
+        if isinstance(cleaned.get("extra_args"), list):
+            out_args = []
+            for arg in cleaned["extra_args"]:
+                if not isinstance(arg, str):
+                    out_args.append(arg)
+                    continue
+                expanded = os.path.expandvars(os.path.expanduser(arg))
+                if "$" in expanded:
+                    log.error("%s: unresolved env var in extra_args: %s", path, arg)
+                    sys.exit(1)
+                out_args.append(expanded)
+            cleaned["extra_args"] = out_args
         agents.append(cleaned)
     if not agents:
         log.error("no agent files under %s", agents_dir)

@@ -181,8 +181,42 @@ Profiles shipped for a 12 GB card, all measured on an RTX 3080 Ti:
 |---|---|---|
 | `vllm` | one vLLM server, all 13 agents | **default**; ~10.6 GB, best concurrency |
 | `balanced` | Coder-7B + Phi-4-mini + 1B on GPU, 14B on CPU | keeps both quality tiers |
+| `balanced-spec` | `balanced` + speculative decoding on the Coder-7B | 1.27x single-request, +734 MB |
 | `coding` | Coder-14B (4 coding + reasoner) + 1B | best single coding model |
 | `reasoning` | R1-14B + 3B | fast reasoner, **no VRAM left for the RAG embedder** |
+
+**`balanced-spec` is `balanced` with llama.cpp's native speculative decoding** on the
+`coder7b` group, driven from `extra_args` — no code path of its own. Measured on the
+RTX 3080 Ti against Coder-7B with `--spec-draft-n-max 8`:
+
+| | single request | 4 concurrent | VRAM |
+|---|---|---|---|
+| `balanced` | 126.8 tok/s | 293.7 tok/s | 6323 MB |
+| `balanced-spec` | **161.3** | 307.7 | 7057 MB |
+
+The gain is a **single-request** one — under a saturated batch the GPU is already busy
+and speculation buys ~5%. So it helps `router` and single-agent chat, and barely moves
+`flat`/`cascade`, where all four coder agents fire at once. It is a separate profile
+rather than the default because 734 MB is a real cost on a 12 GB card: `balanced` runs
+at 10.8 GB, `balanced-spec` at 11.5 GB, leaving ~0.75 GB.
+
+Three traps, all found the hard way:
+
+- **`--spec-draft-model` alone does nothing.** `--spec-type` defaults to `none`, so the
+  draft model loads, is never used, and throughput is byte-identical. `--spec-type
+  draft-simple` is what activates it.
+- **`--draft-max` / `--draft-min` were removed** from this llama.cpp build; the current
+  names are `--spec-draft-n-max` / `--spec-draft-n-min`. Recipes copied from older docs
+  fail here.
+- **It is near-lossless, not bit-identical.** Batched draft verification takes a
+  different numeric path than single-token decode, so a near-tie argmax can flip — a
+  300-token generation matched baseline for 833 chars, then chose a synonym.
+
+It requires `small/Qwen2.5-Coder-0.5B-Instruct-Q8_0.gguf` (`models_hf.sh` fetches it by
+default); llama-server will not start without it. `build_swarm_config.py` expands
+`${MATRIX_MODEL_DIR}` in `extra_args` as well as in `model`, so no absolute path is
+committed. Not to be confused with the Python `speculative` orchestrate mode, which is
+a different and unrelated thing (see `modes/speculative.py`).
 
 **`context` means different things per backend.** For llama the server's `-c` is
 `context * parallel` (`proxy_configure_spawn_args.h`); for vLLM `context` maps straight

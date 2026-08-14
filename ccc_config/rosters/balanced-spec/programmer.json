@@ -1,0 +1,30 @@
+{
+  "agent_id": "programmer",
+  "context": 4096,
+  "ctx_cap": 16384,
+  "description": "Writes complete, production-ready implementation code",
+  "engine": "llama",
+  "extra_args": [
+    "--spec-type",
+    "draft-simple",
+    "--spec-draft-model",
+    "${MATRIX_MODEL_DIR}/small/Qwen2.5-Coder-0.5B-Instruct-Q8_0.gguf",
+    "--spec-draft-ngl",
+    "99",
+    "--spec-draft-n-max",
+    "8"
+  ],
+  "flash_attn": true,
+  "gpu_layers": 99,
+  "max_tokens": 2048,
+  "model": "${MATRIX_MODEL_DIR}/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+  "name": "programmer",
+  "parallel": 4,
+  "port": 8086,
+  "read_timeout_secs": 930,
+  "server_group": "coder7b",
+  "system_prompt": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.\n\nDeliver complete, runnable, production-quality code \u2014 no stubs, no TODOs, no ellipses.",
+  "tags": [
+    "coding"
+  ]
+}
