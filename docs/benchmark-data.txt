@@ -240,3 +240,68 @@ target            N  wall s  tokens  aggregate t/s  TTFT p50 s  TTFT max s
 ----------------  -  ------  ------  -------------  ----------  ----------
 reasoner14b:8088  2   25.87     128           4.95       13.49       13.49
 
+
+==============================================================================
+coordinator modes
+  appended 2026-08-14 12:40:51
+  modes: flat, pipeline, cascade, router
+  reps: 3
+  roster_size: 6
+  note: fixed roster across all modes; CPU-pinned agents excluded
+==============================================================================
+
+mode      prompt  TTFB s  total s  tokens   tok/s  agents  stdev s
+--------  ------  ------  -------  ------  ------  ------  -------
+flat      short     0.49     8.68    1652  190.34    5.00     2.93
+flat      medium    0.49    12.34    2871  229.54    5.00     0.74
+flat      long      0.56    16.35    3054  186.77    5.00     0.28
+pipeline  short     0.25    20.72    3191  156.66    6.00     0.89
+pipeline  medium    0.25    19.87    3120  158.94    6.00     1.37
+pipeline  long      0.24    25.22    3163  129.21    6.00     1.29
+cascade   short     0.41    12.86    1991  174.02    6.00     2.01
+cascade   medium    0.46    12.72    2885  220.87    6.00     0.41
+cascade   long      0.62    19.40    3978  199.05    6.00     0.54
+router    short     0.83     4.66  516.00  117.47    2.00     0.79
+router    medium    0.63     5.56  582.00  110.88    1.00     1.31
+router    long      0.73    13.28    1603  115.52    2.00     2.40
+
+
+==============================================================================
+COMPARISON: coordinator modes, balanced vs balanced-spec
+  appended 2026-08-14 12:56:36
+  source: modes.jsonl vs modes-spec.jsonl
+  reps: 3
+==============================================================================
+
+mode      prompt  bal s  spec s  bal tok  spec tok  bal t/s  spec t/s  ratio
+--------  ------  -----  ------  -------  --------  -------  --------  -----
+flat      short   15.77    8.68     2052      1652   126.61    190.34   1.50
+flat      medium  16.76   12.34     2206      2871   136.94    229.54   1.68
+flat      long    23.25   16.35     3042      3054   127.85    186.77   1.46
+pipeline  short   19.78   20.72     2704      3191   137.12    156.66   1.14
+pipeline  medium  18.61   19.87     2830      3120   141.34    158.94   1.12
+pipeline  long    22.52   25.22     3116      3163   138.38    129.21   0.93
+cascade   short   13.74   12.86     2043      1991   148.72    174.02   1.17
+cascade   medium  20.60   12.72     3151      2885   163.88    220.87   1.35
+cascade   long    24.56   19.40     3998      3978   162.79    199.05   1.22
+router    short    7.13    4.66     1097       516   144.42    117.47   0.81
+router    medium   5.52    5.56      618       582   112.82    110.88   0.98
+router    long     8.76   13.28     1499      1603   171.13    115.52   0.68
+
+flat and cascade gain MOST (up to 1.68x), not least: both join on every agent, so
+the two spec-enabled coder agents finishing sooner releases the barrier sooner.
+pipeline is near-flat (2 of 6 SEQUENTIAL stages, growing prose context).
+router is consistently WORSE - it selects 1-2 agents, foreman and the Phi-4-mini
+agents gain nothing, and speculation overhead is still paid.
+
+Roster: architect, database, debugger, foreman, frontend, synthesis.
+Only architect + debugger are on the spec-enabled coder7b group.
+
+WHY prose-leaning prompts still gained: the predictor is the AGENT'S OUTPUT SHAPE,
+not the user's topic. architect's system_prompt mandates ASCII UML diagrams and
+debugger emits structured root-cause analysis, so both produce highly predictable
+text whatever they are asked about.
+
+CAVEAT: router token counts swing widely (1097 -> 516 on short) and router medium
+selected 1 agent, not 2. Those rows are the least trustworthy.
+

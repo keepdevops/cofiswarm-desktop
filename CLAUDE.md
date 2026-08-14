@@ -218,16 +218,42 @@ reading was a code-shaped prompt, not a general result — on prose-leaning
 workloads the profile is a **net loss** (short 0.52x, medium 0.94x, long 0.68x,
 4-concurrent 0.92x).
 
-Two costs on top of that. Under a **saturated batch** the GPU is already busy and
-speculation buys little either way, so this barely moves `flat`/`cascade` where all
-four coder agents fire at once — it is a `router` / single-agent-chat lever. And
-**+726 MB measured** on the `coder7b` group (5742 → 6468 MiB; `balanced` totals
-10.8 GB, `balanced-spec` 11.5 GB of 12), which is why it is a separate profile
-rather than the default.
+**Which modes benefit is the opposite of the intuitive answer.** Measured end to end
+through the coordinator at a fixed 6-agent roster, of which only `architect` and
+`debugger` sit on the spec-enabled `coder7b` group (`docs/benchmark-data.txt`,
+`coordinator modes` blocks), tok/s `balanced` → `balanced-spec`:
 
-**Use it when the coder agents are writing code. Turn it off for prose.** Re-measure
-with `python3 -m bench engine --engine llama-gpu --port 8086 --report FILE` under
-each profile rather than trusting a single number — including these.
+| mode | short | medium | long |
+|---|---|---|---|
+| `flat` | 126.6 → **190.3** | 136.9 → **229.5** | 127.8 → **186.8** |
+| `cascade` | 148.7 → **174.0** | 163.9 → **220.9** | 162.8 → **199.1** |
+| `pipeline` | 137.1 → 156.7 | 141.3 → 158.9 | 138.4 → **129.2** |
+| `router` | 144.4 → **117.5** | 112.8 → 110.9 | 171.1 → **115.5** |
+
+`flat` and `cascade` gain **most**, not least: both join on every agent, so making
+the two coder agents finish sooner releases the barrier sooner. `pipeline` is
+near-flat — its spec agents are 2 of 6 *sequential* stages, and each stage inherits
+a growing prose context, which is where speculation loses. `router` is consistently
+**worse**: it selects 1-2 agents, `foreman` and the Phi-4-mini agents gain nothing,
+and the run still pays speculation overhead on prose-shaped output. An earlier note
+here claimed the reverse (a `router` lever that "barely moves `flat`/`cascade`") on
+saturated-batch reasoning; at this roster size the fan-out does not saturate the
+card, so that argument does not apply.
+
+On top of that: **+726 MB measured** on the `coder7b` group (5742 → 6468 MiB;
+`balanced` totals 10.8 GB, `balanced-spec` 11.5 GB of 12), which is why it is a
+separate profile rather than the default.
+
+**What predicts the gain is the AGENT'S OUTPUT SHAPE, not the user's topic.** That
+is why the mode numbers above improve on prose-leaning prompts: `architect`'s system
+prompt mandates "ASCII UML diagrams, component relationships" and `debugger` emits
+structured root-cause analysis, so both produce highly predictable text whatever
+they are asked about. An agent whose system prompt calls for flowing prose will lose
+on the same profile. Check `system_prompt`, not the question.
+
+Re-measure with `python3 -m bench engine --engine llama-gpu --port 8086 --report FILE`
+and `python3 -m bench modes --report FILE` under each profile rather than trusting a
+single number — including these.
 
 Three traps, all found the hard way:
 
