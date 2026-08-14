@@ -1,4 +1,4 @@
-#include "mlx_inflight.h"
+#include "agent_inflight.h"
 
 #include <atomic>
 #include <iostream>
@@ -6,7 +6,7 @@
 #include <memory>
 #include <mutex>
 
-namespace mlx_inflight {
+namespace agent_inflight {
 
 namespace {
 
@@ -53,7 +53,7 @@ int get(int port) {
 
 void record_completion(int port, double secs, long completion_tokens) {
     if (secs <= 0.0 || completion_tokens < 0) {
-        std::cerr << "⚠️  [mlx_inflight] dropped sample port=" << port
+        std::cerr << "⚠️  [agent_inflight] dropped sample port=" << port
                   << " secs=" << secs << " tokens=" << completion_tokens << std::endl;
         return;
     }
@@ -76,4 +76,4 @@ double avg_decode_tps(int port) {
     return s.ema_tps;
 }
 
-}  // namespace mlx_inflight
+}  // namespace agent_inflight

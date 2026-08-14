@@ -1,5 +1,5 @@
 #include "pressure_snapshot_llama.h"
-#include "mlx_inflight.h"
+#include "agent_inflight.h"
 
 #include <algorithm>
 
@@ -12,12 +12,12 @@ constexpr int MLX_QUEUE_FULL = 4;
 }  // namespace
 
 json pressure_mlx_entry(const PortInfo& info) {
-    int pending = mlx_inflight::get(info.port);
+    int pending = agent_inflight::get(info.port);
     int busy = pending > 0 ? 1 : 0;
     int queue_depth = std::max(0, pending - 1);
 
-    double avg_secs = mlx_inflight::avg_decode_secs(info.port);
-    double avg_tps  = mlx_inflight::avg_decode_tps(info.port);
+    double avg_secs = agent_inflight::avg_decode_secs(info.port);
+    double avg_tps  = agent_inflight::avg_decode_tps(info.port);
 
     double usage = static_cast<double>(pending) /
                    static_cast<double>(pending + MLX_QUEUE_FULL);

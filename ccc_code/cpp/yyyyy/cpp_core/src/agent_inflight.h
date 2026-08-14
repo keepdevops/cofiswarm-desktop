@@ -1,14 +1,20 @@
 #pragma once
 
-// Per-port telemetry for MLX agents. mlx-lm has no /metrics or /slots, so we
-// measure pressure at the coordinator:
+// Per-port, backend-agnostic request telemetry measured at the coordinator:
 //   * inflight: request count (queued + active), incremented on entry to
 //     call_agent_impl and decremented on exit. Used for queue_depth.
 //   * completion stats: EMA of wall-time and decode rate per request, fed by
 //     call_agent_impl on success. Used to derive expected_wait_secs and
 //     decode_rate_tps for the cluster-of-gauges UI.
+//
+// Originally written as mlx_inflight, because mlx-lm exposes neither /metrics
+// nor /slots and had to be measured from outside. Nothing here is MLX-specific
+// and it never was: the llama streaming path (agent_stream_llama.h) and the
+// HTTP client both drive it, so on a Linux/CUDA host this is the *only* source
+// of queue-depth and decode-rate for llama and vLLM agents. Renamed to
+// agent_inflight so the name stops implying it is dead code off Apple Silicon.
 
-namespace mlx_inflight {
+namespace agent_inflight {
 
 // Inflight counter ----------------------------------------------------------
 void inc(int port);
@@ -36,4 +42,4 @@ void record_completion(int port, double secs, long completion_tokens);
 double avg_decode_secs(int port);
 double avg_decode_tps(int port);
 
-}  // namespace mlx_inflight
+}  // namespace agent_inflight

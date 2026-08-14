@@ -4,7 +4,7 @@
 #include "agent_client_pool.h"
 #include "agent_stream.h"
 #include "coordinator_routes_architect_persist.h"
-#include "mlx_inflight.h"
+#include "agent_inflight.h"
 #include "mlx_memory_guard.h"  // MS-171: unified-memory pre-flight guard
 #include "mlx_session_store.h"
 #include "model_registry.h"   // MS-68 Phase 2a: unified registry (accounting + inproc)
@@ -388,7 +388,7 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
         for (const auto& agent : st.agents) {
             if (agent.engine != "mlx") continue;
             const std::string k = std::to_string(agent.port);
-            const int c = mlx_inflight::get(agent.port);
+            const int c = agent_inflight::get(agent.port);
             inflight[k] = inflight.contains(k) ? inflight[k].get<int>() + c : c;
         }
         json out = {{"inflight", inflight}, {"sessions", mlx_sessions().snapshot()}};

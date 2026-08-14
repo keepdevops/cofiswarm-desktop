@@ -9,7 +9,7 @@
 #include "httplib.h"
 #include "json.hpp"
 #include "kv_router.h"
-#include "mlx_inflight.h"
+#include "agent_inflight.h"
 #include "session_context.h"
 #include "token_ledger.h"
 #include "utf8_sanitize.h"
@@ -152,7 +152,7 @@ inline std::string stream_mlx(const Agent& agent,
                                OnChunk on_chunk,
                                std::atomic<bool>* cancel = nullptr,
                                const std::string& session_id = "") {
-    mlx_inflight::Scope inflight(agent.port);
+    agent_inflight::Scope inflight(agent.port);
     semaphore_acquire(agent.port);
 
     auto cli_ptr = stream_pool_checkout(agent.port, agent.read_timeout_secs);
@@ -257,7 +257,7 @@ inline std::string stream_mlx(const Agent& agent,
                           << " — falling back to char estimate" << std::endl;
             }
         }
-        mlx_inflight::record_completion(agent.port, secs, ctoks);
+        agent_inflight::record_completion(agent.port, secs, ctoks);
         double ms    = std::chrono::duration<double, std::milli>(t_end - t_start).count();
         agent_metrics::record(agent.name, ms, ctoks, ptoks, cached);
         token_ledger::add(session_context::current(), ptoks, ctoks);

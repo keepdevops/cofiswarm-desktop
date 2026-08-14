@@ -17,6 +17,10 @@ static void reap_inference_servers() {
         "pkill -f 'llama_cpp.server' 2>/dev/null",
         "pkill -f 'mlx_lm.server' 2>/dev/null",
         "pkill -f 'vllm.entrypoints' 2>/dev/null",
+        // The API server above is not where the model lives: vLLM's worker
+        // retitles itself "VLLM::EngineCore" with no arguments, so it survived
+        // every sweep and kept the whole GPU reserved after shutdown.
+        "pkill -f 'VLLM::' 2>/dev/null",
         "pkill -f 'docker model run' 2>/dev/null",
     };
     for (const char* cmd : kills) {

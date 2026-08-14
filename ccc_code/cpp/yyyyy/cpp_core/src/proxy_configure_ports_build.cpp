@@ -2,6 +2,8 @@
 #include "proxy_configure_ports_assign.h"
 #include "config/path_expand.h"
 #include "proxy_models_scan.h"
+#include <sys/stat.h>
+#include <iostream>
 
 #include <map>
 #include <set>
@@ -72,11 +74,98 @@ PortBuildResult proxy_configure_build_port_groups(
 
         std::string model = a["model"].get<std::string>();
         std::string sg    = a.value("server_group", "");
-        std::string bk = a.contains("backend") && !a["backend"].get<std::string>().empty()
-                         ? a["backend"].get<std::string>()
-                         : a.contains("engine") && !a["engine"].get<std::string>().empty()
-                           ? a["engine"].get<std::string>()
-                           : std::string(ports_assign::ends_with_gguf(model) ? "llama" : "mlx");
+        // A present-but-wrong-typed backend is a config error, not an absent
+        // field: treating `"backend": 7` as unset silently spawned whatever the
+        // filename extension implied. Reject it rather than guess. (An absent
+        // key is still fine — that is what the extension default is for.)
+        for (const char* key : {"backend", "engine"}) {
+            if (a.contains(key) && !a[key].is_string()) {
+                std::string msg = "Agent '" + a["name"].get<std::string>() + "' has a '"
+                                + key + "' that is not a string (got "
+                                + std::string(a[key].type_name())
+                                + "). Use one of: llama, mlx, vllm, docker, docker-vllm.";
+                std::cerr << "[Configure] REJECTED: " << msg << std::endl;
+                return reject(msg);
+            }
+        }
+        auto str_field = [&a](const char* key) -> std::string {
+            if (!a.contains(key) || !a[key].is_string()) return "";
+            return a[key].get<std::string>();
+        };
+        // Implicit backend, when the agent names none. A .gguf is llama.cpp's
+        // format; anything else used to fall through to "mlx" unconditionally.
+        // That is wrong twice over: MLX is Apple-Silicon-only, and a vLLM model
+        // is a HuggingFace DIRECTORY, so a roster posted without an explicit
+        // backend silently reconfigured a running vLLM stack to MLX on a Linux
+        // box — killing the live engine and then timing out on a server that
+        // could never start. Look at what the path actually is instead.
+        std::string bk = !str_field("backend").empty() ? str_field("backend")
+                       : !str_field("engine").empty()  ? str_field("engine")
+                       : std::string("");
+        if (bk.empty()) {
+            if (ports_assign::ends_with_gguf(model)) {
+                bk = "llama";
+            } else {
+                struct stat mst{};
+                const bool is_dir = stat(model.c_str(), &mst) == 0 && S_ISDIR(mst.st_mode);
+                const bool hf_dir = is_dir
+                    && access((model + "/config.json").c_str(), R_OK) == 0;
+                if (hf_dir) {
+                    bk = "vllm";   // HF safetensors layout — what vLLM consumes
+                } else {
+                    std::string msg = "Agent '" + a["name"].get<std::string>()
+                        + "' has no 'backend' and its model is neither a .gguf file"
+                          " nor a HuggingFace directory (no config.json): " + model
+                        + ". Set backend explicitly to one of:"
+                          " llama, mlx, vllm, docker, docker-vllm.";
+                    std::cerr << "[Configure] REJECTED: " << msg << std::endl;
+                    return reject(msg);
+                }
+            }
+        }
+
+        // Reject an unknown backend instead of letting it reach spawn.
+        //
+        // spawn_inference_servers dispatches on this string and its final else is
+        // the llama branch, so an unrecognised id STARTS A LLAMA SERVER and looks
+        // like it worked — while every explicit `backend == "llama"` test misses
+        // it: the health probe takes the wrong branch, KV-pressure metrics go
+        // unclassified, and the 5 s stagger between llama servers never applies.
+        // The UI shipped "llamacpp" for months on exactly that silent path.
+        //
+        // 'mlx' is Apple-Silicon-only and is NOT accepted off Darwin. MLX has no
+        // Linux build at all, but the spawn branch would still fire, launch a
+        // python that cannot import mlx_lm, and fail opaquely minutes later at
+        // the health probe. Rejecting here turns that into an HTTP 400 naming
+        // the agent, in line with the unknown-backend case below.
+        static const char* KNOWN_BACKENDS[] = {
+            "llama", "vllm", "docker", "docker-vllm",
+#ifdef __APPLE__
+            "mlx",
+#endif
+            nullptr
+        };
+        static const char* VALID_LIST =
+#ifdef __APPLE__
+            "llama, mlx, vllm, docker, docker-vllm";
+#else
+            "llama, vllm, docker, docker-vllm";
+#endif
+        bool bk_known = false;
+        for (int i = 0; KNOWN_BACKENDS[i]; ++i)
+            if (bk == KNOWN_BACKENDS[i]) { bk_known = true; break; }
+        if (!bk_known) {
+            std::string msg = "Agent '" + a["name"].get<std::string>()
+                            + "' has unknown backend '" + bk + "'."
+                              " Valid: " + VALID_LIST + ".";
+            if (bk == "llamacpp" || bk == "llama.cpp" || bk == "llama_cpp")
+                msg += " Use 'llama' — that is llama.cpp's llama-server.";
+            if (bk == "mlx")
+                msg += " MLX is Apple-Silicon-only and has no Linux build;"
+                       " use 'llama' (GGUF) or 'vllm' (safetensors) on this host.";
+            std::cerr << "[Configure] REJECTED: " << msg << std::endl;
+            return reject(msg);
+        }
         int fixed_port = a.contains("port") ? a["port"].get<int>() : -1;
         std::string key = ports_assign::assign_key(bk, model, sg, fixed_port);
 

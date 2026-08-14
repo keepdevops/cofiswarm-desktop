@@ -83,7 +83,7 @@ set(MATRIX_COORDINATOR_SOURCES
   "${MATRIX_CORE}/pressure_evict.cpp"
   "${MATRIX_CORE}/pressure_evict_score.cpp"
   "${MATRIX_CORE}/response_cache.cpp"
-  "${MATRIX_CORE}/mlx_inflight.cpp"
+  "${MATRIX_CORE}/agent_inflight.cpp"
   "${MATRIX_CORE}/kv_router.cpp"
   "${MATRIX_CORE}/code_fence_normalize.cpp"
   "${MATRIX_CORE}/rag_config.cpp"

@@ -45,14 +45,21 @@ void matrix_env_init(const std::string& project_root) {
         g_env.mlx_python = mlx_from_env;
     } else {
         // Search common conda roots for any env containing mlx_lm.
-        // Priority: matrix-mlx > mlx-env > mlx across all known conda roots.
+        // Priority: matrix-mlx > mlx-env > mlx > vllm-env, across all roots.
+        //
+        // vllm-env is the control-plane env and comes LAST on purpose: on
+        // Apple Silicon it carries mlx / mlx-lm from environment.yml's pip
+        // block, so it is a valid fallback once the dedicated MLX envs are
+        // absent — but a real matrix-mlx/mlx-env must always win. On Linux it
+        // has no mlx (environment-linux.yml drops that block), which costs
+        // nothing: MLX agents cannot run there either way.
         std::string home = getenv_or("HOME", "/root");
         std::vector<std::string> roots = {
             home + "/miniforge3", home + "/mambaforge",
             home + "/miniconda3", home + "/anaconda3",
             "/opt/homebrew/Caskroom/miniforge/base", "/opt/conda",
         };
-        std::vector<std::string> env_names = {"matrix-mlx", "mlx-env", "mlx"};
+        std::vector<std::string> env_names = {"matrix-mlx", "mlx-env", "mlx", "vllm-env"};
         bool found = false;
         for (const auto& root : roots) {
             for (const auto& env : env_names) {

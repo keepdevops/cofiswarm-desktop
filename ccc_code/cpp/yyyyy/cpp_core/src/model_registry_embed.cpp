@@ -10,6 +10,8 @@
 
 #include <Python.h>
 
+#include <sys/stat.h>
+
 #include <atomic>
 #include <sstream>
 #include <stdexcept>
@@ -35,11 +37,32 @@ std::atomic<int>  g_pc_idle_secs{600};
 // routes (see coordinator_routes_mlx.cpp).
 std::atomic<int>  g_model_idle_secs{600};
 
+// Resolve the conda prefix holding libpython + mlx. MLX_ENV_PREFIX wins; then
+// an active conda env; then the known env names, newest first. 'vllm-env' is
+// the current control-plane name (environment.yml ships mlx-lm in its pip
+// block on Apple Silicon); 'mlx-env' is the pre-rename name and is still
+// honoured so an existing install keeps working. Returning a path that does
+// not exist would surface as an opaque Py_Initialize crash, so check.
 std::string resolve_home() {
     const char* env = std::getenv("MLX_ENV_PREFIX");
     if (env && env[0]) return env;
+
+    auto is_dir = [](const std::string& p) {
+        struct stat st{};
+        return !p.empty() && ::stat(p.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+    };
+
+    const char* conda = std::getenv("CONDA_PREFIX");
+    if (conda && conda[0] && is_dir(std::string(conda) + "/lib")) return conda;
+
     const char* home = std::getenv("HOME");
-    return home ? std::string(home) + "/miniforge3/envs/mlx-env" : "";
+    if (!home) return "";
+    for (const char* name : {"vllm-env", "matrix-mlx", "mlx-env", "mlx"}) {
+        std::string p = std::string(home) + "/miniforge3/envs/" + name;
+        if (is_dir(p)) return p;
+    }
+    // Nothing found: keep the historical default so the error names a path.
+    return std::string(home) + "/miniforge3/envs/vllm-env";
 }
 
 void ensure_interp() {

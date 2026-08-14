@@ -63,6 +63,17 @@ void spawn_inference_servers(const std::map<int, PortGroup>& pgs,
             std::cout << "[Configure] DOCKER-vLLM :" << port << " gpu_mem=" << gmu_buf
                       << " [" << spawn_detach::join_names(g.names) << "]\n";
         } else {
+            // build_port_groups validates the backend against KNOWN_BACKENDS, so
+            // only "llama" can reach here. Say so out loud if that ever stops
+            // being true: this branch used to be an unguarded catch-all, which is
+            // how an unrecognised id (the UI's "llamacpp") silently became a
+            // llama server that the health and metrics paths then misclassified.
+            if (g.backend != "llama") {
+                std::cerr << "[Configure] BUG: unvalidated backend '" << g.backend
+                          << "' reached the llama spawn branch on port " << ps
+                          << " — build_port_groups should have rejected it."
+                          << std::endl;
+            }
             int ctx = 0;
             auto args = spawn_args::build_llama_args(g, ps, ctx);
             spawn_detach::spawn_detached(g_env.llama_server_bin, args, log);

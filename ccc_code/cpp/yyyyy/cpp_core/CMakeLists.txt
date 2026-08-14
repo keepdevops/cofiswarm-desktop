@@ -26,9 +26,22 @@ elseif(DEFINED ENV{CONDA_PREFIX}
        AND EXISTS "$ENV{CONDA_PREFIX}/include/mlx/mlx.h")
   set(MLX_PREFIX "$ENV{CONDA_PREFIX}")
 else()
-  # Hardcoded fallback: miniforge mlx-env (standard install location)
+  # Hardcoded fallback: first miniforge env that actually carries mlx.h.
+  # vllm-env is the control-plane env (environment.yml pip-installs mlx there
+  # on Apple Silicon); mlx-env is the pre-rename name, still honoured.
+  foreach(_mlx_env vllm-env matrix-mlx mlx-env mlx)
+    if(EXISTS "$ENV{HOME}/miniforge3/envs/${_mlx_env}/include/mlx/mlx.h")
+      set(MLX_PREFIX "$ENV{HOME}/miniforge3/envs/${_mlx_env}")
+      break()
+    endif()
+  endforeach()
+  # None carried mlx.h: keep a concrete path so the STATUS line and the
+  # downstream "not found" name somewhere real rather than reading "/lib/...".
+  if(NOT MLX_PREFIX)
+    set(MLX_PREFIX "$ENV{HOME}/miniforge3/envs/vllm-env")
+  endif()
   set(MLX_PREFIX
-    "$ENV{HOME}/miniforge3/envs/mlx-env"
+    "${MLX_PREFIX}"
     CACHE PATH "Root of the MLX installation")
 endif()
 
