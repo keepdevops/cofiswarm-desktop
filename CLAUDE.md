@@ -67,7 +67,9 @@ Embedders are `hash` or `mlx` (**not** `nomic` — that is the Go lineage's embe
 
 ## Running it
 
-`brewctl` (`ccc_scripts/brewctl.py`) is the local orchestrator:
+`ccc_scripts/brewctl` is the local orchestrator. `brewctl.py` is a **symlink to it**,
+not a second copy — the two were separate tracked files that drifted (the `.py` one lost
+`reap` and the llama embedder), so edit `brewctl` and never resurrect a parallel file.
 
 ```bash
 ./ccc_scripts/brewctl up --no-index   # pgvector + sidecar + proxy + UI
@@ -76,6 +78,23 @@ Embedders are `hash` or `mlx` (**not** `nomic` — that is the Go lineage's embe
 ./ccc_scripts/brewctl agents          # roster + backend overrides
 ./ccc_scripts/brewctl shutdown        # stop UI, proxy, coordinator, workers
 ```
+
+`up` and `launch` also take `--engine llama|vllm|mlx` / `--profile NAME`, so choosing the
+engine no longer requires going through `cofiswarm-2-launch.sh`:
+
+```bash
+./ccc_scripts/brewctl up --engine llama --no-index
+./ccc_scripts/brewctl up --engine vllm  --no-index
+```
+
+Both delegate to `build_swarm_config.main()` rather than reimplementing resolution, so the
+ordering, the ambiguity error, the preserved `coordinator`/`ui`/`rag` sections and the
+sticky `.default*` markers are identical to the `build_swarm_config.py --engine` path.
+Selection runs **before anything spawns** — `run_launch()` POSTs `swarm-config.json` to
+`/api/configure`, so a failed selection must return without starting rather than come up
+on the previously-installed roster. With neither flag it is a no-op: a bare `brewctl up`
+leaves `swarm-config.json` untouched, unlike the wrapper, which installs the recorded
+default.
 
 `ccc_scripts/cofiswarm-2-launch.sh` is the blessed wrapper — it checks conda, pins
 `MATRIX_LLAMA_SERVER` (per-OS, see Gotchas), installs the roster profile (see below),
@@ -289,7 +308,13 @@ stores. Independent at development and test time; coupled at bring-up and releas
 
 ## Gotchas
 
-- **`MATRIX_LLAMA_SERVER` is resolved per-OS by `cofiswarm-2-launch.sh`**, from `uname -s`:
+- **`MATRIX_LLAMA_SERVER` is resolved per-OS from `uname -s`, in two places**:
+  `cofiswarm-2-launch.sh` (which exits 1 on an unsupported OS) and, as a `:-` fallback,
+  `matrix-env.sh` — so `brewctl up --engine llama` works without the wrapper instead of
+  falling through to the proxy's `/usr/local/bin/llama-server` default, which exists on
+  neither supported layout. `matrix-env.sh` is *sourced*, so an unrecognised OS is left
+  unset there rather than exiting the caller's shell. `matrix-env.sh` likewise carries
+  `VLLM_USE_FLASHINFER_SAMPLER=0` for the same reason. The paths:
   - **macOS** → `/Users/Shared/llama/llama.cpp-master/build/bin/llama-server`. Do *not*
     use `/Users/Shared/llama/llama-server` (Apr 2026) — it has a dangling `@rpath` to
     `llama.cpp/build/bin/libmtmd.0.dylib` and crashes on load; the `llama.cpp-master`

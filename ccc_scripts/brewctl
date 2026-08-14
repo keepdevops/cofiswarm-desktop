@@ -14,6 +14,22 @@
     brewctl rag health          Probe pgvector connectivity.
     brewctl agents              Show agent engines + inference_backend overrides.
 
+CHOOSING THE INFERENCE ENGINE
+-----------------------------
+`up` and `launch` take --engine llama|vllm|mlx (or --profile NAME) to pick which
+engine the stack serves with, so a bring-up no longer has to go through
+cofiswarm-2-launch.sh:
+
+    brewctl up --engine llama --no-index     # llama.cpp roster
+    brewctl up --engine vllm  --no-index     # vLLM roster
+    brewctl up --profile coding --no-index   # an exact roster (fixes its own engine)
+
+The engine is stack-wide, never per agent: vLLM claims its
+--gpu-memory-utilization slice of TOTAL VRAM up front and llama.cpp offloads
+into whatever is left, so one card cannot host both. Selecting an engine
+therefore swaps the whole agent roster. Without either flag swarm-config.json is
+left exactly as it is, which is the historical behaviour.
+
 check/launch/shutdown are implemented natively in orchestration/lifecycle/.
 The legacy matrix-{1,2,3}-*.sh scripts are still present but deprecated.
 """
@@ -34,6 +50,10 @@ REPO = Path(__file__).resolve().parent.parent
 # the same path for the child coordinator/proxy processes via PYTHONPATH.)
 sys.path.insert(0, str(REPO / "ccc_inf"))
 sys.path.insert(0, str(REPO))
+# swarm_profiles / build_swarm_config sit beside this script. sys.path[0] already
+# covers a direct ./brewctl, but not `python3 -c "import brewctl"` or a symlink
+# resolved from elsewhere, so name the directory explicitly.
+sys.path.insert(0, str(REPO / "ccc_scripts"))
 
 from orchestration.lifecycle import (  # noqa: E402
     rag_embedder, run_check, run_down, run_launch, run_reap, run_shutdown, run_up,
@@ -43,6 +63,7 @@ from orchestration.rag.embed import HashEmbedder, LlamaEmbedder, MLXEmbedder  # 
 from orchestration.rag.store import (  # noqa: E402
     PgVectorStore, UpsertRow, file_ingest_allowed,
 )
+from swarm_profiles import ENGINES  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
 logger = logging.getLogger("brewctl")
@@ -183,16 +204,74 @@ def _show_agents() -> int:
     return 0
 
 
+def _select_roster(engine: str | None, profile: str | None) -> int:
+    """Install the roster for ENGINE (or PROFILE) as swarm-config.json. 0 = ok.
+
+    Engine selection is stack-wide, not per agent: vLLM claims its
+    --gpu-memory-utilization slice of TOTAL VRAM up front and llama.cpp offloads
+    into whatever is left, so two engines cannot share one card. Choosing an
+    engine therefore means swapping the entire agent roster, which is what
+    build_swarm_config does.
+
+    Delegated rather than reimplemented: the resolution order, the "N profiles
+    use this engine" ambiguity error, the preservation of the live
+    coordinator/ui/rag sections, and the sticky .default / .default-<engine>
+    markers must stay byte-identical to `build_swarm_config.py --engine`. Two
+    copies of that logic would drift, and the failure mode is silent — the stack
+    would come up on a different roster than the one it reports.
+
+    With neither flag this is a no-op, so a bare `brewctl up` still leaves
+    swarm-config.json untouched exactly as before.
+    """
+    if engine is None and profile is None:
+        return 0
+    if engine and profile:
+        logger.error("pass --engine or --profile, not both: a profile already "
+                     "fixes its engine")
+        return 2
+
+    # Imported here, not at module scope: build_swarm_config calls
+    # logging.basicConfig() at import time. basicConfig only ever configures the
+    # root logger once, so at module scope it would win and reformat every
+    # brewctl log line. By now ours is already installed.
+    import build_swarm_config  # noqa: E402,PLC0415
+
+    argv = ["--engine", engine] if engine else ["--profile", profile, "--activate"]
+    try:
+        rc = build_swarm_config.main(argv)
+    except SystemExit as exc:  # it exits directly on an unknown/unsafe name
+        rc = int(exc.code or 0)
+    if rc != 0:
+        # Loud, because the alternative is worse than not starting: coming up on
+        # whatever roster happened to be installed while reporting the requested
+        # one.
+        logger.error("roster selection failed (rc=%d) — stack NOT started", rc)
+    return rc
+
+
 def main() -> int:
     p = argparse.ArgumentParser(prog="brewctl")
     sub = p.add_subparsers(dest="cmd", required=True)
+
+    def add_engine_flags(sp: argparse.ArgumentParser) -> None:
+        """--engine/--profile for the subcommands that spawn model engines."""
+        sp.add_argument("--engine", choices=list(ENGINES), default=None,
+                        help="stack-wide inference engine "
+                             f"({'|'.join(ENGINES)}); resolves to that engine's "
+                             "roster profile, activates it, and makes the choice "
+                             "sticky for the next bare launch")
+        sp.add_argument("--profile", metavar="NAME", default=None,
+                        help="activate an exact roster from ccc_config/rosters/NAME/ "
+                             "(a profile already fixes its own engine, so this is "
+                             "mutually exclusive with --engine)")
 
     sub.add_parser("check", help="Show running llama-server processes")
     rp = sub.add_parser("reap", help="Kill orphaned llama-servers no live agent uses")
     rp.add_argument("--dry-run", action="store_true",
                     help="Show what would be killed without killing.")
     sub.add_parser("agents", help="List coordinator agents and backend overrides")
-    sub.add_parser("launch", help="Start proxy + UI only")
+    lch = sub.add_parser("launch", help="Start proxy + UI only")
+    add_engine_flags(lch)
     sub.add_parser("shutdown", help="Stop UI, proxy, coordinator, workers")
 
     up = sub.add_parser("up", help="Bring up pgvector + sidecar + proxy + UI")
@@ -203,6 +282,7 @@ def main() -> int:
     up.add_argument("--index-path", type=Path, default=None,
                     help="Directory to auto-index (requires "
                          "RAG_ALLOW_FILE_INGEST=1; off by default).")
+    add_engine_flags(up)
 
     dn = sub.add_parser("down", help="Stop UI/proxy/coordinator/workers/sidecar")
     dn.add_argument("--full", action="store_true",
@@ -243,11 +323,18 @@ def main() -> int:
         return run_reap(apply=not args.dry_run)
     if args.cmd == "agents":
         return _show_agents()
+    # Roster selection happens BEFORE anything is spawned: run_launch() POSTs
+    # swarm-config.json to /api/configure, so the file has to be the intended one
+    # by then. A failure here returns without starting the stack.
     if args.cmd == "launch":
-        return run_launch()
+        rc = _select_roster(args.engine, args.profile)
+        return rc if rc else run_launch()
     if args.cmd == "shutdown":
         return run_shutdown()
     if args.cmd == "up":
+        rc = _select_roster(args.engine, args.profile)
+        if rc:
+            return rc
         return run_up(no_rag=args.no_rag, no_index=args.no_index, index_path=args.index_path)
     if args.cmd == "down":
         return run_down(full=args.full)
