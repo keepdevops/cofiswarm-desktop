@@ -38,6 +38,8 @@ def _parser() -> argparse.ArgumentParser:
     common.add_argument("--config", help="path to swarm-config.json (default: repo root)")
     common.add_argument("--reps", type=int, default=3, help="repetitions per workload")
     common.add_argument("--out", help="write raw per-run rows as JSONL to this path")
+    common.add_argument("--report", help="APPEND a timestamped text block of the "
+                                        "results to this file (created if absent)")
     common.add_argument("-v", "--verbose", action="store_true", help="debug logging")
 
     eng = sub.add_parser("engine", parents=[common],
@@ -115,15 +117,28 @@ def cmd_engine(args) -> int:
             kwargs["concurrency"] = conc
         rows.extend(module.run(t, **kwargs))
 
-    _print_engine_tables(rows)
+    body = _print_engine_tables(rows)
+    if args.report:
+        report.append_report(
+            Path(args.report), f"engine: {args.engine}", body,
+            {"targets": ", ".join(t.label for t in found),
+             "models": ", ".join(sorted({t.model_name for t in found})),
+             "reps": args.reps,
+             "concurrency": ",".join(map(str, conc)) if conc else "engine default"})
     _finish(rows, args.out)
     return 0
 
 
-def _print_engine_tables(rows: list[dict]) -> None:
+def _print_engine_tables(rows: list[dict]) -> str:
+    out: list[str] = []
+
+    def emit(text: str) -> None:
+        print(text)
+        out.append(text)
+
     serial = [r for r in rows if r.get("kind") == "serial"]
     if serial:
-        print(report.banner("Serial — median of reps"))
+        emit(report.banner("Serial — median of reps"))
         table_rows = []
         for target in sorted({r["target"] for r in serial}):
             for workload in ("short", "medium", "long"):
@@ -138,15 +153,15 @@ def _print_engine_tables(rows: list[dict]) -> None:
                     report.median(sel, "decode_tok_s"),
                     report.median(sel, "e2e_tok_s"),
                 ])
-        print(report.table(
+        emit(report.table(
             ["target", "model", "workload", "TTFT s", "total s",
              "tokens", "decode t/s", "e2e t/s"],
             table_rows, aligns=["l", "l", "l"]))
 
     timings = [r for r in rows if r.get("kind") == "server_timings"]
     if timings:
-        print(report.banner("llama-server self-reported timings (medium)"))
-        print(report.table(
+        emit(report.banner("llama-server self-reported timings (medium)"))
+        emit(report.table(
             ["target", "prompt t/s", "predict t/s", "prompt ms", "predict ms"],
             [[r["target"], r.get("prompt_per_s"), r.get("predicted_per_s"),
               r.get("prompt_ms"), r.get("predicted_ms")] for r in timings],
@@ -154,8 +169,8 @@ def _print_engine_tables(rows: list[dict]) -> None:
 
     conc = [r for r in rows if r.get("kind") == "concurrent"]
     if conc:
-        print(report.banner("Concurrency — aggregate throughput"))
-        print(report.table(
+        emit(report.banner("Concurrency — aggregate throughput"))
+        emit(report.table(
             ["target", "N", "wall s", "tokens", "aggregate t/s",
              "TTFT p50 s", "TTFT max s"],
             [[r["target"], r["concurrency"], r["wall_s"], r["total_tokens"],
@@ -164,12 +179,12 @@ def _print_engine_tables(rows: list[dict]) -> None:
 
     metrics = [r for r in rows if r.get("kind") == "metrics"]
     if metrics:
-        print(report.banner("vLLM /metrics delta"))
+        emit(report.banner("vLLM /metrics delta"))
         for r in metrics:
             extras = {k: v for k, v in r.items()
                       if k.startswith("vllm:")}
-            print(f"  {r['target']}: " + ", ".join(f"{k}={v:g}" for k, v in extras.items()))
-
+            emit(f"  {r['target']}: " + ", ".join(f"{k}={v:g}" for k, v in extras.items()))
+    return "\n".join(out)
 
 def cmd_modes(args) -> int:
     path = targets.config_path(args.config)
@@ -194,10 +209,18 @@ def cmd_modes(args) -> int:
                 report.median(sel, "agents_done"),
                 report.stdev(sel, "total_s"),
             ])
-    print(report.table(
+    body = report.table(
         ["mode", "prompt", "TTFB s", "total s", "tokens", "tok/s",
          "agents", "stdev s"],
-        table_rows, aligns=["l", "l"]))
+        table_rows, aligns=["l", "l"])
+    print(body)
+    if args.report:
+        roster = rows[0].get("roster_size") if rows else "?"
+        report.append_report(
+            Path(args.report), "coordinator modes", body,
+            {"modes": ", ".join(only), "reps": args.reps,
+             "roster_size": roster,
+             "note": "fixed roster across all modes; CPU-pinned agents excluded"})
     _finish(rows, args.out)
     return 0
 

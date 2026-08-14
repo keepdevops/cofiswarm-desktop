@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import statistics
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
@@ -68,6 +69,29 @@ def _fmt(value: Any) -> str:
     if isinstance(value, float):
         return f"{value:.2f}" if abs(value) < 1000 else f"{value:.0f}"
     return str(value)
+
+
+def append_report(path: Path, title: str, body: str,
+                  meta: dict | None = None) -> None:
+    """Append a timestamped block to a plain-text report, creating it if absent.
+
+    Append rather than overwrite: a benchmark file earns its value by accumulating
+    runs across profiles and dates, and a re-run that silently replaced the
+    history would destroy exactly the comparison someone opened the file for.
+    Each block is self-describing (timestamp + the run's parameters) so blocks
+    from different profiles cannot be confused for repetitions of one another.
+    """
+    stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    lines = ["", "=" * 78, f"{title}", f"  appended {stamp}"]
+    for key, value in (meta or {}).items():
+        lines.append(f"  {key}: {value}")
+    lines += ["=" * 78, "", body, ""]
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    existed = path.exists()
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write("\n".join(lines) + "\n")
+    logger.info("%s report block -> %s", "appended" if existed else "created", path)
 
 
 def banner(title: str) -> str:
