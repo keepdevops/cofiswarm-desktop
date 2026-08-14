@@ -24,8 +24,8 @@ docker build -f docker/Dockerfile.metal -t matrix-metal-build .
 (3) -ENVIRONMENT------------------------------------------------
 
 cd ./cofiswarm/
-conda env update -n mlx-env -f environment.yml
-conda activate mlx-env
+conda env update -n vllm-env -f environment.yml
+conda activate vllm-env
 export MATRIX_MODEL_DIR=/Users/Shared/llama/models
 
 (4) -NPM------------------------------------------------
@@ -42,7 +42,7 @@ du -a
 (5) -RUN------------------------------------------------
 
 cd ./cofiswarm/scripts
-conda activate mlx-env
+conda activate vllm-env
 ./brewctl check
 ./brewctl up
 ./brewctl down

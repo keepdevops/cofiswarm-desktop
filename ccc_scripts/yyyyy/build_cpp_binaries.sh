@@ -229,7 +229,7 @@ c++ -std=c++17 -O2 "${VERSION_FLAG[@]}" "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}"
    "$CPP_SRC/pressure_evict.cpp" \
    "$CPP_SRC/pressure_evict_score.cpp" \
    "$CPP_SRC/response_cache.cpp" \
-   "$CPP_SRC/mlx_inflight.cpp" \
+   "$CPP_SRC/agent_inflight.cpp" \
    "$CPP_SRC/kv_router.cpp" \
    "$CPP_SRC/code_fence_normalize.cpp" \
    "$CPP_SRC/rag_config.cpp" \

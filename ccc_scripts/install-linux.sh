@@ -20,7 +20,7 @@
 #                    CPU-only even on an NVIDIA box
 #   --no-llama       skip the llama.cpp clone + build entirely
 #   --no-python      skip the Python sidecar deps (C++-only: no orchestrate, no RAG)
-#   --conda          create the conda env 'mlx-env' from environment-linux.yml
+#   --conda          create the conda env 'vllm-env' from environment-linux.yml
 #                    (for a fresh box — not needed if one is already activated)
 #   --venv           force the ./.venv path even inside an active conda env
 #   --python BIN     python interpreter to use — implies --venv (default: python3)
@@ -89,7 +89,7 @@ export ASSUME_YES
 #   conda-active  a conda env is already activated — install straight into it.
 #                 The normal case on a Miniconda/Miniforge box, and the reason no
 #                 venv (and no python3-venv package) is needed there.
-#   conda-create  --conda: build 'mlx-env' from environment-linux.yml first.
+#   conda-create  --conda: build 'vllm-env' from environment-linux.yml first.
 #   venv          --venv / --python / no conda in sight: fall back to ./.venv.
 PY_MODE=none
 if [ "$DO_PYTHON" -eq 1 ]; then
@@ -101,7 +101,7 @@ if [ "$DO_PYTHON" -eq 1 ]; then
     # the thing the operator chose conda to avoid, so say so and stop.
     [ -x "$CONDA_PREFIX/bin/python" ] || {
       err "conda env '${CONDA_DEFAULT_ENV:-?}' is active but has no interpreter at $CONDA_PREFIX/bin/python."
-      err "Populate it, then re-run:   conda env update -n ${CONDA_DEFAULT_ENV:-mlx-env} -f $ROOT/environment-linux.yml"
+      err "Populate it, then re-run:   conda env update -n ${CONDA_DEFAULT_ENV:-vllm-env} -f $ROOT/environment-linux.yml"
       err "Or bypass conda for this run with --venv."
       exit 1
     }
@@ -113,7 +113,7 @@ if [ "$DO_PYTHON" -eq 1 ]; then
 fi
 case "$PY_MODE" in
   conda-active) log "python env: active conda env '${CONDA_DEFAULT_ENV:-?}' — deps go there, no venv" ;;
-  conda-create) log "python env: --conda — will create conda env 'mlx-env'" ;;
+  conda-create) log "python env: --conda — will create conda env 'vllm-env'" ;;
   venv)         log "python env: venv at $ROOT/.venv (interpreter: $PY)" ;;
   none)         log "python env: --no-python — sidecars skipped" ;;
 esac
@@ -365,23 +365,23 @@ if [ "$PY_MODE" = conda-create ]; then
   [ -n "$CONDA_BIN" ] || { err "--conda given but no mamba/conda/micromamba on PATH. Install Miniforge, or drop --conda to use a venv."; exit 1; }
 
   # Both invariants are load-bearing, so assert them rather than trusting the file.
-  grep -q '^name:[[:space:]]*mlx-env' "$ENVYML_LINUX" \
-    || { err "$ENVYML_LINUX lacks 'name: mlx-env' — cofiswarm-2-launch.sh would reject the env."; exit 1; }
+  grep -q '^name:[[:space:]]*vllm-env' "$ENVYML_LINUX" \
+    || { err "$ENVYML_LINUX lacks 'name: vllm-env' — cofiswarm-2-launch.sh would reject the env."; exit 1; }
   if grep -qE '^[[:space:]]*-[[:space:]]*mlx([-_][a-z]+)*[[:space:]]*$' "$ENVYML_LINUX"; then
     err "$ENVYML_LINUX still lists an mlx package — those are Apple-Silicon only and will not solve on Linux."
     exit 1
   fi
 
   # `env create` refuses to touch an existing env — and a half-built one (a bare
-  # `conda create -n mlx-env` with no python in it) is exactly what needs filling
+  # `conda create -n vllm-env` with no python in it) is exactly what needs filling
   # in. Pick the verb from what is already on disk.
   CONDA_VERB=create
-  "$CONDA_BIN" env list | grep -qE "(^|/)mlx-env[[:space:]/]" && CONDA_VERB=update
-  log "conda env 'mlx-env': running 'env $CONDA_VERB' with $CONDA_BIN (this takes several minutes)…"
+  "$CONDA_BIN" env list | grep -qE "(^|/)vllm-env[[:space:]/]" && CONDA_VERB=update
+  log "conda env 'vllm-env': running 'env $CONDA_VERB' with $CONDA_BIN (this takes several minutes)…"
   "$CONDA_BIN" env "$CONDA_VERB" -y -f "$ENVYML_LINUX" 2>/dev/null \
     || "$CONDA_BIN" env "$CONDA_VERB" -f "$ENVYML_LINUX" \
     || { err "conda env $CONDA_VERB failed — see the solver output above."; exit 1; }
-  log "conda env 'mlx-env' ready ✓ — activate it before ./ccc_scripts/cofiswarm-2-launch.sh"
+  log "conda env 'vllm-env' ready ✓ — activate it before ./ccc_scripts/cofiswarm-2-launch.sh"
 
 elif [ "$PY_MODE" = conda-active ] || [ "$PY_MODE" = venv ]; then
   REQ="$ROOT/ccc_inf/orchestration/requirements.txt"
@@ -403,7 +403,7 @@ elif [ "$PY_MODE" = conda-active ] || [ "$PY_MODE" = venv ]; then
     # place with the env's own pip.
     log "conda env '${CONDA_DEFAULT_ENV:-?}' is active ($CONDA_PREFIX) — installing sidecar deps into it, no venv."
     [ "${CONDA_DEFAULT_ENV:-}" = base ] \
-      && warn "that is the conda 'base' env — a dedicated env (conda create -n mlx-env python=3.11) keeps base clean."
+      && warn "that is the conda 'base' env — a dedicated env (conda create -n vllm-env python=3.11) keeps base clean."
     "$PY" -m pip install -r "$REQ" \
       || { err "sidecar dependency install failed in '$CONDA_PREFIX' — re-run with --no-python for a C++-only install."; exit 1; }
   else
@@ -424,13 +424,13 @@ fi
 # brewctl imports orchestration.*, so it must run under the interpreter that
 # actually has the sidecar deps — not whatever python3 is on PATH.
 if [ "$PY_MODE" = conda-create ]; then
-  RUN_PY=("$CONDA_BIN" run -n mlx-env python)
-  LAUNCH_HINT="$CONDA_BIN activate mlx-env && ./ccc_scripts/cofiswarm-2-launch.sh"
+  RUN_PY=("$CONDA_BIN" run -n vllm-env python)
+  LAUNCH_HINT="$CONDA_BIN activate vllm-env && ./ccc_scripts/cofiswarm-2-launch.sh"
 elif [ "$PY_MODE" = conda-active ]; then
   RUN_PY=("$PY")
-  # cofiswarm-check-conda.sh matches CONDA_DEFAULT_ENV against 'mlx-env' exactly,
+  # cofiswarm-check-conda.sh matches CONDA_DEFAULT_ENV against 'vllm-env' exactly,
   # so only that env may use the blessed wrapper; any other goes via brewctl.
-  if [ "${CONDA_DEFAULT_ENV:-}" = mlx-env ]; then
+  if [ "${CONDA_DEFAULT_ENV:-}" = vllm-env ]; then
     LAUNCH_HINT="./ccc_scripts/cofiswarm-2-launch.sh"
   else
     LAUNCH_HINT="ccc_scripts/brewctl up --no-index   # env '${CONDA_DEFAULT_ENV:-?}' active"
@@ -485,9 +485,9 @@ cat <<EOF
 
   Notes for Linux:
     * MLX backends are Apple-Silicon only — use GGUF/llama.cpp or vLLM agents here.
-    * cofiswarm-2-launch.sh requires the conda env 'mlx-env' (cofiswarm-check-conda.sh
+    * cofiswarm-2-launch.sh requires the conda env 'vllm-env' (cofiswarm-check-conda.sh
       matches CONDA_DEFAULT_ENV). From any other env — or a venv install — call
-      brewctl directly as shown above, or re-run with --conda to create 'mlx-env'.
+      brewctl directly as shown above, or re-run with --conda to create 'vllm-env'.
     * Re-running this installer from an activated conda env installs the sidecar
       deps into that env; keep it activated when you launch the stack.
     * The stack binds 127.0.0.1 (loopback) by default — there is no auth in front
