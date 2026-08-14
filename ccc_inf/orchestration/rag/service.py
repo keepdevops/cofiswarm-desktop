@@ -308,6 +308,7 @@ def make_app(embedder_name: str = "hash") -> web.Application:
 
 def main() -> None:
     import argparse
+    import sys
     logging.basicConfig(
         level=os.environ.get("RAG_INGEST_LOG", "INFO"),
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
@@ -316,8 +317,12 @@ def main() -> None:
     p.add_argument("--host", default=os.environ.get("RAG_INGEST_HOST", "127.0.0.1"))
     p.add_argument("--port", type=int,
                    default=int(os.environ.get("RAG_INGEST_PORT", "8001")))
-    p.add_argument("--embedder", choices=["hash", "mlx", "llama"],
-                   default=os.environ.get("RAG_INGEST_EMBEDDER", "hash"))
+    embedder_choices = (["hash", "mlx", "llama"] if sys.platform == "darwin"
+                        else ["hash", "llama"])
+    embedder_default = os.environ.get("RAG_INGEST_EMBEDDER", "hash")
+    if embedder_default not in embedder_choices:
+        embedder_default = "llama" if "llama" in embedder_choices else "hash"
+    p.add_argument("--embedder", choices=embedder_choices, default=embedder_default)
     args = p.parse_args()
     web.run_app(make_app(args.embedder), host=args.host, port=args.port)
 

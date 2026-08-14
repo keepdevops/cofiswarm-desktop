@@ -67,6 +67,23 @@ def test_launch_script_runs_brewctl_up_with_no_index():
         assert "--no-index" in ln, f"brewctl up missing --no-index: {ln!r}"
 
 
+def test_launch_script_rejects_mlx_engine_on_linux():
+    text = LAUNCH_SH.read_text()
+    assert "mlx is Apple Silicon only" in text
+    assert '[ "$ENGINE" = mlx ]' in text
+    assert 'uname -s' in text
+
+
+def test_embedder_choices_omit_mlx_on_linux():
+    with patch.object(brewctl, "mlx_available", return_value=False):
+        assert brewctl._embedder_choices() == ["hash", "llama"]
+
+
+def test_embedder_choices_include_mlx_on_darwin():
+    with patch.object(brewctl, "mlx_available", return_value=True):
+        assert brewctl._embedder_choices() == ["hash", "mlx", "llama"]
+
+
 # ---------------------------------------------------------------------------
 # _pick_embedder
 # ---------------------------------------------------------------------------

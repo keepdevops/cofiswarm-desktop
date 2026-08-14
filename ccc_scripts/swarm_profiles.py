@@ -16,11 +16,16 @@ Engine ids are the strings the C++ proxy dispatches on
 "llamacpp" — the proxy's fallthrough makes a wrong id appear to work while
 every explicit `backend == "llama"` test (health probe, KV pressure, spawn
 stagger) silently misses it.
+
+MLX is Apple Silicon only. Linux install and launch never offer it: Metal
+wheels do not install, and `--engine mlx` would come up on a roster that
+cannot start. selectable_engines() is what argparse / help text use.
 """
 from __future__ import annotations
 
 import json
 import logging
+import sys
 from pathlib import Path
 
 log = logging.getLogger("swarm_profiles")
@@ -35,6 +40,25 @@ DEFAULT_MARKER = ROSTERS_SUBDIR / ".default"
 ENGINES = ("llama", "vllm", "mlx")
 
 MIXED = "mixed"
+
+
+def mlx_available() -> bool:
+    """MLX inference exists only on Darwin. Linux has no Metal, no mlx-lm."""
+    return sys.platform == "darwin"
+
+
+def selectable_engines() -> tuple[str, ...]:
+    """Engines a user may pass to --engine on this host."""
+    if mlx_available():
+        return ENGINES
+    return ("llama", "vllm")
+
+
+def mlx_unavailable_reason(engine: str) -> str | None:
+    """Why ENGINE cannot be selected here, or None if it can."""
+    if engine == "mlx" and not mlx_available():
+        return "mlx is Apple Silicon only — not an option on Linux"
+    return None
 
 
 def engine_marker(engine: str) -> Path:
@@ -123,8 +147,13 @@ def resolve_engine(root: Path, engine: str) -> tuple[str | None, str]:
     engine. Ambiguity is an error rather than a guess — picking one of several
     rosters silently would change which models load.
     """
+    blocked = mlx_unavailable_reason(engine)
+    if blocked:
+        return None, blocked
     if engine not in ENGINES:
-        return None, f"unknown engine {engine!r} (known: {', '.join(ENGINES)})"
+        return None, f"unknown engine {engine!r} (known: {', '.join(selectable_engines())})"
+    if engine not in selectable_engines():
+        return None, f"engine {engine!r} is not available on this host"
     recorded = _read_marker(root, engine_marker(engine))
     if recorded:
         return recorded, f"recorded default for {engine}"

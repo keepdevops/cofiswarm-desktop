@@ -35,9 +35,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from swarm_profiles import (  # noqa: E402
-    ENGINES, MIXED, ROSTERS_SUBDIR, list_profiles, profile_engine,
-    read_default_profile, resolve_engine, safe_profile as _safe_profile,
-    write_default_profile,
+    ROSTERS_SUBDIR, list_profiles, mlx_unavailable_reason,
+    profile_engine, read_default_profile, resolve_engine,
+    safe_profile as _safe_profile, selectable_engines, write_default_profile,
 )
 
 
@@ -221,10 +221,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="ignore the default profile and build from "
                              "ccc_config/agents/")
     parser.add_argument("--engine", metavar="ID", default=None,
-                        choices=list(ENGINES),
+                        choices=list(selectable_engines()),
                         help="select the stack-wide inference engine "
-                             f"({'|'.join(ENGINES)}); resolves to that engine's "
-                             "roster profile and activates it")
+                             f"({'|'.join(selectable_engines())}); resolves to "
+                             "that engine's roster profile and activates it")
     args = parser.parse_args(argv)
     root = args.root.resolve()
 
@@ -234,6 +234,10 @@ def main(argv: list[str] | None = None) -> int:
             available = [n for n, _, _ in list_profiles(root)]
             log.error("no such profile %r; available: %s", name,
                       ", ".join(available) if available else "(none)")
+            return 2
+        blocked = mlx_unavailable_reason(profile_engine(root, name))
+        if blocked:
+            log.error("%s (profile %r)", blocked, name)
             return 2
         engine = write_default_profile(root, name)
         log.info("default profile set to %r (engine: %s)", name, engine)
@@ -283,6 +287,12 @@ def main(argv: list[str] | None = None) -> int:
     else:
         profile = read_default_profile(root)
         implicit_default = profile is not None
+
+    if profile is not None:
+        blocked = mlx_unavailable_reason(profile_engine(root, profile))
+        if blocked:
+            log.error("%s (profile %r)", blocked, profile)
+            return 2
 
     config = build(root, profile)
     payload = json.dumps(config, indent=2, sort_keys=True) + "\n"

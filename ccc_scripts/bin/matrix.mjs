@@ -101,7 +101,15 @@ const coordPort = Number(
 const uiPort = Number(args['ui-port'] ?? process.env.MATRIX_UI_PORT ?? 3000);
 const orchPort = Number(args['orchestrate-port'] ?? process.env.ORCH_SIDECAR_PORT ?? 3003);
 const ragPort = Number(args['rag-port'] ?? process.env.RAG_INGEST_PORT ?? 8001);
-const ragEmbedder = String(args['rag-embedder'] ?? process.env.RAG_INGEST_EMBEDDER ?? 'mlx');
+const ragEmbedder = String(
+  args['rag-embedder']
+  ?? process.env.RAG_INGEST_EMBEDDER
+  ?? (process.platform === 'darwin' ? 'mlx' : 'llama'),
+);
+if (process.platform !== 'darwin' && ragEmbedder === 'mlx') {
+  console.error('[matrix] rag-embedder mlx is Apple Silicon only — not an option on Linux');
+  process.exit(2);
+}
 
 const configPath = resolveConfig(args, pkgRoot);
 console.log(`[matrix] config:      ${configPath}`);

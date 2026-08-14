@@ -484,7 +484,8 @@ cat <<EOF
   4. Open:                    http://localhost:3000   → CONFIGURE → LAUNCH SWARM
 
   Notes for Linux:
-    * MLX backends are Apple-Silicon only — use GGUF/llama.cpp or vLLM agents here.
+    * MLX is Apple-Silicon only — not an install or --engine option here.
+      Use GGUF/llama.cpp or vLLM. `--engine mlx` is rejected on Linux.
     * cofiswarm-2-launch.sh requires the conda env 'vllm-env' (cofiswarm-check-conda.sh
       matches CONDA_DEFAULT_ENV). From any other env — or a venv install — call
       brewctl directly as shown above, or re-run with --conda to create 'vllm-env'.

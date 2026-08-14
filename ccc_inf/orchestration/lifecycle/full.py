@@ -86,18 +86,35 @@ def rag_embedder() -> str:
     error is raised). Resolution order:
         RAG_INGEST_EMBEDDER env → config/coordinator.json rag.embedder
         → platform default ('mlx' on Darwin, 'llama' elsewhere).
+
+    'mlx' is ignored on Linux even if env/config name it: mlx_embedding_models
+    does not install there, and treating it as valid would ImportError on first
+    embed.
     """
     fallback = _platform_default_embedder()
+
+    def _usable(name: str | None) -> str | None:
+        if name not in VALID_EMBEDDERS:
+            return None
+        if name == "mlx" and sys.platform != "darwin":
+            logger.error("rag: embedder 'mlx' is Apple Silicon only; using %r on %s",
+                         fallback, sys.platform)
+            return None
+        return name
+
     env = os.environ.get("RAG_INGEST_EMBEDDER")
-    if env in VALID_EMBEDDERS:
-        return env
+    picked = _usable(env)
+    if picked:
+        return picked
     try:
         cfg = json.loads(COORD_CONFIG.read_text())
         emb = (cfg.get("rag") or {}).get("embedder")
-        if emb in VALID_EMBEDDERS:
-            return emb
-        logger.error("rag: %s rag.embedder=%r invalid; falling back to %r",
-                     COORD_CONFIG, emb, fallback)
+        picked = _usable(emb)
+        if picked:
+            return picked
+        if emb not in VALID_EMBEDDERS:
+            logger.error("rag: %s rag.embedder=%r invalid; falling back to %r",
+                         COORD_CONFIG, emb, fallback)
     except Exception as exc:
         logger.error("rag: could not read embedder from %s: %s; using %r",
                      COORD_CONFIG, exc, fallback)

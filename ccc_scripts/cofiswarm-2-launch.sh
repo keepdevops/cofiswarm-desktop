@@ -11,15 +11,17 @@ cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 PROFILE=""
 ENGINE=""
 BREW_ARGS=()
+ENGINE_CHOICES="llama|vllm"
+[ "$(uname -s)" = Darwin ] && ENGINE_CHOICES="llama|vllm|mlx"
 while [ $# -gt 0 ]; do
     case "$1" in
         --profile)   shift; PROFILE="${1:?--profile needs a roster name}" ;;
         --profile=*) PROFILE="${1#*=}" ;;
-        --engine)    shift; ENGINE="${1:?--engine needs llama|vllm|mlx}" ;;
+        --engine)    shift; ENGINE="${1:?--engine needs ${ENGINE_CHOICES}}" ;;
         --engine=*)  ENGINE="${1#*=}" ;;
         --list-profiles) exec python3 ./build_swarm_config.py --list ;;
         -h|--help)
-            echo "usage: cofiswarm-2-launch.sh [--engine llama|vllm|mlx]"
+            echo "usage: cofiswarm-2-launch.sh [--engine ${ENGINE_CHOICES}]"
             echo "                             [--profile NAME] [brewctl args...]"
             echo "       cofiswarm-2-launch.sh --list-profiles"
             echo
@@ -28,6 +30,7 @@ while [ $# -gt 0 ]; do
             echo "--profile picks an exact roster (and therefore its engine)."
             echo "With neither, the recorded default is used; with no default,"
             echo "swarm-config.json is left exactly as it is."
+            echo "mlx is Apple Silicon only and is not offered on Linux."
             exit 0 ;;
         *) BREW_ARGS+=("$1") ;;
     esac
@@ -36,6 +39,11 @@ done
 
 if [ -n "$PROFILE" ] && [ -n "$ENGINE" ]; then
     echo "Pass --profile or --engine, not both: a profile already fixes its engine."
+    exit 2
+fi
+
+if [ "$ENGINE" = mlx ] && [ "$(uname -s)" != Darwin ]; then
+    echo "mlx is Apple Silicon only — not an option on Linux."
     exit 2
 fi
 

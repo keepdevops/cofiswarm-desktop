@@ -16,13 +16,15 @@
 
 CHOOSING THE INFERENCE ENGINE
 -----------------------------
-`up` and `launch` take --engine llama|vllm|mlx (or --profile NAME) to pick which
-engine the stack serves with, so a bring-up no longer has to go through
-cofiswarm-2-launch.sh:
+`up` and `launch` take --engine llama|vllm (mlx on macOS only) or --profile NAME
+to pick which engine the stack serves with, so a bring-up no longer has to go
+through cofiswarm-2-launch.sh:
 
     brewctl up --engine llama --no-index     # llama.cpp roster
     brewctl up --engine vllm  --no-index     # vLLM roster
     brewctl up --profile coding --no-index   # an exact roster (fixes its own engine)
+
+MLX is Apple Silicon only and is not offered on Linux.
 
 The engine is stack-wide, never per agent: vLLM claims its
 --gpu-memory-utilization slice of TOTAL VRAM up front and llama.cpp offloads
@@ -63,7 +65,7 @@ from orchestration.rag.embed import HashEmbedder, LlamaEmbedder, MLXEmbedder  # 
 from orchestration.rag.store import (  # noqa: E402
     PgVectorStore, UpsertRow, file_ingest_allowed,
 )
-from swarm_profiles import ENGINES  # noqa: E402
+from swarm_profiles import mlx_available, selectable_engines  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
 logger = logging.getLogger("brewctl")
@@ -80,6 +82,14 @@ def _pick_embedder(name: str):
     if name == "hash":
         return HashEmbedder()
     raise ValueError(f"unknown embedder: {name}")
+
+
+def _embedder_choices() -> list[str]:
+    """RAG --embedder values this host can actually run. MLX is Darwin-only."""
+    choices = ["hash", "llama"]
+    if mlx_available():
+        choices.insert(1, "mlx")
+    return choices
 
 
 async def _index(path: Path, embedder, store: PgVectorStore) -> int:
@@ -255,9 +265,10 @@ def main() -> int:
 
     def add_engine_flags(sp: argparse.ArgumentParser) -> None:
         """--engine/--profile for the subcommands that spawn model engines."""
-        sp.add_argument("--engine", choices=list(ENGINES), default=None,
+        engines = selectable_engines()
+        sp.add_argument("--engine", choices=list(engines), default=None,
                         help="stack-wide inference engine "
-                             f"({'|'.join(ENGINES)}); resolves to that engine's "
+                             f"({'|'.join(engines)}); resolves to that engine's "
                              "roster profile, activates it, and makes the choice "
                              "sticky for the next bare launch")
         sp.add_argument("--profile", metavar="NAME", default=None,
@@ -295,12 +306,12 @@ def main() -> int:
         "index",
         help="Index a directory (requires RAG_ALLOW_FILE_INGEST=1)")
     idx.add_argument("path", type=Path)
-    idx.add_argument("--embedder", choices=["hash", "mlx"], default=rag_embedder())
+    idx.add_argument("--embedder", choices=_embedder_choices(), default=rag_embedder())
 
     qry = rag_sub.add_parser("query", help="Top-k retrieval")
     qry.add_argument("text")
     qry.add_argument("-k", type=int, default=3)
-    qry.add_argument("--embedder", choices=["hash", "mlx"], default=rag_embedder())
+    qry.add_argument("--embedder", choices=_embedder_choices(), default=rag_embedder())
 
     rag_sub.add_parser("sources", help="List ingested sources")
 
