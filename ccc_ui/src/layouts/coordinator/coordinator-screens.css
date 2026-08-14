@@ -245,9 +245,6 @@ body[data-theme="light"] .cf-workspace__title { color: var(--color-text-body); }
 .cf-sessions__prompt { color: var(--color-text-body); font-size: var(--font-size-sm); font-weight: 600; }
 .cf-sessions__meta { color: var(--color-text-muted); font-size: var(--font-size-xs); }
 
-.cf-tabs { flex: 0 0 auto; display: flex; gap: var(--space-lg); border-bottom: 1px solid var(--cf-card-border); margin-bottom: var(--space-lg); }
-.cf-tab { background: none; border: none; border-bottom: 2px solid transparent; padding: var(--space-sm) 0; color: var(--color-text-muted); font-family: inherit; font-size: var(--font-size-md); cursor: pointer; display: flex; align-items: center; gap: var(--space-sm); }
-.cf-tab--active { color: var(--cf-blue); border-bottom-color: var(--cf-blue); }
 .cf-count { background: var(--color-bg-elevated); color: var(--color-text-muted); border-radius: 6px; padding: 1px 8px; font-size: var(--font-size-xs); }
 
 /* Session card fills the remaining column height; head + composer are fixed,
@@ -276,122 +273,6 @@ body[data-theme="light"] .cf-session__title { color: var(--color-text-body); }
 .cf-composer__input { border-radius: 999px; }
 .cf-send { flex: none; width: 48px; height: 48px; border-radius: 50%; border: none; background: var(--cf-blue); color: #fff; font-size: 1.1rem; cursor: pointer; }
 .cf-send:disabled { opacity: 0.4; cursor: not-allowed; }
-
-/* Workspace Agents tab — Active Agents with per-agent cache usage. Fills the
-   column and scrolls internally so the header stays pinned. */
-.cf-agents { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.cf-agents__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-lg); margin-bottom: var(--space-md); flex-wrap: wrap; }
-.cf-agents__title { font-size: 1.4rem; font-weight: 700; color: #fff; margin: 0; }
-body[data-theme="light"] .cf-agents__title { color: var(--color-text-body); }
-body[data-theme="light"] .cf-agents__title { color: var(--color-text-body); }
-.cf-agents__sub { color: var(--color-text-muted); margin: 4px 0 0; font-size: var(--font-size-sm); }
-.cf-agents__search { max-width: 320px; border-radius: 999px; }
-.cf-agents__actions { display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap; }
-.cf-agents__clear--err { color: var(--color-error); border-color: var(--color-error); }
-.cf-agents__list { border: 1px solid var(--cf-card-border); border-radius: 14px; overflow: hidden; }
-.cf-agents__empty { padding: var(--space-lg); color: var(--color-text-muted); margin: 0; }
-
-/* Pinned per-backend cache summary (KV / MLX / vLLM) above the agent list. */
-.cf-cachesum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); margin-bottom: var(--space-md); }
-.cf-cachesum__card { border: 1px solid var(--cf-card-border); border-radius: 12px; padding: var(--space-md); display: flex; flex-direction: column; gap: 8px; }
-.cf-cachesum__top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-sm); }
-.cf-cachesum__label { font-size: var(--font-size-xs); letter-spacing: 0.06em; color: var(--color-text-dim); }
-.cf-cachesum__pct { font-size: 1.15rem; font-weight: 700; color: var(--color-text-body); }
-.cf-cachesum__meta { font-size: var(--font-size-xs); color: var(--color-text-muted); }
-@media (max-width: 760px) { .cf-cachesum { grid-template-columns: 1fr; } }
-
-.cf-agentrow {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.3fr) minmax(200px, 1fr);
-  gap: var(--space-lg); align-items: center;
-  padding: var(--space-md) var(--space-lg);
-}
-.cf-agentrow + .cf-agentrow { border-top: 1px solid var(--cf-card-border); }
-.cf-agentrow__id { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.cf-agentrow__name { font-size: 1.05rem; font-weight: 700; color: var(--color-text-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cf-agentrow__desc { font-size: var(--font-size-sm); color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cf-agentrow__model { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.cf-agentrow__key { font-size: var(--font-size-xs); letter-spacing: 0.06em; color: var(--color-text-dim); }
-.cf-agentrow__modelname { font-size: var(--font-size-sm); color: var(--color-text-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cf-agentrow__cache { display: flex; flex-direction: column; gap: 6px; }
-.cf-agentrow__cache-top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-sm); }
-.cf-agentrow__pct { font-size: var(--font-size-sm); font-weight: 700; color: var(--color-text-body); }
-/* Empty track is a faint accent-blue baseline (not neutral grey), so an idle
-   0% gauge still reads blue; the solid --cf-blue fill grows over it. */
-.cf-bar { height: 6px; border-radius: 999px; background: var(--color-accent-dim); overflow: hidden; }
-.cf-bar__fill { display: block; height: 100%; border-radius: 999px; transition: width var(--transition-base); }
-
-@media (max-width: 760px) {
-  .cf-agentrow { grid-template-columns: 1fr; row-gap: var(--space-sm); }
-  .cf-agentrow__model, .cf-agentrow__cache { grid-column: 1; }
-}
-
-/* Running-history charts (expandable, per agent row and per engine card). */
-.cf-chart-toggle {
-  align-self: flex-start;
-  margin-top: 4px;
-  padding: 2px 6px;
-  font: inherit;
-  font-size: var(--font-size-xs);
-  letter-spacing: 0.04em;
-  color: var(--color-text-muted);
-  background: transparent;
-  border: 1px solid var(--cf-card-border);
-  border-radius: 8px;
-  cursor: pointer;
-  transition: color var(--transition-base), border-color var(--transition-base);
-}
-.cf-chart-toggle:hover { color: var(--cf-blue); border-color: var(--cf-blue); }
-.cf-chart-toggle[aria-expanded="true"] { color: var(--cf-blue); border-color: var(--cf-blue); }
-
-/* In the agent-row grid the chart spans all columns; in the engine card it just
-   flows below the meta line. */
-.cf-chart-wrap { margin-top: var(--space-sm); }
-.cf-agentrow__chart { grid-column: 1 / -1; }
-
-.cf-chart { display: flex; flex-direction: column; gap: 6px; }
-.cf-chart__plot {
-  position: relative;
-  border: 1px solid var(--cf-card-border);
-  border-radius: 10px;
-  background: var(--color-accent-dim);
-  overflow: hidden;
-}
-.cf-chart__svg { width: 100%; height: 132px; display: block; }
-.cf-chart__grid { stroke: var(--cf-card-border); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.cf-chart__axis {
-  position: absolute;
-  font-size: var(--font-size-xs);
-  font-family: var(--font-mono);
-  color: var(--color-text-dim);
-  pointer-events: none;
-}
-.cf-chart__axis--tl { top: 3px; left: 5px; }
-.cf-chart__axis--bl { bottom: 3px; left: 5px; }
-.cf-chart__axis--tr { top: 3px; right: 5px; color: var(--cf-series2); }
-.cf-chart__line {
-  fill: none;
-  stroke-width: 1.75;
-  vector-effect: non-scaling-stroke;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-.cf-chart__legend { display: flex; gap: var(--space-md); flex-wrap: wrap; }
-.cf-chart__key {
-  display: inline-flex; align-items: center; gap: 6px;
-  font-size: var(--font-size-xs); color: var(--color-text-muted);
-}
-.cf-chart__swatch { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
-.cf-chart--empty {
-  display: flex; align-items: center; justify-content: center;
-  height: 132px;
-  border: 1px dashed var(--cf-card-border);
-  border-radius: 10px;
-  background: var(--color-accent-dim);
-}
-.cf-chart__collecting { font-size: var(--font-size-xs); color: var(--color-text-muted); }
-
-
 
 /* --- Per-model memory panel (CoordinatorMemoryPanel): cost + reclaim + live KV --- */
 .cf-mem { margin: 0 0 var(--space-lg); padding: var(--space-md) var(--space-lg); background: var(--cf-card); border: 1px solid var(--cf-card-border); border-left-width: 3px; border-left-color: var(--cf-blue); border-radius: 12px; }

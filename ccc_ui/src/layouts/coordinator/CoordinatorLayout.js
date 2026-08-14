@@ -30,8 +30,8 @@ const STEPS = { PATTERN: 'pattern', CONFIGURE: 'configure', WORKSPACE: 'workspac
 export default function CoordinatorLayout(props) {
   const {
     online, activeAgents = [], hostMemory, activeMode, onModeChange, onDeployed,
-    kvReadings, kvHistory, responses, finalAnswer, loading, error, currentSession, lastMeta,
-    stageOutputs, history, onSubmit, onClearSession, onSwitchSession,
+    kvReadings, responses, finalAnswer, loading, error, currentSession,
+    history, onSubmit, onClearSession, onSwitchSession,
     theme, onSetTheme,
   } = props;
 
@@ -159,7 +159,9 @@ export default function CoordinatorLayout(props) {
   // Pass the full scanned catalogue ({ name, path, backend }) — not just names —
   // so the wizard sends absolute model paths + the matching backend at launch.
   // Bare names fail MLX/llama validation (must be an absolute local path).
-  const modelCatalog = (brewConfig.models || []).filter((m) => m && (m.path || m.name));
+  const modelCatalog = (brewConfig.models || []).filter(
+    (m) => m && (m.path || m.name) && m.backend !== 'mlx',
+  );
 
   // Full reset: rebuild the default roster (live swarm roles, or the built-in
   // demo roster when offline) and re-apply the pattern's relationships,
@@ -382,17 +384,11 @@ export default function CoordinatorLayout(props) {
           activeMode={activeMode}
           agents={agents}
           online={online}
-          activeAgents={activeAgents}
-          kvReadings={kvReadings}
-          kvHistory={kvHistory}
-          risk={wizardRisk}
           responses={responses}
           finalAnswer={finalAnswer}
           loading={loading}
           error={error}
           currentSession={currentSession}
-          lastMeta={lastMeta}
-          stageOutputs={stageOutputs}
           history={history}
           onSubmit={onSubmit}
           onClearSession={onClearSession}

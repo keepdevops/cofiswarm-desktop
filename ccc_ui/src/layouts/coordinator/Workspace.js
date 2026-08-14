@@ -1,6 +1,4 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import WorkspaceAgents from './WorkspaceAgents';
-import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
 import CoordinatorBody from './CoordinatorBody';
 import SessionSwitcher from './SessionSwitcher';
 import DeployProgress from './DeployProgress';
@@ -33,13 +31,12 @@ const entryToReply = (entry) => {
  * demo), so the composer always yields visible feedback.
  */
 export default function Workspace({
-  patternName, activeMode = null, agents, online, activeAgents = [], kvReadings = [], kvHistory = new Map(),
-  responses, finalAnswer, loading, error, currentSession, risk = null,
+  patternName, activeMode = null, agents, online,
+  responses, finalAnswer, loading, error, currentSession,
   history = [], onSubmit, onConfigure, onClearSession, onSwitchSession,
   onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
   onShutdown, shuttingDown = false, shutdownError = null,
 }) {
-  const [tab, setTab] = useState('session');
   const [session, setSession] = useState(1);
   const [messages, setMessages] = useState(() => [greeting(1, patternName, agents.length)]);
   // Mirror of `messages` for stable callbacks (editMessage) that need the latest
@@ -138,7 +135,6 @@ export default function Workspace({
     setMessages([greeting(next, patternName, agents.length)]);
     setDraft('');
     setAwaiting(false);
-    setTab('session');
   }, [onClearSession, session, patternName, agents.length]);
 
   // Switch to a past session: rebuild the transcript from that session's runs
@@ -160,12 +156,10 @@ export default function Workspace({
     setMessages(rebuilt);
     setDraft('');
     setAwaiting(false);
-    setTab('session');
     onSwitchSession?.(sessionId);
   }, [history, patternName, agents.length, onSwitchSession]);
 
   const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
-  const roster = activeAgents.length > 0 ? activeAgents : agents;
   const liveLabel = online ? '↻ LIVE' : '○ OFFLINE';
   const deploying = launching || deployStatus === 'deploying';
 
@@ -218,70 +212,54 @@ export default function Workspace({
         <p className="cf-deploy-status cf-deploy-status--error">Shutdown error: {shutdownError}</p>
       )}
 
-      <div className="cf-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === 'session'}
-          className={`cf-tab${tab === 'session' ? ' cf-tab--active' : ''}`}
-          onClick={() => setTab('session')}>💬 Session</button>
-        <button type="button" role="tab" aria-selected={tab === 'agents'}
-          className={`cf-tab${tab === 'agents' ? ' cf-tab--active' : ''}`}
-          onClick={() => setTab('agents')}>📊 Live Statistics <span className="cf-count">{roster.length}</span></button>
-      </div>
-
-      {tab === 'session' ? (
-        <div className="cf-session">
-          <div className="cf-session__head">
-            <div>
-              <h2 className="cf-session__title">
-                Prompt Session{session > 1 ? ` #${session}` : ''}
-              </h2>
-              <p className="cf-session__sub">
-                Multi-agent orchestration active
-                {currentSession?.sessionId ? ` · ${String(currentSession.sessionId).slice(0, 8)}` : ''}
-              </p>
-            </div>
-            <span className="cf-context">🧠 Context: 128k</span>
+      <div className="cf-session">
+        <div className="cf-session__head">
+          <div>
+            <h2 className="cf-session__title">
+              Prompt Session{session > 1 ? ` #${session}` : ''}
+            </h2>
+            <p className="cf-session__sub">
+              Multi-agent orchestration active
+              {currentSession?.sessionId ? ` · ${String(currentSession.sessionId).slice(0, 8)}` : ''}
+            </p>
           </div>
-          <div className="cf-session__body" ref={bodyRef} onScroll={onBodyScroll}>
-            {messages.map((m) => (
-              <div key={m.id} className={`cf-msg cf-msg--${m.from}`}>
-                {m.from === 'coordinator' && <span className="cf-msg__avatar">☕</span>}
-                <div className="cf-msg__col">
-                  {m.from === 'coordinator' && <span className="cf-msg__who">Coordinator Team</span>}
-                  <div className="cf-msg__bubble">
-                    {m.from === 'coordinator'
-                      ? <CoordinatorBody text={m.text} messageId={m.id} onEdit={editMessage} />
-                      : m.text}
-                  </div>
-                </div>
-              </div>
-            ))}
-            {awaiting && (
-              <div className="cf-msg cf-msg--coordinator">
-                <span className="cf-msg__avatar">☕</span>
-                <div className="cf-msg__col">
-                  <span className="cf-msg__who">Coordinator Team</span>
-                  <div className="cf-msg__bubble">
-                    {liveText
-                      ? <CoordinatorBody text={liveText} />
-                      : <span className="cf-typing">● ● ●</span>}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-          <div className="cf-composer">
-            <input className="cf-input cf-composer__input" placeholder="Ask the coordinator team anything…"
-              value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} />
-            <button type="button" className="cf-send" aria-label="Send" disabled={!draft.trim() || awaiting}
-              onClick={send}>➤</button>
-          </div>
+          <span className="cf-context">🧠 Context: 128k</span>
         </div>
-      ) : (
-        <>
-          <CoordinatorMemoryPanel risk={risk} kvReadings={kvReadings} />
-          <WorkspaceAgents roster={roster} kvReadings={kvReadings} kvHistory={kvHistory} />
-        </>
-      )}
+        <div className="cf-session__body" ref={bodyRef} onScroll={onBodyScroll}>
+          {messages.map((m) => (
+            <div key={m.id} className={`cf-msg cf-msg--${m.from}`}>
+              {m.from === 'coordinator' && <span className="cf-msg__avatar">☕</span>}
+              <div className="cf-msg__col">
+                {m.from === 'coordinator' && <span className="cf-msg__who">Coordinator Team</span>}
+                <div className="cf-msg__bubble">
+                  {m.from === 'coordinator'
+                    ? <CoordinatorBody text={m.text} messageId={m.id} onEdit={editMessage} />
+                    : m.text}
+                </div>
+              </div>
+            </div>
+          ))}
+          {awaiting && (
+            <div className="cf-msg cf-msg--coordinator">
+              <span className="cf-msg__avatar">☕</span>
+              <div className="cf-msg__col">
+                <span className="cf-msg__who">Coordinator Team</span>
+                <div className="cf-msg__bubble">
+                  {liveText
+                    ? <CoordinatorBody text={liveText} />
+                    : <span className="cf-typing">● ● ●</span>}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="cf-composer">
+          <input className="cf-input cf-composer__input" placeholder="Ask the coordinator team anything…"
+            value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} />
+          <button type="button" className="cf-send" aria-label="Send" disabled={!draft.trim() || awaiting}
+            onClick={send}>➤</button>
+        </div>
+      </div>
     </div>
   );
 }

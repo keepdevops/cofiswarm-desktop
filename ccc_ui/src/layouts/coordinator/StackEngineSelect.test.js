@@ -1,10 +1,12 @@
-import { currentEngine } from './StackEngineSelect';
+import { render, screen } from '@testing-library/react';
+import StackEngineSelect, { currentEngine } from './StackEngineSelect';
 import { normalizeBackend, DEFAULT_BACKEND, BACKENDS } from './coordinatorData';
 
-test('BACKENDS ids are exactly what the proxy dispatches on', () => {
-  // proxy_configure_spawn.cpp branches on these literals. 'llamacpp' here meant
-  // spawn fell through to llama while every `backend == "llama"` test missed.
-  expect(BACKENDS.map((b) => b.id).sort()).toEqual(['llama', 'mlx', 'vllm']);
+test('BACKENDS ids are the engines the UI offers (llama + vLLM; no MLX)', () => {
+  // proxy_configure_spawn.cpp also knows 'mlx', but the wizard no longer offers
+  // it — Apple Silicon only, and the Linux/CUDA stack has no MLX path to start.
+  expect(BACKENDS.map((b) => b.id).sort()).toEqual(['llama', 'vllm']);
+  expect(BACKENDS.map((b) => b.id)).not.toContain('mlx');
 });
 
 test('legacy llamacpp spellings normalise to llama', () => {
@@ -38,4 +40,11 @@ test('currentEngine reports mixed rather than silently picking one', () => {
 test('currentEngine falls back to the default for unset/empty rosters', () => {
   expect(currentEngine([])).toBe(DEFAULT_BACKEND);
   expect(currentEngine([{ name: 'a' }])).toBe(DEFAULT_BACKEND);
+});
+
+test('stack engine picker offers llama.cpp and vLLM, not MLX', () => {
+  render(<StackEngineSelect agents={[{ backend: 'llama' }]} onSelect={() => {}} />);
+  expect(screen.getByRole('button', { name: /llama/i })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /vLLM/i })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^MLX$/i })).toBeNull();
 });

@@ -6,7 +6,6 @@ export const shortName = p => p.replace(/\.gguf$/, '').split('/').pop();
 
 export const ENGINES = [
   { id: 'llama', label: 'LLAMA', backend: 'llama' },
-  { id: 'mlx',   label: 'MLX',   backend: 'mlx'   },
   { id: 'vllm',  label: 'vLLM',  backend: 'vllm'  },
 ];
 

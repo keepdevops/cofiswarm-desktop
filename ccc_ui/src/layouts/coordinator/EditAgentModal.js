@@ -30,7 +30,7 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
   const catalog = (models && models.length > 0) ? models : MODELS;
   const seen = new Set();
   const options = catalog.map(toOption).filter((o) => {
-    if (!o.value || seen.has(o.value)) return false;
+    if (!o.value || seen.has(o.value) || o.backend === 'mlx') return false;
     seen.add(o.value); return true;
   });
   if (draft.model && !seen.has(draft.model)) {
@@ -39,7 +39,7 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
 
   const set = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }));
 
-  // Selecting a model also adopts its backend (an MLX dir vs a .gguf imply
+  // Selecting a model also adopts its backend (a vLLM dir vs a .gguf imply
   // different engines) so the two stay consistent; the radios still override.
   const onModelChange = (e) => {
     const value = e.target.value;

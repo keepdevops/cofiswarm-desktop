@@ -5,7 +5,6 @@ import {
   parseModelSizeBillions,
   getEngineLabel,
   shortName,
-  ENGINES,
   PROFILE_SAFE,
   PROFILE_BALANCED,
   PROFILE_MAX,
@@ -74,8 +73,8 @@ describe('getEngineLabel', () => {
     expect(getEngineLabel('llama')).toBe('LLAMA');
   });
 
-  it('returns MLX for mlx', () => {
-    expect(getEngineLabel('mlx')).toBe('MLX');
+  it('falls back to id for mlx (no longer a selectable engine)', () => {
+    expect(getEngineLabel('mlx')).toBe('mlx');
   });
 
   it('returns vLLM for vllm', () => {

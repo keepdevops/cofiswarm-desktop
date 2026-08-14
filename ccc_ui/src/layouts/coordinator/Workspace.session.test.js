@@ -62,3 +62,10 @@ test('switcher is absent when there is no history', () => {
   renderWorkspace();
   expect(screen.queryByRole('button', { name: /Prompt History/i })).toBeNull();
 });
+
+test('Workspace has no Live Statistics tab', () => {
+  renderWorkspace();
+  expect(screen.queryByRole('tab', { name: /Statistics/i })).toBeNull();
+  expect(screen.queryByText(/Live Statistics/i)).toBeNull();
+  expect(screen.getByText(/Prompt Session/)).toBeTruthy();
+});

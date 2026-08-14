@@ -49,7 +49,6 @@ export const MODELS = [
 export const BACKENDS = [
   { id: 'llama', label: 'llama.cpp (llama-server)' },
   { id: 'vllm', label: 'vLLM' },
-  { id: 'mlx', label: 'MLX' },
 ];
 
 // Ids that older saved configs may carry, mapped to what the proxy understands.
@@ -70,11 +69,11 @@ export const DEFAULT_BACKEND = 'llama';
 // coordinates are the initial graph layout; the wizard clones this so edits
 // never mutate the module-level defaults.
 export const DEFAULT_AGENTS = [
-  { id: 'lead', name: 'Lead Orchestrator', model: 'claude-3-5-sonnet', role: 'Decompose goals and delegate to workers', backend: 'mlx', x: 40, y: 40 },
+  { id: 'lead', name: 'Lead Orchestrator', model: 'claude-3-5-sonnet', role: 'Decompose goals and delegate to workers', backend: 'llama', x: 40, y: 40 },
   { id: 'research', name: 'Research Specialist', model: 'gpt-4o-2024-08-06', role: 'Gather and synthesize external knowledge', backend: 'vllm', x: 300, y: 40 },
   { id: 'code', name: 'Code & Tool Agent', model: 'groq-llama-3.3-70b', role: 'Code generation and tool execution', backend: 'vllm', x: 560, y: 40 },
-  { id: 'critic', name: 'Critic Validator', model: 'gemini-2.0-flash', role: 'Critique and validate proposed answers', backend: 'mlx', x: 820, y: 40 },
-  { id: 'synth', name: 'Synthesizer', model: 'grok-3-beta', role: 'Merge agent outputs into a final answer', backend: 'mlx', x: 150, y: 230 },
+  { id: 'critic', name: 'Critic Validator', model: 'gemini-2.0-flash', role: 'Critique and validate proposed answers', backend: 'llama', x: 820, y: 40 },
+  { id: 'synth', name: 'Synthesizer', model: 'grok-3-beta', role: 'Merge agent outputs into a final answer', backend: 'llama', x: 150, y: 230 },
   { id: 'exec', name: 'Executor', model: 'qwen2.5-coder', role: 'Execute the validated plan', backend: 'llama', x: 410, y: 230 },
 ];
 
