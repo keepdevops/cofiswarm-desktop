@@ -69,7 +69,8 @@ class SpeculativeMode(OrchestrationMode):
             try:
                 async for chunk in drafter.generate_stream(
                     GenerateRequest(
-                        prompt=prompt + carried(),
+                        prompt=prompt,
+                        prefill=carried(),
                         max_tokens=block_size,
                     )
                 ):
@@ -105,7 +106,8 @@ class SpeculativeMode(OrchestrationMode):
             try:
                 async for chunk in verifier.generate_stream(
                     GenerateRequest(
-                        prompt=prompt + carry,
+                        prompt=prompt,
+                        prefill=carry,
                         max_tokens=verify_max,
                     )
                 ):
