@@ -28,7 +28,7 @@ ccc_code/cpp/       C++ coordinator + proxy source (cpp_core/)
 ccc_config/         agents/, coordinator.json, system_cluster.yaml
 ccc_docker/         Dockerfiles (dev, metal, vllm-metal), pgvector/, production/
 ccc_inf/            backends/ + orchestration/ (Python: lifecycle, rag/store.py)
-ccc_scripts/        brewctl, bin/matrix.mjs, build + launch scripts
+ccc_scripts/        brewctl, bin/matrix.mjs, build + launch scripts, bench/
 ccc_test/           assert-layout.sh, standalone/ FHS mirror
 ccc_ui/             React app (src/, public/, splash/)
 coordinator/ proxy/ built C++ services
@@ -184,6 +184,18 @@ Profiles shipped for a 12 GB card, all measured on an RTX 3080 Ti:
 | `balanced-spec` | `balanced` + speculative decoding on the Coder-7B | 1.27x single-request, +734 MB |
 | `coding` | Coder-14B (4 coding + reasoner) + 1B | best single coding model |
 | `reasoning` | R1-14B + 3B | fast reasoner, **no VRAM left for the RAG embedder** |
+
+Per-engine and per-mode numbers for this card are in
+[`docs/engine-and-mode-benchmarks.md`](docs/engine-and-mode-benchmarks.md),
+reproducible with the `ccc_scripts/bench` harness (`python3 -m bench engine
+--engine llama-gpu|llama-cpu|vllm`, `python3 -m bench modes`). It is stdlib-only
+and refuses any non-loopback host, so it is safe on a disconnected box. Two
+results that contradict the obvious guess: **Phi-4-mini prefills 18x slower than
+the Coder-7B** (139 vs 2490 tok/s) while decoding 55% faster — prefill and decode
+do not rank the same way, and it serves 7 of the 13 agents — and **`router1b` has
+`parallel=1`**, so four concurrent requests serialise rather than batch (TTFT p50
+0.021s → 1.210s), which is in the critical path of every routed request because
+`foreman` on that port is the router classifier.
 
 **`balanced-spec` is `balanced` with llama.cpp's native speculative decoding** on the
 `coder7b` group, driven from `extra_args` — no code path of its own. Measured on the
