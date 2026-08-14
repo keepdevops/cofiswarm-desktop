@@ -87,11 +87,24 @@ def test_generator_fails_when_agents_dir_empty(staged_repo: Path) -> None:
     assert "no agent files" in result.stderr
 
 
-def test_generator_matches_committed_output() -> None:
-    """The committed config/agents/ tree should regenerate without semantic drift."""
-    result = run_generator(ROOT)
+def test_generator_matches_committed_agent_tree(staged_repo: Path) -> None:
+    """The real ccc_config/agents/ tree regenerates without semantic drift.
+
+    Runs against staged_repo, which copies the REAL agent files into tmp_path,
+    rather than against ROOT. Coverage is identical — the same committed agent
+    tree is the input either way — but the generator no longer writes
+    swarm-config.json and ccc_ui/public/swarm-config.json in the working tree.
+    Those are live runtime config: the proxy serves them and the UI reads them,
+    so `pytest` was quietly rewriting the running stack's roster mid-run. They
+    are gitignored, so nothing showed up in git status to hint at it.
+
+    Renamed from test_generator_matches_committed_output because there is no
+    committed output to match — swarm-config.json is generated and ignored. The
+    input is what is committed, and that is what this checks.
+    """
+    result = run_generator(staged_repo)
     assert result.returncode == 0, result.stderr
-    out = json.loads((ROOT / "swarm-config.json").read_text())
+    out = json.loads((staged_repo / "swarm-config.json").read_text())
     names_from_files = sorted(
         json.loads(p.read_text())["name"] for p in AGENTS_DIR.glob("*.json")
     )
