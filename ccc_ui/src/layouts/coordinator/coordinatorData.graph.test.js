@@ -19,7 +19,10 @@ test('snapshot -> nodesToAgents round-trips node identity by name and preserves 
   const restored = nodesToAgents(graphSnapshot(agents).nodes);
   expect(restored.map((a) => a.id)).toEqual(['Lead', 'Worker']); // id === name so edges (by name) map back
   expect(restored[0]).toMatchObject({ name: 'Lead', model: '/m/a', x: 40, y: 40 });
-  expect(restored[1]).toMatchObject({ name: 'Worker', backend: 'llamacpp', context: 4096 });
+  // 'llamacpp' goes IN and 'llama' comes OUT: the proxy only dispatches on
+  // 'llama', so the legacy id is normalised on the way through rather than
+  // round-tripped into a config the control plane would misclassify.
+  expect(restored[1]).toMatchObject({ name: 'Worker', backend: 'llama', context: 4096 });
 });
 
 test('nodesToAgents tolerates missing positions with a grid fallback', () => {

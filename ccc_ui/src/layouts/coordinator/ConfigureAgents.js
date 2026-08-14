@@ -6,7 +6,8 @@ import RiskAdvisor from './RiskAdvisor';
 import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
 import DeployProgress from './DeployProgress';
 import GraphPresetBar from './GraphPresetBar';
-import { shortModel } from './coordinatorData';
+import { shortModel, normalizeBackend, DEFAULT_BACKEND } from './coordinatorData';
+import StackEngineSelect from './StackEngineSelect';
 import { unknownModels } from './coordinatorAutotuneKeys';
 
 let seq = 100;
@@ -57,7 +58,7 @@ export default function ConfigureAgents({
     const firstBackend = (first && typeof first === 'object') ? first.backend : null;
     const agent = {
       id, name: `Agent ${agents.length + 1}`, model: firstModel || '',
-      role: 'New agent role', backend: firstBackend || 'mlx',
+      role: 'New agent role', backend: normalizeBackend(firstBackend) || DEFAULT_BACKEND,
       x: 60 + (agents.length % 4) * 260, y: 40 + Math.floor(agents.length / 4) * 190,
     };
     setAgents((list) => [...list, agent]);
@@ -118,6 +119,14 @@ export default function ConfigureAgents({
     setPending(null);
   }, [onRestoreDefaults, setPending]);
 
+  // Stack-wide engine change: rewrite every agent's backend. The model stays as
+  // it is on purpose — models are per-engine (vLLM needs safetensors, llama.cpp
+  // needs GGUF) and silently clearing them would discard the operator's choices.
+  // The selector says to re-check assignments instead.
+  const selectEngine = useCallback((engineId) => {
+    setAgents((prev) => prev.map((a) => (a.backend === engineId ? a : { ...a, backend: engineId })));
+  }, [setAgents]);
+
   const saveAgent = useCallback((draft) => {
     setAgents((list) => list.map((a) => (a.id === draft.id ? draft : a)));
     setEditing(null);
@@ -155,6 +164,7 @@ export default function ConfigureAgents({
           </button>
         </div>
       </div>
+      <StackEngineSelect agents={agents} onSelect={selectEngine} disabled={launching} />
       <p className="cf-configure__sub">
         {caption
           ? `${caption} Add, edit, and draw relationships to customize.`

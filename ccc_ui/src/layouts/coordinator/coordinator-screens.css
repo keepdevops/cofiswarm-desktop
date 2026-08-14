@@ -10,6 +10,29 @@
 .cf-configure__title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-sm) var(--space-md); font-size: 2.4rem; font-weight: 800; color: #fff; margin: 0; flex: 1 1 auto; min-width: 0; }
 body[data-theme="light"] .cf-configure__title { color: var(--color-text-body); }
 .cf-configure__sub { color: var(--color-text-muted); margin: 0 0 var(--space-lg); max-width: 80ch; }
+
+/* Stack-wide inference engine picker. Sits above the roster because it governs
+   every agent: the engines each reserve their own VRAM and cannot share a GPU. */
+.cf-stack-engine {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm);
+  margin: 0 0 var(--space-md);
+}
+.cf-stack-engine__label {
+  font-weight: 600; color: var(--color-text); margin-right: var(--space-xs);
+}
+.cf-stack-engine__row { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.cf-stack-engine__note {
+  color: var(--color-text-muted); font-size: 0.85rem; flex: 1 1 24ch; min-width: 24ch;
+}
+.cf-btn--seg {
+  padding: 0.3rem 0.7rem; border: 1px solid var(--color-border);
+  background: transparent; color: var(--color-text-muted); border-radius: var(--radius-sm);
+}
+.cf-btn--seg-on {
+  background: var(--color-accent, #3b82f6); color: #fff;
+  border-color: var(--color-accent, #3b82f6);
+}
+.cf-btn--seg[disabled] { opacity: 0.5; cursor: not-allowed; }
 /* Pin Back / Launch to the upper-right corner regardless of pattern name length. */
 .cf-configure__actions { display: flex; gap: var(--space-sm); flex: 0 0 auto; margin-left: auto; }
 .cf-pill { font-size: 0.85rem; font-weight: 500; color: var(--color-text-muted); padding: 4px 14px; border: 1px solid var(--cf-card-border); border-radius: 999px; white-space: nowrap; }

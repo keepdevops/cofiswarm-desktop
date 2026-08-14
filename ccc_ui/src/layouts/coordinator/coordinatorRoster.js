@@ -9,6 +9,8 @@
 //
 // Pure function — no React, no I/O — so it can be unit-tested in isolation.
 
+import { normalizeBackend, DEFAULT_BACKEND } from './coordinatorData';
+
 const num = (v) => (Number(v) > 0 ? Number(v) : undefined);
 
 // Fallback KV/context window for a brand-new wizard node that didn't specify
@@ -63,8 +65,8 @@ export function buildDeployRoster(roles, wizardAgents, roleModels = {}, catalog 
     outRoles.push({
       name: a.name,
       model: a.model,
-      engine: a.backend || 'mlx',
-      backend: a.backend || 'mlx',
+      engine: normalizeBackend(a.backend) || DEFAULT_BACKEND,
+      backend: normalizeBackend(a.backend) || DEFAULT_BACKEND,
       system_prompt: a.role || `${a.name} agent`,
       context: overrides.context !== undefined ? overrides.context : DEFAULT_NODE_CONTEXT,
       ...(overrides.ctx_cap !== undefined ? { ctx_cap: overrides.ctx_cap } : {}),
