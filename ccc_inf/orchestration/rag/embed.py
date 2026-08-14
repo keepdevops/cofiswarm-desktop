@@ -172,7 +172,12 @@ class LlamaEmbedder(Embedder):
         unavailable — an older llama-server build, or a different embedder
         behind RAG_EMBED_URL — rather than failing the ingest.
         """
-        payload = json.dumps({"content": text}).encode()
+        # add_special=true is REQUIRED, not a refinement. /tokenize defaults it
+        # to false, but /v1/embeddings prepends [CLS] and appends [SEP] — so the
+        # default undercounts by exactly 2 and a chunk measured at 511 arrives as
+        # 513 and is rejected. That is precisely how a chunk survived the splitter
+        # and still failed to embed.
+        payload = json.dumps({"content": text, "add_special": True}).encode()
         req = urllib.request.Request(
             f"{self.base_url}/tokenize", data=payload,
             headers={"Content-Type": "application/json"}, method="POST")
