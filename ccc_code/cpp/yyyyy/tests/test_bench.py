@@ -108,6 +108,53 @@ def test_no_targets_for_engine_raises_with_a_useful_message(tmp_path):
         targets.discover("vllm", path)
 
 
+# ── placement split: llama-gpu / llama-cpu ───────────────────────────────────
+
+def _mixed(tmp_path: Path) -> Path:
+    return _config(tmp_path, [
+        {"name": "r", "port": 8088, "engine": "llama", "server_group": "reason",
+         "model": "/m/r.gguf", "extra_args": ["--device", "none"]},
+        {"name": "g", "port": 8086, "engine": "llama", "server_group": "coder",
+         "model": "/m/c.gguf", "extra_args": []},
+    ])
+
+
+def test_llama_gpu_selects_only_gpu_groups(tmp_path):
+    found = targets.discover("llama-gpu", _mixed(tmp_path))
+    assert [t.server_group for t in found] == ["coder"]
+
+
+def test_llama_cpu_selects_only_cpu_groups(tmp_path):
+    """The whole point of the target: it must NOT inherit the skip-CPU default."""
+    found = targets.discover("llama-cpu", _mixed(tmp_path))
+    assert [t.server_group for t in found] == ["reason"]
+    assert found[0].cpu_pinned is True
+
+
+def test_bare_llama_still_returns_both_placements(tmp_path):
+    found = targets.discover("llama", _mixed(tmp_path))
+    assert {t.server_group for t in found} == {"coder", "reason"}
+
+
+def test_llama_cpu_on_an_all_gpu_roster_names_what_it_found(tmp_path):
+    """An empty result must explain itself, not look like a missing config."""
+    path = _config(tmp_path, [
+        {"name": "g", "port": 8086, "engine": "llama", "server_group": "coder",
+         "model": "/m/c.gguf", "extra_args": []},
+    ])
+    with pytest.raises(ValueError, match="no CPU llama groups"):
+        targets.discover("llama-cpu", path)
+
+
+def test_cpu_workloads_are_shorter_but_use_the_same_prompts():
+    """Same prompt text keeps prefill comparable; only the generation cap differs."""
+    from bench.engines import openai_chat as oc
+    assert set(oc.CPU_WORKLOADS) == set(oc.WORKLOADS)
+    for name, work in oc.CPU_WORKLOADS.items():
+        assert work["prompt"] == oc.WORKLOADS[name]["prompt"]
+        assert work["max_tokens"] < oc.WORKLOADS[name]["max_tokens"]
+
+
 # ── report helpers ───────────────────────────────────────────────────────────
 
 def test_median_skips_none_rather_than_counting_it_as_zero():

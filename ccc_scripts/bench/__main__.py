@@ -42,7 +42,10 @@ def _parser() -> argparse.ArgumentParser:
 
     eng = sub.add_parser("engine", parents=[common],
                          help="benchmark a serving engine directly")
-    eng.add_argument("--engine", choices=sorted(ENGINES), required=True)
+    eng.add_argument("--engine", choices=sorted(targets.TARGET_SPECS), required=True,
+                     help="llama = every llama group (CPU-pinned skipped unless "
+                          "--include-cpu); llama-gpu / llama-cpu = only that "
+                          "placement; vllm = the vLLM server")
     eng.add_argument("--port", type=int, action="append",
                      help="restrict to this port (repeatable); default is every "
                           "server group found for the engine")
@@ -68,7 +71,8 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def cmd_engine(args) -> int:
-    module = ENGINES[args.engine]
+    backend, placement = targets.TARGET_SPECS[args.engine]
+    module = ENGINES[backend]
     path = targets.config_path(args.config)
     found = targets.discover(args.engine, path)
     if args.port:
@@ -77,16 +81,19 @@ def cmd_engine(args) -> int:
             logger.error("no %s targets on port(s) %s", args.engine, args.port)
             return 1
 
-    if not args.include_cpu:
+    # `llama-cpu` asked for CPU groups by name, so the skip-CPU default must not
+    # apply — it would filter out exactly the targets the command exists to
+    # measure and then report "nothing to do".
+    if not args.include_cpu and placement != "cpu":
         # Announced, never silent: an omitted target must not read as an absent one.
         for t in found:
             if t.cpu_pinned:
                 logger.warning("SKIPPING CPU-pinned target %s (%s) — pass "
-                               "--include-cpu to benchmark it anyway",
+                               "--include-cpu, or use --engine llama-cpu",
                                t.label, t.model_name)
         found = [t for t in found if not t.cpu_pinned]
         if not found:
-            logger.error("every %s target is CPU-pinned; re-run with --include-cpu",
+            logger.error("every %s target is CPU-pinned; use --engine llama-cpu",
                          args.engine)
             return 1
 
@@ -94,7 +101,7 @@ def cmd_engine(args) -> int:
     if args.concurrency:
         conc = tuple(int(x) for x in args.concurrency.split(",") if x.strip())
 
-    print(report.banner(f"{args.engine} engine — {len(found)} server group(s)"))
+    print(report.banner(f"{args.engine} — {len(found)} server group(s)"))
     for t in found:
         print(f"  {t.label:16s} {t.model_name:52s} "
               f"ctx={t.context} parallel={t.parallel} "

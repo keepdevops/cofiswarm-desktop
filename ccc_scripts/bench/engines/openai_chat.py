@@ -56,6 +56,18 @@ WORKLOADS: dict[str, dict[str, Any]] = {
 }
 
 
+# CPU-pinned groups decode ~25x slower, so the GPU sizing above would spend ~100s
+# on a single `long` rep and ~15min on a 3-rep set. Same prompts, shorter
+# generations: the decode RATE is what is being measured and it is flat in output
+# length, so a shorter cap costs nothing except the ability to compare token
+# COUNTS across the two — which is why they are reported as separate benchmarks
+# rather than merged rows.
+CPU_WORKLOADS: dict[str, dict[str, Any]] = {
+    name: {**work, "max_tokens": cap}
+    for (name, work), cap in zip(WORKLOADS.items(), (32, 64, 128))
+}
+
+
 def stream_completion(host: str, port: int, model: str, prompt: str,
                       max_tokens: int, temperature: float = 0.7,
                       timeout: float = 600.0) -> dict:

@@ -26,6 +26,19 @@ LLAMA_BACKENDS = {"llama", "docker"}
 VLLM_BACKENDS = {"vllm", "docker-vllm"}
 DEFAULT_BACKEND = "llama"
 
+# Benchmark target names as the CLI exposes them, mapped to (backend, placement).
+# `llama-gpu` and `llama-cpu` are not separate engines — same llama-server binary,
+# same protocol — they are the same engine split by where its server group runs.
+# The split earns its own name because the two are not comparable: a CPU group is
+# ~25x slower, so it needs its own workload sizing and its own row in a report
+# rather than being averaged into a GPU number or silently dropped.
+TARGET_SPECS: dict[str, tuple[str, str | None]] = {
+    "llama":     ("llama", None),
+    "llama-gpu": ("llama", "gpu"),
+    "llama-cpu": ("llama", "cpu"),
+    "vllm":      ("vllm", None),
+}
+
 
 @dataclass
 class Target:
@@ -97,8 +110,16 @@ def backend_of(agent: dict) -> str:
     return DEFAULT_BACKEND
 
 
-def discover(engine: str, path: Path) -> list[Target]:
-    """Collapse the roster to one Target per server group for `engine`."""
+def discover(engine: str, path: Path, placement: str | None = None) -> list[Target]:
+    """Collapse the roster to one Target per server group for `engine`.
+
+    `placement` filters to "gpu" or "cpu" groups; None keeps both. Accepts either
+    a bare backend ("llama") or a CLI target name ("llama-cpu"), in which case the
+    name's own placement wins.
+    """
+    if engine in TARGET_SPECS:
+        engine, spec_placement = TARGET_SPECS[engine]
+        placement = placement or spec_placement
     wanted = LLAMA_BACKENDS if engine == "llama" else VLLM_BACKENDS
     by_group: dict[tuple, Target] = {}
 
@@ -137,4 +158,16 @@ def discover(engine: str, path: Path) -> list[Target]:
             f"no {engine} targets in {path}. Backends present: "
             f"{sorted({backend_of(a) for a in load_agents(path)})}"
         )
+
+    if placement in ("gpu", "cpu"):
+        want_cpu = placement == "cpu"
+        kept = [t for t in targets if t.cpu_pinned == want_cpu]
+        if not kept:
+            other = "GPU" if want_cpu else "CPU-pinned"
+            raise ValueError(
+                f"no {placement.upper()} {engine} groups in {path} — every group "
+                f"found is {other}: "
+                + ", ".join(f"{t.label} ({t.model_name})" for t in targets)
+            )
+        targets = kept
     return targets
