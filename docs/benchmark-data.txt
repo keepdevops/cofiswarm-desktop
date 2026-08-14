@@ -305,3 +305,77 @@ text whatever they are asked about.
 CAVEAT: router token counts swing widely (1097 -> 516 on short) and router medium
 selected 1 agent, not 2. Those rows are the least trustworthy.
 
+
+==============================================================================
+coordinator modes
+  appended 2026-08-14 13:30:20
+  modes: flat, pipeline, cascade, router
+  reps: 3
+  roster_size: 6
+  note: fixed roster across all modes; CPU-pinned agents excluded
+==============================================================================
+
+mode      prompt  TTFB s  total s  tokens   tok/s  agents  stdev s
+--------  ------  ------  -------  ------  ------  ------  -------
+flat      short     0.56     5.24    1760  335.99    5.00     1.77
+flat      medium    0.59     4.87    2064  423.91    5.00     0.29
+flat      long      0.59     8.16    3454  447.91    5.00     0.72
+pipeline  short     0.20    13.82    1816  131.39    6.00     9.10
+pipeline  medium    0.21    23.21    3056  132.51    6.00     3.45
+pipeline  long      0.21    33.50    4486  133.06    6.00     2.48
+cascade   short     0.55    10.31    2141  229.83    6.00     0.97
+cascade   medium    0.59     9.21    2716  269.94    6.00     0.91
+cascade   long      0.59    14.14    4123  289.71    6.00     0.93
+router    short     0.61     5.50    1142  198.60    2.00     0.28
+router    medium    0.66     4.37    1010  231.03    2.00     1.16
+router    long      0.66     6.22    1384  223.18    2.00     0.46
+
+
+==============================================================================
+COMPARISON: coordinator modes across all three profiles
+  appended 2026-08-14 13:32:06
+  profiles: balanced, balanced-spec, vllm
+  reps: 3
+  roster: architect, database, debugger, foreman, frontend, synthesis
+==============================================================================
+
+mode      prompt  bal t/s  spec t/s  vllm t/s  bal s  spec s  vllm s  bal tok  spec tok  vllm tok
+--------  ------  -------  --------  --------  -----  ------  ------  -------  --------  --------
+flat      short    126.60    190.30    336.00  15.77    8.68    5.24     2052      1652      1760
+flat      medium   136.90    229.50    423.90  16.76   12.34    4.87     2206      2871      2064
+flat      long     127.80    186.80    447.90  23.25   16.35    8.16     3042      3054      3454
+pipeline  short    137.10    156.70    131.40  19.78   20.72   13.82     2704      3191      1816
+pipeline  medium   141.30    158.90    132.50  18.61   19.87   23.21     2830      3120      3056
+pipeline  long     138.40    129.20    133.10  22.52   25.22   33.50     3116      3163      4486
+cascade   short    148.70    174.00    229.80  13.74   12.86   10.31     2043      1991      2141
+cascade   medium   163.90    220.90    269.90  20.60   12.72    9.21     3151      2885      2716
+cascade   long     162.80    199.10    289.70  24.56   19.40   14.14     3998      3978      4123
+router    short    144.40    117.50    198.60   7.13    4.66    5.50     1097       516      1142
+router    medium   112.80    110.90    231.00   5.52    5.56    4.37      618       582      1010
+router    long     171.10    115.50    223.20   8.76   13.28    6.22     1499      1603      1384
+
+vLLM wins every mode EXCEPT pipeline.
+
+  flat     3.5x faster than balanced (447.9 vs 127.8 on long)
+  cascade  1.8x faster
+  router   1.3x faster
+  pipeline SLOWER (131-133 vs 137-141) - the one exception
+
+flat and cascade fan out 5-6 agents at once into a single continuously-batching
+engine, which is exactly vLLM's design point. Token counts are comparable, so
+this is throughput, not shorter output.
+
+pipeline is the exception because it runs agents strictly SERIALLY - never more
+than one request in flight, so batching has nothing to work with and you get
+vLLM's per-request decode (~140 tok/s) and nothing more. Serial topology is the
+one workload where four specialised llama-servers are not beaten by one batching
+engine.
+
+CAVEATS
+  - vllm ran all 13 agents on a single Coder-7B; balanced gives four DIFFERENT
+    models (7B coder, Phi-4-mini, 1B router, 14B reasoner). This measures speed,
+    not answer quality.
+  - router selection was not matched across profiles: vllm picked 2 agents on all
+    9 runs, both llama profiles picked 1 on all three `medium` runs. The
+    classifier is nondeterministic and this is a 3-rep sample.
+
