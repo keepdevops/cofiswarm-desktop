@@ -49,14 +49,23 @@ class ModeContext:
             raise
 
     def backend_for(self, agent_id: str) -> InferenceBackend:
+        """Resolve this agent's backend, preferring a per-agent entry.
+
+        agent_id is tried FIRST because `engine` is not an identity: every agent
+        in a llama roster has engine == "llama", so keying on it collapsed all 13
+        onto whichever backend was built last — every mode then talked to that
+        one port, ignoring each agent's own model. server_group is a real
+        grouping (one server per group) and stays as the fallback for callers
+        that still build backends that way.
+        """
         cfg = self.agent(agent_id)
-        target = cfg.engine or cfg.server_group or ""
-        try:
-            return self.backends[target]
-        except KeyError as exc:
-            logger.error("no backend for %s (target=%r, have %s)",
-                         agent_id, target, list(self.backends))
-            raise
+        for target in (agent_id, cfg.server_group, cfg.engine):
+            if target and target in self.backends:
+                return self.backends[target]
+        logger.error("no backend for %s (tried %r/%r/%r, have %s)",
+                     agent_id, agent_id, cfg.server_group, cfg.engine,
+                     list(self.backends))
+        raise KeyError(f"no backend for agent {agent_id}")
 
 
 class OrchestrationMode(ABC):

@@ -366,8 +366,11 @@ def test_ms142_sidecar_make_app_contract():
     from aiohttp.web import Application
     from orchestration.orchestrate.sidecar import make_sidecar_app
 
-    with patch("orchestration.orchestrate.sidecar.SwarmFactory") as mock_factory:
-        mock_factory.return_value.load_swarm.return_value = {
+    # The sidecar loads the DEPLOYED roster (swarm-config.json) rather than
+    # constructing a SwarmFactory over ccc_config/agents/, so the two disagree
+    # whenever a profile is active.
+    with patch("orchestration.orchestrate.sidecar.load_deployed_swarm") as mock_load:
+        mock_load.return_value = {
             "worker": MagicMock(
                 port=8083, engine="mlx", server_group=None,
                 system_prompt="You are a worker.", max_tokens=512,

@@ -130,3 +130,58 @@ class SwarmFactory:
         logger.info("[BOOT] loaded %d isolated agents from %s",
                     len(self.active_swarm), self.agents_dir)
         return self.active_swarm
+
+
+# The roster the stack is actually SERVING. build_swarm_config.py --activate
+# writes it and the proxy deploys it, so it reflects the selected profile;
+# ccc_config/agents/ is only the stock roster and is wrong whenever any profile
+# is active. With the vllm profile the two disagree on ports (8100 vs 8084-8088),
+# so a sidecar reading the stock roster dials ports nothing is listening on.
+DEPLOYED_CONFIG = REPO_ROOT / "swarm-config.json"
+
+
+def load_deployed_swarm(
+    config_path: os.PathLike[str] | str = DEPLOYED_CONFIG,
+    agents_dir: os.PathLike[str] | str = DEFAULT_AGENTS_DIR,
+) -> dict[str, AgentConfig]:
+    """Load the deployed roster, falling back to the per-agent directory.
+
+    Falls back rather than failing: swarm-config.json is a gitignored build
+    artifact, so a fresh checkout that has not run build_swarm_config.py yet has
+    only ccc_config/agents/ — which is exactly the case the old behaviour
+    handled, and is still correct when no profile is active.
+    """
+    path = Path(config_path)
+    if path.is_file():
+        try:
+            raw = json.loads(path.read_text())
+            agents = raw.get("agents")
+        except (OSError, json.JSONDecodeError) as exc:
+            logger.error("unreadable %s: %s — falling back to %s",
+                         path, exc, agents_dir)
+            agents = None
+        if isinstance(agents, list) and agents:
+            swarm: dict[str, AgentConfig] = {}
+            for entry in agents:
+                # The monolith strips agent_id (it is the per-agent loader's key),
+                # so recover it from name, which build_swarm_config sorts on.
+                merged = dict(entry)
+                merged.setdefault("agent_id", merged.get("name", ""))
+                try:
+                    cfg = AgentConfig.model_validate(merged)
+                except ValidationError as exc:
+                    logger.error("invalid agent %r in %s: %s — falling back to %s",
+                                 merged.get("name"), path, exc, agents_dir)
+                    swarm = {}
+                    break
+                swarm[cfg.agent_id] = cfg
+            if swarm:
+                logger.info("[BOOT] loaded %d deployed agents from %s",
+                            len(swarm), path)
+                return swarm
+        else:
+            logger.error("%s has no non-empty 'agents' — falling back to %s",
+                         path, agents_dir)
+    else:
+        logger.info("%s absent — using stock roster %s", path, agents_dir)
+    return SwarmFactory(agents_dir).load_swarm()

@@ -12,9 +12,24 @@ from typing import AsyncIterator
 
 from backends.base import GenerateRequest
 from .base import Event, ModeContext, OrchestrationMode
-from ._helpers import rag_xml
+from ._helpers import estimate_tokens, fit_sections, prompt_budget, rag_xml
 
 logger = logging.getLogger(__name__)
+
+
+def _widest_agent(ctx: ModeContext, candidates: list[str]) -> str:
+    """The candidate with the most usable prompt room, ties broken by order.
+
+    The synthesis prompt concatenates EVERY mapped finding, so it is always the
+    largest prompt the mode builds. Defaulting to `agents[-1]` picked whatever
+    sorted last — `tester`, on the smallest context tier (1024) with
+    max_tokens 1024 — which left no room for a prompt at all and made the reduce
+    step fail with HTTP 400 on any non-trivial input.
+    """
+    def room(agent_id: str) -> int:
+        cfg = ctx.agent(agent_id)
+        return prompt_budget(cfg.context, cfg.max_tokens)
+    return max(candidates, key=lambda a: (room(a), -candidates.index(a)))
 
 
 class MapReduceMode(OrchestrationMode):
@@ -27,7 +42,7 @@ class MapReduceMode(OrchestrationMode):
             raise ValueError("map_reduce: 'chunks' param required")
         if not ctx.agents:
             raise ValueError("map_reduce: empty agents list")
-        synthesizer = ctx.params.get("synthesizer") or ctx.agents[-1]
+        synthesizer = ctx.params.get("synthesizer") or _widest_agent(ctx, ctx.agents)
         workers = [a for a in ctx.agents if a != synthesizer] or ctx.agents
         rag_block = rag_xml(ctx.params.get("rag_context") or [])
 
@@ -70,9 +85,31 @@ class MapReduceMode(OrchestrationMode):
 
         synth_cfg = ctx.agent(synthesizer)
         synth_backend = ctx.backend_for(synthesizer)
-        joined = "\n\n".join(
-            f"<finding chunk={i}>\n{t}\n</finding>" for i, t in enumerate(mapped) if t
+
+        # Budget the findings against the synthesizer's context. This prompt grows
+        # with the number of chunks and the verbosity of every worker, so it is
+        # unbounded by construction; llama.cpp answers an over-long prompt with
+        # HTTP 400 and the reduce step yields nothing at all. Trimming loses
+        # detail, which is strictly better than losing the whole synthesis.
+        scaffold = (
+            f"<system>{synth_cfg.system_prompt}</system>\n{rag_block}"
+            f"<query>{query}</query>\n<findings>\n\n</findings>"
         )
+        budget = prompt_budget(synth_cfg.context, synth_cfg.max_tokens)
+        findings = [f"<finding chunk={i}>\n{t}\n</finding>"
+                    for i, t in enumerate(mapped) if t]
+        room = budget - estimate_tokens(scaffold)
+        if room <= 0:
+            logger.error(
+                "map_reduce: synthesizer %s has no prompt room (context=%d "
+                "max_tokens=%d, scaffold=%d tokens) — findings dropped",
+                synthesizer, synth_cfg.context, synth_cfg.max_tokens,
+                estimate_tokens(scaffold))
+        fitted = fit_sections(findings, room)
+        if sum(map(estimate_tokens, fitted)) < sum(map(estimate_tokens, findings)):
+            logger.warning("map_reduce: trimmed findings for %s to fit %d tokens "
+                           "(context=%d)", synthesizer, room, synth_cfg.context)
+        joined = "\n\n".join(f for f in fitted if f)
         synth_prompt = (
             f"<system>{synth_cfg.system_prompt}</system>\n"
             f"{rag_block}"

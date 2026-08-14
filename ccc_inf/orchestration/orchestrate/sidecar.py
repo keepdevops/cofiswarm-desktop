@@ -22,7 +22,7 @@ from typing import Any
 
 from aiohttp import web
 
-from orchestration.manager import SwarmFactory
+from orchestration.manager import load_deployed_swarm
 from orchestration.orchestrate.backend import MlxBackend
 from orchestration.orchestrate.service_orchestrate import register_orchestrate_routes
 
@@ -59,11 +59,18 @@ async def cors_mw(request: web.Request, handler: Any) -> web.StreamResponse:
 # ---------------------------------------------------------------------------
 
 def _build_backends(swarm: dict) -> dict:
-    """One MlxBackend per agent — works for any engine (llama/mlx speak same API)."""
+    """One MlxBackend per agent — works for any engine (llama/mlx speak same API).
+
+    Keyed by agent_id, NOT by cfg.engine. Every agent in a llama roster has
+    engine == "llama", so an engine-keyed dict collapsed all 13 into a single
+    entry and the last one built won: every orchestrate agent then generated
+    against that one port, so the reasoner never reached the 14B and every
+    request inherited the wrong context size. Each agent carries its own port,
+    system prompt and max_tokens, so each needs its own backend.
+    """
     backends: dict[str, MlxBackend] = {}
     for agent_id, cfg in swarm.items():
-        key = cfg.engine or cfg.server_group or agent_id
-        backends[key] = MlxBackend(
+        backends[agent_id] = MlxBackend(
             port=cfg.port or 8083,
             agent_id=agent_id,
             system_prompt=cfg.system_prompt,
@@ -76,10 +83,12 @@ def make_sidecar_app() -> web.Application:
     app = web.Application(middlewares=[cors_mw])
 
     async def on_startup(a: web.Application) -> None:
-        factory = SwarmFactory()
-        swarm = factory.load_swarm()
+        # The DEPLOYED roster, not the stock ccc_config/agents/ one: those
+        # disagree whenever a profile is active, and the sidecar must dial the
+        # ports the proxy actually spawned.
+        swarm = load_deployed_swarm()
         if not swarm:
-            logger.error("orch-sidecar: no agents found in config/agents/")
+            logger.error("orch-sidecar: no agents in the deployed roster")
             raise RuntimeError("no agents configured")
         a["swarm"] = swarm
         a["backends"] = _build_backends(swarm)
