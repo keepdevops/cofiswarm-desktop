@@ -12,7 +12,9 @@ from typing import AsyncIterator
 
 from backends.base import GenerateRequest
 from .base import Event, ModeContext, OrchestrationMode
-from ._helpers import estimate_tokens, fit_sections, prompt_budget, rag_xml
+from ._helpers import (
+    clamp_text, estimate_tokens, fit_sections, prompt_budget, rag_xml,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -50,10 +52,23 @@ class MapReduceMode(OrchestrationMode):
             agent_id = workers[idx % len(workers)]
             cfg = ctx.agent(agent_id)
             backend = ctx.backend_for(agent_id)
+            # The chunk is caller-supplied and arbitrarily large — budget it too,
+            # not just the reduce step. A chunk bigger than the worker's context
+            # fails the map, and a failed map silently shrinks the synthesis.
+            scaffold = (
+                f"<system>{cfg.system_prompt}</system>\n{rag_block}"
+                f"<query>{query}</query>\n<chunk idx={idx}>\n\n</chunk>"
+            )
+            room = prompt_budget(cfg.context, cfg.max_tokens) - estimate_tokens(scaffold)
+            if room <= 0:
+                logger.error("map_reduce: worker %s has no prompt room "
+                             "(context=%d max_tokens=%d) — chunk %d dropped",
+                             agent_id, cfg.context, cfg.max_tokens, idx)
             prompt = (
                 f"<system>{cfg.system_prompt}</system>\n"
                 f"{rag_block}"
-                f"<query>{query}</query>\n<chunk idx={idx}>\n{chunk}\n</chunk>"
+                f"<query>{query}</query>\n<chunk idx={idx}>\n"
+                f"{clamp_text(chunk, room)}\n</chunk>"
             )
             buf: list[str] = []
             try:

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 
 logger = logging.getLogger(__name__)
 
@@ -37,9 +38,48 @@ def prompt_budget(context: int, max_tokens: int) -> int:
     Generation is capped at half the context however large max_tokens is. Rosters
     exist where max_tokens == context (tester: 1024/1024), which would otherwise
     leave zero room for a prompt and make every request fail.
+
+    MATRIX_SYNTHESIS_MAX_PROMPT_TOKENS overrides the derived value, matching
+    cpp_core/src/synthesis_budget.cpp (same name, same [256, 262144] clamp) and
+    the knob documented in docs/CAPABILITIES.md. The C++ coordinator has honoured
+    it since it grew a synthesis budget; the Python modes never did, so an
+    operator lowering it for a small-context synthesizer silently had no effect
+    on this side.
     """
+    env = os.environ.get("MATRIX_SYNTHESIS_MAX_PROMPT_TOKENS")
+    if env:
+        try:
+            v = int(env)
+        except ValueError:
+            logger.error("MATRIX_SYNTHESIS_MAX_PROMPT_TOKENS=%r is not an int — "
+                         "deriving from the agent instead", env)
+        else:
+            if 256 <= v <= 262144:
+                return v
+            logger.error("MATRIX_SYNTHESIS_MAX_PROMPT_TOKENS=%d out of range "
+                         "[256, 262144] — deriving from the agent instead", v)
     reserve = min(max_tokens, max(1, context // 2))
     return max(0, context - reserve - _SAFETY_TOKENS)
+
+
+def clamp_text(text: str, budget_tokens: int, *, keep: str = "head",
+               marker: str = "…[truncated]") -> str:
+    """Trim one field to BUDGET_TOKENS.
+
+    keep="tail" retains the END of the text, for fields where the most recent
+    content matters most — a growing generation being fed back as context, or an
+    accumulated reasoning prefix. keep="head" retains the beginning, which is
+    right for a proposal or a candidate answer.
+    """
+    if budget_tokens <= 0:
+        return ""
+    if estimate_tokens(text) <= budget_tokens:
+        return text
+    room = max(0, int(budget_tokens * CHARS_PER_TOKEN) - len(marker))
+    if not room:
+        return ""
+    logger.info("clamp_text: %d -> %d chars (keep=%s)", len(text), room, keep)
+    return marker + text[-room:] if keep == "tail" else text[:room] + marker
 
 
 def fit_sections(sections: list[str], budget_tokens: int,
