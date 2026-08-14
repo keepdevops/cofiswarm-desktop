@@ -30,7 +30,14 @@ async def _token_stream(*tokens):
 
 def _mock_backend(*tokens):
     b = MagicMock(spec=MlxBackend)
-    b.generate_stream = MagicMock(return_value=_token_stream(*tokens))
+    # side_effect, not return_value: return_value hands EVERY call the same
+    # generator object, so it is exhausted after the first and every later call
+    # yields nothing. Modes that call a backend more than once — speculative
+    # drafts then verifies, critic_debate alternates, tree_of_thought scores each
+    # branch — then silently tested a no-output backend. It masked a real bug:
+    # speculative used to fall back to `or draft_text` and emit the unverified
+    # draft, so this test passed only because of that fallback.
+    b.generate_stream = MagicMock(side_effect=lambda *a, **k: _token_stream(*tokens))
     b.health = AsyncMock(return_value=MagicMock(ok=True, detail="ok"))
     b.close = AsyncMock()
     return b

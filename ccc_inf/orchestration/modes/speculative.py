@@ -17,6 +17,15 @@ from ._helpers import clamp_text, estimate_tokens, prompt_budget, rag_xml
 logger = logging.getLogger(__name__)
 
 
+def _common_prefix_len(a: str, b: str) -> int:
+    """Length of the longest shared prefix — how much of the draft survived."""
+    n = min(len(a), len(b))
+    i = 0
+    while i < n and a[i] == b[i]:
+        i += 1
+    return i
+
+
 class SpeculativeMode(OrchestrationMode):
     mode_id = "speculative"
 
@@ -60,6 +69,10 @@ class SpeculativeMode(OrchestrationMode):
 
         def carried() -> str:
             return clamp_text("".join(emitted), room, keep="tail")
+
+        # Running totals for the acceptance rate reported on the result event.
+        drafted_total = 0
+        agreed_total = 0
 
         yield Event(kind="agent_start", agent_id=drafter_id, meta={"role": "drafter"})
         yield Event(kind="agent_start", agent_id=verifier_id, meta={"role": "verifier"})
@@ -120,17 +133,57 @@ class SpeculativeMode(OrchestrationMode):
                 yield Event(kind="error", agent_id=verifier_id, text=str(exc))
                 return
 
-            v_text = "".join(verified) or draft_text
+            v_text = "".join(verified)
+            if not v_text:
+                # No verification happened. Emitting the draft anyway would ship
+                # unverified small-model output while still reporting the block as
+                # verified, which is worse than stopping — the whole point of the
+                # mode is that the large model vouches for what is emitted.
+                logger.error("speculative: verifier %s returned nothing for a "
+                             "%d-char draft — stopping rather than emitting "
+                             "unverified text", verifier_id, len(draft_text))
+                yield Event(kind="error", agent_id=verifier_id,
+                            text="verifier returned no output")
+                break
+
+            # THE comparison this mode is named for. The verifier re-generates
+            # from the same prefix; wherever the two agree, the draft was right
+            # and the cheap model did the work. At the first divergence the
+            # verifier's text wins and the rest of the draft is discarded — the
+            # standard accept-longest-agreeing-prefix-then-correct rule.
+            #
+            # Compared on characters, not tokens: these backends are HTTP
+            # endpoints returning text, so token ids are not observable. It
+            # under-reports agreement slightly when a shared token straddles the
+            # divergence, which is the right direction to be wrong in.
+            agreed = _common_prefix_len(draft_text, v_text)
+            full_match = agreed == len(draft_text) == len(v_text)
+            drafted_total += len(draft_text)
+            agreed_total += agreed
+
             emitted.append(v_text)
             yield Event(kind="token", agent_id=verifier_id, text=v_text,
-                        meta={"draft_match": v_text == draft_text})
+                        meta={"draft_match": full_match,
+                              "agreed_chars": agreed,
+                              "drafted_chars": len(draft_text),
+                              "acceptance": round(agreed / max(1, len(draft_text)), 3)})
             if estimate_tokens(v_text) < block_size:
                 break  # short response — model is done
 
         yield Event(kind="agent_end", agent_id=drafter_id)
         yield Event(kind="agent_end", agent_id=verifier_id)
+        # Acceptance is the mode's own cost/benefit readout: it costs two model
+        # calls per block, and only pays when the drafter is usually right. Near
+        # zero means the drafter is being ignored and one verifier call would
+        # produce the same answer for half the work.
+        acceptance = round(agreed_total / max(1, drafted_total), 3)
+        logger.info("speculative: %s/%s accepted %d/%d drafted chars (%.1f%%)",
+                    drafter_id, verifier_id, agreed_total, drafted_total,
+                    100 * acceptance)
         yield Event(
             kind="result",
             text="".join(emitted),
-            meta={"mode": "speculative", "drafter": drafter_id, "verifier": verifier_id},
+            meta={"mode": "speculative", "drafter": drafter_id,
+                  "verifier": verifier_id, "acceptance": acceptance,
+                  "agreed_chars": agreed_total, "drafted_chars": drafted_total},
         )
