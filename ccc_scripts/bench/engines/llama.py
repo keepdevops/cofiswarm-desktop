@@ -139,7 +139,8 @@ def run(target: Target, reps: int = 3, concurrency: tuple[int, ...] = (1, 4),
         work = openai_chat.WORKLOADS["medium"]
         sweep = openai_chat.concurrent_sweep(
             lambda _i: openai_chat.stream_completion(
-                host, target.port, model_id, work["prompt"], work["max_tokens"]), n)
+                host, target.port, model_id, work["prompt"], work["max_tokens"]),
+            n, warmup=warmup)
         sweep.pop("runs", None)
         sweep.update(target=target.label, engine="llama", kind="concurrent",
                      model=target.model_name, workload="medium",

@@ -143,13 +143,24 @@ def stream_completion(host: str, port: int, model: str, prompt: str,
     }
 
 
-def concurrent_sweep(fn: Callable[[int], dict], n: int) -> dict:
+def concurrent_sweep(fn: Callable[[int], dict], n: int,
+                     warmup: bool = True) -> dict:
     """Fire `n` copies of `fn` at once; report aggregate throughput.
 
     Aggregate tok/s is total tokens over WALL time, not the sum of per-request
     rates. Summing per-request rates would credit the server for parallelism it
     did not deliver — exactly the number a batching engine inflates.
+
+    The discarded warmup pass is per CONCURRENCY LEVEL, not per server. Batch
+    sizes are warmed independently: the first time vLLM saw a batch of 8 it took
+    9.75s to first token and scored 169 tok/s aggregate, then 1026 tok/s on every
+    subsequent run — a one-time CUDA-graph/allocator cost that a serial warmup
+    does not cover, because it only ever warms batch size 1.
     """
+    if warmup:
+        with ThreadPoolExecutor(max_workers=n) as pool:
+            list(pool.map(fn, range(n)))
+
     start = time.perf_counter()
     with ThreadPoolExecutor(max_workers=n) as pool:
         results = list(pool.map(fn, range(n)))
