@@ -32,6 +32,23 @@ HF_BASE="${MODELS_HF_BASE:-https://hf-mirror.com}"
 # Named for the model, not the role. Set to false to skip.
 
 # SMALL — routing, summarisation, fast paths
+#
+# Qwen2.5-Coder-0.5B — a speculative DRAFT model for the Coder-7B, same family
+# and tokenizer. OFF by default: nothing in the stack uses it today.
+#
+# It was fetched to test whether the speculative mode's ~7% acceptance was caused
+# by pairing a cross-family drafter (Llama-3.2-1B) with a Coder-7B verifier. It
+# was not. Same family, same tokenizer, same system prompt measured 7.8% — and at
+# temperature 0, fully deterministic, the two models agree on ZERO characters,
+# diverging at the first token (the 0.5B opens with prose, the 7B with a code
+# fence). Two models of different sizes just write different answers when each
+# generates freely; that is not what speculative decoding compares.
+#
+# Kept because it IS the right draft model for llama.cpp's native speculative
+# support (--draft-model / -md), which does the real thing — the target scores
+# the draft's tokens in one forward pass instead of generating its own. Set true
+# if you wire that up.
+DOWNLOAD_QWEN25_CODER_05B=false
 DOWNLOAD_LLAMA32_1B=true
 DOWNLOAD_LLAMA32_3B=true
 DOWNLOAD_PHI4_MINI=true
@@ -109,6 +126,10 @@ download_model() {
 }
 
 echo "=== SMALL ==="
+[ "$DOWNLOAD_QWEN25_CODER_05B" = true ] && download_model \
+  "bartowski/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-0.5B-Instruct-Q8_0.gguf" \
+  "Qwen2.5-Coder-0.5B-Instruct-Q8_0.gguf" "$SMALL_DIR"
+
 [ "$DOWNLOAD_LLAMA32_1B" = true ] && download_model \
   "bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf" \
   "Llama-3.2-1B-Instruct-Q4_K_M.gguf" "$SMALL_DIR"
