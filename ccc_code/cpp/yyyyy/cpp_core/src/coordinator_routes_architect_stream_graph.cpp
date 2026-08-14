@@ -9,14 +9,19 @@
 #include <utility>
 #include <vector>
 
-// Phase B: the topology-driven ("graph") execution mode. Runs the per-mode
-// `edges` as a DAG — each node executes after its predecessors, receiving their
-// outputs as fan-in context; nodes with no unmet dependency run concurrently as
-// a layer. This is a strict generalization of pipeline (a linear DAG) and the
-// cascade broadcast (a one-layer fan-out), and it emits the same token /
-// agent_done / synthesis events, so the existing SSE consumers work unchanged.
-// Cyclic patterns are rejected by graph_mode_active and fall back to their base
-// mode until Phase C (bounded iteration).
+// The topology-driven ("graph") execution mode. Runs the per-mode `edges` as a
+// DAG — each node executes after its predecessors, receiving their outputs as
+// fan-in context; nodes with no unmet dependency run concurrently as a layer.
+// This is a strict generalization of pipeline (a linear DAG) and the cascade
+// broadcast (a one-layer fan-out), and it emits the same token / agent_done /
+// synthesis events, so the existing SSE consumers work unchanged.
+//
+// Cyclic patterns run too (Phase C, bounded iteration): find_back_edges()
+// classifies the feedback arcs, the rest is layered as a DAG, and the whole
+// thing is replayed `rounds` times with back-edges reading the PREVIOUS round's
+// output. That is what makes debate (moderator ⇄ debater, opponent ⇄ opponent)
+// and reflective (generate → critique → improve → generate) execute as drawn
+// rather than degrading to their base mode.
 
 namespace {
 

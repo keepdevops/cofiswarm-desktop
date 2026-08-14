@@ -220,9 +220,11 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
 #endif
 
                 // Topology-driven execution takes precedence: when the active
-                // mode carries an acyclic `edges` graph, run the DAG executor
-                // regardless of the base mode. Cyclic graphs report false here
-                // and fall through to the legacy per-mode paths below.
+                // mode carries ANY non-empty `edges` graph, run the graph
+                // executor regardless of the base mode — acyclic in one pass,
+                // cyclic as bounded iteration. Only an edge-less mode falls
+                // through to the legacy per-mode paths below, which is what the
+                // swarm pattern (0 edges, every agent independent) relies on.
                 if (graph_mode_active(*cfg_snap, *agents_snap, synth_name)) {
                     run_stream_graph_mode(*agents_snap, *cfg_snap, synth_name,
                         synth_agent, *prompt_snap, cancel.get(), write_event,
