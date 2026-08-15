@@ -1,5 +1,6 @@
 import React from 'react';
 import { BACKENDS, normalizeBackend, DEFAULT_BACKEND } from './coordinatorData';
+import { selectableBackends } from '../../utils/hostPlatform';
 
 /**
  * Stack-wide inference engine.
@@ -26,12 +27,17 @@ export function currentEngine(agents) {
 export default function StackEngineSelect({ agents, onSelect, disabled = false }) {
   const active = currentEngine(agents);
   const count = (agents || []).length;
+  // Linux omits MLX as a choice. A saved all-mlx roster still reports mlx
+  // (or mixed) honestly — we do not rewrite agents to clear it.
+  const offered = selectableBackends(BACKENDS);
+  const mlxHidden = active === 'mlx' && !offered.some((b) => b.id === 'mlx');
+  const mixedNote = active === 'mixed' || mlxHidden;
 
   return (
     <div className="cf-stack-engine" role="group" aria-label="Stack inference engine">
       <span className="cf-stack-engine__label">Stack engine</span>
       <div className="cf-stack-engine__row">
-        {BACKENDS.map((b) => (
+        {offered.map((b) => (
           <button
             key={b.id}
             type="button"
@@ -45,7 +51,7 @@ export default function StackEngineSelect({ agents, onSelect, disabled = false }
         ))}
       </div>
       <span className="cf-stack-engine__note">
-        {active === 'mixed'
+        {mixedNote
           ? `Mixed across ${count} agents — each engine reserves its own VRAM, so `
             + 'this only fits a card with room for both.'
           : `All ${count} agents run on this engine. Switching rewrites every agent; `

@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { clearKvCache } from '../../api/swarmApi';
 import { downloadBlob } from '../../utils/codeSave';
-import { cacheInfo, barColor, summarizeCaches, buildCacheSnapshot } from './workspaceCache';
+import { cacheInfo, barColor, summarizeCaches, buildCacheSnapshot, CACHE_KINDS } from './workspaceCache';
+import { visibleCacheKinds } from '../../utils/hostPlatform';
 import {
   historyForAgent, mergePortHistories, portsForBackend, throughputLabel,
 } from './metricHistory';
@@ -105,7 +106,10 @@ export default function WorkspaceAgents({ roster, kvReadings = [], kvHistory = n
     }
   }, []);
 
-  const summary = useMemo(() => summarizeCaches(roster, kvReadings), [roster, kvReadings]);
+  const summary = useMemo(() => {
+    const allowed = new Set(visibleCacheKinds(CACHE_KINDS).map((k) => k.backend));
+    return summarizeCaches(roster, kvReadings).filter((s) => allowed.has(s.backend));
+  }, [roster, kvReadings]);
 
   // Save the current cache state (summary + per-agent readings) to a JSON file.
   const [saveErr, setSaveErr] = useState(false);

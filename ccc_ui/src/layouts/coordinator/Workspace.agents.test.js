@@ -1,6 +1,18 @@
 import React from 'react';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import Workspace from './Workspace';
+import { mockHostNavigator } from '../../utils/hostPlatform';
+
+const LINUX = {
+  platform: 'Linux x86_64',
+  userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36',
+};
+const DARWIN = {
+  platform: 'MacIntel',
+  userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15',
+};
+
+afterEach(() => mockHostNavigator(null));
 
 const agents = [
   { id: 'lead', name: 'Lead', model: 'claude-3-5-sonnet', role: 'Plan', backend: 'llamacpp' },
@@ -75,6 +87,31 @@ test('expanding an agent row reveals a running-history chart', () => {
   fireEvent.click(within(row).getByRole('button', { name: /History/i }));
   // Now the two-series chart SVG renders (≥2 buffered points → not the empty state).
   expect(within(row).getByRole('img', { name: /Cache usage and .* history/i })).toBeTruthy();
+});
+
+test('Linux Statistics omits the MLX cache family card but keeps an mlx agent row honest', () => {
+  mockHostNavigator(LINUX);
+  const { container } = renderWorkspace({
+    activeAgents: [
+      { name: 'a-llama', model: 'm', role: 'r', backend: 'llama' },
+      { name: 'a-mlx', model: 'm', role: 'r', backend: 'mlx' },
+    ],
+  });
+  openAgents();
+  const sum = container.querySelector('.cf-cachesum');
+  expect(within(sum).queryByText('MLX CACHE')).toBeNull();
+  expect(within(sum).getByText('KV CACHE')).toBeTruthy();
+  expect(within(sum).getByText('vLLM CACHE')).toBeTruthy();
+  const [, r2] = rows(container);
+  expect(within(r2).getByText('MLX CACHE')).toBeTruthy();
+});
+
+test('Darwin Statistics still shows the MLX cache family card', () => {
+  mockHostNavigator(DARWIN);
+  const { container } = renderWorkspace();
+  openAgents();
+  const sum = container.querySelector('.cf-cachesum');
+  expect(within(sum).getByText('MLX CACHE')).toBeTruthy();
 });
 
 test('search filters the agent list', () => {

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { MODELS, BACKENDS, shortModel } from './coordinatorData';
+import { offerMlxInUi, selectableBackends } from '../../utils/hostPlatform';
 
 // Normalise a catalogue entry into a select option. Live models are objects
 // ({ name, path, backend }); the static fallback is a bare string. The option's
@@ -29,8 +30,11 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
   // keep the agent's current model selectable even if absent from the catalogue.
   const catalog = (models && models.length > 0) ? models : MODELS;
   const seen = new Set();
+  const showMlx = offerMlxInUi();
   const options = catalog.map(toOption).filter((o) => {
     if (!o.value || seen.has(o.value)) return false;
+    // Linux: hide MLX catalogue entries unless this agent already uses that path.
+    if (!showMlx && o.backend === 'mlx' && o.value !== draft.model) return false;
     seen.add(o.value); return true;
   });
   if (draft.model && !seen.has(draft.model)) {
@@ -140,7 +144,7 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
         <fieldset className="cf-field cf-backends">
           <legend className="cf-field__label">Inference Backend</legend>
           <div className="cf-backends__row">
-            {BACKENDS.map((b) => (
+            {selectableBackends(BACKENDS, { currentId: draft.backend }).map((b) => (
               <label key={b.id} className="cf-backend">
                 <input
                   type="radio"
