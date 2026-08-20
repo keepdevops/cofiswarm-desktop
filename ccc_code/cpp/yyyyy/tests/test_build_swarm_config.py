@@ -107,9 +107,11 @@ def test_default_model_dir_darwin():
 
 
 def test_default_model_dir_linux():
+    # Must stay in lockstep with the #else branch of cpp_core/src/matrix_env.cpp;
+    # the two resolve model paths independently and have to agree.
     with patch("platform.system", return_value="Linux"):
         result = build_swarm_config._default_model_dir()
-    assert result == ""
+    assert result == "/opt/matrix/models"
 
 
 def test_load_json_parses_valid_file(tmp_path):
