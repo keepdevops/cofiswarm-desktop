@@ -1,6 +1,9 @@
 # Dependencies & build
 node_modules/
 build/
+# Unanchored `build/` would hide this orchestrator directory.
+!ccc_scripts/build/
+!ccc_scripts/build/**
 dist/
 # Shippable distribution tarball emitted at repo root by build-dist.sh --dist-tarball
 matrix-*-dist.tar.gz
