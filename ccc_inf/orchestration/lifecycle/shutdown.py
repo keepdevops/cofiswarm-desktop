@@ -9,7 +9,7 @@ import subprocess
 from pathlib import Path
 
 from ._proc import kill_pids, lsof_pids_on_port, pgrep_pids
-from .reap import SERVER_PATTERNS
+from .reap import SERVER_PATTERNS, run_reap
 
 logger = logging.getLogger(__name__)
 
@@ -52,12 +52,23 @@ PATTERNS = [
     ("orchestration.files.service", "files sidecar"),
     # Sprint 60: ZMQ Subject→Observer broker (started by launch when bus is on)
     ("zmq_broker", "zmq broker"),
+    # RAG ingest sidecar is started by brewctl up, not launch, so it is absent
+    # from matrix.pids. Port 8001 is in PORTS; this name-match is the backstop
+    # when lsof/ss cannot see the holder.
+    ("rag-ingest-server", "RAG ingest sidecar"),
 ]
 
-# Port 3003 is the orchestrate sidecar (MS-142); 8001 is RAG ingest;
-# 8002 is the session file workspace sidecar; 5560/5561 are the ZMQ bus
-# XSUB/XPUB (Sprint 60).
-PORTS = [3000, 3002, 3003, 8000, 8001, 8002, 5560, 5561]
+# Control plane, then every port an engine is known to bind.
+# 8080-8090: llama inference (proxy_configure_kill_prepare.cpp) plus the
+# default RAG embedder. 8100: vLLM roster. matrix-kill.sh must list these
+# too — test_kill_sweep_parity.py enforces it.
+PORTS = [
+    3000, 3002, 3003, 8000, 8001, 8002, 5560, 5561,
+    *range(8080, 8091),
+    8100,
+]
+
+PID_FILE = REPO / "logs" / "matrix.pids"
 
 LAUNCHD_PLIST = Path.home() / "Library/LaunchAgents/com.xxxxx.swarm-dashboard.plist"
 DISABLED_PLIST = """<?xml version="1.0" encoding="UTF-8"?>
@@ -94,8 +105,80 @@ def _disable_launchd() -> None:
         logger.error("launchctl not available: %s", exc)
 
 
+def _recorded_pids() -> list[int]:
+    """PIDs launch.py wrote. Live ones are killed first so npm's children die
+    with the session leader instead of surviving as a node on :3000."""
+    if not PID_FILE.is_file():
+        return []
+    pids: list[int] = []
+    for line in PID_FILE.read_text().splitlines():
+        line = line.strip()
+        if not line.isdigit():
+            continue
+        pid = int(line)
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            continue
+        except PermissionError:
+            pass
+        pids.append(pid)
+    return pids
+
+
+def _clear_pid_file(recorded: list[int]) -> None:
+    """Drop the pid file so the next brewctl launch is not blocked.
+
+    Keep any PID that is still genuinely alive — a failed kill must still
+    trip launch's already-running guard rather than let a second stack bind.
+    """
+    still: list[int] = []
+    for pid in recorded:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            continue
+        except PermissionError:
+            still.append(pid)
+            continue
+        still.append(pid)
+    PID_FILE.parent.mkdir(parents=True, exist_ok=True)
+    PID_FILE.write_text("".join(f"{p}\n" for p in still))
+    if still:
+        print(f"  ! pid file still lists live pids={still}")
+    elif PID_FILE.is_file():
+        print("  pid file cleared")
+
+
+def _warn_pgvector() -> None:
+    """pgvector is a docker container, not a worker — down --full stops it."""
+    try:
+        out = subprocess.run(
+            ["docker", "ps", "--filter", "name=matrix-pgvector",
+             "--format", "{{.Names}}"],
+            capture_output=True, text=True, check=False, timeout=5,
+        )
+    except FileNotFoundError:
+        return
+    except subprocess.TimeoutExpired:
+        logger.error("docker ps timed out checking pgvector; continuing")
+        return
+    if out.stdout.strip():
+        print("  pgvector container left running (brewctl down --full to stop it)")
+
+
 def run_shutdown() -> int:
     print("=" * 60)
+    recorded = _recorded_pids()
+    if recorded:
+        print(f"  stopping recorded launch pids={recorded}")
+        survivors = kill_pids(recorded, process_group=True)
+        if survivors:
+            logger.error("could not kill recorded pids: %s", survivors)
+            print(f"  ! still alive: {survivors}")
+    else:
+        print("  - no live pids in logs/matrix.pids")
+
     for pattern, label in PATTERNS:
         pids = pgrep_pids(pattern)
         if not pids:
@@ -107,14 +190,28 @@ def run_shutdown() -> int:
             logger.error("could not kill %s: %s", label, survivors)
             print(f"  ! still alive: {survivors}")
 
-    for port in PORTS:
+    extra_embed = os.environ.get("RAG_EMBED_PORT", "").strip()
+    ports = list(PORTS)
+    if extra_embed.isdigit():
+        p = int(extra_embed)
+        if p not in ports:
+            ports.append(p)
+    for port in ports:
         pids = lsof_pids_on_port(port)
         if not pids:
             continue
         print(f"  port {port} still holds pids={pids}; killing")
         kill_pids(pids)
 
+    # Daemonized engines (posix_spawn SETSID) reparent to init and outlive the
+    # proxy. Coordinator is already down, so reap treats every model server as
+    # an orphan. This is the same sweep cofiswarm-3-down.sh used to duplicate.
+    print("-" * 60)
+    run_reap(apply=True)
+
+    _clear_pid_file(recorded)
     _disable_launchd()
+    _warn_pgvector()
 
     print("-" * 60)
     blocked = lsof_pids_on_port(3000)

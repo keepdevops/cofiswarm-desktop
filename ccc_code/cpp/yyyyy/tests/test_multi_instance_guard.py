@@ -22,6 +22,7 @@ import pytest
 
 from orchestration.lifecycle._proc import kill_pids, lsof_pids_on_port, _pid_alive
 from orchestration.lifecycle.launch import _already_running, run_launch
+from orchestration.lifecycle.shutdown import run_shutdown
 
 
 # ---------------------------------------------------------------------------
@@ -364,6 +365,33 @@ def test_lsof_pids_on_port_parses_output():
     assert result == [1234, 5678]
 
 
+def test_lsof_pids_on_port_filters_listen_only():
+    """Clients on the port must not be killed — that froze the caller's terminal."""
+    fake = MagicMock()
+    fake.stdout = "1234\n"
+    with patch("subprocess.run", return_value=fake) as run:
+        lsof_pids_on_port(3002)
+    argv = run.call_args[0][0]
+    assert "-sTCP:LISTEN" in argv
+    assert "-t" in argv
+    assert any(a.startswith("-iTCP:") for a in argv)
+
+
+def test_ss_fallback_is_listen_only():
+    def fake_run(argv, **_kwargs):
+        if argv[0] == "lsof":
+            raise FileNotFoundError
+        m = MagicMock()
+        m.stdout = 'LISTEN 0 128 127.0.0.1:3002 users:(("proxy",pid=99,fd=7))\n'
+        return m
+
+    with patch("subprocess.run", side_effect=fake_run) as run:
+        result = lsof_pids_on_port(3002)
+    assert result == [99]
+    ss_argv = next(c[0][0] for c in run.call_args_list if c[0][0][0] == "ss")
+    assert "-tlnp" in ss_argv
+
+
 def test_lsof_pids_on_port_empty_when_nothing_bound():
     fake = MagicMock()
     fake.stdout = ""
@@ -376,6 +404,38 @@ def test_lsof_pids_on_port_returns_empty_when_lsof_missing():
     with patch("subprocess.run", side_effect=FileNotFoundError):
         result = lsof_pids_on_port(3002)
     assert result == []
+
+
+def test_kill_pids_does_not_killpg_by_default():
+    with patch("orchestration.lifecycle._proc.os.kill"), \
+         patch("orchestration.lifecycle._proc.os.killpg") as killpg, \
+         patch("orchestration.lifecycle._proc.os.getpgid", return_value=4242), \
+         patch("orchestration.lifecycle._proc._alive_pids", return_value=[]), \
+         patch("orchestration.lifecycle._proc.time.sleep", return_value=None):
+        kill_pids([4242], term_wait=0.01)
+    killpg.assert_not_called()
+
+
+def test_kill_pids_killpg_only_when_requested_session_leader():
+    with patch("orchestration.lifecycle._proc.os.kill"), \
+         patch("orchestration.lifecycle._proc.os.killpg") as killpg, \
+         patch("orchestration.lifecycle._proc.os.getpgid", return_value=5001), \
+         patch("orchestration.lifecycle._proc._alive_pids", return_value=[]), \
+         patch("orchestration.lifecycle._proc.time.sleep", return_value=None):
+        kill_pids([5001], term_wait=0.01, process_group=True)
+    assert killpg.called
+    assert killpg.call_args[0][0] == 5001
+
+
+def test_kill_pids_refuses_self_parent_and_pgrp():
+    self_pid = __import__("os").getpid()
+    with patch("orchestration.lifecycle._proc.os.kill") as killed, \
+         patch("orchestration.lifecycle._proc.os.killpg") as killpg, \
+         patch("orchestration.lifecycle._proc._alive_pids", return_value=[]), \
+         patch("orchestration.lifecycle._proc.time.sleep", return_value=None):
+        kill_pids([self_pid], term_wait=0.01, process_group=True)
+    killed.assert_not_called()
+    killpg.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
@@ -403,3 +463,70 @@ def test_second_launch_allowed_after_dead_pids(tmp_path):
         rc = run_launch()
 
     assert rc == 0
+
+
+# ---------------------------------------------------------------------------
+# run_shutdown — recorded pids + pid-file cleanup
+# ---------------------------------------------------------------------------
+
+def test_shutdown_kills_recorded_pids_and_clears_file(tmp_path):
+    """launch.py's pid file is the roster shutdown must actually tear down.
+
+    Pattern/port sweeps miss npm's node child (session leader only) and leave
+    the file in place, so the next brewctl launch aborts as 'already running'.
+    """
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    pid_file = logs / "matrix.pids"
+    pid_file.write_text("4242\n")
+    killed = []
+    gone = set()
+
+    def fake_kill(pids, **kwargs):
+        assert kwargs.get("process_group") is True
+        gone.update(pids)
+        killed.extend(pids)
+        return []
+
+    def fake_os_kill(pid, _sig):
+        if pid in gone:
+            raise ProcessLookupError
+        return None
+
+    with patch("orchestration.lifecycle.shutdown.REPO", tmp_path), \
+         patch("orchestration.lifecycle.shutdown.PID_FILE", pid_file), \
+         patch("orchestration.lifecycle.shutdown.pgrep_pids", return_value=[]), \
+         patch("orchestration.lifecycle.shutdown.lsof_pids_on_port", return_value=[]), \
+         patch("orchestration.lifecycle.shutdown.kill_pids", side_effect=fake_kill), \
+         patch("orchestration.lifecycle.shutdown.run_reap", return_value=0), \
+         patch("orchestration.lifecycle.shutdown._disable_launchd"), \
+         patch("orchestration.lifecycle.shutdown._warn_pgvector"), \
+         patch("orchestration.lifecycle.shutdown.os.kill", side_effect=fake_os_kill):
+        rc = run_shutdown()
+
+    assert rc == 0
+    assert 4242 in killed
+    assert pid_file.read_text() == ""
+
+
+def test_shutdown_clears_stale_dead_pid_file(tmp_path):
+    """Dead entries must not linger — launch treats a live-looking file as a stack."""
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    pid_file = logs / "matrix.pids"
+    pid_file.write_text("1926749\n1926753\n")
+
+    with patch("orchestration.lifecycle.shutdown.REPO", tmp_path), \
+         patch("orchestration.lifecycle.shutdown.PID_FILE", pid_file), \
+         patch("orchestration.lifecycle.shutdown.pgrep_pids", return_value=[]), \
+         patch("orchestration.lifecycle.shutdown.lsof_pids_on_port", return_value=[]), \
+         patch("orchestration.lifecycle.shutdown.kill_pids", return_value=[]), \
+         patch("orchestration.lifecycle.shutdown.run_reap", return_value=0), \
+         patch("orchestration.lifecycle.shutdown._disable_launchd"), \
+         patch("orchestration.lifecycle.shutdown._warn_pgvector"), \
+         patch("orchestration.lifecycle.shutdown.os.kill",
+               side_effect=ProcessLookupError):
+        rc = run_shutdown()
+
+    assert rc == 0
+    assert pid_file.read_text() == ""

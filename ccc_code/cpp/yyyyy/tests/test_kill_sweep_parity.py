@@ -81,3 +81,23 @@ def test_kill_sh_frees_every_shutdown_port():
         f"matrix-kill.sh PORTS is missing {missing} from shutdown.PORTS — those "
         f"ports stay held when brewctl down cannot run."
     )
+
+
+def test_kill_sh_port_sweep_is_listen_only():
+    """Unfiltered lsof -ti :PORT returns clients and can kill the caller's shell."""
+    text = _kill_sh_text()
+    assert "-sTCP:LISTEN" in text
+    assert "-tlnp" in text  # ss listen-only fallback
+    assert "lsof -nP" in text
+
+
+def test_shutdown_ports_cover_llama_and_vllm():
+    """Inference ports used to live only in the C++ configure kill list.
+
+    brewctl shutdown then left llama :8084-8088 and vLLM :8100 bound, because
+    PORTS was control-plane-only and engines were name-matched — a renamed
+    binary or a VLLM:: worker with no argv slipped through.
+    """
+    from orchestration.lifecycle.shutdown import PORTS
+    for port in (8084, 8085, 8086, 8088, 8090, 8100):
+        assert port in PORTS, f"shutdown.PORTS missing inference port {port}"

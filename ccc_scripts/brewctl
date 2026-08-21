@@ -6,7 +6,7 @@
     brewctl check               Show running llama-server processes + RAM/port/model.
     brewctl reap [--dry-run]    Kill ORPHANED model servers (llama/MLX/vLLM on ports no live agent uses).
     brewctl launch              Start proxy + UI only (no pgvector, no sidecar).
-    brewctl shutdown            Stop UI, proxy, coordinator, and worker processes.
+    brewctl shutdown            Stop UI, proxy, coordinator, engines, sidecars (not pgvector).
     brewctl rag index <path>    Walk path, chunk, embed, upsert into pgvector.
     brewctl rag query <text>    Run a top-k retrieval and print results.
     brewctl rag sources         List ingested sources (path, chunk count, latest).
@@ -272,7 +272,7 @@ def main() -> int:
     sub.add_parser("agents", help="List coordinator agents and backend overrides")
     lch = sub.add_parser("launch", help="Start proxy + UI only")
     add_engine_flags(lch)
-    sub.add_parser("shutdown", help="Stop UI, proxy, coordinator, workers")
+    sub.add_parser("shutdown", help="Stop UI, proxy, coordinator, engines, sidecars")
 
     up = sub.add_parser("up", help="Bring up pgvector + sidecar + proxy + UI")
     up.add_argument("--no-rag", action="store_true",

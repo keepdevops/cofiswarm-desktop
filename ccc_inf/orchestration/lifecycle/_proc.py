@@ -11,28 +11,47 @@ import time
 logger = logging.getLogger(__name__)
 
 
+_PORT_PROBE_TIMEOUT_S = 5
+
+
 def lsof_pids_on_port(port: int) -> list[int]:
-    """PIDs holding a TCP port. lsof ships with macOS but is not guaranteed on
-    a minimal Linux install, so fall back to ss (iproute2) then fuser — with
-    none of them available, shutdown would silently leave ports bound."""
+    """PIDs *listening* on a TCP port — never connected clients.
+
+    A bare `lsof -ti :PORT` also returns clients (the shell that curled the
+    UI, a browser helper, the Cursor terminal). Signalling those — especially
+    with killpg when the pid is a session leader — takes down the process
+    group that issued `brewctl shutdown`. The C++ proxy already documents this
+    (proxy_shutdown_swarm.cpp): filter with `-sTCP:LISTEN`.
+
+    lsof ships with macOS but is not guaranteed on a minimal Linux install, so
+    fall back to ss (listen-only) then fuser."""
     try:
         out = subprocess.run(
-            ["lsof", "-ti", f":{port}"],
+            ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"],
             capture_output=True, text=True, check=False,
+            timeout=_PORT_PROBE_TIMEOUT_S,
         )
     except FileNotFoundError:
         return _ss_pids_on_port(port)
+    except subprocess.TimeoutExpired as exc:
+        logger.error("lsof timed out inspecting port %d: %s", port, exc)
+        return []
     return [int(p) for p in out.stdout.split() if p.strip().isdigit()]
 
 
 def _ss_pids_on_port(port: int) -> list[int]:
     try:
+        # -l: listening sockets only. -tanp also lists ESTAB clients.
         out = subprocess.run(
-            ["ss", "-tanp", f"sport = :{port}"],
+            ["ss", "-tlnp", f"sport = :{port}"],
             capture_output=True, text=True, check=False,
+            timeout=_PORT_PROBE_TIMEOUT_S,
         )
     except FileNotFoundError:
         return _fuser_pids_on_port(port)
+    except subprocess.TimeoutExpired as exc:
+        logger.error("ss timed out inspecting port %d: %s", port, exc)
+        return []
     # ss prints users:(("proxy",pid=1234,fd=7)) — one entry per socket.
     return sorted({int(p) for p in re.findall(r"pid=(\d+)", out.stdout)})
 
@@ -42,9 +61,13 @@ def _fuser_pids_on_port(port: int) -> list[int]:
         out = subprocess.run(
             ["fuser", "-n", "tcp", str(port)],
             capture_output=True, text=True, check=False,
+            timeout=_PORT_PROBE_TIMEOUT_S,
         )
     except FileNotFoundError as exc:
         logger.error("no lsof, ss or fuser to inspect port %d: %s", port, exc)
+        return []
+    except subprocess.TimeoutExpired as exc:
+        logger.error("fuser timed out inspecting port %d: %s", port, exc)
         return []
     return [int(p) for p in out.stdout.split() if p.strip().isdigit()]
 
@@ -83,38 +106,73 @@ def pgrep_pids(pattern: str) -> list[int]:
         out = subprocess.run(
             ["pgrep", "-f", pattern],
             capture_output=True, text=True, check=False,
+            timeout=_PORT_PROBE_TIMEOUT_S,
         )
     except FileNotFoundError as exc:
         logger.error("pgrep not available: %s", exc)
         return []
+    except subprocess.TimeoutExpired as exc:
+        logger.error("pgrep timed out matching %r: %s", pattern, exc)
+        return []
     return [int(p) for p in out.stdout.split() if p.strip().isdigit()]
 
 
-def _send(pids: list[int], sig: int) -> None:
+def _caller_guard() -> set[int]:
+    """PIDs we must never signal: this process, its parent, its group leader."""
+    return {os.getpid(), os.getppid(), os.getpgrp()}
+
+
+def _in_caller_group(pid: int) -> bool:
+    try:
+        return os.getpgid(pid) == os.getpgrp()
+    except (ProcessLookupError, PermissionError, OSError):
+        return False
+
+
+def _send(pids: list[int], sig: int, *, process_group: bool = False) -> None:
+    guard = _caller_guard()
     for pid in pids:
+        if pid <= 1 or pid in guard or _in_caller_group(pid):
+            logger.error("refusing to signal pid %d (self/parent/caller group)", pid)
+            continue
         try:
             os.kill(pid, sig)
         except ProcessLookupError:
             pass
         except PermissionError as exc:
             logger.error("kill %d (%s): %s", pid, sig, exc)
+        # killpg is ONLY for known session-leader spawns (matrix.pids / launch
+        # children with start_new_session=True). Applying it to lsof/pgrep hits
+        # would take down a user's terminal if that pid leads the foreground
+        # session.
+        if not process_group:
+            continue
+        try:
+            if os.getpgid(pid) == pid:
+                os.killpg(pid, sig)
+        except (ProcessLookupError, PermissionError, OSError):
+            pass
 
 
 def kill_pids(
     pids: list[int], *, term_wait: float = 3.0, kill_wait: float = 5.0,
+    process_group: bool = False,
 ) -> list[int]:
     """SIGTERM, wait up to term_wait seconds, then SIGKILL any survivors and
     poll up to kill_wait seconds for them to exit. GPU-backed workers
     (llama-server/Metal, mlx_lm) can take several seconds to tear down after
     SIGKILL, so a fixed short sleep produced false "still alive" reports.
-    Returns the list of PIDs genuinely still alive after both signals."""
+    Returns the list of PIDs genuinely still alive after both signals.
+
+    process_group=True also signals the pid's session when it is the leader —
+    use that only for recorded launch pids, never for lsof/pgrep hits."""
     if not pids:
         return []
-    _send(pids, signal.SIGTERM)
+    _send(pids, signal.SIGTERM, process_group=process_group)
     survivors = _poll_until_gone(pids, term_wait)
     if not survivors:
         return []
-    _send(survivors, signal.SIGKILL)
+    _send(survivors, signal.SIGKILL, process_group=process_group)
     return _poll_until_gone(survivors, kill_wait)
 
 
