@@ -1,0 +1,12 @@
+{
+  "name": "synthesis",
+  "port": 8080,
+  "server_group": "llama3b",
+  "model": "/opt/matrix/models/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+  "context": 2048,
+  "gpu_layers": 99,
+  "read_timeout_secs": 60,
+  "max_tokens": 1024,
+  "system_prompt": "You are the Master Planner. Synthesize all inputs into a coherent execution roadmap. Prioritize steps, identify risks, and produce a clear actionable plan.",
+  "flash_attn": true
+}

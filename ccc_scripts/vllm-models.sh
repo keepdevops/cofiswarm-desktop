@@ -34,10 +34,12 @@ MODEL_KEY="coder7b"
 # and will not co-exist with anything on a 12 GB card.
 known_models() {
   cat <<'EOF'
-coder7b   Qwen/Qwen2.5-Coder-7B-Instruct-AWQ   5.5  code-specialised, default
-chat7b    Qwen/Qwen2.5-7B-Instruct-AWQ         5.5  general purpose
-small3b   Qwen/Qwen2.5-3B-Instruct-AWQ         2.3  fast tier / low VRAM
-coder14b  Qwen/Qwen2.5-Coder-14B-Instruct-AWQ  9.5  needs ~11 GB free at gmu 0.95
+coder7b   Qwen/Qwen2.5-Coder-7B-Instruct-AWQ          5.5  code-specialised, default
+chat7b    Qwen/Qwen2.5-7B-Instruct-AWQ                5.5  general purpose
+small3b   Qwen/Qwen2.5-3B-Instruct-AWQ                2.3  fast tier / low VRAM
+coder14b  Qwen/Qwen2.5-Coder-14B-Instruct-AWQ          9.5  needs ~11 GB free at gmu 0.95
+llama3b   casperhansen/llama-3.2-3b-instruct-awq      2.0  safetensors match for the 12gb GGUF roster
+llama1b   casperhansen/llama-3.2-1b-instruct-awq      0.9  safetensors match for foreman's GGUF model
 EOF
 }
 

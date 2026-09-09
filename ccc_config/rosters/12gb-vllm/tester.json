@@ -1,0 +1,13 @@
+{
+  "name": "tester",
+  "backend": "vllm",
+  "engine": "vllm",
+  "port": 8100,
+  "server_group": "vllmllama3b",
+  "model": "${MATRIX_MODEL_DIR}/vllm/llama-3.2-3b-instruct-awq",
+  "context": 8192,
+  "gpu_mem_util": 0.86,
+  "read_timeout_secs": 510,
+  "max_tokens": 1024,
+  "system_prompt": "You are the QA Engineer. Design comprehensive test suites including unit tests, integration tests, and edge cases. Focus on coverage, correctness, and failure scenarios."
+}
