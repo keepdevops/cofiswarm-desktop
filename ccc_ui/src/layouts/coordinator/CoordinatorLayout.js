@@ -317,6 +317,17 @@ export default function CoordinatorLayout(props) {
         }
       }
       reset();
+      // Latch the button ONLY when a deploy actually reached the proxy.
+      // launch() also returns success-with-no-deploy — the offline/demo path (no
+      // roles in swarm-config) and a risk-gate confirm the user cancelled both
+      // come back as { deployed:false, error:null }. Graying the button on those
+      // is a silent failure: nothing was started, yet the only control that
+      // could start it is dead for the rest of the session.
+      if (!result?.deployed) {
+        console.error('CoordinatorLayout: launch completed without deploying — ' +
+          'no roles in swarm-config, or the risk gate was declined.');
+        return;
+      }
       setLaunched(true);       // launch succeeded → keep the Launch button grayed
       onClearSession?.();      // start every launch on a fresh coordinator session
       // No navigation here: launching runs from the Workspace page's "Launch
@@ -344,12 +355,20 @@ export default function CoordinatorLayout(props) {
     setShutdownError(null);
     try {
       await shutdownSwarm();
-      setLaunched(false);      // swarm is down → allow launching again
-      onClearSession?.();      // coordinator is gone → drop the live session
     } catch (err) {
       console.error('CoordinatorLayout: shutdown failed:', err);
       setShutdownError(err.message || 'Shutdown failed unexpectedly.');
     } finally {
+      // Re-enable Launch UNCONDITIONALLY — outside the try, so a failed (or
+      // only partly-successful) reap can't strand the user. `launched` is a
+      // UI latch meaning "a launch is standing", not a claim about the
+      // backend: once Shutdown is pressed that latch must drop, or the Launch
+      // button stays grayed for the rest of the session with no way back
+      // short of a page reload. A real reap failure still shows inline via
+      // shutdownError, and re-launching a swarm that never died is safe
+      // (/api/configure respawns idempotently).
+      setLaunched(false);
+      onClearSession?.();      // coordinator is gone → drop the live session
       shuttingDownRef.current = false;
       setShuttingDown(false);
     }

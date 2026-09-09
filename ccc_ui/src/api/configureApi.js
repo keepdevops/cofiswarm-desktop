@@ -140,7 +140,13 @@ export async function shutdownSwarm() {
       throw new Error(d.error || `Shutdown failed: ${res.status}`);
     }
     invalidateModelsCache();
-    return res.json();
+    // A 2xx means the reap ran. Don't let an empty or non-JSON body turn a
+    // successful shutdown into a thrown "failure" the caller has to recover
+    // from — log it and return an empty result instead.
+    return await res.json().catch((e) => {
+      console.error('[configureApi] shutdownSwarm: 2xx with unparseable body:', e);
+      return {};
+    });
   } catch (e) {
     console.error('[configureApi] shutdownSwarm failed:', e);
     throw e;
