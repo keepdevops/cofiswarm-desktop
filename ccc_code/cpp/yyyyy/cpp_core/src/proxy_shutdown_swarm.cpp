@@ -4,6 +4,8 @@
 #include "matrix_env.h"
 #include "proxy_configure_health.h"
 
+#include <cerrno>
+#include <cstdio>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -53,6 +55,19 @@ static void kill_coordinator() {
         std::cerr << "[Shutdown] Warning: failed to run coordinator kill (" << cmd << ")\n";
 }
 
+// Drop the last /api/configure's roster so the next GET /api/swarm-config (and
+// therefore the next Launch, which seeds itself from that GET) falls back to
+// the on-disk swarm-config.json instead of replaying whatever profile was
+// active before this Stop. Without this, Stop -> Launch loops forever on the
+// stale roster in g_env.active_config_path regardless of what swarm-config.json
+// or a freshly activated roster profile says.
+static void clear_active_config() {
+    if (std::remove(g_env.active_config_path.c_str()) != 0 && errno != ENOENT) {
+        std::cerr << "[Shutdown] Warning: could not remove active config ("
+                  << g_env.active_config_path << ")\n";
+    }
+}
+
 nlohmann::json proxy_shutdown_swarm() {
     std::cout << "[Shutdown] Reaping swarm: inference servers + coordinator (port "
               << g_env.coordinator_port << ")" << std::endl;
@@ -65,6 +80,7 @@ nlohmann::json proxy_shutdown_swarm() {
     const bool coord_was_up = coordinator_is_up();
     reap_inference_servers();
     kill_coordinator();
+    clear_active_config();
 
     // No launch is in progress after a full reap — clear stale per-port progress
     // so /api/configure/status doesn't report phantom "ready" ports.
