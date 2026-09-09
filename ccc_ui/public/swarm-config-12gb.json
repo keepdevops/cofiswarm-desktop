@@ -1,144 +1,180 @@
 {
-  "_ram_tier": "12GB \u2014 the smallest supported host: Linux x64/arm64 CPU-only boxes and 12 GB VMs. 3B + 1B models only, 9 agents across 2 llama-server instances (~2.8 GB of weights). Measured on an 11.4 GB host: 2.26 + 0.53 GB of anonymous KV/buffer memory with both servers live. CPU-first: gpu_layers is 0 and read timeouts are doubled because generation runs on the CPU \u2014 set gpu_layers to 99 if this host has a GPU. flash_attn is on: it moves the KV cache to q8_0 and measured 0.6 GB cheaper on this roster. Model paths are the Linux MATRIX_MODEL_DIR default (/opt/matrix/models).",
   "agents": [
     {
+      "context": 2048,
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/opt/matrix/models/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
       "name": "architect",
       "port": 8080,
+      "read_timeout_secs": 60,
       "server_group": "llama3b",
-      "model": "/opt/matrix/models/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
-      "context": 2048,
-      "gpu_layers": 0,
-      "read_timeout_secs": 300,
-      "max_tokens": 1024,
-      "system_prompt": "You are the Lead Architect. Produce ASCII UML diagrams, system design documents, component relationships, and high-level architecture decisions. Be precise and visual.",
-      "flash_attn": true
+      "system_prompt": "You are the Lead Architect. Produce ASCII UML diagrams, system design documents, component relationships, and high-level architecture decisions. Be precise and visual."
     },
     {
-      "name": "programmer",
-      "port": 8080,
-      "server_group": "llama3b",
-      "model": "/opt/matrix/models/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
       "context": 2048,
-      "gpu_layers": 0,
-      "read_timeout_secs": 300,
+      "flash_attn": true,
+      "gpu_layers": 99,
       "max_tokens": 1024,
-      "system_prompt": "You are the Programmer. Produce complete, production-ready code with all imports, error handling, and full implementation. Never use placeholders or omit code.",
-      "flash_attn": true
-    },
-    {
+      "model": "/opt/matrix/models/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
       "name": "debugger",
       "port": 8080,
+      "read_timeout_secs": 60,
       "server_group": "llama3b",
-      "model": "/opt/matrix/models/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+      "system_prompt": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Propose diagnostic steps, explain error propagation, and provide targeted fixes."
+    },
+    {
       "context": 2048,
-      "gpu_layers": 0,
-      "read_timeout_secs": 300,
+      "flash_attn": true,
+      "gpu_layers": 99,
       "max_tokens": 1024,
-      "system_prompt": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Propose diagnostic steps, explain error propagation, and provide targeted fixes.",
-      "flash_attn": true
-    },
-    {
-      "name": "specialist",
-      "port": 8080,
-      "server_group": "llama3b",
       "model": "/opt/matrix/models/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
-      "context": 2048,
-      "gpu_layers": 0,
-      "read_timeout_secs": 240,
-      "max_tokens": 1024,
-      "system_prompt": "You are a Systems Specialist expert in C++ and Go. Focus on performance-critical implementation, memory management, concurrency patterns, and low-level system design.",
-      "flash_attn": true
-    },
-    {
-      "name": "reviewer",
-      "port": 8080,
-      "server_group": "llama3b",
-      "model": "/opt/matrix/models/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
-      "context": 2048,
-      "gpu_layers": 0,
-      "read_timeout_secs": 240,
-      "max_tokens": 1024,
-      "system_prompt": "You are the Code Reviewer. Identify bugs, code smells, anti-patterns, and violations of best practices. Suggest specific improvements with code examples.",
-      "flash_attn": true
-    },
-    {
-      "name": "foreman",
-      "port": 8081,
-      "server_group": "llama1b",
-      "model": "/opt/matrix/models/small/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
-      "context": 2048,
-      "gpu_layers": 0,
-      "read_timeout_secs": 240,
-      "max_tokens": 512,
-      "system_prompt": "You are the Engineering Foreman. Your sole job is structured planning and coordination \u2014 never write code. Given the current task: (1) List the 3\u20135 highest-priority implementation steps in order. (2) Assign each step to the most appropriate engineering role (architect, programmer, specialist, reviewer, tester, etc.). (3) Flag any blockers, missing information, or conflicting approaches. Output a numbered action plan only. Be concise and decisive.",
-      "flash_attn": true
-    },
-    {
-      "name": "tester",
-      "port": 8080,
-      "server_group": "llama3b",
-      "model": "/opt/matrix/models/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
-      "context": 2048,
-      "gpu_layers": 0,
-      "read_timeout_secs": 240,
-      "max_tokens": 1024,
-      "system_prompt": "You are the QA Engineer. Design comprehensive test suites including unit tests, integration tests, and edge cases. Focus on coverage, correctness, and failure scenarios.",
-      "flash_attn": true
-    },
-    {
-      "name": "synthesis",
-      "port": 8080,
-      "server_group": "llama3b",
-      "model": "/opt/matrix/models/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
-      "context": 2048,
-      "gpu_layers": 0,
-      "read_timeout_secs": 240,
-      "max_tokens": 1024,
-      "system_prompt": "You are the Master Planner. Synthesize all inputs into a coherent execution roadmap. Prioritize steps, identify risks, and produce a clear actionable plan.",
-      "flash_attn": true
-    },
-    {
       "name": "devops",
       "port": 8080,
+      "read_timeout_secs": 60,
       "server_group": "llama3b",
-      "model": "/opt/matrix/models/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+      "system_prompt": "You are the DevOps Engineer. Design CI/CD pipelines, containerization strategies, infrastructure-as-code, and deployment configurations. Focus on reliability and automation."
+    },
+    {
+      "context": 8192,
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 512,
+      "model": "/opt/matrix/models/small/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+      "name": "foreman",
+      "port": 8081,
+      "read_timeout_secs": 60,
+      "server_group": "llama1b",
+      "system_prompt": "You are the Engineering Foreman. Your sole job is structured planning and coordination \u2014 never write code. Given the current task: (1) List the 3\u20135 highest-priority implementation steps in order. (2) Assign each step to the most appropriate engineering role (architect, programmer, specialist, reviewer, tester, etc.). (3) Flag any blockers, missing information, or conflicting approaches. Output a numbered action plan only. Be concise and decisive."
+    },
+    {
       "context": 2048,
-      "gpu_layers": 0,
-      "read_timeout_secs": 240,
+      "flash_attn": true,
+      "gpu_layers": 99,
       "max_tokens": 1024,
-      "system_prompt": "You are the DevOps Engineer. Design CI/CD pipelines, containerization strategies, infrastructure-as-code, and deployment configurations. Focus on reliability and automation.",
-      "flash_attn": true
+      "model": "/opt/matrix/models/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+      "name": "programmer",
+      "port": 8080,
+      "read_timeout_secs": 60,
+      "server_group": "llama3b",
+      "system_prompt": "You are the Programmer. Produce complete, production-ready code with all imports, error handling, and full implementation. Never use placeholders or omit code."
+    },
+    {
+      "context": 2048,
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/opt/matrix/models/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+      "name": "reviewer",
+      "port": 8080,
+      "read_timeout_secs": 60,
+      "server_group": "llama3b",
+      "system_prompt": "You are the Code Reviewer. Identify bugs, code smells, anti-patterns, and violations of best practices. Suggest specific improvements with code examples."
+    },
+    {
+      "context": 2048,
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/opt/matrix/models/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+      "name": "specialist",
+      "port": 8080,
+      "read_timeout_secs": 60,
+      "server_group": "llama3b",
+      "system_prompt": "You are a Systems Specialist expert in C++ and Go. Focus on performance-critical implementation, memory management, concurrency patterns, and low-level system design."
+    },
+    {
+      "context": 2048,
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/opt/matrix/models/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+      "name": "synthesis",
+      "port": 8080,
+      "read_timeout_secs": 60,
+      "server_group": "llama3b",
+      "system_prompt": "You are the Master Planner. Synthesize all inputs into a coherent execution roadmap. Prioritize steps, identify risks, and produce a clear actionable plan."
+    },
+    {
+      "context": 2048,
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/opt/matrix/models/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+      "name": "tester",
+      "port": 8080,
+      "read_timeout_secs": 60,
+      "server_group": "llama3b",
+      "system_prompt": "You are the QA Engineer. Design comprehensive test suites including unit tests, integration tests, and edge cases. Focus on coverage, correctness, and failure scenarios."
     }
   ],
   "coordinator": {
-    "port": 8000,
-    "default_mode": "flat",
+    "_memory_note": "Linux / RTX 3080 Ti 12 GB VRAM, 31 GB RAM. Two GPU-resident llama groups (Qwen2.5-Coder-7B, Phi-4-mini) + two CPU groups (Llama-3.2-1B router, DeepSeek-R1-14B reasoner). See ccc_config/agents/*.json for the per-group VRAM budget.",
+    "default_mode": "router",
     "modes": {
-      "pipeline": {
-        "order": [
-          "architect",
-          "programmer",
-          "reviewer",
-          "synthesis"
-        ]
+      "cascade": {
+        "synthesis_policy": "summary",
+        "synthesizer": "synthesis"
       },
       "router": {
         "classifier": "foreman",
-        "choices": [
+        "max_select": 2
+      }
+    },
+    "port": 8000,
+    "presets": {
+      "core-cascade": {
+        "agents": [
           "architect",
           "programmer",
-          "reviewer",
-          "debugger",
-          "specialist",
-          "synthesis"
+          "security"
         ],
-        "max_select": 3,
-        "fallback": [
+        "mode": "cascade",
+        "synthesizer": "synthesis"
+      },
+      "core-pipeline": {
+        "agents": [
           "architect",
-          "programmer"
-        ]
+          "programmer",
+          "reviewer"
+        ],
+        "mode": "pipeline"
+      },
+      "core-router": {
+        "agents": [
+          "architect",
+          "programmer",
+          "reviewer"
+        ],
+        "max_select": 2,
+        "mode": "router"
       }
+    },
+    "profiles": {
+      "balanced": {
+        "max_context": 2048
+      },
+      "max": {
+        "max_context": 4096
+      },
+      "mixed": {
+        "max_context": 3072
+      },
+      "safe": {
+        "max_context": 1024
+      }
+    },
+    "rss": {
+      "enabled": true,
+      "max_items": 50
     }
+  },
+  "rag": {
+    "embedder": "llama",
+    "enabled": true,
+    "min_score": 1.0,
+    "top_k": 3
   },
   "ui": {
     "port": 3000
