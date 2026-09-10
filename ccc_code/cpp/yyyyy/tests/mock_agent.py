@@ -186,6 +186,13 @@ class MockAgent:
         # Optional vLLM-flavored /metrics state — takes priority over `kv` on
         # that one path, since a vLLM agent never serves /props or /slots.
         self.vllm_kv: VllmKvState | None = None
+        # KV-clear tracking: coordinator_kv_ops.cpp posts /reset_prefix_cache
+        # for a vllm-engine port and /slots/N?action=erase per-slot otherwise
+        # — these record which path actually fired.
+        self.reset_prefix_cache_calls: int = 0
+        self.fail_reset_prefix_cache: bool = False
+        self.slots_erase_calls: list[int] = []
+        self.fail_slots_erase: bool = False
         self._server: HTTPServer | None = None
         self._thread: threading.Thread | None = None
 
@@ -236,6 +243,21 @@ class MockAgent:
                     self.end_headers()
 
             def do_POST(self):
+                if self.path == '/reset_prefix_cache':
+                    agent.reset_prefix_cache_calls += 1
+                    self.send_response(500 if agent.fail_reset_prefix_cache else 200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(b'{}')
+                    return
+                if self.path.startswith('/slots/') and 'action=erase' in self.path:
+                    slot_idx = int(self.path.split('/slots/', 1)[1].split('?', 1)[0])
+                    agent.slots_erase_calls.append(slot_idx)
+                    self.send_response(500 if agent.fail_slots_erase else 200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(b'{}')
+                    return
                 length = int(self.headers.get('Content-Length', 0))
                 body = self.rfile.read(length).decode('utf-8', errors='replace')
                 try:

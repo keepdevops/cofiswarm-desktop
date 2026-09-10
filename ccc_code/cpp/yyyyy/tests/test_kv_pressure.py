@@ -831,3 +831,39 @@ class TestCoordinatorVllmPressureEndpoint:
         assert vllm_entry["backend"] == "vllm"
         assert vllm_entry["usage"] == pytest.approx(0.6)
         assert vllm_entry["kv_total"] == 500
+
+
+# ---------------------------------------------------------------------------
+# Coordinator /api/clear-cache — KV clear on a vLLM port (requires binary)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.skipif(not COORD_BIN.exists(),
+                    reason="coordinator binary not found; run `npm run build:bin`")
+class TestCoordinatorVllmKvClear:
+    """coordinator_kv_ops.cpp branches clear_kv_on_ports() on engine=='vllm':
+    a vllm port gets POST /reset_prefix_cache instead of llama's per-slot
+    POST /slots/N?action=erase loop, since vLLM has no per-slot erase. This
+    is why proxy_configure_spawn.cpp forces --enable-prefix-caching on every
+    vLLM spawn — without it /reset_prefix_cache has nothing to reset."""
+
+    def test_clear_cache_posts_reset_prefix_cache_for_vllm_port(self, matrix_vllm):
+        status, results = matrix_vllm.post("/api/clear-cache")
+        assert status == 200
+        assert results["vllm_worker"] == "cleared"
+        assert matrix_vllm.mocks["vllm_worker"].reset_prefix_cache_calls == 1
+        assert matrix_vllm.mocks["vllm_worker"].slots_erase_calls == []
+
+    def test_clear_cache_uses_per_slot_erase_for_llama_port(self, matrix_vllm):
+        status, results = matrix_vllm.post("/api/clear-cache")
+        assert status == 200
+        assert results["architect"] == "cleared"
+        assert matrix_vllm.mocks["architect"].slots_erase_calls == [0]
+        assert matrix_vllm.mocks["architect"].reset_prefix_cache_calls == 0
+
+    def test_clear_cache_reports_partial_when_vllm_reset_fails(self, matrix_vllm):
+        matrix_vllm.mocks["vllm_worker"].fail_reset_prefix_cache = True
+        status, results = matrix_vllm.post("/api/clear-cache")
+        assert status == 200
+        assert results["vllm_worker"] == "partial"
+        # The failure must not fall back to llama's per-slot erase.
+        assert matrix_vllm.mocks["vllm_worker"].slots_erase_calls == []
