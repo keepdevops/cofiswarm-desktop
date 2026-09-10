@@ -49,14 +49,15 @@ DEFAULT_AGENTS = [
 
 
 def _agent_entry(a: dict) -> dict:
+    engine = a.get('engine', 'llama')
     return {
         'name': a['name'],
         'port': a['port'],
         'read_timeout_secs': 5,
         'max_tokens': 256,
         'system_prompt': f"You are {a['name']}.",
-        'engine': 'llama',
-        'backend': 'llama',
+        'engine': engine,
+        'backend': engine,
         'model': '',
         'draft_model': '',
         'draft_max': 0,
@@ -131,32 +132,24 @@ class MatrixHarness:
         return j
 
 
-@pytest.fixture
-def matrix(tmp_path, monkeypatch, request):
-    if not COORD_BIN.exists():
-        pytest.skip(f"coordinator binary not found at {COORD_BIN}; run `npm run build:bin`")
-
-    # Optional per-test env overrides via indirect parametrization, e.g.
-    #   @pytest.mark.parametrize('matrix', [{'MATRIX_BACKEND_ROUTING': '1'}],
-    #                            indirect=True)
-    # Default (no param) leaves the environment unchanged.
-    extra_env = getattr(request, 'param', None) or {}
-
-    # Build mock agents.
-    mocks = {a['name']: MockAgent(a['name'], a['port']) for a in DEFAULT_AGENTS}
+def _spawn_matrix(tmp_path, agent_specs, extra_env=None,
+                  cfg_name='test-config.json', log_name='coordinator.log'):
+    """Start mock agents + a coordinator wired to them. Shared by `matrix`
+    and `matrix_vllm` so the two fixtures can vary only in agent_specs
+    (llama-only vs. a mix that includes a vllm-engine agent)."""
+    mocks = {a['name']: MockAgent(a['name'], a['port']) for a in agent_specs}
     for m in mocks.values():
         m.start()
 
-    # Synthesize a coordinator config that points at the mocks.
-    config = _swarm_config(DEFAULT_AGENTS)
-    cfg_path = tmp_path / 'test-config.json'
+    config = _swarm_config(agent_specs)
+    cfg_path = tmp_path / cfg_name
     cfg_path.write_text(json.dumps(config, indent=2))
 
     env = os.environ.copy()
     env['MATRIX_COORDINATOR_PORT'] = str(COORD_PORT)
     env.pop('MATRIX_SOURCE_CONFIG', None)  # don't pollute the dev source
-    env.update(extra_env)
-    log_path = tmp_path / 'coordinator.log'
+    env.update(extra_env or {})
+    log_path = tmp_path / log_name
     log_fp = open(log_path, 'wb')
     proc = subprocess.Popen(
         [str(COORD_BIN), '--config', str(cfg_path)],
@@ -170,29 +163,70 @@ def matrix(tmp_path, monkeypatch, request):
         for m in mocks.values(): m.stop()
         pytest.fail(f"coordinator didn't bind {COORD_PORT}\n--- log ---\n{log_text}")
 
-    harness = MatrixHarness(mocks, proc)
+    return MatrixHarness(mocks, proc), log_fp
+
+
+def _teardown_matrix(harness, log_fp):
+    try:
+        os.killpg(os.getpgid(harness.proc.pid), signal.SIGTERM)
+        harness.proc.wait(timeout=3)
+    except Exception:
+        try: harness.proc.kill()
+        except Exception: pass
+    log_fp.close()
+    for m in harness.mocks.values():
+        m.stop()
+    # Wait for the port to be fully released before the next test binds it.
+    end = time.time() + 5.0
+    while time.time() < end:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.settimeout(0.1)
+            try:
+                s.connect(('127.0.0.1', COORD_PORT))
+                time.sleep(0.1)  # still bound — keep waiting
+            except OSError:
+                break            # port free
+
+
+@pytest.fixture
+def matrix(tmp_path, monkeypatch, request):
+    if not COORD_BIN.exists():
+        pytest.skip(f"coordinator binary not found at {COORD_BIN}; run `npm run build:bin`")
+
+    # Optional per-test env overrides via indirect parametrization, e.g.
+    #   @pytest.mark.parametrize('matrix', [{'MATRIX_BACKEND_ROUTING': '1'}],
+    #                            indirect=True)
+    # Default (no param) leaves the environment unchanged.
+    extra_env = getattr(request, 'param', None) or {}
+    harness, log_fp = _spawn_matrix(tmp_path, DEFAULT_AGENTS, extra_env)
     try:
         yield harness
     finally:
-        try:
-            os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
-            proc.wait(timeout=3)
-        except Exception:
-            try: proc.kill()
-            except Exception: pass
-        log_fp.close()
-        for m in mocks.values():
-            m.stop()
-        # Wait for the port to be fully released before the next test binds it.
-        end = time.time() + 5.0
-        while time.time() < end:
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                s.settimeout(0.1)
-                try:
-                    s.connect(('127.0.0.1', COORD_PORT))
-                    time.sleep(0.1)  # still bound — keep waiting
-                except OSError:
-                    break            # port free
+        _teardown_matrix(harness, log_fp)
+
+
+@pytest.fixture
+def matrix_vllm(tmp_path):
+    """Coordinator wired to one llama-engine mock + one vllm-engine mock.
+
+    Exercises the engine == 'vllm' branch of snapshot_pressure()
+    (pressure_snapshot.cpp), which routes that port group to
+    pressure_query_vllm_port() (pressure_snapshot_vllm.cpp) instead of the
+    llama path — set `.vllm_kv` on the vllm mock to a VllmKvState before
+    hitting /api/pressure.
+    """
+    if not COORD_BIN.exists():
+        pytest.skip(f"coordinator binary not found at {COORD_BIN}; run `npm run build:bin`")
+    agent_specs = DEFAULT_AGENTS[:1] + [
+        {'name': 'vllm_worker', 'port': 18190, 'engine': 'vllm'},
+    ]
+    harness, log_fp = _spawn_matrix(tmp_path, agent_specs,
+                                    cfg_name='test-config-vllm.json',
+                                    log_name='coordinator-vllm.log')
+    try:
+        yield harness
+    finally:
+        _teardown_matrix(harness, log_fp)
 
 
 @pytest.fixture

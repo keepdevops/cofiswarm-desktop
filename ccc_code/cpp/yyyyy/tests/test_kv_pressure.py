@@ -24,7 +24,7 @@ import pytest
 
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
-from mock_agent import MockAgent, KvState, SlotState  # noqa: E402
+from mock_agent import MockAgent, KvState, SlotState, VllmKvState  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -724,3 +724,110 @@ class TestCoordinatorPressureEndpoint:
             matrix.dispatch(f"reassign-{i}")
         s, _ = matrix.get("/api/pressure")
         assert s == 200
+
+
+# ---------------------------------------------------------------------------
+# Coordinator /api/pressure endpoint — live vLLM metrics path (requires binary)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.skipif(not COORD_BIN.exists(),
+                    reason="coordinator binary not found; run `npm run build:bin`")
+class TestCoordinatorVllmPressureEndpoint:
+    """Integration tests for pressure_snapshot_vllm.cpp via the real
+    coordinator + a mock vLLM /metrics endpoint (VllmKvState).
+
+    `matrix_vllm` wires one llama mock and one vllm-engine mock into the same
+    coordinator, so these tests also confirm engine segregation: the vllm
+    entry must carry backend "vllm" and use the vLLM field shapes, while the
+    llama entry is untouched.
+    """
+
+    def _vllm_entry(self, data):
+        entries = [e for e in data if e.get("port") == 18190]
+        assert len(entries) == 1, f"expected exactly one entry for :18190, got {data}"
+        return entries[0]
+
+    def test_vllm_entry_reports_usage_and_kv_totals(self, matrix_vllm):
+        matrix_vllm.mocks["vllm_worker"].vllm_kv = VllmKvState(
+            usage=0.5, kv_cache_size_tokens=1000.0,
+            requests_running=2, requests_waiting=1,
+        )
+        status, data = matrix_vllm.get("/api/pressure")
+        assert status == 200
+        entry = self._vllm_entry(data)
+        assert entry["backend"] == "vllm"
+        assert entry["ok"] is True
+        assert entry["usage"] == pytest.approx(0.5)
+        assert entry["kv_total"] == 1000
+        assert entry["kv_used"] == 500
+        assert entry["slots_busy"] == 2
+        assert entry["requests_waiting"] == 1
+
+    def test_vllm_falls_back_to_legacy_v0_metric_name(self, matrix_vllm):
+        """vLLM V1 renamed gpu_cache_usage_perc to kv_cache_usage_perc; the
+        V0 name must still be read so an older vLLM isn't silently blank."""
+        matrix_vllm.mocks["vllm_worker"].vllm_kv = VllmKvState(
+            usage=0.75, use_v0_metric_name=True, kv_cache_size_tokens=2000.0,
+        )
+        status, data = matrix_vllm.get("/api/pressure")
+        assert status == 200
+        entry = self._vllm_entry(data)
+        assert entry["ok"] is True
+        assert entry["usage"] == pytest.approx(0.75)
+        assert entry["kv_total"] == 2000
+
+    def test_vllm_reports_error_when_neither_metric_name_present(self, matrix_vllm):
+        matrix_vllm.mocks["vllm_worker"].vllm_kv = VllmKvState(omit_usage_metric=True)
+        status, data = matrix_vllm.get("/api/pressure")
+        assert status == 200
+        entry = self._vllm_entry(data)
+        assert entry["ok"] is False
+        assert "kv_cache_usage_perc" in entry.get("error", "")
+
+    def test_vllm_kv_total_derives_from_blocks_times_block_size(self, matrix_vllm):
+        """When cache_config_info has no kv_cache_size_tokens label directly
+        (some vLLM builds), kv_total must be derived from
+        num_gpu_blocks * block_size instead of going missing."""
+        matrix_vllm.mocks["vllm_worker"].vllm_kv = VllmKvState(
+            usage=0.25, kv_cache_size_tokens=None,
+            num_gpu_blocks=100.0, block_size=16.0,
+        )
+        status, data = matrix_vllm.get("/api/pressure")
+        assert status == 200
+        entry = self._vllm_entry(data)
+        assert entry["ok"] is True
+        assert entry["kv_total"] == 1600
+        assert entry["kv_used"] == 400
+
+    def test_vllm_prefix_cache_hit_rate_and_preemptions(self, matrix_vllm):
+        """These are the reason --enable-prefix-caching is forced on for
+        every vLLM spawn (proxy_configure_spawn.cpp) — verify the derived
+        hit rate and the preemption counter both surface."""
+        matrix_vllm.mocks["vllm_worker"].vllm_kv = VllmKvState(
+            usage=0.1, prefix_cache_hits_total=80.0,
+            prefix_cache_queries_total=100.0, num_preemptions_total=3.0,
+        )
+        status, data = matrix_vllm.get("/api/pressure")
+        assert status == 200
+        entry = self._vllm_entry(data)
+        assert entry["ok"] is True
+        assert entry["prefix_cache_hit_rate"] == pytest.approx(0.8)
+        assert entry["num_preemptions_total"] == pytest.approx(3.0)
+
+    def test_llama_and_vllm_engines_segregated_in_same_pressure_call(self, matrix_vllm):
+        """snapshot_pressure() groups agents by engine before querying; a
+        llama mock and a vllm mock in the same roster must not cross-talk."""
+        matrix_vllm.mocks["architect"].kv = KvState(n_ctx=1000, slots=[SlotState(cache_tokens=300)])
+        matrix_vllm.mocks["vllm_worker"].vllm_kv = VllmKvState(usage=0.6, kv_cache_size_tokens=500.0)
+        status, data = matrix_vllm.get("/api/pressure")
+        assert status == 200
+
+        llama_entries = [e for e in data if e.get("port") == 18080]
+        assert len(llama_entries) == 1
+        assert llama_entries[0]["backend"] == "llama"
+        assert llama_entries[0]["usage"] == pytest.approx(0.3)
+
+        vllm_entry = self._vllm_entry(data)
+        assert vllm_entry["backend"] == "vllm"
+        assert vllm_entry["usage"] == pytest.approx(0.6)
+        assert vllm_entry["kv_total"] == 500
