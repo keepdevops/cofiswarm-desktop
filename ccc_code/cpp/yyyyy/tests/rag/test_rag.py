@@ -34,7 +34,8 @@ class InMemoryStore:
         return None
 
     async def search(self, query_vec: Sequence[float], k: int = 3,
-                     sources: Sequence[str] | None = None) -> list[SearchHit]:
+                     sources: Sequence[str] | None = None,
+                     max_distance: float | None = None) -> list[SearchHit]:
         def cos(a: Sequence[float], b: Sequence[float]) -> float:
             return 1.0 - sum(x * y for x, y in zip(a, b))
         pool = self.rows if sources is None else [
@@ -43,7 +44,10 @@ class InMemoryStore:
         ranked = sorted(
             ((cos(query_vec, r.embedding), r) for r in pool),
             key=lambda p: p[0],
-        )[:k]
+        )
+        if max_distance is not None:
+            ranked = [p for p in ranked if p[0] <= max_distance]
+        ranked = ranked[:k]
         return [
             SearchHit(
                 id=i,
@@ -112,6 +116,42 @@ def test_retrieve_round_trip():
         assert len(hits) == 1
         # HashEmbedder is token-based; exact-token-overlap doc should win.
         assert hits[0].source_path == "a.py"
+
+    asyncio.run(run())
+
+
+def test_search_max_distance_drops_off_topic_nearest_hit():
+    # Reproduces the cross-session bleed: with only an unrelated chunk in the
+    # store, plain k-NN still returns it as "nearest" (it's the only row) —
+    # a max_distance cutoff is what actually filters it out as irrelevant.
+    async def run():
+        store = InMemoryStore()
+        emb = HashEmbedder()
+        [doc_vec] = await emb.embed(["GPU memory KV cache and VLTM cache cleanup mechanism"])
+        await store.upsert_chunks(
+            [UpsertRow("agent://old/architect", 0, "kv cache doc", doc_vec, {})]
+        )
+        [query_vec] = await emb.embed(["indoor quadcopter drone with raspberry pi and lidar"])
+
+        unfiltered = await store.search(query_vec, k=3)
+        assert len(unfiltered) == 1  # still "found" — nothing else to rank against
+
+        filtered = await store.search(query_vec, k=3, max_distance=0.6)
+        assert filtered == []
+
+    asyncio.run(run())
+
+
+def test_retrieve_passes_max_distance_through_to_store():
+    async def run():
+        store = InMemoryStore()
+        emb = HashEmbedder()
+        [doc_vec] = await emb.embed(["completely unrelated topic about databases"])
+        await store.upsert_chunks([UpsertRow("x.md", 0, "unrelated", doc_vec, {})])
+
+        hits = await retrieve("spacecraft propulsion systems laser", embedder=emb,
+                              store=store, k=3, max_distance=0.6)
+        assert hits == []
 
     asyncio.run(run())
 

@@ -84,7 +84,7 @@ ConfigureResult handle_configure(const json& request_body, const std::string& pr
         std::string err;
         if (g.backend == "llama")       err = validate_llama_model(g.model);
         else if (g.backend == "mlx")    err = validate_mlx_model(g.model, g_env.mlx_python);
-        else if (g.backend == "vllm")   err = validate_vllm_model(g.model, g_env.vllm_python, g.context);
+        else if (g.backend == "vllm")   err = validate_vllm_model(g.model, g_env.vllm_python, g.context, g.gpu_mem_util);
         else if (g.backend == "docker-vllm") err = validate_docker_vllm_model(g.model);
         else if (g.backend == "docker") err = proxy_configure_check_docker_model_runner(g.model);
         if (!err.empty()) {
