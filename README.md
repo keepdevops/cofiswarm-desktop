@@ -40,7 +40,6 @@ dashboard — all in a React UI with no cloud dependency.
 | RAG | **Yes (pgvector, per-agent targeting)** | Optional | Optional | Optional | Yes | Optional |
 | UI | **Real-time React + layouts + code editor** | CLI | Visualisation tools | AutoGen Studio | VS Code-like | CLI |
 | Hardware tuning | **Apple Silicon (MLX) + CUDA presets** | Neutral | Neutral | Neutral | Good | Neutral |
-| Time to first prompt | **`npm i -g`, then `matrix`** | Python crew kickoff | Graph definition | Convo setup | Docker + web UI | Python setup |
 
 **Pick CofiSwarm** when you want privacy, multi-backend mixing, multi-turn
 conversation threads, and instant specialised coding agents on local hardware —
