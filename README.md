@@ -13,7 +13,7 @@ A multi-agent local-LLM workbench. Dispatches prompts multiple specialized agent
 (Flat, Pipeline, Cascade, Router, etc.) against local inference servers (llama.cpp,
 MLX, vLLM). Supports multi-turn conversation threads, pgvector RAG context
 injection, per-agent circuit breakers, and a live metrics
-dashboard — all in a React UI with no cloud dependency.
+dashboard, all in a React UI with no cloud dependency.
 
 ## Comparisons
 
@@ -42,11 +42,11 @@ dashboard — all in a React UI with no cloud dependency.
 | Hardware tuning | **Apple Silicon (MLX) + CUDA presets** | Neutral | Neutral | Neutral | Good | Neutral |
 
 **Pick CofiSwarm** when you want privacy, multi-backend mixing, multi-turn
-conversation threads, and instant specialised coding agents on local hardware —
+conversation threads, and instant specialised coding agents on local hardware, 
 with no cloud dependency and no API keys. **Pick CrewAI / LangGraph / AutoGen**
 when you need a programmable framework for non-coding workflows or custom agent
-logic. **Pick OpenDevin** for deep terminal-driven autonomous coding — or combine
-it with Matrix Swarm for parallel planning + deep execution.
+logic. **Pick OpenDevin** for deep terminal driven autonomous coding or combine
+it with CofiSwarm for parallel planning + deep execution.
 
 ```
 ┌──────────┐    ┌──────────┐    ┌─────────────────────────┐
