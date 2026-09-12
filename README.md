@@ -22,12 +22,10 @@ dashboard — all in a React UI with no cloud dependency.
 | | Cofiswarm | Cursor | Aider | Cline |
 |---|---|---|---|---|
 | Runs fully local | **Yes** | No | Optional | Optional |
-| Multi-agent orchestration | **Yes (16)** | No | No | No |
 | Mix backends per agent | **MLX + llama.cpp + vLLM** | No | No | No |
 | Coordinator modes | **Flat · Pipeline · Cascade · Router** | — | — | — |
 | Multi-turn conversation | **Yes (per-session threads)** | Yes | Yes | Yes |
 | RAG / codebase context | **Yes (pgvector, per-agent)** | Yes | Yes | Partial |
-| Open source | **Yes** | No | Yes | Yes |
 
 ### vs. MCP / agent frameworks
 
