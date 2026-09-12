@@ -9,8 +9,8 @@
 > Turns your NVIDIA GPU or Apple Silicon Unified Memorybox into a multi-agent dev team.
 
 A multi-agent local-LLM workbench. Dispatches prompts multiple specialized agents
-(Architect, programmer, security, reviewer, etc.) across several orchestration modes
-(Flat, pipeline, cascade, router) against local inference servers (llama.cpp,
+(Architect, Programmer, Security, Reviewer, etc.) across several orchestration modes
+(Flat, Pipeline, Cascade, Router, etc.) against local inference servers (llama.cpp,
 MLX, vLLM). Supports multi-turn conversation threads, pgvector RAG context
 injection, per-agent circuit breakers, and a live metrics
 dashboard — all in a React UI with no cloud dependency.
