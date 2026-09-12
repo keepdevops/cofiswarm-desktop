@@ -8,7 +8,7 @@
 > **The local-first multi-agent coding swarm.** Privacy-first, no cloud, no API keys —
 > turns your Apple Silicon or NVIDIA box into a 16-agent dev team.
 
-A multi-agent local-LLM workbench. Dispatches prompts to 16 specialised agents
+A multi-agent local-LLM workbench. Dispatches prompts multiple specialised agents
 (architect, programmer, security, reviewer, …) across four orchestration modes
 (flat, pipeline, cascade, router) against local inference servers (llama.cpp,
 MLX, vLLM). Supports multi-turn conversation threads, pgvector RAG context
