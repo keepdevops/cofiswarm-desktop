@@ -19,7 +19,7 @@ dashboard — all in a React UI with no cloud dependency.
 
 ### CofiSwarm vs. AI coding IDEs
 
-| | Cofiswarm | Cursor | Aider | Cline |
+| | CofiSwarm | Cursor | Aider | Cline |
 |---|---|---|---|---|
 | Runs fully local | **Yes** | No | Optional | Optional |
 | Mix backends per agent | **MLX + llama.cpp + vLLM** | No | No | No |
