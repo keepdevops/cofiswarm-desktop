@@ -15,7 +15,7 @@ MLX, vLLM). Supports multi-turn conversation threads, pgvector RAG context
 injection, per-agent circuit breakers, and a live metrics
 dashboard — all in a React UI with no cloud dependency.
 
-## How it compares
+## How CofiSwarm compares
 
 ### vs. AI coding IDEs
 
