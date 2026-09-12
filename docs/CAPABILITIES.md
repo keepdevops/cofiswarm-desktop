@@ -1,4 +1,4 @@
-# Matrix Swarm — Capabilities Reference
+# CofiSwarm Capabilities Reference
 
 Complete reference for everything the coordinator + UI can do beyond
 "broadcast a prompt." Use the README for the quickstart; use this doc when
