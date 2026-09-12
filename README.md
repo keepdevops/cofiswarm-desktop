@@ -5,12 +5,12 @@
 [![GitHub stars](https://img.shields.io/github/stars/keepdevops/cofiswarmdev?style=flat-square&logo=github&color=00ff9d)](https://github.com/keepdevops/cofiswarmdev)
 [![Release](https://img.shields.io/github/actions/workflow/status/keepdevops/cofiswarmdev/release.yml?style=flat-square&label=release%20build)](https://github.com/keepdevops/cofiswarmdev/actions/workflows/release.yml)
 
-> **The local-first multi-agent coding swarm.** Privacy-first, no cloud, no API keys —
-> turns your Apple Silicon or NVIDIA box into a 16-agent dev team.
+> **The local-first multi-agent coding swarm.** Privacy-first, no cloud, no API keys
+> Turns your NVIDIA GPU or Apple Silicon Unified Memorybox into a multi-agent dev team.
 
-A multi-agent local-LLM workbench. Dispatches prompts multiple specialised agents
-(architect, programmer, security, reviewer, …) across four orchestration modes
-(flat, pipeline, cascade, router) against local inference servers (llama.cpp,
+A multi-agent local-LLM workbench. Dispatches prompts multiple specialized agents
+(Architect, programmer, security, reviewer, etc.) across several orchestration modes
+(Flat, pipeline, cascade, router) against local inference servers (llama.cpp,
 MLX, vLLM). Supports multi-turn conversation threads, pgvector RAG context
 injection, per-agent circuit breakers, and a live metrics
 dashboard — all in a React UI with no cloud dependency.
