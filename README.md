@@ -1,4 +1,4 @@
-# README-cofiswarm
+# README-CofiSwarm
 
 [![npm version](https://img.shields.io/npm/v/@keepdevops/matrix?style=flat-square&logo=npm&color=00ccff)](https://www.npmjs.com/package/@keepdevops/matrix)
 [![npm downloads](https://img.shields.io/npm/dm/@keepdevops/matrix?style=flat-square&color=8a8a99&label=downloads)](https://www.npmjs.com/package/@keepdevops/matrix)
@@ -15,9 +15,9 @@ MLX, vLLM). Supports multi-turn conversation threads, pgvector RAG context
 injection, per-agent circuit breakers, and a live metrics
 dashboard — all in a React UI with no cloud dependency.
 
-## How CofiSwarm compares
+## Comparisons
 
-### vs. AI coding IDEs
+### CofiSwarm vs. AI coding IDEs
 
 | | Cofiswarm | Cursor | Aider | Cline |
 |---|---|---|---|---|
@@ -27,9 +27,9 @@ dashboard — all in a React UI with no cloud dependency.
 | Multi-turn conversation | **Yes (per-session threads)** | Yes | Yes | Yes |
 | RAG / codebase context | **Yes (pgvector, per-agent)** | Yes | Yes | Partial |
 
-### vs. MCP / agent frameworks
+### CofiSwarm vs. MCP / agent frameworks
 
-| | Cofiswarm | CrewAI | LangGraph | AutoGen | OpenDevin | MetaGPT |
+| | CofiSwarm | CrewAI | LangGraph | AutoGen | OpenDevin | MetaGPT |
 |---|---|---|---|---|---|---|
 | Core focus | **Local coding / DevOps swarm** | Role-based crews | Stateful graph workflows | Conversational multi-agent | Autonomous coding agent | Software-company sim |
 | Local-first / air-gapped | **Yes (default)** | Optional | Optional | Optional | Strong | Optional |
@@ -42,7 +42,7 @@ dashboard — all in a React UI with no cloud dependency.
 | Hardware tuning | **Apple Silicon (MLX) + CUDA presets** | Neutral | Neutral | Neutral | Good | Neutral |
 | Time to first prompt | **`npm i -g`, then `matrix`** | Python crew kickoff | Graph definition | Convo setup | Docker + web UI | Python setup |
 
-**Pick Cofiswarm** when you want privacy, multi-backend mixing, multi-turn
+**Pick CofiSwarm** when you want privacy, multi-backend mixing, multi-turn
 conversation threads, and instant specialised coding agents on local hardware —
 with no cloud dependency and no API keys. **Pick CrewAI / LangGraph / AutoGen**
 when you need a programmable framework for non-coding workflows or custom agent
