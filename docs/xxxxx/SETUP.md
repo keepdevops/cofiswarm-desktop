@@ -1,4 +1,4 @@
-# Matrix Swarm — Setup Guide
+# CofiSwarm  Setup Guide
 
 Step-by-step instructions to get from a fresh clone to a running swarm.
 
