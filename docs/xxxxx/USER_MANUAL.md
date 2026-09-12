@@ -1,4 +1,4 @@
-# Matrix Swarm — User Manual
+# CofiSwarm User Manual
 
 End-to-end guide covering daily use, advanced workflows, and configuration.
 
