@@ -6,7 +6,7 @@
 [![Release](https://img.shields.io/github/actions/workflow/status/keepdevops/cofiswarmdev/release.yml?style=flat-square&label=release%20build)](https://github.com/keepdevops/cofiswarmdev/actions/workflows/release.yml)
 
 > **The local-first multi-agent coding swarm.** Privacy-first, no cloud, no API keys
-> Turns your NVIDIA GPU or Apple Silicon Unified Memorybox into a multi-agent dev team.
+> turns your NVIDIA GPU or Apple Silicon Unified Memory into a multi-agent team.
 
 A multi-agent local-LLM workbench. Dispatches prompts multiple specialized agents
 (Architect, Programmer, Security, Reviewer, etc.) across several orchestration modes
