@@ -1,9 +1,5 @@
 # README-CofiSwarm
 
-[![npm version](https://img.shields.io/npm/v/@keepdevops/matrix?style=flat-square&logo=npm&color=00ccff)](https://www.npmjs.com/package/@keepdevops/matrix)
-[![GitHub stars](https://img.shields.io/github/stars/keepdevops/cofiswarmdev?style=flat-square&logo=github&color=00ff9d)](https://github.com/keepdevops/cofiswarmdev)
-[![Release](https://img.shields.io/github/actions/workflow/status/keepdevops/cofiswarmdev/release.yml?style=flat-square&label=release%20build)](https://github.com/keepdevops/cofiswarmdev/actions/workflows/release.yml)
-
 > **The local-first multi-agent coding swarm.** Privacy-First, no cloud, no API keys
 > turns your NVIDIA GPU or Apple Silicon Unified Memory into a multi-agent team.
 
