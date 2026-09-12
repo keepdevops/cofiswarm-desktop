@@ -19,7 +19,7 @@ dashboard — all in a React UI with no cloud dependency.
 
 ### vs. AI coding IDEs
 
-| | Matrix Swarm | Cursor | Aider | Cline |
+| | Cofiswarm | Cursor | Aider | Cline |
 |---|---|---|---|---|
 | Runs fully local | **Yes** | No | Optional | Optional |
 | Multi-agent orchestration | **Yes (16)** | No | No | No |
@@ -31,7 +31,7 @@ dashboard — all in a React UI with no cloud dependency.
 
 ### vs. MCP / agent frameworks
 
-| | Matrix Swarm | CrewAI | LangGraph | AutoGen | OpenDevin | MetaGPT |
+| | Cofiswarm | CrewAI | LangGraph | AutoGen | OpenDevin | MetaGPT |
 |---|---|---|---|---|---|---|
 | Core focus | **Local coding / DevOps swarm** | Role-based crews | Stateful graph workflows | Conversational multi-agent | Autonomous coding agent | Software-company sim |
 | Local-first / air-gapped | **Yes (default)** | Optional | Optional | Optional | Strong | Optional |
@@ -44,7 +44,7 @@ dashboard — all in a React UI with no cloud dependency.
 | Hardware tuning | **Apple Silicon (MLX) + CUDA presets** | Neutral | Neutral | Neutral | Good | Neutral |
 | Time to first prompt | **`npm i -g`, then `matrix`** | Python crew kickoff | Graph definition | Convo setup | Docker + web UI | Python setup |
 
-**Pick Matrix Swarm** when you want privacy, multi-backend mixing, multi-turn
+**Pick Cofiswarm** when you want privacy, multi-backend mixing, multi-turn
 conversation threads, and instant specialised coding agents on local hardware —
 with no cloud dependency and no API keys. **Pick CrewAI / LangGraph / AutoGen**
 when you need a programmable framework for non-coding workflows or custom agent
@@ -73,7 +73,7 @@ it with Matrix Swarm for parallel planning + deep execution.
 
 ## Features
 
-- **16 specialised agent roles** — architect, foreman, programmer, specialist,
+- ** multiple specialised agent roles** — architect, foreman, programmer, specialist,
   security, api, database, frontend, reviewer, tester, optimizer, debugger,
   devops, scout, synthesis, documenter. Each has a tuned system prompt and a
   colour in the UI.
@@ -110,7 +110,7 @@ it with Matrix Swarm for parallel planning + deep execution.
 - **Multi-turn conversation threads** — sessions auto-continue after the first
   BROADCAST. The `ConversationThread` panel shows the full turn history.
   Session state is persisted in `sessions.json` and reset by CLEAR KV.
-- **UI layout** — **Brewlate** (`?layout=brewlate` or omit layout);
+- **UI layout** — **Cofiswarm** (`?layout=cofiswarm` or omit layout);
   `?layout=default` also resolves to Brewlate.
 - **Visual layout editor** — flow, freeform, and grid editing modes with
   localStorage persistence for custom dashboard arrangements.
@@ -198,7 +198,7 @@ from-source developer setup (build binaries + `brewctl up`).
 ## Requirements
 
 - **macOS** (Apple Silicon recommended; Intel Macs can run LLAMA-only swarms).
-- **Node ≥ 18 < 23, npm ≥ 9** — React UI and proxy.
+- **Node ≥ 20 < 23, npm ≥ 9** — React UI and proxy.
 - **Python ≥ 3.10** — `brewctl`, orchestration layer, MLX coordinator, and RAG pipeline.
 - **C++17 toolchain (clang)** — `xcode-select --install` builds `coordinator` and `proxy`.
 - **For LLAMA**: `llama-server` from llama.cpp on `PATH`.
