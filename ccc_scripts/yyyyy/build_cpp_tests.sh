@@ -3,9 +3,16 @@ set -e
 
 # Builds the C++ unit-test binaries. Split out of build_cpp_binaries.sh (which now
 # builds only the production coordinator/proxy/config_service) so rebuilding those
-# no longer recompiles the tests. Self-contained: invoke from inside the yyyyy tree
-# so ROOT resolves to the cpp_core parent, e.g. scripts/yyyyy/build_cpp_tests.sh.
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# no longer recompiles the tests. Runnable from anywhere: like build_cpp_cmake.sh,
+# locate the repo root by walking up to package.json, then build in the C++ tree.
+# (The old `dirname $0/..` resolved to ccc_scripts/ once this script moved there,
+# so every compile failed on a nonexistent ccc_scripts/cpp_core/src.)
+REPO="$(cd "$(dirname "$0")" && while [ ! -f package.json ] && [ "$PWD" != / ]; do cd ..; done && pwd)"
+ROOT="$REPO/ccc_code/cpp/yyyyy"
+if [ ! -d "$ROOT/cpp_core/src" ]; then
+  echo "build_cpp_tests: C++ tree not found at $ROOT (repo root: $REPO)" >&2
+  exit 1
+fi
 echo "ROOT=${ROOT}"
 
 CPP_SRC="$ROOT/cpp_core/src"
