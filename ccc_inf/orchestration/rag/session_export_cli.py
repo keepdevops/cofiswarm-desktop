@@ -16,8 +16,7 @@ import asyncpg
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from .session_export import (
-    ExportError, build_notes, format_time, render_markdown, resolve_session,
-    sessions_by_latest,
+    ExportError, build_notes, render_markdown, resolve_session, session_listing,
 )
 from .session_reader import PgSessionReader, SessionReader
 
@@ -25,7 +24,6 @@ logger = logging.getLogger(__name__)
 
 # What ingest keeps in a session/agent segment (SAFE_SEG_RE in rag/service.py).
 SEGMENT = r"^[A-Za-z0-9._-]+$"
-RECENT_SESSIONS = 5
 DB_ERRORS = (OSError, asyncpg.PostgresError, asyncpg.InterfaceError)
 
 
@@ -74,8 +72,7 @@ def write_output(markdown: str, output: Path | None) -> None:
 async def export_session(req: ExportRequest, reader: SessionReader, now: datetime) -> str:
     matches = await reader.list_sources(req.session)
     if not matches:
-        recent = sessions_by_latest(await reader.list_sources(""))[:RECENT_SESSIONS]
-        listing = "\n".join(f"  {sid}  (updated {format_time(ts)})" for sid, ts in recent)
+        listing = session_listing(await reader.list_sources(""))
         raise ExportError(f"no swarm session matches {req.session!r}. Most recent sessions:\n"
                           f"{listing or '  (store has no agent:// sessions)'}")
     session_id = resolve_session(req.session, matches)

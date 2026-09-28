@@ -231,7 +231,8 @@ def main() -> int:
     rag_sub.add_parser("health", help="Probe pgvector connectivity")
 
     exp = rag_sub.add_parser("export", help="Export one session's agent notes as Markdown")
-    exp.add_argument("session", help="Session ID or unique prefix (Prompt History shows 8 chars)")
+    exp.add_argument("session", help="Full session ID (e.g. sess_1790621074694_1) or a unique "
+                     "prefix; find IDs with `brewctl rag sources`")
     exp.add_argument("-o", "--output", type=Path, default=None, help="Write here instead of stdout")
     exp.add_argument("--agents", default=None, help="Comma-separated agents, in this order")
     exp.add_argument("--force", action="store_true", help="Overwrite an existing -o file")

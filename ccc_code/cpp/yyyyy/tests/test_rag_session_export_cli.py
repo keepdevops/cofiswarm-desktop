@@ -102,6 +102,16 @@ def test_no_match_lists_recent_sessions(capsys):
     assert err.index("77aa00ff") < err.index("3f9a12bc")  # newest first
 
 
+def test_no_match_listing_has_seconds_agents_and_cap(capsys):
+    many = [_chunk(f"77aa{i:04d}", "architect", "x", 10 + i) for i in range(12)]
+    assert _run(FakeReader(SESSION + many), session="zzzz") == 1
+    err = capsys.readouterr().err
+    stamp = (T0 + timedelta(minutes=21)).astimezone().strftime("%Y-%m-%d %H:%M:%S")
+    assert f"77aa0011  (updated {stamp}; agents: architect)" in err
+    assert "3f9a12bc" not in err  # oldest of 13 sessions, past the cap of 10
+    assert "… and 3 more" in err
+
+
 def test_ambiguous_prefix_exits_1(capsys):
     reader = FakeReader(SESSION + [_chunk("3f9a99ff", "architect", "x")])
     assert _run(reader, session="3f9a") == 1

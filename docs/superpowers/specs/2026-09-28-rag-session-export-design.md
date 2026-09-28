@@ -26,10 +26,16 @@ bridge can be added later on top of the same read module.
 
 Verified in code during brainstorming:
 
-- Each agent's answer is stored as source `agent://<session_id>/<agent_id>`,
-  **overwritten** on re-run (`rag/service.py` `handle_ingest_agent`). The store
-  holds each agent's **latest** answer, not the conversation. Your prompts are
-  not stored.
+- Each agent's answer is stored as source `agent://<session_id>/<agent_id>`
+  (`rag/service.py` `handle_ingest_agent`). A re-run does **not** fully
+  overwrite the source: the upsert (`rag/store.py`, ON CONFLICT (source_path,
+  chunk_idx)) replaces the chunks the new answer produces but keeps any older,
+  higher `chunk_idx` rows, so a shorter re-run leaves a stale tail. Every chunk's
+  metadata carries `content_hash`, the sha256 of the whole answer it came from,
+  and chunk 0 is rewritten on every ingest, so the exporter keeps only chunks
+  whose hash matches chunk 0's (logging how many stale chunks it dropped). The
+  store thus yields each agent's **latest** answer, not the conversation. Your
+  prompts are not stored.
 - A response byte-identical to one already stored under another source is
   **skipped entirely** (`_embed_and_upsert` content-hash dedup), so that agent
   can be missing from a session.
@@ -38,7 +44,11 @@ Verified in code during brainstorming:
   (`rag/chunker.py`). The original text can be rebuilt exactly.
 - Source listing supports substring matching (`ILIKE`); search filters by exact
   `source_path` (`rag/store.py`).
-- The UI's Prompt History shows each session's first 8 ID characters.
+- Session IDs are `sess_<epoch_ms>_<hex>` (`cpp_core/src/session_store.cpp`),
+  e.g. `sess_1790621074694_1`. The UI's Prompt History shows only the first 8
+  characters (`sess_179`), which are **not** unique: every session in a ~115-day
+  window shares them. The export's candidate listings therefore show the update
+  time to the second and each session's agents, capped at 10.
 - OpenHands on Qwen2.5-14B usually runs with the swarm down (memory), while
   pgvector stays up, so the store, not the coordinator, is the source.
 
@@ -48,8 +58,8 @@ Verified in code during brainstorming:
 ./ccc_scripts/brewctl rag export <session> [-o PATH] [--agents a,b,...] [--force]
 ```
 
-- `<session>`: full session ID or a unique prefix (the 8 characters shown in
-  Prompt History).
+- `<session>`: full session ID or a unique prefix (find IDs with
+  `brewctl rag sources`).
 - Without `-o`: Markdown to stdout. With `-o`: write the file; refuse to
   overwrite an existing file unless `--force`, so edited notes aren't clobbered.
 - `--agents`: only these agents, in the order given.
@@ -100,8 +110,8 @@ Every failure logs via `logger.error` and exits nonzero with a readable message.
 
 | Case | Behaviour |
 |---|---|
-| No session matches | Error, listing the 5 most recent sessions |
-| Prefix matches several | Error, listing the candidates with last-update time |
+| No session matches | Error, listing the most recent sessions (up to 10, then "… and N more") with update time to the second and agents |
+| Prefix matches several | Error, listing the candidates the same way |
 | `-o` exists, no `--force` | Error naming the file; nothing written |
 | pgvector unreachable | Error pointing at `brewctl rag health` |
 | `--agents` names an absent agent | Error listing the agents that exist in that session |

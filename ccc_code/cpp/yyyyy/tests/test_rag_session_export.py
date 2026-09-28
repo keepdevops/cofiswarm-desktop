@@ -79,6 +79,30 @@ def test_resolve_session_ambiguous_lists_candidates():
     assert "abcd1111" in str(err.value) and "abcd2222" in str(err.value)
 
 
+def test_resolve_session_ambiguous_listing_has_seconds_and_agents():
+    sources = [SourceRow("agent://abcd1111/architect", T0 + timedelta(seconds=7)),
+               SourceRow("agent://abcd1111/security", T0),
+               _src("abcd2222", "reviewer", 5)]
+    with pytest.raises(ExportError) as err:
+        resolve_session("abcd", sources)
+    msg = str(err.value)
+    assert "matches 2 sessions" in msg
+    stamp = (T0 + timedelta(seconds=7)).astimezone().strftime("%Y-%m-%d %H:%M:%S")
+    assert f"abcd1111  (updated {stamp}; agents: architect, security)" in msg
+    assert "abcd2222" in msg and "agents: reviewer)" in msg
+
+
+def test_resolve_session_ambiguous_listing_caps_at_ten():
+    sources = [_src(f"abcd{i:04d}", "architect", i) for i in range(13)]
+    with pytest.raises(ExportError) as err:
+        resolve_session("abcd", sources)
+    msg = str(err.value)
+    assert "matches 13 sessions" in msg
+    assert "abcd0012" in msg and "abcd0003" in msg  # newest ten
+    assert "abcd0002" not in msg
+    assert msg.endswith("  … and 3 more")
+
+
 def test_resolve_session_no_match():
     with pytest.raises(ExportError, match="no swarm session matches"):
         resolve_session("zzzz", [_src("abcd1111", "architect", 0)])

@@ -15,6 +15,8 @@ from .session_reader import AGENT_PREFIX, ChunkRow, SourceRow
 logger = logging.getLogger(__name__)
 
 TIME_FMT = "%Y-%m-%d %H:%M"
+LISTING_TIME_FMT = "%Y-%m-%d %H:%M:%S"  # seconds: IDs differ only in their epoch-ms tail
+MAX_CANDIDATES = 10
 GAP_MARKER = "[… lines {start}–{end} missing from store …]"
 HEADER = """# Swarm session {session}
 
@@ -62,17 +64,32 @@ def sessions_by_latest(sources: Sequence[SourceRow]) -> list[tuple[str, datetime
     return sorted(latest.items(), key=lambda kv: kv[1], reverse=True)
 
 
+def session_listing(sources: Sequence[SourceRow], limit: int = MAX_CANDIDATES) -> str:
+    """Newest sessions first, with seconds and agent names, capped at `limit`."""
+    agents: dict[str, set[str]] = {}
+    for s in sources:
+        sid, agent = split_source(s.source_path)
+        agents.setdefault(sid, set()).add(agent)
+    sessions = sessions_by_latest(sources)
+    lines = [f"  {sid}  (updated {ts.astimezone().strftime(LISTING_TIME_FMT)}; "
+             f"agents: {', '.join(sorted(agents[sid]))})" for sid, ts in sessions[:limit]]
+    if len(sessions) > limit:
+        lines.append(f"  … and {len(sessions) - limit} more")
+    return "\n".join(lines)
+
+
 def resolve_session(prefix: str, sources: Sequence[SourceRow]) -> str:
     """The one session `prefix` names; an exact ID wins over longer matches."""
-    sessions = [(sid, ts) for sid, ts in sessions_by_latest(sources) if sid.startswith(prefix)]
+    sessions = [sid for sid, _ in sessions_by_latest(sources) if sid.startswith(prefix)]
     if not sessions:
         raise ExportError(f"no swarm session matches {prefix!r}")
-    if any(sid == prefix for sid, _ in sessions):
+    if prefix in sessions:
         return prefix
     if len(sessions) > 1:
-        listing = "\n".join(f"  {sid}  (updated {format_time(ts)})" for sid, ts in sessions)
+        listing = session_listing([s for s in sources
+                                   if split_source(s.source_path)[0].startswith(prefix)])
         raise ExportError(f"{prefix!r} matches {len(sessions)} sessions; use more characters:\n{listing}")
-    return sessions[0][0]
+    return sessions[0]
 
 
 def reassemble(chunks: Sequence[ChunkRow]) -> tuple[str, tuple[tuple[int, int], ...]]:

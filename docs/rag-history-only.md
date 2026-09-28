@@ -63,7 +63,12 @@ else.
 
 ## Plan in swarm, build in OpenHands
 
-1. Plan the feature in the swarm, then note the session ID shown in Prompt History (8 characters are enough).
+1. Plan the feature in the swarm, then find its **full** session ID
+   (`sess_<epoch_ms>_<hex>`, e.g. `sess_1790621074694_1`). Prompt History shows only
+   the first 8 characters, which every recent session shares. Either run
+   `./ccc_scripts/brewctl rag sources` (it lists `agent://<session>/<agent>`, newest
+   first), or run the export with a partial ID and pick yours from the candidate
+   list it prints (time to the second, plus the agents in each session).
 2. Export: `./ccc_scripts/brewctl rag export <session> -o <repo>/docs/swarm/<feature>.md`
 3. Review and edit the file, then point OpenHands at it.
 
