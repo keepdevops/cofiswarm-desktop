@@ -47,6 +47,11 @@ c++ -std=c++17 -O0 -g -o "$ROOT/test_path_expand" \
   "$CPP_SRC/config/path_expand.cpp" \
   -I"$CPP_SRC"
 ls -lart "$ROOT/test_path_expand"
+echo "Building test_owned_reap..."
+c++ -std=c++17 -O0 -g -o "$ROOT/test_owned_reap" \
+  "$ROOT/tests/cpp/test_owned_reap.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_owned_reap"
 echo "Building code_fence_normalize_test..."
 c++ -std=c++17 -O0 -g -o "$ROOT/code_fence_normalize_test" \
   "$ROOT/tests/cpp/code_fence_normalize_test.cpp" \

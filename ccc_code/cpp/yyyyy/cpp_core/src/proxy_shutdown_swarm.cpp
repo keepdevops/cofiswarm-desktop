@@ -3,17 +3,20 @@
 #include "httplib.h"
 #include "matrix_env.h"
 #include "proxy_configure_health.h"
+#include "proxy_reap.h"
 
 #include <cstdlib>
 #include <iostream>
 #include <string>
 
-// Reap every inference backend regardless of which launch spawned it. Mirrors the
-// blanket kill in proxy_configure_kill_old_and_prepare_dirs — this is intentionally
-// a full sweep (not port-scoped), because "Shutdown Agent Swarm" means stop it all.
+// Reap every inference backend regardless of which launch spawned it — "Shutdown
+// Agent Swarm" means stop it all — but only OUR llama-servers: a bare
+// `pkill -f llama-server` also killed the Go lineage's embed server on :8090 and
+// the Go launcher's inference servers (see proxy_reap.h).
 static void reap_inference_servers() {
-    static const char* kills[] = {
-        "pkill -f llama-server 2>/dev/null",
+    const std::string owned_llama = proxy_reap::owned_llama_reap_cmd(g_env.matrix_slots_dir);
+    const char* kills[] = {
+        owned_llama.c_str(),
         "pkill -f 'llama_cpp.server' 2>/dev/null",
         "pkill -f 'mlx_lm.server' 2>/dev/null",
         "pkill -f 'vllm.entrypoints' 2>/dev/null",

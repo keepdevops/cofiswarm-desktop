@@ -22,12 +22,29 @@ _bin_dir = os.environ.get("MATRIX_BIN_DIR", "").strip() or str(REPO)
 # pgrep -f takes an ERE, and a filesystem path is full of metacharacters.
 _BIN_DIR = re.escape(_bin_dir.rstrip("/"))
 
+# llama-server: only OURS. A bare "llama-server" pattern also killed the Go
+# lineage's nomic embed server on :8090 (launchd com.cofiswarm.host-rag) and the
+# Go launcher's servers, which pass their own --slot-save-path. Ours carry
+# --slot-save-path <MATRIX_SLOTS_DIR> — the same marker the proxy's Shutdown
+# (cpp_core/src/proxy_reap.h) and matrix-kill.sh match. `( |$)` stops the match
+# at the directory so /tmp/matrix-slots2 is not ours.
+SLOTS_DIR = os.environ.get("MATRIX_SLOTS_DIR", "").strip() or "/tmp/matrix-slots"
+
+
+def _ere_escape(text: str) -> str:
+    """Escape POSIX ERE metacharacters (re.escape also escapes '-' etc., which
+    ERE leaves undefined)."""
+    return re.sub(r"([\\.^$|?*+()\[\]{}])", r"\\\1", text)
+
+
+OWNED_LLAMA_PATTERN = rf"llama-server.*--slot-save-path {_ere_escape(SLOTS_DIR)}( |$)"
+
 PATTERNS = [
     ("npm.*start", "npm start (UI)"),
     ("serve.*3000", "static serve"),
     (rf"{_BIN_DIR}/proxy", "proxy"),
     (rf"{_BIN_DIR}/coordinator", "coordinator"),
-    ("llama-server", "llama-server"),
+    (OWNED_LLAMA_PATTERN, "llama-server"),
     ("llama_server", "llama_server"),
     ("mlx_lm", "mlx_lm"),
     ("mlx-lm", "mlx-lm"),

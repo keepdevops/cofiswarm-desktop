@@ -20,7 +20,14 @@ BIN_DIR="${MATRIX_BIN_DIR:-$REPO}"
 pkill -f "npm start" 2>/dev/null || true
 pkill -f "serve.*3000" 2>/dev/null || true
 pkill -f "${BIN_DIR%/}/(proxy|coordinator)" 2>/dev/null || true
-pkill -f "llama-server|llama_server|mlx_lm|mlx-lm" 2>/dev/null || true
+# llama-server: only OURS. A bare "llama-server" pattern also killed the Go
+# lineage's nomic embed server on :8090 (launchd com.cofiswarm.host-rag) and the
+# Go launcher's servers. Ours carry --slot-save-path <MATRIX_SLOTS_DIR>, the same
+# marker the proxy's Shutdown matches (cpp_core/src/proxy_reap.h).
+SLOTS_DIR="${MATRIX_SLOTS_DIR:-/tmp/matrix-slots}"
+SLOTS_RE="$(printf '%s' "$SLOTS_DIR" | sed 's/[][\.^$|?*+(){}]/\\&/g')"
+pkill -f -- "llama-server.*--slot-save-path ${SLOTS_RE}( |\$)" 2>/dev/null || true
+pkill -f "llama_server|mlx_lm|mlx-lm" 2>/dev/null || true
 pkill -f "orchestration.mlx_coordinator.sidecar|orchestration.files.service|zmq_broker" 2>/dev/null || true
 
 # Free every port the stack binds: 3000 UI, 3002 proxy, 3003 orchestrate
