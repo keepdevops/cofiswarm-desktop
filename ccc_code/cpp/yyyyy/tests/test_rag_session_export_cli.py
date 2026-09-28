@@ -114,3 +114,16 @@ def test_unreachable_database_points_at_health_check(capsys, caplog):
     assert "brewctl rag health" in capsys.readouterr().err
     assert "cannot read pgvector" in caplog.text
     assert reader.closed
+
+
+def test_write_failure_is_not_reported_as_database_error(tmp_path, capsys, caplog):
+    blocker = tmp_path / "afile"
+    blocker.write_text("x")
+    target = blocker / "plan.md"
+    assert _run(FakeReader(SESSION), output=target) == 1
+    err = capsys.readouterr().err
+    assert "cannot write" in err
+    assert str(target) in err
+    assert "pgvector" not in err
+    assert "rag health" not in err
+    assert "cannot write" in caplog.text

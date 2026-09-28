@@ -106,7 +106,6 @@ def run_export(session: str, agents_csv: str | None, output: Path | None, force:
     try:
         check_output(req.output, req.force)
         markdown = asyncio.run(_export_with(reader_factory, req))
-        write_output(markdown, req.output)
     except ExportError as exc:
         logger.error("rag export: %s", exc)
         print(f"rag export: {exc}", file=sys.stderr)
@@ -115,5 +114,11 @@ def run_export(session: str, agents_csv: str | None, output: Path | None, force:
         logger.error("rag export: cannot read pgvector: %s", exc)
         print(f"rag export: cannot read pgvector ({exc}). "
               "Check it with: ./ccc_scripts/brewctl rag health", file=sys.stderr)
+        return 1
+    try:
+        write_output(markdown, req.output)
+    except OSError as exc:
+        logger.error("rag export: cannot write %s: %s", req.output, exc)
+        print(f"rag export: cannot write {req.output}: {exc}", file=sys.stderr)
         return 1
     return 0
