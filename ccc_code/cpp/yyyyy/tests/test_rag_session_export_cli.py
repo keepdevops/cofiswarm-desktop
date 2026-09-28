@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from orchestration.rag.session_export_cli import run_export
+from orchestration.rag.session_export_cli import ExportRequest, run_export
 from orchestration.rag.session_reader import ChunkRow, SourceRow
 
 T0 = datetime(2026, 9, 28, 12, 0, tzinfo=timezone.utc)
@@ -122,6 +122,14 @@ def test_agents_filter_and_order(capsys):
     assert _run(FakeReader(SESSION), agents="security, architect") == 0
     out = capsys.readouterr().out
     assert out.index("## security") < out.index("## architect")
+
+
+def test_duplicate_agents_render_once_in_first_order(capsys):
+    assert _run(FakeReader(SESSION), agents="security,architect,security") == 0
+    out = capsys.readouterr().out
+    assert out.count("## security") == 1 and out.count("## architect") == 1
+    assert out.index("## security") < out.index("## architect")
+    assert ExportRequest(session="3f9a", agents=["b", "a", "b", "a"]).agents == ["b", "a"]
 
 
 def test_invalid_inputs_exit_2(capsys):

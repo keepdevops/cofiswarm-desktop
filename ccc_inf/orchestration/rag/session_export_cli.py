@@ -46,7 +46,7 @@ class ExportRequest(BaseModel):
         bad = [a for a in value if not re.fullmatch(SEGMENT, a)]
         if bad:
             raise ValueError(f"invalid agent name(s): {bad}")
-        return value
+        return list(dict.fromkeys(value))  # drop repeats, keep first-given order
 
 
 def parse_agents(csv: str | None) -> list[str] | None:
