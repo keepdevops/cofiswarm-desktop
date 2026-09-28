@@ -11,6 +11,7 @@
     brewctl rag sources         List ingested sources (path, chunk count, latest).
     brewctl rag delete <path>   Remove all chunks for one source_path.
     brewctl rag health          Probe pgvector connectivity.
+    brewctl rag export <session> Write one session's agent notes as Markdown (-o FILE).
     brewctl agents              Show agent engines + inference_backend overrides.
 
 check/launch/shutdown are implemented natively in orchestration/lifecycle/.
@@ -229,6 +230,12 @@ def main() -> int:
 
     rag_sub.add_parser("health", help="Probe pgvector connectivity")
 
+    exp = rag_sub.add_parser("export", help="Export one session's agent notes as Markdown")
+    exp.add_argument("session", help="Session ID or unique prefix (Prompt History shows 8 chars)")
+    exp.add_argument("-o", "--output", type=Path, default=None, help="Write here instead of stdout")
+    exp.add_argument("--agents", default=None, help="Comma-separated agents, in this order")
+    exp.add_argument("--force", action="store_true", help="Overwrite an existing -o file")
+
     args = p.parse_args()
 
     if args.cmd == "check":
@@ -243,6 +250,10 @@ def main() -> int:
         return run_up(no_rag=args.no_rag, no_index=args.no_index, index_path=args.index_path)
     if args.cmd == "down":
         return run_down(full=args.full)
+
+    if args.rag_cmd == "export":  # read-only; owns its own pgvector pool
+        from orchestration.rag.session_export_cli import run_export
+        return run_export(args.session, args.agents, args.output, args.force)
 
     needs_embedder = args.rag_cmd in {"index", "query"}
     embedder = _pick_embedder(args.embedder) if needs_embedder else None

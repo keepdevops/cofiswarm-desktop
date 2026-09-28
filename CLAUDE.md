@@ -61,7 +61,9 @@ Zero `sqlite-vec` references in this repo. It runs as a **Docker container** (`c
 The `~/cofiswarm` Go lineage went serverless sqlite-vec and purged pgvector; **that migration
 did not happen here.** Do not "fix" this repo to sqlite-vec.
 
-RAG ops go through `brewctl rag`: `index` · `query` · `sources` · `delete` · `purge-files` · `health`.
+RAG ops go through `brewctl rag`: `index` · `query` · `sources` · `delete` · `purge-files` · `health` · `export`.
+`brewctl rag export <session> -o FILE` writes one swarm session's agent notes as Markdown (read-only)
+for OpenHands to build from; see `docs/rag-history-only.md`.
 Embedders are `hash` or `mlx` (**not** `nomic` — that is the Go lineage's embedder).
 `brewctl rag index` additionally requires `RAG_ALLOW_FILE_INGEST=1`.
 

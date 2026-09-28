@@ -60,3 +60,16 @@ else.
 - `ccc_code/cpp/yyyyy/tests/test_brewctl_rag.py` — `_index` no-op when ingest
   disabled, `purge-files` dry-run/apply/no-op paths, and the launch script's
   `--no-index` invocation.
+
+## Plan in swarm, build in OpenHands
+
+1. Plan the feature in the swarm, then note the session ID shown in Prompt History (8 characters are enough).
+2. Export: `./ccc_scripts/brewctl rag export <session> -o <repo>/docs/swarm/<feature>.md`
+3. Review and edit the file, then point OpenHands at it.
+
+The export contains each agent's **latest** answer in that session, not the
+conversation, and none of your prompts. An agent whose answer was byte-identical
+to one already stored under another session was skipped at ingest, so it can be
+missing; the file header lists the agents found. Output is unverified local-model
+text, so treat it as a draft spec. `-o` refuses to overwrite an existing file
+unless `--force`.

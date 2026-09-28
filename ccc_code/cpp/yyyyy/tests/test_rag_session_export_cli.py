@@ -127,3 +127,37 @@ def test_write_failure_is_not_reported_as_database_error(tmp_path, capsys, caplo
     assert "pgvector" not in err
     assert "rag health" not in err
     assert "cannot write" in caplog.text
+
+
+# --- brewctl wiring ---------------------------------------------------------
+import importlib.machinery
+import importlib.util
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+SCRIPTS = Path(__file__).resolve().parents[4] / "ccc_scripts"
+
+
+def _load_brewctl():
+    # brewctl has no .py twin on PATH; load the tracked file by path, unstubbed.
+    loader = importlib.machinery.SourceFileLoader("brewctl_export_test", str(SCRIPTS / "brewctl.py"))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def test_brewctl_rag_export_calls_run_export(tmp_path):
+    brewctl = _load_brewctl()
+    argv = ["brewctl", "rag", "export", "3f9a12bc", "-o", str(tmp_path / "p.md"),
+            "--agents", "architect,security", "--force"]
+    with patch.object(sys, "argv", argv), \
+         patch("orchestration.rag.session_export_cli.run_export", return_value=0) as run:
+        assert brewctl.main() == 0
+    run.assert_called_once_with("3f9a12bc", "architect,security", tmp_path / "p.md", True)
+
+
+def test_brewctl_copies_are_identical():
+    # ccc_scripts/brewctl and brewctl.py are separate tracked files, not a symlink.
+    assert (SCRIPTS / "brewctl").read_bytes() == (SCRIPTS / "brewctl.py").read_bytes()
