@@ -83,7 +83,8 @@ def test_list_sources_empty_prefix_lists_every_session(monkeypatch):
 def test_fetch_chunks_scopes_to_one_session_and_parses_metadata(monkeypatch):
     rows = [
         {"source_path": "agent://s1/architect", "chunk_idx": 0, "content": "a",
-         "metadata": json.dumps({"line_start": 1, "line_end": 60}), "created_at": T0},
+         "metadata": json.dumps({"line_start": 1, "line_end": 60, "content_hash": "h1"}),
+         "created_at": T0},
         {"source_path": "agent://s1/security", "chunk_idx": 0, "content": "b",
          "metadata": {"lang": "text"}, "created_at": T0},
     ]
@@ -94,8 +95,8 @@ def test_fetch_chunks_scopes_to_one_session_and_parses_metadata(monkeypatch):
     assert "ORDER BY source_path, chunk_idx" in " ".join(sql.split())
     assert args == ("agent://s1/%",)
     assert out == [
-        ChunkRow("agent://s1/architect", 0, "a", 1, 60, T0),
-        ChunkRow("agent://s1/security", 0, "b", None, None, T0),
+        ChunkRow("agent://s1/architect", 0, "a", 1, 60, T0, "h1"),
+        ChunkRow("agent://s1/security", 0, "b", None, None, T0, None),
     ]
 
 

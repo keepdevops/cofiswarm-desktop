@@ -101,6 +101,25 @@ def reassemble(chunks: Sequence[ChunkRow]) -> tuple[str, tuple[tuple[int, int], 
     return "\n".join(lines), tuple(gaps)
 
 
+def current_chunks(rows: Sequence[ChunkRow]) -> list[ChunkRow]:
+    """Drop chunks left over from an earlier, longer answer.
+
+    Ingest upserts ON CONFLICT (source_path, chunk_idx) and never deletes the
+    old higher chunk_idx rows, so a shorter re-run leaves a stale tail. Every
+    chunk carries the sha256 of the whole answer it came from, and chunk_idx 0
+    is rewritten on every ingest, so its hash names the current answer. Rows
+    without a hash (older data) are kept unchanged.
+    """
+    current = min(rows, key=lambda c: c.chunk_idx).content_hash
+    if current is None:
+        return list(rows)
+    kept = [c for c in rows if c.content_hash == current]
+    if len(kept) < len(rows):
+        logger.warning("rag export: %s: dropped %d stale chunk(s) from an earlier answer",
+                       rows[0].source_path, len(rows) - len(kept))
+    return kept
+
+
 def build_notes(chunks: Sequence[ChunkRow], agents: Sequence[str] | None = None) -> list[AgentNotes]:
     """One AgentNotes per agent: oldest update first, or exactly `agents`."""
     by_source: dict[str, list[ChunkRow]] = {}
@@ -109,6 +128,7 @@ def build_notes(chunks: Sequence[ChunkRow], agents: Sequence[str] | None = None)
     notes: dict[str, AgentNotes] = {}
     for source, rows in by_source.items():
         _, agent = split_source(source)
+        rows = current_chunks(rows)
         text, gaps = reassemble(rows)
         notes[agent] = AgentNotes(agent, source, max(r.created_at for r in rows), text, gaps)
     if agents is None:

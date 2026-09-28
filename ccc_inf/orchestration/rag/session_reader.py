@@ -40,6 +40,8 @@ class ChunkRow:
     line_start: int | None
     line_end: int | None
     created_at: datetime
+    # sha256 of the whole answer this chunk came from (stamped at ingest).
+    content_hash: str | None = None
 
 
 class SessionReader(Protocol):
@@ -56,6 +58,11 @@ def _metadata(raw: Any) -> dict[str, Any]:
 def _line(meta: dict[str, Any], key: str) -> int | None:
     value = meta.get(key)
     return value if isinstance(value, int) else None
+
+
+def _hash(meta: dict[str, Any]) -> str | None:
+    value = meta.get("content_hash")
+    return value if isinstance(value, str) else None
 
 
 class PgSessionReader:
@@ -110,7 +117,7 @@ class PgSessionReader:
             meta = _metadata(r["metadata"])
             out.append(ChunkRow(r["source_path"], int(r["chunk_idx"]), r["content"],
                                 _line(meta, "line_start"), _line(meta, "line_end"),
-                                r["created_at"]))
+                                r["created_at"], _hash(meta)))
         return out
 
     async def close(self) -> None:

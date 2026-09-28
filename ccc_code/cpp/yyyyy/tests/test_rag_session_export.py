@@ -117,3 +117,52 @@ def test_render_markdown():
     assert md.index("## architect") < md.index("## security")
     assert f"_updated {format_time(T0)} · agent://s1/architect_" in md
     assert "\n\narch notes\n" in md
+
+
+# --- F1: stale chunks left by a longer, earlier answer ------------------------
+def _hashed_rows(source, text, content_hash, created):
+    return [ChunkRow(c.source_path, c.chunk_idx, c.content, c.metadata.get("line_start"),
+                     c.metadata.get("line_end"), created, content_hash)
+            for c in chunk_text(source, text)]
+
+
+def _reingest(source, old_text, new_text, old_hash="old", new_hash="new"):
+    """Mirror store.upsert_chunks: ON CONFLICT (source_path, chunk_idx) replaces the
+    rows the new chunking produces and never deletes higher, older chunk_idx rows."""
+    rows = {r.chunk_idx: r for r in _hashed_rows(source, old_text, old_hash, T0)}
+    for r in _hashed_rows(source, new_text, new_hash, T0 + timedelta(minutes=5)):
+        rows[r.chunk_idx] = r
+    return list(rows.values())
+
+
+def _lines(n, word):
+    return "\n".join(f"{word} {i}" for i in range(1, n + 1))
+
+
+@pytest.mark.parametrize("new_len", [104, 110])
+def test_build_notes_drops_stale_chunks_from_an_earlier_longer_answer(new_len, caplog):
+    source = "agent://s1/architect"
+    new_text = _lines(new_len, "new")
+    rows = _reingest(source, _lines(200, "old"), new_text)
+    stale = len(rows) - len(chunk_text(source, new_text))
+    assert stale > 0  # guards the fixture: the upsert really left old tail chunks
+    [note] = build_notes(rows)
+    assert note.text == new_text
+    assert note.gaps == ()
+    assert "missing from store" not in note.text
+    assert note.updated == T0 + timedelta(minutes=5)
+    assert source in caplog.text and f"dropped {stale} stale chunk" in caplog.text
+
+
+def test_build_notes_keeps_all_chunks_when_hash_is_absent(caplog):
+    rows = _rows("agent://s1/architect", TEXT)  # older data: no content_hash
+    assert all(r.content_hash is None for r in rows)
+    [note] = build_notes(rows)
+    assert note.text == TEXT
+    assert "stale" not in caplog.text
+
+
+def test_reassemble_gap_is_logged(caplog):
+    first, _middle, last = _rows("agent://s1/architect", TEXT)
+    reassemble([first, last])
+    assert "agent://s1/architect is missing line ranges [(61, 104)]" in caplog.text
