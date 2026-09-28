@@ -1,7 +1,10 @@
 """run_export: the `brewctl rag export` command, driven with a fake reader."""
 from __future__ import annotations
 
+import os
 from datetime import datetime, timedelta, timezone
+
+import pytest
 
 from orchestration.rag.session_export_cli import run_export
 from orchestration.rag.session_reader import ChunkRow, SourceRow
@@ -137,6 +140,34 @@ def test_write_failure_is_not_reported_as_database_error(tmp_path, capsys, caplo
     assert "pgvector" not in err
     assert "rag health" not in err
     assert "cannot write" in caplog.text
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores directory permissions")
+def test_unreadable_output_dir_is_not_reported_as_database_error(tmp_path, capsys, caplog):
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    locked.chmod(0)
+    target = locked / "plan.md"
+    reader = FakeReader(SESSION)
+    try:
+        assert _run(reader, output=target) == 1
+    finally:
+        locked.chmod(0o700)
+    err = capsys.readouterr().err
+    assert f"rag export: cannot check {target}:" in err
+    assert "pgvector" not in err and "rag health" not in err
+    assert "cannot check" in caplog.text
+    assert reader.queried == []
+
+
+def test_directory_as_output_is_refused(tmp_path, capsys):
+    reader = FakeReader(SESSION)
+    for force in (False, True):
+        assert _run(reader, output=tmp_path, force=force) == 1
+        err = capsys.readouterr().err
+        assert f"{tmp_path} is a directory; give a file path" in err
+        assert "may hold your edits" not in err
+    assert reader.queried == []
 
 
 # --- brewctl wiring ---------------------------------------------------------

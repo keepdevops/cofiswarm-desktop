@@ -53,8 +53,15 @@ def parse_agents(csv: str | None) -> list[str] | None:
 
 
 def check_output(output: Path | None, force: bool) -> None:
-    """Refuse up front to clobber an existing file (it may hold edited notes)."""
-    if output is not None and output.expanduser().exists() and not force:
+    """Refuse up front to clobber an existing file (it may hold edited notes).
+
+    OSError (e.g. EACCES on a parent directory) propagates to the caller."""
+    if output is None:
+        return
+    path = output.expanduser()
+    if path.is_dir():
+        raise ExportError(f"{output} is a directory; give a file path")
+    if path.exists() and not force:
         raise ExportError(f"{output} already exists; it may hold your edits. "
                           "Re-run with --force to replace it.")
 
@@ -102,6 +109,15 @@ def run_export(session: str, agents_csv: str | None, output: Path | None, force:
         return 2
     try:
         check_output(req.output, req.force)
+    except ExportError as exc:
+        logger.error("rag export: %s", exc)
+        print(f"rag export: {exc}", file=sys.stderr)
+        return 1
+    except OSError as exc:
+        logger.error("rag export: cannot check %s: %s", req.output, exc)
+        print(f"rag export: cannot check {req.output}: {exc}", file=sys.stderr)
+        return 1
+    try:
         markdown = asyncio.run(_export_with(reader_factory, req))
     except ExportError as exc:
         logger.error("rag export: %s", exc)

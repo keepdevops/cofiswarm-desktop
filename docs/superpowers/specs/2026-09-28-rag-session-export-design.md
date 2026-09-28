@@ -113,6 +113,8 @@ Every failure logs via `logger.error` and exits nonzero with a readable message.
 | No session matches | Error, listing the most recent sessions (up to 10, then "… and N more") with update time to the second and agents |
 | Prefix matches several | Error, listing the candidates the same way |
 | `-o` exists, no `--force` | Error naming the file; nothing written |
+| `-o` is a directory | Error asking for a file path, even with `--force` |
+| `-o` cannot be checked (e.g. permission denied) | Error naming the path; no pgvector hint |
 | pgvector unreachable | Error pointing at `brewctl rag health` |
 | `--agents` names an absent agent | Error listing the agents that exist in that session |
 | Chunk line ranges leave a gap | Text is still exported with a visible `[… lines N–M missing from store …]` marker, and a warning is logged |
