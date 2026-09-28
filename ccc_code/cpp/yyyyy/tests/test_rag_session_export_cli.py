@@ -170,6 +170,15 @@ def test_directory_as_output_is_refused(tmp_path, capsys):
     assert reader.queried == []
 
 
+def test_malformed_source_row_exits_1_with_readable_message(capsys, caplog):
+    reader = FakeReader(SESSION + [ChunkRow("agent://3f9a-broken", 0, "x", 1, 1, T0)])
+    assert _run(reader, session="3f9a") == 1
+    err = capsys.readouterr().err
+    assert "malformed agent:// source: 'agent://3f9a-broken'" in err
+    assert "Traceback" not in err
+    assert "malformed" in caplog.text
+
+
 # --- brewctl wiring ---------------------------------------------------------
 import importlib.machinery
 import importlib.util

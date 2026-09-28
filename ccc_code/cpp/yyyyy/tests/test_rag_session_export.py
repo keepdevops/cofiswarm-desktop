@@ -190,3 +190,12 @@ def test_reassemble_gap_is_logged(caplog):
     first, _middle, last = _rows("agent://s1/architect", TEXT)
     reassemble([first, last])
     assert "agent://s1/architect is missing line ranges [(61, 104)]" in caplog.text
+
+
+# --- F4: malformed agent:// sources -----------------------------------------
+def test_malformed_source_is_an_export_error():
+    bad = SourceRow("agent://no-agent", T0)
+    with pytest.raises(ExportError, match="agent://no-agent"):
+        resolve_session("no-a", [bad])
+    with pytest.raises(ExportError, match="agent://s1"):
+        build_notes([ChunkRow("agent://s1", 0, "x", 1, 1, T0)])

@@ -50,6 +50,15 @@ def split_source(source_path: str) -> tuple[str, str]:
     return session, agent
 
 
+def _parse(source_path: str) -> tuple[str, str]:
+    """split_source for rows read from the store: a bad row is a user-facing error."""
+    try:
+        return split_source(source_path)
+    except ValueError as exc:
+        logger.error("rag export: bad source row in store: %s", exc)
+        raise ExportError(f"store holds a {exc}") from exc
+
+
 def format_time(ts: datetime) -> str:
     return ts.astimezone().strftime(TIME_FMT)
 
@@ -58,7 +67,7 @@ def sessions_by_latest(sources: Sequence[SourceRow]) -> list[tuple[str, datetime
     """Distinct session IDs with their newest update, newest first."""
     latest: dict[str, datetime] = {}
     for s in sources:
-        sid, _ = split_source(s.source_path)
+        sid, _ = _parse(s.source_path)
         if sid not in latest or s.latest > latest[sid]:
             latest[sid] = s.latest
     return sorted(latest.items(), key=lambda kv: kv[1], reverse=True)
@@ -68,7 +77,7 @@ def session_listing(sources: Sequence[SourceRow], limit: int = MAX_CANDIDATES) -
     """Newest sessions first, with seconds and agent names, capped at `limit`."""
     agents: dict[str, set[str]] = {}
     for s in sources:
-        sid, agent = split_source(s.source_path)
+        sid, agent = _parse(s.source_path)
         agents.setdefault(sid, set()).add(agent)
     sessions = sessions_by_latest(sources)
     lines = [f"  {sid}  (updated {ts.astimezone().strftime(LISTING_TIME_FMT)}; "
@@ -87,7 +96,7 @@ def resolve_session(prefix: str, sources: Sequence[SourceRow]) -> str:
         return prefix
     if len(sessions) > 1:
         listing = session_listing([s for s in sources
-                                   if split_source(s.source_path)[0].startswith(prefix)])
+                                   if _parse(s.source_path)[0].startswith(prefix)])
         raise ExportError(f"{prefix!r} matches {len(sessions)} sessions; use more characters:\n{listing}")
     return sessions[0]
 
@@ -144,7 +153,7 @@ def build_notes(chunks: Sequence[ChunkRow], agents: Sequence[str] | None = None)
         by_source.setdefault(c.source_path, []).append(c)
     notes: dict[str, AgentNotes] = {}
     for source, rows in by_source.items():
-        _, agent = split_source(source)
+        _, agent = _parse(source)
         rows = current_chunks(rows)
         text, gaps = reassemble(rows)
         notes[agent] = AgentNotes(agent, source, max(r.created_at for r in rows), text, gaps)
