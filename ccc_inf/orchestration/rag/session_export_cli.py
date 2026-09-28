@@ -6,8 +6,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import re
+import stat
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -72,8 +75,41 @@ def write_output(markdown: str, output: Path | None) -> None:
         return
     path = output.expanduser()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(markdown, encoding="utf-8")
+    _replace_atomically(path, markdown.encode("utf-8"))
     print(f"wrote {path}", file=sys.stderr)
+
+
+def _target_mode(path: Path) -> int:
+    """Keep an existing file's mode; a new file gets the usual 0666 & ~umask."""
+    if path.exists():
+        return stat.S_IMODE(path.stat().st_mode)
+    umask = os.umask(0)
+    os.umask(umask)
+    return 0o666 & ~umask
+
+
+def _replace_atomically(path: Path, data: bytes) -> None:
+    """Write a temp file beside `path`, then rename it over `path`, so a failed
+    --force write never leaves a truncated copy of the user's edited notes."""
+    mode = _target_mode(path)
+    tmp = tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.",
+                                      suffix=".tmp", delete=False)
+    try:
+        os.chmod(tmp.name, mode)
+        with tmp:
+            tmp.write(data)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp.name, path)
+    except BaseException as exc:
+        logger.error("rag export: write to %s failed (%s); removing temp file %s",
+                     path, exc, tmp.name)
+        tmp.close()
+        try:
+            os.unlink(tmp.name)
+        except OSError as cleanup:
+            logger.error("rag export: cannot remove temp file %s: %s", tmp.name, cleanup)
+        raise
 
 
 async def export_session(req: ExportRequest, reader: SessionReader, now: datetime) -> str:

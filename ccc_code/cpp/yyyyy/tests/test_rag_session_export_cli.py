@@ -81,6 +81,43 @@ def test_force_replaces_existing_file(tmp_path):
     assert target.read_text().startswith("# Swarm session")
 
 
+def test_force_write_is_atomic_and_leaves_no_temp_files(tmp_path):
+    target = tmp_path / "plan.md"
+    target.write_text("old")
+    assert _run(FakeReader(SESSION), output=target, force=True) == 0
+    assert target.read_text().startswith("# Swarm session 3f9a12bc\n")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["plan.md"]
+
+
+def test_atomic_write_keeps_normal_file_permissions(tmp_path):
+    umask = os.umask(0o022)
+    try:
+        fresh, kept = tmp_path / "new.md", tmp_path / "kept.md"
+        kept.write_text("old")
+        kept.chmod(0o640)
+        assert _run(FakeReader(SESSION), output=fresh) == 0
+        assert _run(FakeReader(SESSION), output=kept, force=True) == 0
+    finally:
+        os.umask(umask)
+    assert fresh.stat().st_mode & 0o777 == 0o644  # not the 0600 of a temp file
+    assert kept.stat().st_mode & 0o777 == 0o640   # --force keeps the file's mode
+
+
+def test_failed_force_write_keeps_the_existing_file(tmp_path, monkeypatch, capsys, caplog):
+    target = tmp_path / "plan.md"
+    target.write_text("my edited notes")
+
+    def disk_full(fd):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(os, "fsync", disk_full)  # fails after the bytes are written
+    assert _run(FakeReader(SESSION), output=target, force=True) == 1
+    assert target.read_text() == "my edited notes"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["plan.md"]
+    assert "cannot write" in capsys.readouterr().err
+    assert "No space left on device" in caplog.text
+
+
 def test_agents_filter_and_order(capsys):
     assert _run(FakeReader(SESSION), agents="security, architect") == 0
     out = capsys.readouterr().out
