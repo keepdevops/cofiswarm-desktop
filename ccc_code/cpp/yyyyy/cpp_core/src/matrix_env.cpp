@@ -1,3 +1,4 @@
+#include "config/path_expand.h"
 #include "matrix_env.h"
 #include <cstdlib>
 #include <cstring>
@@ -27,11 +28,11 @@ static bool file_exists(const std::string& p) {
 }
 
 void matrix_env_init(const std::string& project_root) {
+    // Model root shared with config/path_expand so rewriting and pre-flight agree.
+    const char* def_model = coordinator_config::platform_default_model_dir();
 #ifdef __APPLE__
-    const char* def_model = "/Users/Shared/llama/models";
     const char* def_llama = "/Users/Shared/llama/llama-server";
 #else
-    const char* def_model = "/opt/matrix/models";
     const char* def_llama = "/usr/local/bin/llama-server";
 #endif
 

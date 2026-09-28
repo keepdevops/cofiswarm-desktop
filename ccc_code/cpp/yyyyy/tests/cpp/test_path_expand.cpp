@@ -31,9 +31,21 @@ int main() {
     setenv("MATRIX_MODEL_DIR", "/opt/matrix/models", 1);
     assert(expand_model_path("/opt/matrix/models/small/a.gguf") == "/opt/matrix/models/small/a.gguf");
     assert(expand_model_path("/srv/other/a.gguf") == "/srv/other/a.gguf");
-    // Unset env → untouched.
+    // Unset env → the same per-OS default the proxy's matrix_env uses. The launch
+    // stack does not export MATRIX_MODEL_DIR, so this is the path that actually
+    // runs; treating "unset" as "leave untouched" sent every /opt/matrix/models
+    // path to pre-flight unchanged on macOS.
     unsetenv("MATRIX_MODEL_DIR");
+    const std::string def = coordinator_config::platform_default_model_dir();
+#ifdef __APPLE__
+    assert(def == mac);
+    assert(expand_model_path("/opt/matrix/models/small/a.gguf") == mac + "/small/a.gguf");
+#else
+    assert(def == "/opt/matrix/models");
     assert(expand_model_path("/opt/matrix/models/small/a.gguf") == "/opt/matrix/models/small/a.gguf");
+#endif
+    // Tokens resolve against the default too, instead of staying literal.
+    assert(expand_model_path("${MATRIX_MODEL_DIR}/small/a.gguf") == def + "/small/a.gguf");
 
     std::cout << "test_path_expand: all assertions passed\n";
     return 0;

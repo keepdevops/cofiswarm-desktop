@@ -29,14 +29,21 @@ bool replace_token(std::string& s, const std::string& token, const std::string& 
 
 }  // namespace
 
+const char* platform_default_model_dir() {
+#ifdef __APPLE__
+    return "/Users/Shared/llama/models";
+#else
+    return "/opt/matrix/models";
+#endif
+}
+
 std::string expand_model_path(const std::string& path) {
+    // Unset env falls back to the per-OS default rather than skipping the
+    // rewrite: nothing in the launch path exports MATRIX_MODEL_DIR, and the
+    // proxy (matrix_env) already resolves models against this same default.
     const char* env = std::getenv(kEnvKey);
-    if (!env || !*env) {
-        // No override available — return as-is. ${MATRIX_MODEL_DIR} tokens stay
-        // in place; downstream validation will surface the bad path loudly.
-        return path;
-    }
-    std::string model_dir = strip_trailing_slash(env);
+    std::string model_dir = strip_trailing_slash(
+        (env && *env) ? env : platform_default_model_dir());
     std::string out = path;
 
     // 1. Token substitution. Do all occurrences (the typical case has one).

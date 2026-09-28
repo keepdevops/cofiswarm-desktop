@@ -15,6 +15,14 @@ namespace coordinator_config {
 //     This makes the bundled agent configs and models.json portable without edits.
 //
 // Returns the path unchanged when no transformation applies.
+//
+// When MATRIX_MODEL_DIR is unset, platform_default_model_dir() stands in for it
+// (the launch stack does not export it), so rewriting agrees with the proxy.
 std::string expand_model_path(const std::string& path);
+
+// Per-OS model root used when MATRIX_MODEL_DIR is unset: /Users/Shared/llama/models
+// on macOS, /opt/matrix/models elsewhere. The single source for this default —
+// matrix_env reads it too, so path rewriting and the proxy never disagree.
+const char* platform_default_model_dir();
 
 }  // namespace coordinator_config
