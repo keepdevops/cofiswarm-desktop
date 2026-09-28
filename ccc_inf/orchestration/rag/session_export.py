@@ -107,6 +107,12 @@ def reassemble(chunks: Sequence[ChunkRow]) -> tuple[str, tuple[tuple[int, int], 
     Window chunks overlap and record 1-based line_start/line_end, so lines
     already emitted are skipped. A chunk without line metadata is appended
     whole. Missing ranges become a visible marker, never a silent join.
+
+    Limitation: chunk_text picks its splitter by the source_path extension, so
+    an agent ID ending in .py/.js/.ts/.c/.h/.cpp (etc.) gets an AST or brace
+    chunker instead of the window one. Those chunks carry no line metadata and
+    are appended whole; the brace chunkers drop text between blocks, so such an
+    export can be incomplete. Configured agent names do not hit this.
     """
     lines: list[str] = []
     gaps: list[tuple[int, int]] = []
