@@ -1,0 +1,116 @@
+"""run_export: the `brewctl rag export` command, driven with a fake reader."""
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
+from orchestration.rag.session_export_cli import run_export
+from orchestration.rag.session_reader import ChunkRow, SourceRow
+
+T0 = datetime(2026, 9, 28, 12, 0, tzinfo=timezone.utc)
+
+
+class FakeReader:
+    def __init__(self, chunks=(), fail=None):
+        self.chunks, self.fail = list(chunks), fail
+        self.queried, self.closed = [], False
+
+    async def list_sources(self, prefix):
+        self.queried.append(prefix)
+        if self.fail:
+            raise self.fail
+        latest = {}
+        for c in self.chunks:
+            latest[c.source_path] = max(latest.get(c.source_path, c.created_at), c.created_at)
+        rows = [SourceRow(s, t) for s, t in latest.items()
+                if s[len("agent://"):].startswith(prefix)]
+        return sorted(rows, key=lambda r: r.latest, reverse=True)
+
+    async def fetch_chunks(self, session_id):
+        return [c for c in self.chunks if c.source_path.startswith(f"agent://{session_id}/")]
+
+    async def close(self):
+        self.closed = True
+
+
+def _chunk(session, agent, text, minutes=0):
+    return ChunkRow(f"agent://{session}/{agent}", 0, text, 1, text.count("\n") + 1,
+                    T0 + timedelta(minutes=minutes))
+
+
+SESSION = [_chunk("3f9a12bc", "architect", "design notes"),
+           _chunk("3f9a12bc", "security", "threat notes", 5)]
+
+
+def _run(reader, session="3f9a", agents=None, output=None, force=False):
+    return run_export(session, agents, output, force, reader_factory=lambda: reader)
+
+
+def test_prints_markdown_to_stdout_by_default(capsys):
+    reader = FakeReader(SESSION)
+    assert _run(reader) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("# Swarm session 3f9a12bc\n")
+    assert "design notes" in out and "threat notes" in out
+    assert reader.closed
+
+
+def test_writes_file_and_creates_parent_dirs(tmp_path, capsys):
+    target = tmp_path / "docs" / "swarm" / "plan.md"
+    assert _run(FakeReader(SESSION), output=target) == 0
+    assert target.read_text().startswith("# Swarm session 3f9a12bc\n")
+    assert capsys.readouterr().out == ""
+
+
+def test_refuses_to_overwrite_without_force_and_never_queries(tmp_path, capsys):
+    target = tmp_path / "plan.md"
+    target.write_text("my edited notes")
+    reader = FakeReader(SESSION)
+    assert _run(reader, output=target) == 1
+    assert target.read_text() == "my edited notes"
+    assert reader.queried == []  # fails fast, before touching the database
+    assert "--force" in capsys.readouterr().err
+
+
+def test_force_replaces_existing_file(tmp_path):
+    target = tmp_path / "plan.md"
+    target.write_text("old")
+    assert _run(FakeReader(SESSION), output=target, force=True) == 0
+    assert target.read_text().startswith("# Swarm session")
+
+
+def test_agents_filter_and_order(capsys):
+    assert _run(FakeReader(SESSION), agents="security, architect") == 0
+    out = capsys.readouterr().out
+    assert out.index("## security") < out.index("## architect")
+
+
+def test_invalid_inputs_exit_2(capsys):
+    reader = FakeReader(SESSION)
+    assert _run(reader, session="3f9") == 2        # too short
+    assert _run(reader, session="3f9a/../") == 2   # outside the stored charset
+    assert _run(reader, agents="arch/itect") == 2
+    assert _run(reader, agents=" , ") == 2         # empty list
+    assert reader.queried == []
+    assert "invalid input" in capsys.readouterr().err
+
+
+def test_no_match_lists_recent_sessions(capsys):
+    reader = FakeReader(SESSION + [_chunk("77aa00ff", "architect", "x", 9)])
+    assert _run(reader, session="zzzz") == 1
+    err = capsys.readouterr().err
+    assert "no swarm session matches 'zzzz'" in err
+    assert err.index("77aa00ff") < err.index("3f9a12bc")  # newest first
+
+
+def test_ambiguous_prefix_exits_1(capsys):
+    reader = FakeReader(SESSION + [_chunk("3f9a99ff", "architect", "x")])
+    assert _run(reader, session="3f9a") == 1
+    assert "matches 2 sessions" in capsys.readouterr().err
+
+
+def test_unreachable_database_points_at_health_check(capsys, caplog):
+    reader = FakeReader(fail=ConnectionRefusedError("refused"))
+    assert _run(reader) == 1
+    assert "brewctl rag health" in capsys.readouterr().err
+    assert "cannot read pgvector" in caplog.text
+    assert reader.closed
