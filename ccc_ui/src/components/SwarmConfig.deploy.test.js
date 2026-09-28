@@ -92,6 +92,31 @@ describe('useDeploy (Brew / LAUNCH SWARM)', () => {
     expect(result.current.status).toBe('idle');
   });
 
+  it('stripPorts keeps the port pin of server-only (swarm:false) agents', async () => {
+    // External tools (OpenHands) address a server-only agent by a fixed port;
+    // letting the proxy re-pack it would move that URL on every launch.
+    const oh = { name: 'openhands', backend: 'llama', engine: 'llama', port: 8088,
+                 server_group: 'openhands', swarm: false };
+    const pinned = roles.map(r => ({ ...r, port: 8086, server_group: 'coder' }));
+    const { result } = renderHook(() => useDeploy({}));
+
+    await act(async () => {
+      await result.current.deploy({
+        ...baseArgs(),
+        roles: [...pinned, oh],
+        selected: new Set(['architect', 'programmer', 'openhands']),
+        roleModels: { ...baseArgs().roleModels, openhands: '/m/7b.gguf' },
+        stripPorts: true,
+      });
+    });
+
+    const byName = Object.fromEntries(configureSwarm.mock.calls[0][0].map(a => [a.name, a]));
+    expect(byName.openhands.port).toBe(8088);
+    expect(byName.openhands.server_group).toBe('openhands');
+    expect(byName.openhands.swarm).toBe(false);
+    expect(byName.architect.port).toBeUndefined();
+  });
+
   it('sets error status when configureSwarm fails', async () => {
     configureSwarm.mockRejectedValueOnce(new Error('proxy offline'));
     const { result } = renderHook(() => useDeploy({ onDeployed: jest.fn() }));

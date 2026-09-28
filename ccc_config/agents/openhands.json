@@ -1,0 +1,23 @@
+{
+  "agent_id": "openhands",
+  "context": 32768,
+  "ctx_cap": 32768,
+  "description": "Dedicated OpenAI-compatible backend for OpenHands (server-only; never dispatched by swarm modes)",
+  "engine": "llama",
+  "extra_args": [
+    "--jinja"
+  ],
+  "flash_attn": true,
+  "max_tokens": 4096,
+  "model": "/opt/matrix/models/large/Qwen2.5-14B-Instruct-Q4_K_M.gguf",
+  "name": "openhands",
+  "parallel": 1,
+  "port": 8088,
+  "read_timeout_secs": 930,
+  "server_group": "openhands",
+  "swarm": false,
+  "system_prompt": "You are a software engineering agent driven by OpenHands. OpenHands supplies its own system prompt and tool definitions per request; this prompt is unused.",
+  "tags": [
+    "external"
+  ]
+}

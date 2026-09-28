@@ -37,7 +37,7 @@ DEFAULT_AGENTS = [
 
 
 def _agent_entry(a: dict) -> dict:
-    return {
+    entry = {
         'name': a['name'],
         'port': a['port'],
         'read_timeout_secs': 5,
@@ -49,6 +49,9 @@ def _agent_entry(a: dict) -> dict:
         'draft_model': '',
         'draft_max': 0,
     }
+    if 'swarm' in a:
+        entry['swarm'] = a['swarm']
+    return entry
 
 
 def _swarm_config(agent_specs: list) -> dict:
@@ -127,16 +130,19 @@ def matrix(tmp_path, monkeypatch, request):
     # Optional per-test env overrides via indirect parametrization, e.g.
     #   @pytest.mark.parametrize('matrix', [{'MATRIX_BACKEND_ROUTING': '1'}],
     #                            indirect=True)
-    # Default (no param) leaves the environment unchanged.
-    extra_env = getattr(request, 'param', None) or {}
+    # Default (no param) leaves the environment unchanged. The reserved key
+    # '_extra_agents' (list of agent specs) is appended to DEFAULT_AGENTS
+    # instead of being exported as an env var.
+    extra_env = dict(getattr(request, 'param', None) or {})
+    agent_specs = DEFAULT_AGENTS + list(extra_env.pop('_extra_agents', []))
 
     # Build mock agents.
-    mocks = {a['name']: MockAgent(a['name'], a['port']) for a in DEFAULT_AGENTS}
+    mocks = {a['name']: MockAgent(a['name'], a['port']) for a in agent_specs}
     for m in mocks.values():
         m.start()
 
     # Synthesize a coordinator config that points at the mocks.
-    config = _swarm_config(DEFAULT_AGENTS)
+    config = _swarm_config(agent_specs)
     cfg_path = tmp_path / 'test-config.json'
     cfg_path.write_text(json.dumps(config, indent=2))
 

@@ -13,7 +13,8 @@ void register_coordinator_routes_core(httplib::Server& svr, CoordinatorState& st
         res.set_header("Access-Control-Allow-Origin", "*");
         json list = json::array();
         for (const auto& a : st.agents) {
-            json obj = {{"name", a.name}, {"port", a.port}, {"engine", a.engine}};
+            json obj = {{"name", a.name}, {"port", a.port}, {"engine", a.engine},
+                        {"swarm", a.swarm}};
             if (!a.description.empty()) obj["description"] = a.description;
             if (!a.backend.empty())     obj["backend"]     = a.backend;
             if (!a.model.empty())       obj["model"]       = a.model;

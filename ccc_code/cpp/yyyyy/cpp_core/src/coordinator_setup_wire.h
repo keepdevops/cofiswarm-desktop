@@ -16,6 +16,16 @@ inline std::string normalize_dispatch(std::string d) {
     return d;
 }
 
+// `swarm` must be a boolean. A malformed value fails closed (server-only):
+// a typo like "false" must not leak swarm traffic onto a dedicated backend.
+inline bool parse_swarm_flag(const nlohmann::json& a, const std::string& name) {
+    if (!a.contains("swarm")) return true;
+    if (a["swarm"].is_boolean()) return a["swarm"].get<bool>();
+    std::cerr << "❌ agent '" << name << "': 'swarm' must be a boolean, got "
+              << a["swarm"].dump() << "; treating as server-only (swarm=false)" << std::endl;
+    return false;
+}
+
 inline void wire_agents(CoordinatorState& state, const nlohmann::json& config) {
     for (auto& a : config["agents"]) {
         std::string backend_val = a.contains("backend") ? a["backend"].get<std::string>() : "";
@@ -56,6 +66,7 @@ inline void wire_agents(CoordinatorState& state, const nlohmann::json& config) {
         ag.kv_token_budget   = a.value("kv_token_budget", 0);
         ag.inference_backend = a.value("inference_backend", std::string(""));
         ag.temperature       = a.value("temperature", 0.8);
+        ag.swarm             = parse_swarm_flag(a, ag.name);
         state.agents.push_back(ag);
     }
     init_port_concurrency(state.agents);

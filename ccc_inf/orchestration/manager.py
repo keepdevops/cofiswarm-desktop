@@ -59,6 +59,10 @@ class AgentConfig(BaseModel):
     # not the C++ coordinator. The C++ side skips these agents at configure time.
     coordinator: str | None = None
 
+    # false = server-only: the proxy spawns its server, but no swarm mode
+    # dispatches to it (external tools such as OpenHands call it directly).
+    swarm: bool = True
+
     # Future fields (Phase 4): RAG config.
     rag: dict[str, Any] | None = None
 
