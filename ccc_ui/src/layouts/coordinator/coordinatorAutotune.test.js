@@ -30,11 +30,12 @@ describe('autotuneContexts', () => {
 
   test('KV-bound roster tunes down and re-projects under target', () => {
     const models = [{ path: '/m/coder-32b.gguf', backend: 'llama', size_bytes: 4e9 }];
-    // 4 agents on one model at a huge context → blocks purely on KV. Needs a
-    // roomy host: with the corrected KV rates, 4×32B at 90k ctx on the 12 GB
-    // fallback tier is weight-bound, not KV-bound, and would exercise the
-    // downgrade path instead of the context solver this test is about.
-    const hostMemory = { ok: true, total_gb: 64, used_gb: 4 };
+    // 4 agents on one model at a huge context → blocks purely on KV. The proxy
+    // clamps the server at its 65536-token default cap (ctx_cap can only lower
+    // it), so KV is ~19 GB: size the host so that blocks (24 GB) while weights +
+    // floor KV still fit — i.e. KV-bound, exercising the context solver rather
+    // than the weight-bound downgrade path.
+    const hostMemory = { ok: true, total_gb: 24, used_gb: 4 };
     const agents = mkAgents([0, 1, 2, 3].map((i) => ({
       name: `a${i}`, model: '/m/coder-32b.gguf', context: 90000,
     })));
