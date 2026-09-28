@@ -70,16 +70,14 @@ ConfigureResult handle_configure(const json& request_body, const std::string& pr
               << diff.to_kill.size() << " stopped"
               << (servers_changed ? "" : " (coordinator-only change)") << std::endl;
 
-    std::string config_err;
-    if (!proxy_configure_write_active_config(built.agents, built.pgs, proj, config_err))
-        return {false, 500, {{"error", config_err}}};
-
     // Progress reflects the whole roster; unchanged ports are already ready.
     g_configure_progress.reset(built.pgs);
     for (int p : diff.unchanged) g_configure_progress.set(p, "ready");
 
-    proxy_configure_prepare_and_kill_ports(diff.to_kill, proj);
-
+    // Pre-flight BEFORE any side effect. A bad model must not overwrite the
+    // running swarm's active config or kill its servers, and every port this
+    // launch would have started is marked "error" — left "pending", status
+    // pollers read a failed launch as one still in progress (a UI hang).
     for (const auto& [port, g] : diff.to_spawn) {
         std::string err;
         if (g.backend == "llama")       err = validate_llama_model(g.model);
@@ -89,9 +87,16 @@ ConfigureResult handle_configure(const json& request_body, const std::string& pr
         else if (g.backend == "docker") err = proxy_configure_check_docker_model_runner(g.model);
         if (!err.empty()) {
             std::cerr << "[Configure] Pre-flight failed port " << port << ": " << err << "\n";
+            for (const auto& kv : diff.to_spawn) g_configure_progress.set(kv.first, "error");
             return {false, 400, {{"error", err}, {"port", port}, {"model", g.model}}};
         }
     }
+
+    std::string config_err;
+    if (!proxy_configure_write_active_config(built.agents, built.pgs, proj, config_err))
+        return {false, 500, {{"error", config_err}}};
+
+    proxy_configure_prepare_and_kill_ports(diff.to_kill, proj);
 
     // Shutdown may have fired between the gate and here. Bail before spawning so
     // we don't bring servers up right after they were reaped.

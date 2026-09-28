@@ -4,7 +4,7 @@
   { "name": "Meta-Llama-3.1-8B-Instruct-Q4_K_M",      "path": "/opt/matrix/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",     "backend": "llama" },
   { "name": "qwen2.5-coder-7b-instruct-q4_k_m",       "path": "/opt/matrix/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",      "backend": "llama" },
   { "name": "DeepSeek-Coder-V2-Lite-Instruct-Q4_K_M", "path": "/opt/matrix/models/large/DeepSeek-Coder-V2-Lite-Instruct-Q4_K_M.gguf", "backend": "llama" },
-  { "name": "gemma-2-9b-it-Q4_K_M",                   "path": "/opt/matrix/models/medium/gemma-2-9b-it-Q4_K_M.gguf",                   "backend": "llama" },
+  { "name": "gemma-2-9b-it-Q4_K_M",                   "path": "/opt/matrix/models/large/gemma-2-9b-it-Q4_K_M.gguf",                    "backend": "llama" },
   { "name": "Qwen2.5-14B-Instruct-Q4_K_M",            "path": "/opt/matrix/models/large/Qwen2.5-14B-Instruct-Q4_K_M.gguf",            "backend": "llama" },
   { "name": "DeepSeek-Coder-V2-Lite-Instruct",        "path": "/opt/matrix/models/MLX/MLX/DeepSeek-Coder-V2-Lite-Instruct",           "backend": "mlx"   },
   { "name": "gemma-4-31b-4bit",                       "path": "/opt/matrix/models/MLX/MLX/gemma-4-31b-4bit",                          "backend": "mlx"   },
