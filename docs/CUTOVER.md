@@ -1,5 +1,9 @@
 # Sprint 14 — Cutover complete
 
+> **Superseded (2026-10-02).** This repo (Cofiswarm Desktop) no longer delegates to
+> `cofiswarm-deploy`; the Go lineage (Cofiswarm Server) is a separate product with no
+> runtime link. Kept as history only — do not reconnect.
+
 ## Checklist
 
 - [x] `bin/matrix.mjs` → `cofiswarm-deploy` `stack-up` / `stack-down`

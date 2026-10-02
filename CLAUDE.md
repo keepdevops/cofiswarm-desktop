@@ -19,7 +19,7 @@ Separate codebases with unrelated git roots — they do not merge. `cofiswarm-de
 names this repo as the `monorepo` the Go components were extracted from; that is **provenance,
 not a sync target**. A newer commit date on one lineage does not make another stale.
 
-**But they are bridged at runtime** (Sprint 14 cutover) — see below.
+**They are not connected at runtime either** — see "No link to the Go lineage" below.
 
 ## Layout
 
@@ -123,30 +123,20 @@ sources) exports it. Neither the proxy nor the coordinator has any auth in front
 of it, so `0.0.0.0` is an explicit `MATRIX_BIND_HOST` opt-in. A "why can't
 anything reach it from another machine" report is usually this, working correctly.
 
-## The cutover to cofiswarm-deploy
+## No link to the Go lineage
 
-`matrix up` / `matrix down` **do not run this repo's stack**. They delegate to
-`~/cofiswarm/repos/cofiswarm-deploy/scripts/stack-up.sh` (or `stack-down.sh`), located via
-`COFISWARM_REPOS_ROOT`. If that repo is absent the CLI exits 2.
+This repo and `~/cofiswarm/repos` are **separate products** (Cofiswarm Desktop and
+Cofiswarm Server) and are deliberately disconnected. Do not reconnect them.
 
-Escape hatches: `--legacy` or `MATRIX_LEGACY=1` restores the in-repo path.
-`COFISWARM_CUTOVER=1` makes even a bare `matrix` delegate.
+- The CLI runs **only this repo's stack**, in the foreground; Ctrl-C stops it. The Sprint 14
+  delegation to `cofiswarm-deploy/scripts/stack-up.sh` — the `up`/`down` subcommands,
+  `--legacy`, `MATRIX_LEGACY`, `COFISWARM_CUTOVER`, `COFISWARM_REPOS_ROOT` — was removed on
+  2026-10-02. Positional arguments now fail with "unknown argument".
+- `scaffold-all-repos.sh` (the generator for the Go repos) was removed from here.
+- `docs/CUTOVER.md` and other sprint docs that describe the bridge are history.
 
-So "the two lineages are separate" is true of the **code**, not the **lifecycle** — since
-Sprint 14 this CLI's bring-up path runs the Go stack. Check which one you are actually
-starting before debugging a bring-up. Editing this repo and then running `matrix up` will
-**not** exercise your changes.
-
-Two further couplings, so the full picture is on record:
-
-- `ccc_scripts/scaffold-all-repos.sh` scaffolds `~/cofiswarm/repos/cofiswarm-*` and the FHS
-  host layout — the generator for the Go lineage lives *here*.
-- Going the other way, ~18 signoff/release gates in `cofiswarm-deploy/test/scripts/` read
-  `MONO="${MONOREPO:-$HOME/cofiswarmdev}"`; `test-release-tag-gate.sh` requires this repo to
-  carry tag `v1.1.0-migration`. Their everyday `make test` does not touch us.
-
-Everything else is severed: no shared git history, no code imports either way, different RAG
-stores. Independent at development and test time; coupled at bring-up and release time.
+Some Go-side release gates in `cofiswarm-deploy/test/scripts/` may still read
+`$HOME/cofiswarmdev` or expect tag `v1.1.0-migration`; those are fixed in the Go repos, not here.
 
 ## Gotchas
 

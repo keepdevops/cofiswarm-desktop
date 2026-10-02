@@ -5,33 +5,6 @@ import { dirname, join, resolve } from 'node:path';
 import { existsSync, mkdirSync, copyFileSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
-import { spawnSync } from 'node:child_process';
-
-function deployRoot() {
-  const home = homedir();
-  const candidates = [
-    process.env.COFISWARM_REPOS_ROOT && process.env.COFISWARM_REPOS_ROOT.replace(/^~/, home),
-    join(home, 'cofiswarm', 'repos', 'cofiswarm-deploy'),
-  ].filter(Boolean);
-  for (const c of candidates) {
-    const stack = join(c, 'scripts', 'stack-up.sh');
-    if (existsSync(stack)) return c;
-  }
-  return null;
-}
-
-function delegateToDeploy(cmd) {
-  const root = deployRoot();
-  if (!root) {
-    console.error('[matrix] cofiswarm-deploy not found — set COFISWARM_REPOS_ROOT or install deploy repo');
-    process.exit(2);
-  }
-  const script = cmd === 'down' ? 'stack-down.sh' : 'stack-up.sh';
-  const sh = join(root, 'scripts', script);
-  console.log(`[matrix] delegating to ${sh} (Sprint 14 cutover)`);
-  const r = spawnSync('bash', [sh], { cwd: root, stdio: 'inherit', env: process.env });
-  process.exit(r.status ?? 1);
-}
 
 const SUPPORTED = { darwin: ['arm64'], linux: ['arm64', 'x64'] };
 const { platform, arch } = process;
@@ -53,16 +26,6 @@ const webDir = join(dist, 'web');
 const pythonDir = join(dist, 'python');
 const venvPy = join(pythonDir, '.venv', 'bin', 'python');
 const pyAvailable = existsSync(venvPy);
-
-// Sprint 14: lifecycle → cofiswarm-deploy (replaces posix_spawn / C++ bridge default).
-const _sub = process.argv[2];
-const _legacy = process.argv.includes('--legacy') || process.env.MATRIX_LEGACY === '1';
-if (!_legacy && (_sub === 'up' || _sub === 'down' || _sub === 'stack-up' || _sub === 'stack-down')) {
-  delegateToDeploy(_sub === 'down' || _sub === 'stack-down' ? 'down' : 'up');
-}
-if (!_legacy && process.env.COFISWARM_CUTOVER === '1' && !_sub) {
-  delegateToDeploy('up');
-}
 
 // `matrix activate <key>` used to live here. The runtime license gate has been
 // removed — the stack starts unconditionally. Tell anyone still running the old
@@ -175,9 +138,9 @@ console.log(`[matrix] UI:          http://localhost:${uiPort}`);
 const shutdown = (sig) => {
   console.log(`\n[matrix] received ${sig}, shutting down`);
   for (const c of [coordinator, proxy, ...pyChildren.map(([, c]) => c)]) {
-    try { c.kill('SIGTERM'); } catch {}
+    try { c.kill('SIGTERM'); } catch (err) { console.error(`[matrix] failed to stop child: ${err.message}`); }
   }
-  try { ui.close(); } catch {}
+  try { ui.close(); } catch (err) { console.error(`[matrix] failed to close UI server: ${err.message}`); }
   setTimeout(() => process.exit(0), 500);
 };
 process.on('SIGINT', () => shutdown('SIGINT'));
@@ -200,15 +163,26 @@ for (const [name, child] of pyChildren) {
 // ── helpers ──────────────────────────────────────────────────────────────────
 
 function parseArgs(argv) {
+  const known = new Set([
+    'port', 'coordinator-port', 'ui-port', 'orchestrate-port', 'rag-port', 'rag-embedder',
+    'profile', 'config',
+  ]);
   const out = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '-h' || a === '--help') { out.help = true; continue; }
     if (a.startsWith('--')) {
       const key = a.slice(2);
+      if (!known.has(key)) {
+        console.error(`[matrix] unknown option: ${a} (see --help)`);
+        process.exit(1);
+      }
       const next = argv[i + 1];
       if (next === undefined || next.startsWith('--')) out[key] = true;
       else { out[key] = next; i++; }
+    } else {
+      console.error(`[matrix] unknown argument: ${a} (see --help)`);
+      process.exit(1);
     }
   }
   return out;
@@ -261,11 +235,7 @@ function printHelp() {
   console.log(`matrix — run the Matrix UI + proxy + coordinator stack
 
 Usage:
-  matrix up|down|stack-up|stack-down   Delegate to cofiswarm-deploy (default cutover path)
-  matrix --legacy [options]              Legacy C++ proxy + coordinator
-  matrix [options]                       Legacy stack (or deploy if COFISWARM_CUTOVER=1)
-
-Options (legacy):
+  matrix [options]        Start the stack in the foreground; Ctrl-C stops it
 
 Options:
   --port <n>              Proxy port (default 3002, env MATRIX_PROXY_PORT)
