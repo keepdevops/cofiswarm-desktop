@@ -53,6 +53,8 @@ ccc_code/cpp/yyyyy/cpp_core/.clangd
 
 # Build artifacts / cruft
 ccc_code/cpp/yyyyy/_buildtmp/
+# Scratch copy of build_cpp_binaries.sh used by build:bin + build-dist.sh (left on a failed build)
+ccc_code/cpp/yyyyy/_distbuild/
 **/a.out
 **/a.out.txt
 *.bak
@@ -94,6 +96,26 @@ ccc_code/cpp/yyyyy/cpp_core/build/
 # CMake build tree for the native binaries (ccc_scripts/yyyyy/build_cpp_cmake.sh).
 # Holds the object files and the FetchContent copy of prometheus-cpp under _deps/.
 ccc_code/cpp/yyyyy/build-cmake/
+
+# Keep the build scripts — source, not output. These must never be caught by a
+# broad rule above. (Generated cmake_install.cmake / CTestTestfile.cmake inside
+# an ignored build dir stay ignored: git can't re-include under one.)
+#
+# Shared C++ compile (dev `npm run build:bin` and dist build-dist.sh both run it)
+!ccc_scripts/yyyyy/build_cpp_binaries.sh
+!ccc_scripts/yyyyy/install_cpp_binaries.sh
+!ccc_scripts/yyyyy/build_cpp_tests.sh
+# CMake compile (`npm run build:bin:cmake`)
+!CMakeLists.txt
+!ccc_code/cpp/yyyyy/cmake/
+!ccc_code/cpp/yyyyy/cmake/*.cmake
+!ccc_scripts/yyyyy/build_cpp_cmake.sh
+# Dist packaging (build-dist.sh → dist/ + tarball)
+!ccc_scripts/build-dist.sh
+!ccc_scripts/xxxxx/stage-dist.sh
+!ccc_scripts/dist-install.sh
+!ccc_scripts/dist-INSTALL.md
+!ccc_scripts/build_swarm_config.py
 
 # license signing private key (backend-only secret)
 licensing/keys/
