@@ -7,8 +7,9 @@
 #
 # Usage:
 #   bash ccc_scripts/build-dist.sh                  # build dist/
-#   bash ccc_scripts/build-dist.sh --dist-tarball   # also emit cofiswarm-desktop-<plat>-dist.tar.gz (the shippable distribution)
-#   bash ccc_scripts/build-dist.sh --release-tarball # also emit dist/cofiswarm-desktop-<plat>.tar.gz (binaries only; legacy)
+#   bash ccc_scripts/build-dist.sh --dist-tarball   # also emit cofiswarm-desktop-<plat>-dist-<stamp>.tar.gz (the shippable distribution)
+#   bash ccc_scripts/build-dist.sh --release-tarball # also emit dist/cofiswarm-desktop-<plat>-<stamp>.tar.gz (binaries only; legacy)
+# <stamp> is the build's UTC date+time, YYYYMMDD-HHMMSSZ — one per run, shared by both.
 # Both flags may be combined.
 set -euo pipefail
 
@@ -17,7 +18,7 @@ ROOT="$(cd "$(dirname "$0")" && while [ ! -f package.json ] && [ "$PWD" != / ]; 
 cd "$ROOT"
 
 # ── options ──────────────────────────────────────────────────────────────────
-RELEASE_TARBALL=0   # binaries-only cofiswarm-desktop-<plat>.tar.gz (legacy)
+RELEASE_TARBALL=0   # binaries-only cofiswarm-desktop-<plat>-<stamp>.tar.gz (legacy)
 DIST_TARBALL=0      # self-contained tarball of the whole dist/ tree (the deliverable)
 for arg in "$@"; do
   case "$arg" in
@@ -28,6 +29,8 @@ for arg in "$@"; do
 done
 
 VERSION="$(node -p "require('./package.json').version" 2>/dev/null || echo dev)"
+# Taken once, at start, so every tarball from this run carries the same stamp.
+STAMP="$(date -u +%Y%m%d-%H%M%SZ)"
 echo "[build-dist] Cofiswarm/Matrix v${VERSION} — compiling distribution into dist/"
 
 # ── 1/4  Web UI ──────────────────────────────────────────────────────────────
@@ -65,7 +68,7 @@ MATRIX_BIN_DIR="$ROOT/dist/bin" bash "$ROOT/ccc_scripts/yyyyy/install_cpp_binari
 # sibling tarballs left in dist/ from a previous run.
 if [ "$DIST_TARBALL" = 1 ]; then
   PLAT="$(node -p 'process.platform + "-" + process.arch')"
-  TAR="$ROOT/cofiswarm-desktop-${PLAT}-dist.tar.gz"
+  TAR="$ROOT/cofiswarm-desktop-${PLAT}-dist-${STAMP}.tar.gz"
   tar -czf "$TAR" -C "$ROOT" \
     --exclude='dist/python/.venv' \
     --exclude='dist/cofiswarm-desktop-*.tar.gz' \
@@ -80,7 +83,7 @@ fi
 # Wrapped in a top dir so it extracts with --strip-components=1.
 if [ "$RELEASE_TARBALL" = 1 ]; then
   PLAT="$(node -p 'process.platform + "-" + process.arch')"
-  TAR="$ROOT/dist/cofiswarm-desktop-${PLAT}.tar.gz"
+  TAR="$ROOT/dist/cofiswarm-desktop-${PLAT}-${STAMP}.tar.gz"
   TMP="$(mktemp -d)"; mkdir -p "$TMP/cofiswarm-desktop-${PLAT}/bin"
   cp "$ROOT/dist/bin/"* "$TMP/cofiswarm-desktop-${PLAT}/bin/"
   tar -czf "$TAR" -C "$TMP" "cofiswarm-desktop-${PLAT}"
@@ -91,4 +94,4 @@ fi
 
 echo "[build-dist] done — dist/ is ready.  Set up + run:  cd dist && bash install.sh && node cofiswarm-desktop.mjs"
 echo "[build-dist] (install.sh handles chmod + the optional Python venv; use --no-python to skip it)"
-echo "[build-dist] (re-run with --dist-tarball to emit the shippable cofiswarm-desktop-<plat>-dist.tar.gz)"
+echo "[build-dist] (re-run with --dist-tarball to emit the shippable cofiswarm-desktop-<plat>-dist-<stamp>.tar.gz)"

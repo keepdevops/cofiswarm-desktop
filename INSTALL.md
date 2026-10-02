@@ -67,13 +67,13 @@ on disk before the swarm can answer prompts — see
 
 ### 1. Get the distribution
 
-You receive a self-contained `cofiswarm-desktop-<platform>-dist.tar.gz` (built via
+You receive a self-contained `cofiswarm-desktop-<platform>-dist-<stamp>.tar.gz` (built via
 `ccc_scripts/build-dist.sh --dist-tarball`). It bundles the C++ binaries
 (`proxy`, `coordinator`), the web UI, the Python sidecars, config, and its own
 `INSTALL.md`. Extract it and `cd` into the `dist/` tree:
 
 ```bash
-tar -xzf cofiswarm-desktop-darwin-arm64-dist.tar.gz   # or cofiswarm-desktop-linux-x64-dist / cofiswarm-desktop-linux-arm64-dist
+tar -xzf cofiswarm-desktop-darwin-arm64-dist-20261002-141530Z.tar.gz   # or the linux-x64 / linux-arm64 tarball; the suffix is the build's UTC date+time
 cd dist
 ```
 

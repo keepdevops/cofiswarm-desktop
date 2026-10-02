@@ -94,4 +94,5 @@ Press `Ctrl-C` to stop all of them.
 ## Rebuilding this distribution
 From a source checkout: `bash ccc_scripts/build-dist.sh` recompiles `dist/` (web + C++ +
 Python + config + this file). Add `--dist-tarball` to also emit the shippable
-`cofiswarm-desktop-<plat>-dist.tar.gz` (+ `.sha256`). See that script for details.
+`cofiswarm-desktop-<plat>-dist-<YYYYMMDD-HHMMSSZ>.tar.gz` (+ `.sha256`), stamped with the
+build's UTC date and time. See that script for details.

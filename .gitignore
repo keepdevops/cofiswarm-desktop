@@ -3,8 +3,9 @@ node_modules/
 build/
 dist/
 # Shippable distribution tarball emitted at repo root by build-dist.sh --dist-tarball
-cofiswarm-desktop-*-dist.tar.gz
-cofiswarm-desktop-*-dist.tar.gz.sha256
+# (named cofiswarm-desktop-<plat>-dist-<UTC stamp>.tar.gz)
+cofiswarm-desktop-*-dist*.tar.gz
+cofiswarm-desktop-*-dist*.tar.gz.sha256
 _unused/
 unused/
 bkup*
