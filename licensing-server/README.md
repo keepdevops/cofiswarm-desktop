@@ -42,7 +42,7 @@ curl -s localhost:8787/checkout -H 'content-type: application/json' \
 
 ## Build the download artifact
 `bash scripts/build-dist.sh --release-tarball` (repo root) produces
-`dist/matrix-<platform>.tar.gz` that `/download` serves.
+`dist/cofiswarm-desktop-<platform>.tar.gz` that `/download` serves.
 
 ## Deploy
 Deploy this directory **together with the repo's `licensing/` and `bin/license.mjs`**

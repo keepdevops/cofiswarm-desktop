@@ -6,7 +6,7 @@
 # Usage:
 #   bash scripts/build-dist.sh                  # build dist/
 #   bash scripts/build-dist.sh --dist-tarball   # also emit cofiswarm-desktop-<plat>-dist.tar.gz (the shippable distribution)
-#   bash scripts/build-dist.sh --release-tarball # also emit dist/matrix-<plat>.tar.gz (binaries only; legacy)
+#   bash scripts/build-dist.sh --release-tarball # also emit dist/cofiswarm-desktop-<plat>.tar.gz (binaries only; legacy)
 # Both flags may be combined.
 set -euo pipefail
 
@@ -65,7 +65,7 @@ chmod +x "$ROOT/dist/bin/"* 2>/dev/null || true
 # sibling tarballs left in dist/ from a previous run.
 if [ "$DIST_TARBALL" = 1 ]; then
   PLAT="$(node -p 'process.platform + "-" + process.arch')"
-  TAR="$ROOT/matrix-${PLAT}-dist.tar.gz"
+  TAR="$ROOT/cofiswarm-desktop-${PLAT}-dist.tar.gz"
   tar -czf "$TAR" -C "$ROOT" \
     --exclude='dist/python/.venv' \
     --exclude='dist/cofiswarm-desktop-*.tar.gz' \
@@ -79,9 +79,9 @@ fi
 # GitHub release). Extracted with --strip-components=1, so wrap in a top dir.
 if [ "$RELEASE_TARBALL" = 1 ]; then
   PLAT="$(node -p 'process.platform + "-" + process.arch')"
-  TAR="$ROOT/dist/matrix-${PLAT}.tar.gz"
-  TMP="$(mktemp -d)"; mkdir -p "$TMP/matrix-${PLAT}/bin"
-  cp "$ROOT/dist/bin/"* "$TMP/matrix-${PLAT}/bin/"
+  TAR="$ROOT/dist/cofiswarm-desktop-${PLAT}.tar.gz"
+  TMP="$(mktemp -d)"; mkdir -p "$TMP/cofiswarm-desktop-${PLAT}/bin"
+  cp "$ROOT/dist/bin/"* "$TMP/cofiswarm-desktop-${PLAT}/bin/"
   tar -czf "$TAR" -C "$TMP" "cofiswarm-desktop-${PLAT}"
   ( cd "$(dirname "$TAR")" && shasum -a 256 "$(basename "$TAR")" > "$(basename "$TAR").sha256" )
   rm -rf "$TMP"
