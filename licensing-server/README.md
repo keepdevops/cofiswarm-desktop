@@ -45,8 +45,8 @@ curl -s localhost:8787/checkout -H 'content-type: application/json' \
 `dist/cofiswarm-desktop-<platform>.tar.gz` that `/download` serves.
 
 ## Deploy
-Deploy this directory **together with the repo's `licensing/` and `bin/license.mjs`**
-(the server imports `../licensing/license.mjs`, which imports `../bin/license.mjs`),
+Deploy this directory **together with the repo's `licensing/` and `ccc_scripts/bin/license.mjs`**
+(the server imports `../licensing/license.mjs`, which imports `../ccc_scripts/bin/license.mjs`),
 plus the `licensing/keys/privkey.pem` secret provided via `LICENSE_PRIVATE_KEY_PATH`
 (e.g. a mounted secret). Works on any Node host (Fly/Render/VPS); for serverless,
 vendor those files into the function. Put `STRIPE_*`, `PRICE_*`, and the private key

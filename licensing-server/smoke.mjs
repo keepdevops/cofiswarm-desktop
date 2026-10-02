@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { issueLicense, store } from './server.mjs';
-import { verifyLicense } from '../bin/license.mjs';
+import { verifyLicense } from '../ccc_scripts/bin/license.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pub = fs.readFileSync(path.join(here, '..', 'licensing', 'pubkey.pem'), 'utf8');
