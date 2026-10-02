@@ -46,6 +46,10 @@ option(MATRIX_FETCH_PROMETHEUS
 option(MATRIX_ENABLE_MLX
        "Build the Darwin-arm64-only MLX probe project under cpp_core/" OFF)
 option(MATRIX_SANITIZE_ADDRESS "Build with AddressSanitizer" OFF)
+# ON matches the shipped build (build-dist.sh); turning it off makes a dev
+# coordinator that differs from what customers run.
+option(MATRIX_MLX_NATIVE_COORD
+       "Native MLX coordinator routes + model registry (shipped default)" ON)
 
 if(MATRIX_VERSION STREQUAL "dev")
   message(WARNING
@@ -98,6 +102,13 @@ add_executable(coordinator
 target_link_libraries(coordinator PRIVATE
   matrix_common matrix::prometheus matrix::pq matrix::zmq)
 target_compile_definitions(coordinator PRIVATE MATRIX_VERSION="${MATRIX_VERSION}")
+if(MATRIX_MLX_NATIVE_COORD)
+  target_sources(coordinator PRIVATE ${MATRIX_MLX_NATIVE_SOURCES})
+  target_compile_definitions(coordinator PRIVATE MATRIX_MLX_NATIVE_COORD=1)
+  message(STATUS "MLX native coordinator routes ENABLED")
+else()
+  message(WARNING "MATRIX_MLX_NATIVE_COORD=OFF — coordinator differs from the shipped build")
+endif()
 
 # ── proxy ────────────────────────────────────────────────────────────────────
 # Links no third-party libraries — only the standard library and pthreads.

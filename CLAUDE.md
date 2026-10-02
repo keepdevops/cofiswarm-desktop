@@ -104,6 +104,14 @@ crawled so application source never leaks into the vector store. RAG is fed only
 deliberately: `./brewctl up --index-path DIR`.
 
 Dev UI only: `npm start` (craco, :3000). C++ binaries: `npm run build:bin`.
+
+**Dev builds what ships.** `build-dist.sh` is the reference build; `npm run build:bin`,
+`build:bin:cmake` and `brewctl up`'s auto-rebuild produce the same binaries
+(native MLX coordinator routes on — `MATRIX_MLX_NATIVE_COORD` defaults to 1)
+into the same `dist/bin/`, which is where `brewctl` and `cofiswarm-desktop` both run
+them from (`MATRIX_BIN_DIR` overrides for brewctl). The proxy respawns the
+coordinator from its own directory, not the project root.
+
 `npm publish` is deliberately blocked by `prepublishOnly`.
 
 ## Environment
@@ -158,7 +166,8 @@ Some Go-side release gates in `cofiswarm-deploy/test/scripts/` may still read
     `matrix-env.local.sh` (gitignored, sourced later by `brewctl`) — that is where a
     non-default build belongs. A missing binary only warns: the UI and proxy come up
     without it, and only the model-serving agents fail.
-- `cofiswarm-desktop` exits 1 if `bin/proxy` or `bin/coordinator` are missing — run `npm run build:bin`.
+- `cofiswarm-desktop` exits 1 if `dist/bin/proxy` or `dist/bin/coordinator` are missing — run `npm run build:bin`.
+  Binaries at the repo root (`./proxy`, `./coordinator`) are from the old dev layout and are no longer used.
 - The `Makefile` has exactly one target (`observer-zmq-parity`); real build/test logic is in
   `ccc_scripts/`. Do not look for `make test` here.
 - 250–300 LOC per file; no silent failures — every error path logs explicitly.

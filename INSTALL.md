@@ -150,11 +150,14 @@ Builds `coordinator` + `proxy` (and the modes static lib + config service):
 npm run build:bin
 ```
 
-This runs `ccc_scripts/yyyyy/build_cpp_cmake.sh` (CMake + Ninja, parallel and
-incremental), then installs the binaries via `install_cpp_binaries.sh`. Requires
-the C++ toolchain, CMake, and the libraries from the prerequisites.
+This runs `ccc_scripts/yyyyy/build_cpp_binaries.sh` — the same build
+`build-dist.sh` ships, with native MLX coordinator routes on — then installs the
+binaries into `dist/bin/` via `install_cpp_binaries.sh`. Dev and shipped use the
+same binaries in the same place. Requires the C++ toolchain and the libraries
+from the prerequisites.
 
-Useful flags — pass them to the script directly:
+`npm run build:bin:cmake` builds the same binaries with CMake + Ninja (parallel,
+incremental). Useful flags — pass them to the script directly:
 
 ```bash
 bash ccc_scripts/yyyyy/build_cpp_cmake.sh --clean      # full rebuild
@@ -163,9 +166,7 @@ bash ccc_scripts/yyyyy/build_cpp_cmake.sh --sanitize   # AddressSanitizer
 bash ccc_scripts/yyyyy/build_cpp_cmake.sh --no-fetch   # fail if prometheus-cpp is missing
 ```
 
-The previous hand-rolled compile pipeline is still available as
-`npm run build:bin:legacy`. C++ **unit-test** binaries are built separately and
-only when needed.
+C++ **unit-test** binaries are built separately and only when needed.
 
 > **macOS gotcha:** if `proxy` dies on launch with *"Code Signature Invalid"*,
 > ad-hoc sign it: `codesign --force --sign - dist/bin/proxy` (same for

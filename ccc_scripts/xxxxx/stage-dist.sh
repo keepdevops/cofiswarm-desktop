@@ -1,7 +1,8 @@
 #!/bin/bash
 # Stages the publishable dist/ tree before `npm pack` / `npm publish`.
-# Binaries are NOT staged here — they are downloaded by postinstall from the
-# matching GitHub Release. This script only stages the web build + configs.
+# Binaries are NOT staged here — build-dist.sh (or `npm run build:bin`) installs
+# them into dist/bin/. This script stages everything else: web, configs, python,
+# launcher, installer, docs.
 set -euo pipefail
 
 # Resolve the repo root by walking up to the package.json — robust to where this

@@ -1,6 +1,6 @@
 # Source lists for the Matrix native binaries.
 #
-# These mirror ccc_scripts/yyyyy/build_cpp_binaries.sh exactly. They are explicit
+# These mirror ccc_scripts/yyyyy/build_cpp_binaries.sh, the shipped build. They are explicit
 # rather than globbed on purpose: cpp_core/src holds 98 .cpp files, but the
 # coordinator links ~75 and the proxy ~24, and mlx_embed.cpp must never be linked
 # into either (it is the only source that includes real MLX headers and it is
@@ -117,6 +117,14 @@ set(MATRIX_PROXY_SOURCES
   "${MATRIX_CORE}/proxy_validate_vllm.cpp"
   "${MATRIX_CORE}/proxy_validate_gguf.cpp"
   "${MATRIX_CORE}/matrix_env.cpp"
+)
+
+# Linked into the coordinator only when MATRIX_MLX_NATIVE_COORD is ON (the
+# shipped default) — the bash build's MLX_SOURCES. The MATRIX_MLX_INPROC sources
+# (model_registry_embed / _prompt_cache*) remain bash-only: the shipped build
+# does not enable in-process inference.
+set(MATRIX_MLX_NATIVE_SOURCES
+  "${MATRIX_CORE}/model_registry.cpp"
 )
 
 set(MATRIX_CONFIG_SERVICE_SOURCES

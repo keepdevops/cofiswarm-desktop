@@ -15,10 +15,10 @@ logger = logging.getLogger(__name__)
 REPO = Path(__file__).resolve().parents[3]
 
 # The proxy/coordinator are spawned as <bin_dir>/proxy with bin_dir defaulting
-# to REPO (see launch.py), so match on this repo's own path — the old
+# to REPO/dist/bin, the shipped layout (see launch.py), so match on this repo's own path — the old
 # "matrix-project/proxy" is the third lineage's layout and matched nothing here
 # on either OS, leaving both daemons to the port sweep below.
-_bin_dir = os.environ.get("MATRIX_BIN_DIR", "").strip() or str(REPO)
+_bin_dir = os.environ.get("MATRIX_BIN_DIR", "").strip() or str(REPO / "dist" / "bin")
 # pgrep -f takes an ERE, and a filesystem path is full of metacharacters.
 _BIN_DIR = re.escape(_bin_dir.rstrip("/"))
 

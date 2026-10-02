@@ -32,7 +32,9 @@ _LAUNCH_ENV = ("MATRIX_ZMQ_BUS", "MATRIX_PROXY_PORT", "MATRIX_COORDINATOR_PORT",
 
 def _fake_repo(tmp_path):
     (tmp_path / "logs").mkdir()
-    proxy = tmp_path / "proxy"
+    # Default bin dir is dist/bin — the shipped layout dev follows.
+    (tmp_path / "dist" / "bin").mkdir(parents=True)
+    proxy = tmp_path / "dist" / "bin" / "proxy"
     proxy.write_text("#!/bin/sh\n")
     proxy.chmod(0o755)
     return tmp_path / "logs" / "matrix.pids"

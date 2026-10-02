@@ -146,17 +146,16 @@ def run_launch() -> int:
     # pin it there unless the operator has set it explicitly.
     env.setdefault("MATRIX_PROJECT_ROOT", str(REPO))
 
-    # Directory holding the coordinator/proxy binaries. Defaults to the repo
-    # root; MATRIX_BIN_DIR (e.g. exported from matrix-env.sh) overrides it so
-    # the stack can run a parked build such as zzzzzz/. Relative paths resolve
-    # against REPO.
+    # Coordinator/proxy binaries: dist/bin, the shipped layout `npm run build:bin`
+    # installs to, so dev runs what ships. MATRIX_BIN_DIR (e.g. matrix-env.sh)
+    # overrides it for a parked build such as zzzzzz/; relative resolves to REPO.
     _bin = env.get("MATRIX_BIN_DIR", "").strip()
     if _bin:
         bin_dir = Path(_bin).expanduser()
         if not bin_dir.is_absolute():
             bin_dir = REPO / bin_dir
     else:
-        bin_dir = REPO
+        bin_dir = REPO / "dist" / "bin"
     print(f"Binary dir: {bin_dir}")
 
     logs = REPO / "logs"

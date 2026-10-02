@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <thread>
+#include <unistd.h>
 
 void proxy_configure_spawn_coordinator(const std::string& proj) {
     setenv("MATRIX_SOURCE_CONFIG", (proj + "/swarm-config.json").c_str(), 1);
@@ -30,7 +31,15 @@ void proxy_configure_spawn_coordinator(const std::string& proj) {
                   << kill_cmd << ")\n";
     std::this_thread::sleep_for(std::chrono::milliseconds(300));  // let port unbind
 
-    spawn_detached(proj + "/coordinator", {"--config", g_env.active_config_path},
+    // The coordinator binary sits beside the proxy (g_env.bin_dir), NOT in the
+    // project root: shipped, the root is the launcher's run dir and the binaries
+    // are in dist/bin; dev follows the same layout. Runtime data stays in proj.
+    const std::string coord_bin =
+        (g_env.bin_dir.empty() ? proj : g_env.bin_dir) + "/coordinator";
+    if (access(coord_bin.c_str(), X_OK) != 0)
+        std::cerr << "[Configure] ERROR: coordinator binary not executable at "
+                  << coord_bin << " — run `npm run build:bin`\n";
+    spawn_detached(coord_bin, {"--config", g_env.active_config_path},
                    proj + "/agent_logs/coordinator.log");
 
     auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(8);

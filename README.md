@@ -215,7 +215,7 @@ See **[INSTALL.md](INSTALL.md)** for step-by-step new-machine setup, or
 
 ```bash
 # 1. Build the C++ production binaries (coordinator + proxy; modes → build/libmatrix_modes.a; matrix_config_service)
-npm run build:bin    # CMake build via ccc_scripts/yyyyy/build_cpp_cmake.sh
+npm run build:bin    # shipped build (build_cpp_binaries.sh) → dist/bin/
 #    (C++ unit-test binaries are built separately — and only when you need them — via:)
 #    bash ccc_scripts/yyyyy/build_cpp_tests.sh
 
@@ -292,9 +292,9 @@ normalised and saved as `swarm-config.validated.json`.
 |---|---|
 | `npm start` | React dev server on `:3000` |
 | `npm run build` | Production React build |
-| `npm run build:bin` | Build C++ coordinator + proxy — CMake (`ccc_scripts/yyyyy/build_cpp_cmake.sh`) |
-| `npm run build:bin:legacy` | Same, via the older hand-rolled `build_cpp_binaries.sh` |
-| `npm run stage:dist` | Bundle for npm publish (`scripts/stage-dist.sh`) |
+| `npm run build:bin` | Build C++ coordinator + proxy into `dist/bin/` — the shipped build (`build_cpp_binaries.sh`) |
+| `npm run build:bin:cmake` | Same binaries, same place, via CMake (`build_cpp_cmake.sh`) |
+| `npm run stage:dist` | Stage web/config/python/launcher into `dist/` (`ccc_scripts/xxxxx/stage-dist.sh`) |
 | `npm test` | Run the component test suite once (no watch) |
 
 Lifecycle (check / launch / shutdown) is handled by `python3 ccc_scripts/brewctl` — see [brewctl quickstart](#brewctl-quickstart).
@@ -377,8 +377,8 @@ ccc_docker/
 ccc_scripts/
   ├─ brewctl              Unified Python CLI (check/launch/shutdown/up/down/rag)
   ├─ bin/cofiswarm-desktop.mjs  npm CLI launcher (`cofiswarm-desktop`)
-  ├─ yyyyy/build_cpp_cmake.sh     C++ production build — CMake (via `npm run build:bin`)
-  ├─ yyyyy/build_cpp_binaries.sh  Legacy hand-rolled build (`npm run build:bin:legacy`)
+  ├─ yyyyy/build_cpp_binaries.sh  C++ shipped build (`npm run build:bin`, build-dist.sh)
+  ├─ yyyyy/build_cpp_cmake.sh     Same build via CMake (`npm run build:bin:cmake`)
   ├─ yyyyy/build_cpp_tests.sh     C++ unit-test binaries (built separately)
   ├─ build_swarm_config.py  Merge ccc_config/agents/*.json → swarm-config.json
   ├─ migrate_swarm_config.py  Split legacy swarm-config.json → ccc_config/agents/

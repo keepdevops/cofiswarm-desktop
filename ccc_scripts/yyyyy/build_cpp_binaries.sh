@@ -65,17 +65,18 @@ else
   MOD_LINK+=( -Wl,--whole-archive "$ROOT/build/libmatrix_modes.a" -Wl,--no-whole-archive )
 fi
 
-# MS-132: opt-in flag for the native MLX coordinator routes.
-# Set MATRIX_MLX_NATIVE_COORD=1 in the environment to enable.
+# MS-132: native MLX coordinator routes. ON by default — this is the shipped
+# build (build-dist.sh), and dev builds must match it. MATRIX_MLX_NATIVE_COORD=0 opts out.
 MLX_FLAGS=()
 MLX_SOURCES=()
-if [ "${MATRIX_MLX_NATIVE_COORD:-0}" = "1" ]; then
+if [ "${MATRIX_MLX_NATIVE_COORD:-1}" = "1" ]; then
   MLX_FLAGS+=("-DMATRIX_MLX_NATIVE_COORD=1")
   # MS-68 Phase 2a: the unified model registry (accounting + pressure) links into
-  # the coordinator whenever native MLX routes are on. Gated here so the standard
-  # build (no NATIVE_COORD) stays byte-identical.
+  # the coordinator whenever native MLX routes are on.
   MLX_SOURCES+=("$CPP_SRC/model_registry.cpp")
   echo "MLX native coordinator routes ENABLED (MATRIX_MLX_NATIVE_COORD=1)"
+else
+  echo "⚠️  MATRIX_MLX_NATIVE_COORD=0 — this coordinator differs from the shipped build" >&2
 fi
 
 # MS-161 Phase D: opt-in AddressSanitizer build for the ship-gate sanitizer run.

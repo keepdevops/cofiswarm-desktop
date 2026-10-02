@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # build_cpp_cmake.sh — CMake front-end for the Matrix native binaries.
 #
-# The CMake replacement for build_cpp_binaries.sh. Configures + builds in
+# CMake alternative to build_cpp_binaries.sh (the shipped build, which
+# `npm run build:bin` and build-dist.sh use). Configures + builds in
 # parallel, then stages coordinator / proxy / matrix_config_service into the
-# yyyyy tree root, which is where install_cpp_binaries.sh (and therefore
-# `npm run build:bin`) expects to find them.
+# yyyyy tree root, which is where install_cpp_binaries.sh expects to find them.
+# Run via `npm run build:bin:cmake`.
 #
 # Usage:
 #   bash ccc_scripts/yyyyy/build_cpp_cmake.sh [flags] [-- <extra cmake args>]
@@ -43,7 +44,7 @@ while [ $# -gt 0 ]; do
     --no-fetch)  FETCH_PROM=OFF ;;
     --build-dir) shift; BUILD_DIR="${1:?--build-dir needs a directory}" ;;
     --)          shift; EXTRA_ARGS=("$@"); break ;;
-    -h|--help)   sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)   sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) err "unknown flag: $1"; exit 2 ;;
   esac
   shift
@@ -73,7 +74,11 @@ fi
 
 [ "$DO_CLEAN" -eq 1 ] && { log "removing $BUILD_DIR"; rm -rf "$BUILD_DIR"; }
 
-log "configuring: $BUILD_TYPE, version $MATRIX_VERSION"
+# Same switch, same default as build_cpp_binaries.sh (the shipped build).
+NATIVE_COORD=ON
+[ "${MATRIX_MLX_NATIVE_COORD:-1}" = "1" ] || NATIVE_COORD=OFF
+
+log "configuring: $BUILD_TYPE, version $MATRIX_VERSION, native MLX coord $NATIVE_COORD"
 # The ${arr[@]+"${arr[@]}"} form is required, not decorative: macOS ships bash
 # 3.2, where `set -u` treats an EMPTY array expansion as an unbound variable and
 # aborts. Plain "${EXTRA_ARGS[@]}" works on bash 5 (Linux) and dies on macOS.
@@ -82,6 +87,7 @@ cmake -S "$CPP_TREE" -B "$BUILD_DIR" ${GEN_ARGS[@]+"${GEN_ARGS[@]}"} \
   -DMATRIX_VERSION="$MATRIX_VERSION" \
   -DMATRIX_SANITIZE_ADDRESS="$SANITIZE" \
   -DMATRIX_FETCH_PROMETHEUS="$FETCH_PROM" \
+  -DMATRIX_MLX_NATIVE_COORD="$NATIVE_COORD" \
   ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} \
   || { err "cmake configure failed — see the output above for the missing dependency."; exit 1; }
 

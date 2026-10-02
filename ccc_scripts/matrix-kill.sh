@@ -11,7 +11,7 @@
 set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BIN_DIR="${MATRIX_BIN_DIR:-$REPO}"
+BIN_DIR="${MATRIX_BIN_DIR:-$REPO/dist/bin}"   # shipped layout; see launch.py
 
 # pkill -f matches the full command line as an ERE on both platforms. The
 # proxy/coordinator are spawned as <bin_dir>/proxy (see lifecycle/launch.py),
