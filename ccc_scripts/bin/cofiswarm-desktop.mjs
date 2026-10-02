@@ -17,7 +17,18 @@ if (!SUPPORTED[platform]?.includes(arch)) {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-const pkgRoot = resolve(here, '..');
+// Two shipped layouts: the dist tarball puts this file at <root>/dist/ (root is one
+// level up); the npm package and the repo keep it at <root>/ccc_scripts/bin/ (two up).
+// One-up is checked first so a stray dist/ above an extracted tarball is never chosen.
+const rootCandidates = [resolve(here, '..'), resolve(here, '..', '..')];
+const pkgRoot = rootCandidates.find((r) => existsSync(join(r, 'dist', 'config')));
+if (!pkgRoot) {
+  console.error(
+    `[cofiswarm-desktop] cannot find dist/config under ${rootCandidates.join(' or ')}\n` +
+    `Try reinstalling: npm i -g @keepdevops/cofiswarm-desktop`
+  );
+  process.exit(1);
+}
 const dist = join(pkgRoot, 'dist');
 const binDir = join(dist, 'bin');
 const proxyBin = join(binDir, 'proxy');
