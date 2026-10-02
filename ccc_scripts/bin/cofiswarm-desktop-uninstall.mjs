@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Uninstalls @keepdevops/matrix:
-//   1. Stops any running matrix processes (proxy, coordinator, UI server)
+// Uninstalls @keepdevops/cofiswarm-desktop:
+//   1. Stops any running Cofiswarm Desktop processes (proxy, coordinator, UI server)
 //   2. Removes runtime data under ~/.matrix/ and /tmp/matrix-*
 //   3. Unloads the legacy launchd agent (macOS only)
-//   4. Runs: npm uninstall -g @keepdevops/matrix
+//   4. Runs: npm uninstall -g @keepdevops/cofiswarm-desktop
 
 import { existsSync, rmSync, unlinkSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -40,7 +40,7 @@ const PROCESS_PATTERNS = [
 
 // ── plan ──────────────────────────────────────────────────────────────────
 
-console.log('\nmatrix-uninstall — what will be removed:\n');
+console.log('\ncofiswarm-desktop-uninstall — what will be removed:\n');
 
 const sections = [];
 
@@ -64,7 +64,7 @@ if (platform() === 'darwin' && existsSync(launchdAgent)) {
   sections.push({ title: 'launchd agent', items: [launchdAgent] });
 }
 
-sections.push({ title: 'npm package', items: ['npm uninstall -g @keepdevops/matrix'] });
+sections.push({ title: 'npm package', items: ['npm uninstall -g @keepdevops/cofiswarm-desktop'] });
 
 for (const { title, items } of sections) {
   console.log(`  ${title}:`);
@@ -127,15 +127,15 @@ if (platform() === 'darwin' && existsSync(launchdAgent)) {
 
 // ── 4. npm uninstall ──────────────────────────────────────────────────────
 
-console.log('\n  running: npm uninstall -g @keepdevops/matrix');
-const r = spawnSync('npm', ['uninstall', '-g', '@keepdevops/matrix'], { stdio: 'inherit' });
+console.log('\n  running: npm uninstall -g @keepdevops/cofiswarm-desktop');
+const r = spawnSync('npm', ['uninstall', '-g', '@keepdevops/cofiswarm-desktop'], { stdio: 'inherit' });
 if (r.status !== 0) {
   console.error('\n  npm uninstall failed (exit code ' + r.status + ')');
-  console.error('  Run manually: npm uninstall -g @keepdevops/matrix');
+  console.error('  Run manually: npm uninstall -g @keepdevops/cofiswarm-desktop');
   process.exit(r.status ?? 1);
 }
 
-console.log('\nmatrix uninstalled successfully.\n');
+console.log('\nCofiswarm Desktop uninstalled successfully.\n');
 
 // ── helpers ───────────────────────────────────────────────────────────────
 
@@ -182,10 +182,10 @@ function parseArgs(argv) {
 }
 
 function printHelp() {
-  console.log(`matrix-uninstall — remove @keepdevops/matrix and its runtime data
+  console.log(`cofiswarm-desktop-uninstall — remove @keepdevops/cofiswarm-desktop and its runtime data
 
 Usage:
-  matrix-uninstall [options]
+  cofiswarm-desktop-uninstall [options]
 
 Options:
   --yes, -y      Skip confirmation prompts
@@ -199,6 +199,6 @@ What is removed:
   • ~/.matrix/config.json (user config, only if present)
   • /tmp/matrix-active-config.json and /tmp/matrix-slots (if present)
   • Legacy launchd agent com.ccccc.swarm-dashboard (macOS, if installed)
-  • The npm package itself via: npm uninstall -g @keepdevops/matrix
+  • The npm package itself via: npm uninstall -g @keepdevops/cofiswarm-desktop
 `);
 }

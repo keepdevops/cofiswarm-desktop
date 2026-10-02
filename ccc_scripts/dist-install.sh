@@ -76,7 +76,7 @@ fi
 cat <<EOF
 
 [install] done. Next steps:
-  1. Activate your license:   node matrix.mjs activate <your-license-key>
-  2. Launch:                  node matrix.mjs
+  1. Activate your license:   node cofiswarm-desktop.mjs activate <your-license-key>
+  2. Launch:                  node cofiswarm-desktop.mjs
   3. Open:                    http://localhost:3000
 EOF

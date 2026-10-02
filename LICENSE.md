@@ -1,6 +1,6 @@
 # License
 
-**Cofiswarm / Matrix Swarm is proprietary commercial software — not open source.**
+**Cofiswarm Desktop is proprietary commercial software — not open source.**
 All rights reserved © 2026 Coficube (Bret Kuhne). `SPDX: LicenseRef-Coficube-Proprietary`
 
 Use requires a paid license. Choose the agreement that matches your deployment:

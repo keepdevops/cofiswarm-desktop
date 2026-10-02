@@ -10,7 +10,7 @@ const SUPPORTED = { darwin: ['arm64'], linux: ['arm64', 'x64'] };
 const { platform, arch } = process;
 if (!SUPPORTED[platform]?.includes(arch)) {
   console.error(
-    `[matrix] Unsupported platform: ${platform}-${arch}. ` +
+    `[cofiswarm-desktop] Unsupported platform: ${platform}-${arch}. ` +
     `Supported: macOS (arm64) and Linux (x64, arm64).`
   );
   process.exit(1);
@@ -27,19 +27,19 @@ const pythonDir = join(dist, 'python');
 const venvPy = join(pythonDir, '.venv', 'bin', 'python');
 const pyAvailable = existsSync(venvPy);
 
-// `matrix activate <key>` used to live here. The runtime license gate has been
+// `cofiswarm-desktop activate <key>` used to live here. The runtime license gate has been
 // removed — the stack starts unconditionally. Tell anyone still running the old
 // command what happened instead of failing with "unknown option".
 if (process.argv[2] === 'activate') {
-  console.log('[matrix] licensing has been removed — no activation is needed; just run: matrix');
+  console.log('[cofiswarm-desktop] licensing has been removed — no activation is needed; just run: cofiswarm-desktop');
   process.exit(0);
 }
 
 for (const p of [proxyBin, coordBin]) {
   if (!existsSync(p)) {
     console.error(
-      `[matrix] Missing binary: ${p}\n` +
-      `Try reinstalling: npm i -g @keepdevops/matrix`
+      `[cofiswarm-desktop] Missing binary: ${p}\n` +
+      `Try reinstalling: npm i -g @keepdevops/cofiswarm-desktop`
     );
     process.exit(1);
   }
@@ -54,7 +54,7 @@ if (args.help) { printHelp(); process.exit(0); }
 // coordinator have no authentication in front of them, so defaulting to all
 // interfaces would silently expose the stack to the LAN. Opt in explicitly.
 const bindHost = process.env.MATRIX_BIND_HOST || '127.0.0.1';
-console.log(`[matrix] network binding ${bindHost}`
+console.log(`[cofiswarm-desktop] network binding ${bindHost}`
   + (bindHost === '127.0.0.1' ? ' (loopback only — set MATRIX_BIND_HOST=0.0.0.0 to expose)' : ''));
 
 const proxyPort = Number(args.port ?? process.env.MATRIX_PROXY_PORT ?? 3002);
@@ -67,7 +67,7 @@ const ragPort = Number(args['rag-port'] ?? process.env.RAG_INGEST_PORT ?? 8001);
 const ragEmbedder = String(args['rag-embedder'] ?? process.env.RAG_INGEST_EMBEDDER ?? 'mlx');
 
 const configPath = resolveConfig(args, pkgRoot);
-console.log(`[matrix] config:      ${configPath}`);
+console.log(`[cofiswarm-desktop] config:      ${configPath}`);
 
 // Stage a writable runtime working dir; the C++ proxy treats it as the project
 // root (via MATRIX_PROJECT_ROOT, set below) and reads/writes swarm-config.json,
@@ -102,24 +102,24 @@ const env = {
   RAG_EMBED_URL: `http://127.0.0.1:${ragPort}/embed`, // coordinator query embedding
 };
 
-console.log(`[matrix] coordinator: http://127.0.0.1:${coordPort}`);
+console.log(`[cofiswarm-desktop] coordinator: http://127.0.0.1:${coordPort}`);
 const coordinator = spawn(coordBin, ['--config', join(runDir, 'swarm-config.json')], {
   cwd: runDir, env, stdio: 'inherit',
 });
 
-console.log(`[matrix] proxy:       http://127.0.0.1:${proxyPort}`);
+console.log(`[cofiswarm-desktop] proxy:       http://127.0.0.1:${proxyPort}`);
 const proxy = spawn(proxyBin, [], { cwd: runDir, env, stdio: 'inherit' });
 
 // Optional Python sidecars: orchestrate modes (:3003) + RAG embed/index (:8001).
 // Launched only when the bundled venv is present; otherwise the app runs C++-only.
 const pyChildren = [];
 if (pyAvailable) {
-  console.log(`[matrix] orchestrate: http://127.0.0.1:${orchPort} (python)`);
+  console.log(`[cofiswarm-desktop] orchestrate: http://127.0.0.1:${orchPort} (python)`);
   const orchestrate = spawn(
     venvPy, ['-m', 'orchestration.mlx_coordinator.sidecar', '--port', String(orchPort)],
     { cwd: pythonDir, env, stdio: 'inherit' },
   );
-  console.log(`[matrix] rag-ingest:  http://127.0.0.1:${ragPort} (python, embedder=${ragEmbedder})`);
+  console.log(`[cofiswarm-desktop] rag-ingest:  http://127.0.0.1:${ragPort} (python, embedder=${ragEmbedder})`);
   const ragIngest = spawn(
     venvPy, ['scripts/rag-ingest-server.py', '--embedder', ragEmbedder],
     { cwd: pythonDir, env, stdio: 'inherit' },
@@ -127,20 +127,20 @@ if (pyAvailable) {
   pyChildren.push(['orchestrate', orchestrate], ['rag-ingest', ragIngest]);
 } else {
   console.warn(
-    '[matrix] Python venv not found (dist/python/.venv) — orchestrate modes + RAG disabled.\n' +
+    '[cofiswarm-desktop] Python venv not found (dist/python/.venv) — orchestrate modes + RAG disabled.\n' +
     '         Enable: cd dist/python && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt',
   );
 }
 
 const ui = startUiServer(webDir, uiPort);
-console.log(`[matrix] UI:          http://localhost:${uiPort}`);
+console.log(`[cofiswarm-desktop] UI:          http://localhost:${uiPort}`);
 
 const shutdown = (sig) => {
-  console.log(`\n[matrix] received ${sig}, shutting down`);
+  console.log(`\n[cofiswarm-desktop] received ${sig}, shutting down`);
   for (const c of [coordinator, proxy, ...pyChildren.map(([, c]) => c)]) {
-    try { c.kill('SIGTERM'); } catch (err) { console.error(`[matrix] failed to stop child: ${err.message}`); }
+    try { c.kill('SIGTERM'); } catch (err) { console.error(`[cofiswarm-desktop] failed to stop child: ${err.message}`); }
   }
-  try { ui.close(); } catch (err) { console.error(`[matrix] failed to close UI server: ${err.message}`); }
+  try { ui.close(); } catch (err) { console.error(`[cofiswarm-desktop] failed to close UI server: ${err.message}`); }
   setTimeout(() => process.exit(0), 500);
 };
 process.on('SIGINT', () => shutdown('SIGINT'));
@@ -149,14 +149,14 @@ process.on('SIGTERM', () => shutdown('SIGTERM'));
 // C++ services are critical — their exit shuts the app down.
 for (const [name, child] of [['coordinator', coordinator], ['proxy', proxy]]) {
   child.on('exit', (code) => {
-    console.error(`[matrix] ${name} exited with code ${code}`);
+    console.error(`[cofiswarm-desktop] ${name} exited with code ${code}`);
     shutdown(`${name}-exit`);
   });
 }
 // Python sidecars are optional — log their exit but keep the app running.
 for (const [name, child] of pyChildren) {
   child.on('exit', (code) => {
-    console.warn(`[matrix] ${name} (python) exited with code ${code} — that feature is now disabled`);
+    console.warn(`[cofiswarm-desktop] ${name} (python) exited with code ${code} — that feature is now disabled`);
   });
 }
 
@@ -174,14 +174,14 @@ function parseArgs(argv) {
     if (a.startsWith('--')) {
       const key = a.slice(2);
       if (!known.has(key)) {
-        console.error(`[matrix] unknown option: ${a} (see --help)`);
+        console.error(`[cofiswarm-desktop] unknown option: ${a} (see --help)`);
         process.exit(1);
       }
       const next = argv[i + 1];
       if (next === undefined || next.startsWith('--')) out[key] = true;
       else { out[key] = next; i++; }
     } else {
-      console.error(`[matrix] unknown argument: ${a} (see --help)`);
+      console.error(`[cofiswarm-desktop] unknown argument: ${a} (see --help)`);
       process.exit(1);
     }
   }
@@ -200,7 +200,7 @@ function resolveConfig(args, pkgRoot) {
   for (const c of candidates) {
     if (existsSync(c)) return resolve(c);
   }
-  console.error('[matrix] no config found and no bundled default');
+  console.error('[cofiswarm-desktop] no config found and no bundled default');
   process.exit(1);
 }
 
@@ -222,7 +222,7 @@ function startUiServer(root, port) {
       res.setHeader('Content-Type', mime[ext] || 'application/octet-stream');
       res.end(body);
     } catch (err) {
-      console.error('[matrix] ui server error serving', file, err);
+      console.error('[cofiswarm-desktop] ui server error serving', file, err);
       res.statusCode = 500;
       res.end('Internal Server Error');
     }
@@ -232,10 +232,10 @@ function startUiServer(root, port) {
 }
 
 function printHelp() {
-  console.log(`matrix — run the Matrix UI + proxy + coordinator stack
+  console.log(`cofiswarm-desktop — run the Cofiswarm Desktop UI + proxy + coordinator stack
 
 Usage:
-  matrix [options]        Start the stack in the foreground; Ctrl-C stops it
+  cofiswarm-desktop [options]      Start the stack in the foreground; Ctrl-C stops it
 
 Options:
   --port <n>              Proxy port (default 3002, env MATRIX_PROXY_PORT)

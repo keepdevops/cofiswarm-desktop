@@ -1,7 +1,7 @@
 {
-  "name": "@keepdevops/matrix",
+  "name": "@keepdevops/cofiswarm-desktop",
   "version": "2.1.4",
-  "description": "Matrix UI + proxy + coordinator stack — npx-installable on macOS and Linux.",
+  "description": "Cofiswarm Desktop — UI + proxy + coordinator stack — npx-installable on macOS and Linux.",
   "license": "LicenseRef-Coficube-Proprietary",
   "author": "Bret Kuhne <keepdevops@gmail.com> (Coficube)",
   "repository": {
@@ -13,7 +13,7 @@
     "url": "https://github.com/keepdevops/cofiswarmdev/issues"
   },
   "keywords": [
-    "matrix",
+    "cofiswarm",
     "llm",
     "proxy",
     "coordinator",
@@ -21,7 +21,7 @@
     "agents"
   ],
   "bin": {
-    "matrix": "ccc_scripts/bin/matrix.mjs"
+    "cofiswarm-desktop": "ccc_scripts/bin/cofiswarm-desktop.mjs"
   },
   "files": [
     "ccc_scripts/bin/",

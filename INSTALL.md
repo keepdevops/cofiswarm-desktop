@@ -67,13 +67,13 @@ on disk before the swarm can answer prompts — see
 
 ### 1. Get the distribution
 
-You receive a self-contained `matrix-<platform>-dist.tar.gz` (built via
+You receive a self-contained `cofiswarm-desktop-<platform>-dist.tar.gz` (built via
 `ccc_scripts/build-dist.sh --dist-tarball`). It bundles the C++ binaries
 (`proxy`, `coordinator`), the web UI, the Python sidecars, config, and its own
 `INSTALL.md`. Extract it and `cd` into the `dist/` tree:
 
 ```bash
-tar -xzf matrix-darwin-arm64-dist.tar.gz   # or matrix-linux-x64-dist / matrix-linux-arm64-dist
+tar -xzf cofiswarm-desktop-darwin-arm64-dist.tar.gz   # or cofiswarm-desktop-linux-x64-dist / cofiswarm-desktop-linux-arm64-dist
 cd dist
 ```
 
@@ -90,7 +90,7 @@ orchestration + RAG sidecars from the bundled `requirements.txt`. Add
 ### 3. Launch
 
 ```bash
-node matrix.mjs
+node cofiswarm-desktop.mjs
 ```
 
 No license or activation step is required. This starts the proxy (`:3002`),
@@ -102,7 +102,7 @@ authentication in front of the proxy or coordinator, so reaching them from
 another machine is an explicit opt-in:
 
 ```bash
-MATRIX_BIND_HOST=0.0.0.0 node matrix.mjs
+MATRIX_BIND_HOST=0.0.0.0 node cofiswarm-desktop.mjs
 ```
 
 ### 4. Open the UI
@@ -116,7 +116,7 @@ CONFIGURE → choose engine + agents → LAUNCH SWARM
 
 ### 5. Stop
 
-`Ctrl+C` in the terminal running `node matrix.mjs`.
+`Ctrl+C` in the terminal running `node cofiswarm-desktop.mjs`.
 
 Skip ahead to [Step 5: Models & inference server](#step-5-models--inference-server)
 if the swarm reports no model.
@@ -273,7 +273,7 @@ first request loads the model, so it can take ~30s on a cold start.
 
 | Symptom | Fix |
 |---|---|
-| `matrix` / proxy refuses to run on Intel mac | Unsupported platform — use Apple Silicon or Linux. |
+| `cofiswarm-desktop` / proxy refuses to run on Intel mac | Unsupported platform — use Apple Silicon or Linux. |
 | Proxy exits *"Code Signature Invalid"* (macOS) | `codesign --force --sign - dist/bin/proxy` |
 | `/api/architect` hangs | Too many stale llama/RAG procs overloading the box — `brewctl down` then `brewctl up`; keep router `max_select` low. |
 | RAG / pgvector errors | Ensure Docker is running; `python3 ccc_scripts/brewctl rag health`. |

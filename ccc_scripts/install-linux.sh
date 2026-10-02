@@ -323,7 +323,7 @@ cat <<EOF
        $MATRIX_PREFIX/models/large/    Qwen2.5-14B-Instruct-...        (highquality)
        $MATRIX_PREFIX/models/embed/    RAG embedder
      vLLM, if you use it, installs into $MATRIX_PREFIX/vllm (x86_64 + NVIDIA).
-  3. Activate your license:   node ccc_scripts/bin/matrix.mjs activate <your-license-key>
+  3. Activate your license:   node ccc_scripts/bin/cofiswarm-desktop.mjs activate <your-license-key>
   4. Launch the stack:        $LAUNCH_HINT
   5. Open:                    http://localhost:3000   → CONFIGURE → LAUNCH SWARM
 

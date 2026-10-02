@@ -1,7 +1,7 @@
-# Matrix Swarm.
+# Cofiswarm Desktop.
 
-[![npm version](https://img.shields.io/npm/v/@keepdevops/matrix?style=flat-square&logo=npm&color=00ccff)](https://www.npmjs.com/package/@keepdevops/matrix)
-[![npm downloads](https://img.shields.io/npm/dm/@keepdevops/matrix?style=flat-square&color=8a8a99&label=downloads)](https://www.npmjs.com/package/@keepdevops/matrix)
+[![npm version](https://img.shields.io/npm/v/@keepdevops/cofiswarm-desktop?style=flat-square&logo=npm&color=00ccff)](https://www.npmjs.com/package/@keepdevops/cofiswarm-desktop)
+[![npm downloads](https://img.shields.io/npm/dm/@keepdevops/cofiswarm-desktop?style=flat-square&color=8a8a99&label=downloads)](https://www.npmjs.com/package/@keepdevops/cofiswarm-desktop)
 [![GitHub stars](https://img.shields.io/github/stars/keepdevops/cofiswarmdev?style=flat-square&logo=github&color=00ff9d)](https://github.com/keepdevops/cofiswarmdev)
 [![Release](https://img.shields.io/github/actions/workflow/status/keepdevops/cofiswarmdev/release.yml?style=flat-square&label=release%20build)](https://github.com/keepdevops/cofiswarmdev/actions/workflows/release.yml)
 
@@ -19,7 +19,7 @@ dashboard — all in a React UI with no cloud dependency.
 
 ### vs. AI coding IDEs
 
-| | Matrix Swarm | Cursor | Aider | Cline |
+| | Cofiswarm Desktop | Cursor | Aider | Cline |
 |---|---|---|---|---|
 | Runs fully local | **Yes** | No | Optional | Optional |
 | Multi-agent orchestration | **Yes (16)** | No | No | No |
@@ -31,7 +31,7 @@ dashboard — all in a React UI with no cloud dependency.
 
 ### vs. MCP / agent frameworks
 
-| | Matrix Swarm | CrewAI | LangGraph | AutoGen | OpenDevin | MetaGPT |
+| | Cofiswarm Desktop | CrewAI | LangGraph | AutoGen | OpenDevin | MetaGPT |
 |---|---|---|---|---|---|---|
 | Core focus | **Local coding / DevOps swarm** | Role-based crews | Stateful graph workflows | Conversational multi-agent | Autonomous coding agent | Software-company sim |
 | Local-first / air-gapped | **Yes (default)** | Optional | Optional | Optional | Strong | Optional |
@@ -42,14 +42,14 @@ dashboard — all in a React UI with no cloud dependency.
 | RAG | **Yes (pgvector, per-agent targeting)** | Optional | Optional | Optional | Yes | Optional |
 | UI | **Real-time React + layouts + code editor** | CLI | Visualisation tools | AutoGen Studio | VS Code-like | CLI |
 | Hardware tuning | **Apple Silicon (MLX) + CUDA presets** | Neutral | Neutral | Neutral | Good | Neutral |
-| Time to first prompt | **`npm i -g`, then `matrix`** | Python crew kickoff | Graph definition | Convo setup | Docker + web UI | Python setup |
+| Time to first prompt | **`npm i -g`, then `cofiswarm-desktop`** | Python crew kickoff | Graph definition | Convo setup | Docker + web UI | Python setup |
 
-**Pick Matrix Swarm** when you want privacy, multi-backend mixing, multi-turn
+**Pick Cofiswarm Desktop** when you want privacy, multi-backend mixing, multi-turn
 conversation threads, and instant specialised coding agents on local hardware —
 with no cloud dependency and no API keys. **Pick CrewAI / LangGraph / AutoGen**
 when you need a programmable framework for non-coding workflows or custom agent
 logic. **Pick OpenDevin** for deep terminal-driven autonomous coding — or combine
-it with Matrix Swarm for parallel planning + deep execution.
+it with Cofiswarm Desktop for parallel planning + deep execution.
 
 ```
 ┌──────────┐    ┌──────────┐    ┌─────────────────────────┐
@@ -181,9 +181,9 @@ it with Matrix Swarm for parallel planning + deep execution.
   hook for the C++ path, and a `brewctl rag` CLI for indexing and querying.
 - **One-command distribution** — `bash ccc_scripts/build-dist.sh` compiles a complete
   `dist/` (web UI + native C++ binaries + bundled Python sidecars + config +
-  `INSTALL.md`); `node ccc_scripts/bin/matrix.mjs` then runs the whole stack — coordinator,
+  `INSTALL.md`); `node ccc_scripts/bin/cofiswarm-desktop.mjs` then runs the whole stack — coordinator,
   proxy, UI, and the orchestrate + RAG-ingest Python sidecars (the latter from a
-  venv built on install, or it runs C++-only). `npm i -g @keepdevops/matrix` ships
+  venv built on install, or it runs C++-only). `npm i -g @keepdevops/cofiswarm-desktop` ships
   the same layout. Install/run details: `dist/INSTALL.md`.
 - **Integration test suite** — `bash tests/run.sh` runs ~30 end-to-end tests
   against a coordinator wired to mock agents (no real models needed). Covers
@@ -192,7 +192,7 @@ it with Matrix Swarm for parallel planning + deep execution.
 ## Installation
 
 New machine? Follow the step-by-step guide in **[INSTALL.md](INSTALL.md)** — it
-covers both the end-user npm install (`npm i -g @keepdevops/matrix`) and the
+covers both the end-user npm install (`npm i -g @keepdevops/cofiswarm-desktop`) and the
 from-source developer setup (build binaries + `brewctl up`).
 
 ## Requirements
@@ -205,7 +205,7 @@ from-source developer setup (build binaries + `brewctl up`).
 - **For MLX**: `pip install mlx-lm` (Apple Silicon only). MLX routes are handled natively by the C++ coordinator — no separate Python process required.
 - **For vLLM**: Docker Desktop with Model Runner enabled (shared OpenAI-compatible endpoint on port 12434).
 - **For RAG**: Docker Desktop for the pgvector container (`docker compose -f ccc_docker/pgvector/docker-compose.yml up -d`).
-- **Distribution (`npm i -g @keepdevops/matrix`)**: the published package bundles the C++ binaries (`dist/bin/`, fetched per-platform on install) **and** the Python sidecars (`dist/python/`); `postinstall` builds a venv from `dist/python/requirements.txt` and `matrix` launches the orchestrate (:3003) + rag-ingest (:8001) sidecars alongside the coordinator/proxy. The venv builds on **macOS/arm64 and Linux alike** — `requirements.txt` carries PEP 508 markers on `mlx`/`mlx-lm`, so pip skips them off Apple Silicon. Orchestrate modes need only **Python 3**; the **MLX RAG embedder and MLX backends** are the Apple-Silicon-only parts (use the `hash` embedder elsewhere). RAG needs the pgvector container. If the venv can't be built at all, `matrix` runs C++-only with orchestrate modes + RAG disabled.
+- **Distribution (`npm i -g @keepdevops/cofiswarm-desktop`)**: the published package bundles the C++ binaries (`dist/bin/`, fetched per-platform on install) **and** the Python sidecars (`dist/python/`); `postinstall` builds a venv from `dist/python/requirements.txt` and `matrix` launches the orchestrate (:3003) + rag-ingest (:8001) sidecars alongside the coordinator/proxy. The venv builds on **macOS/arm64 and Linux alike** — `requirements.txt` carries PEP 508 markers on `mlx`/`mlx-lm`, so pip skips them off Apple Silicon. Orchestrate modes need only **Python 3**; the **MLX RAG embedder and MLX backends** are the Apple-Silicon-only parts (use the `hash` embedder elsewhere). RAG needs the pgvector container. If the venv can't be built at all, `matrix` runs C++-only with orchestrate modes + RAG disabled.
 - **GGUF / MLX model files on disk.** Agent profiles reference models via `${MATRIX_MODEL_DIR}/...` (defaults to `/Users/Shared/llama/models` on macOS, `/opt/matrix/models` on Linux). Override with `export MATRIX_MODEL_DIR=/your/path`, or set per-agent in the UI.
 
 See **[INSTALL.md](INSTALL.md)** for step-by-step new-machine setup, or
@@ -376,7 +376,7 @@ ccc_docker/
   └─ production/    Production container assets
 ccc_scripts/
   ├─ brewctl              Unified Python CLI (check/launch/shutdown/up/down/rag)
-  ├─ bin/matrix.mjs       npm CLI launcher (`matrix`)
+  ├─ bin/cofiswarm-desktop.mjs  npm CLI launcher (`cofiswarm-desktop`)
   ├─ yyyyy/build_cpp_cmake.sh     C++ production build — CMake (via `npm run build:bin`)
   ├─ yyyyy/build_cpp_binaries.sh  Legacy hand-rolled build (`npm run build:bin:legacy`)
   ├─ yyyyy/build_cpp_tests.sh     C++ unit-test binaries (built separately)
@@ -577,7 +577,7 @@ third-party components (e.g. cpp-httplib, nlohmann/json) remain under their own 
 licenses.
 
 > **Note:** the licence terms above are unchanged, but the runtime **no longer
-> enforces** them — the key check was removed from `matrix.mjs`, so the stack
-> starts without activation and `matrix activate` is now a no-op. The signing and
+> enforces** them — the key check was removed from `cofiswarm-desktop.mjs`, so the stack
+> starts without activation and `cofiswarm-desktop activate` is now a no-op. The signing and
 > verification tooling (`licensing/`, `licensing-server/`) is still present and
 > functional; nothing re-enables the gate on its own.

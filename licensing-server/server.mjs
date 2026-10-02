@@ -146,7 +146,7 @@ app.get('/download', (req, res) => {
   const lic = store.bySession(req.query.session_id) || store.get(req.query.id);
   if (!lic || lic.revoked) return res.status(403).send('no valid license');
   const plat = req.query.platform || `${process.platform}-${process.arch}`;
-  const tar = path.join(DIST_DIR, `matrix-${plat}.tar.gz`);
+  const tar = path.join(DIST_DIR, `cofiswarm-desktop-${plat}.tar.gz`);
   if (!fs.existsSync(tar)) return res.status(404).send('build artifact not found');
   res.download(tar);
 });

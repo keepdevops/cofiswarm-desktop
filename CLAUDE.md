@@ -1,8 +1,15 @@
-# cofiswarmdev — Matrix Swarm
+# cofiswarmdev — Cofiswarm Desktop
 
-Local-first multi-agent LLM workbench, shipped as the npm package **`@keepdevops/matrix`**
-(bin: `matrix` → `ccc_scripts/bin/matrix.mjs`). Targets a **single local PC**: Apple Silicon
+Local-first multi-agent LLM workbench, sold as **Cofiswarm Desktop** and shipped as the npm
+package **`@keepdevops/cofiswarm-desktop`** (bin: `cofiswarm-desktop` →
+`ccc_scripts/bin/cofiswarm-desktop.mjs`). Targets a **single local PC**: Apple Silicon
 macOS, or Linux x64/arm64. Intel macOS is unsupported — the CLI refuses to run.
+
+**Product split.** This repo is **Cofiswarm Desktop**; the Go lineage in `~/cofiswarm/repos` is
+**Cofiswarm Server**, a separate product. The rename is **customer-facing only**: package, CLI,
+UI titles, docs, `legal/LICENSE-DESKTOP.md`. Internal identifiers keep the `matrix` name on
+purpose — `MATRIX_*` env vars, `matrix_env.*`, `matrix.*` messages, `/opt/matrix`, `~/.matrix`.
+Do not rename them: it is ~1,900 hits of churn and would collide with Go's `COFISWARM_*` names.
 
 This is a **commercial, licensed product**, not just a repo. Treat `legal/`, `licensing/`,
 and `licensing-server/` as production code.
@@ -28,7 +35,7 @@ ccc_code/cpp/       C++ coordinator + proxy source (cpp_core/)
 ccc_config/         agents/, coordinator.json, system_cluster.yaml
 ccc_docker/         Dockerfiles (dev, metal, vllm-metal), pgvector/, production/
 ccc_inf/            backends/ + orchestration/ (Python: lifecycle, rag/store.py)
-ccc_scripts/        brewctl, bin/matrix.mjs, build + launch scripts
+ccc_scripts/        brewctl, bin/cofiswarm-desktop.mjs, build + launch scripts
 ccc_test/           assert-layout.sh, standalone/ FHS mirror
 ccc_ui/             React app (src/, public/, splash/)
 coordinator/ proxy/ built C++ services
@@ -108,7 +115,7 @@ builds in `~/cofiswarm`**. Deactivate it before working in that lineage.
 ## Licensing — enforcement removed
 
 The runtime **no longer enforces a licence**. `resolveLicense()` is gone from
-`bin/matrix.mjs`, the stack starts unconditionally, and `matrix activate` is a
+`bin/cofiswarm-desktop.mjs`, the stack starts unconditionally, and `cofiswarm-desktop activate` is a
 no-op that says so. The *terms* in `legal/` are unchanged — this is still
 proprietary software; only the technical gate went away.
 
@@ -118,7 +125,7 @@ imported by `licensing/license.mjs`, `licensing/issue.mjs`, and
 `licensing-server/smoke.mjs`.
 
 **Bind host no longer comes from the licence.** It is `127.0.0.1` in both paths —
-`matrix.mjs` defaults to it, and `ccc_scripts/matrix-env.sh` (which `brewctl`
+`cofiswarm-desktop.mjs` defaults to it, and `ccc_scripts/matrix-env.sh` (which `brewctl`
 sources) exports it. Neither the proxy nor the coordinator has any auth in front
 of it, so `0.0.0.0` is an explicit `MATRIX_BIND_HOST` opt-in. A "why can't
 anything reach it from another machine" report is usually this, working correctly.
@@ -151,7 +158,7 @@ Some Go-side release gates in `cofiswarm-deploy/test/scripts/` may still read
     `matrix-env.local.sh` (gitignored, sourced later by `brewctl`) — that is where a
     non-default build belongs. A missing binary only warns: the UI and proxy come up
     without it, and only the model-serving agents fail.
-- `matrix` exits 1 if `bin/proxy` or `bin/coordinator` are missing — run `npm run build:bin`.
+- `cofiswarm-desktop` exits 1 if `bin/proxy` or `bin/coordinator` are missing — run `npm run build:bin`.
 - The `Makefile` has exactly one target (`observer-zmq-parity`); real build/test logic is in
   `ccc_scripts/`. Do not look for `make test` here.
 - Layout gate: `./ccc_test/scripts/assert-layout.sh [role]`.

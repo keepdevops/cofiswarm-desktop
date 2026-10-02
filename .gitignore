@@ -3,15 +3,15 @@ node_modules/
 build/
 dist/
 # Shippable distribution tarball emitted at repo root by build-dist.sh --dist-tarball
-matrix-*-dist.tar.gz
-matrix-*-dist.tar.gz.sha256
+cofiswarm-desktop-*-dist.tar.gz
+cofiswarm-desktop-*-dist.tar.gz.sha256
 _unused/
 unused/
 bkup*
 _bin/
 bin/*
-!bin/matrix.mjs
-!bin/matrix-uninstall.mjs
+!bin/cofiswarm-desktop.mjs
+!bin/cofiswarm-desktop-uninstall.mjs
 !bin/license.mjs
 !bin/pubkey.pem
 archive

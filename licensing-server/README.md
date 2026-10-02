@@ -10,7 +10,7 @@ Stripe-driven backend that sells the executable and issues signed license keys.
 | POST | `/webhook` | Stripe events: issue key on payment, extend on renewal, revoke on cancel/non-payment |
 | GET | `/key?session_id=…` | Fetch the issued key for a completed session (the success page polls this) |
 | GET | `/success` | Minimal post-purchase page showing the key + download link |
-| GET | `/download?session_id=…[&platform=…]` | Gated download of `matrix-<platform>.tar.gz` |
+| GET | `/download?session_id=…[&platform=…]` | Gated download of `cofiswarm-desktop-<platform>.tar.gz` |
 | POST | `/activate` `{id, fingerprint}` | Desktop device binding (one device/license) → re-signed key |
 | POST | `/validate` `{id}` | Server-license heartbeat → `active`/`expired`/`revoked`/`unknown` |
 

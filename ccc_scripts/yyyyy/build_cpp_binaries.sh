@@ -22,7 +22,7 @@ MATRIX_VERSION="${MATRIX_VERSION:-${npm_package_version:-}}"
 if [ -z "$MATRIX_VERSION" ]; then
   d="$ROOT"
   while [ "$d" != "/" ]; do
-    if [ -f "$d/package.json" ] && grep -q '"@keepdevops/matrix"' "$d/package.json"; then
+    if [ -f "$d/package.json" ] && grep -q '"@keepdevops/cofiswarm-desktop"' "$d/package.json"; then
       PKG_JSON="$d/package.json"
       break
     fi
@@ -35,7 +35,7 @@ if [ -z "$MATRIX_VERSION" ]; then
 fi
 if [ -z "$MATRIX_VERSION" ]; then
   MATRIX_VERSION="dev"
-  echo "⚠️  no @keepdevops/matrix package.json found above $ROOT — stamping MATRIX_VERSION=dev." >&2
+  echo "⚠️  no @keepdevops/cofiswarm-desktop package.json found above $ROOT — stamping MATRIX_VERSION=dev." >&2
   echo "⚠️  /api/version will report 'dev'. Set MATRIX_VERSION=x.y.z to override." >&2
 fi
 VERSION_FLAG=(-DMATRIX_VERSION="\"${MATRIX_VERSION}\"")

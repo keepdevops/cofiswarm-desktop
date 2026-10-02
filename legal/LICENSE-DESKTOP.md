@@ -4,7 +4,7 @@
 > finalized by a licensed attorney in your and your customers' jurisdictions before
 > use. Bracketed `[…]` fields must be completed.
 
-**Product:** Cofiswarm / Matrix Swarm desktop application (the "**Software**")
+**Product:** Cofiswarm Desktop application (the "**Software**")
 **Licensor:** Coficube — Bret Kuhne, bret@coficube.com (the "**Licensor**")
 **Effective date:** the date you download, install, or use the Software (the "**Licensee**" = "you").
 

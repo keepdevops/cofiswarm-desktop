@@ -1,4 +1,4 @@
-# Matrix Swarm — Help Reference
+# Cofiswarm Desktop — Help Reference
 
 Quick answers to common questions. For full detail see `USER_MANUAL.md` and `CAPABILITIES.md`.
 
