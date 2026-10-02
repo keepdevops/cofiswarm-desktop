@@ -101,20 +101,6 @@ licensing/keys/
 # Local machine-specific stack env overrides (absolute paths)
 ccc_scripts/matrix-env.local.sh
 
-# ccc_test/standalone runtime (skeleton + .gitkeep committed)
-ccc_test/standalone/opt/cofiswarm/*/bin/*
-!ccc_test/standalone/opt/cofiswarm/**/.gitkeep
-ccc_test/standalone/var/lib/**/*
-!ccc_test/standalone/var/lib/**/.gitkeep
-ccc_test/standalone/var/log/**/*
-!ccc_test/standalone/var/log/**/.gitkeep
-ccc_test/standalone/run/**/*
-!ccc_test/standalone/run/**/.gitkeep
-ccc_test/standalone/etc/cofiswarm/config/swarm-config.json
-ccc_test/standalone/etc/cofiswarm/config/coordinator.json
-ccc_test/standalone/etc/cofiswarm/config/agents/*.json
-ccc_test/standalone/var/lib/cofiswarm/dispatch/**/*.json
-
 # Sprint 60 zmq-bridge build output
 ccc_code/cpp/zmq-bridge/build/
 ccc_code/cpp/zmq-bridge/compile_commands.json

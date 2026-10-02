@@ -36,7 +36,7 @@ ccc_config/         agents/, coordinator.json, system_cluster.yaml
 ccc_docker/         Dockerfiles (dev, metal, vllm-metal), pgvector/, production/
 ccc_inf/            backends/ + orchestration/ (Python: lifecycle, rag/store.py)
 ccc_scripts/        brewctl, bin/cofiswarm-desktop.mjs, build + launch scripts
-ccc_test/           assert-layout.sh, standalone/ FHS mirror
+ccc_test/           repo-level tests (launcher/) — node --test ccc_test/launcher/*.test.mjs
 ccc_ui/             React app (src/, public/, splash/)
 coordinator/ proxy/ built C++ services
 licensing/ legal/ licensing-server/   license issue + verify + activation server
@@ -161,5 +161,4 @@ Some Go-side release gates in `cofiswarm-deploy/test/scripts/` may still read
 - `cofiswarm-desktop` exits 1 if `bin/proxy` or `bin/coordinator` are missing — run `npm run build:bin`.
 - The `Makefile` has exactly one target (`observer-zmq-parity`); real build/test logic is in
   `ccc_scripts/`. Do not look for `make test` here.
-- Layout gate: `./ccc_test/scripts/assert-layout.sh [role]`.
 - 250–300 LOC per file; no silent failures — every error path logs explicitly.

@@ -1,12 +1,10 @@
-# Cofiswarm test layout
+# ccc_test
 
-Mirrors production FHS under `standalone/`. See [docs/REPO-STANDARD-LAYOUT.md](../docs/REPO-STANDARD-LAYOUT.md) §15.
+Repo-level tests that don't belong to a single component.
 
 ```bash
-source test/scripts/env.sh
-./test/scripts/assert-layout.sh dispatch
-./test/scripts/init-standalone.sh
-./test/scripts/reset-standalone.sh
+node --test ccc_test/launcher/*.test.mjs   # CLI launcher finds dist/ in npm + tarball layouts
 ```
 
-Tests must use `COFISWARM_TEST_ROOT` — never write to host `/opt`, `/etc`, `/var`, `/run`.
+Component tests live with their code: `ccc_ui` (`npm test`), `licensing`
+(`node --test licensing/*.test.mjs`), C++ (`ccc_scripts/yyyyy/build_cpp_tests.sh`).
