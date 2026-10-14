@@ -7,9 +7,10 @@ export { fetchHostMemory, fetchKvPressure, clearKvCache, checkHealth, setCacheCo
 
 /**
  * Fetch available model files from the models directory.
- * Merges live proxy results with /models.json static list so that known
- * models appear even when the proxy scanner can't verify them.
- * Falls back entirely to /models.json when the proxy is unreachable.
+ * The proxy's scan of the model directory is the only source when it answers:
+ * the /models.json static list used to be merged in on every call, so models
+ * that were not on disk showed up in the picker. The static list is now used
+ * only when the proxy is unreachable or errors, and that is logged.
  */
 export async function fetchModels() {
   const now = Date.now();
@@ -18,32 +19,28 @@ export async function fetchModels() {
   }
 
   return coalesce('models', async () => {
-    let liveModels = null;
     try {
       const response = await fetch(`${API_BASE}/models`);
-      if (response.ok) liveModels = await response.json();
-    } catch {
-      // proxy not running — fall through to static fallback
+      if (response.ok) {
+        const liveModels = await response.json();
+        setModelsCache(liveModels);
+        return liveModels;
+      }
+      console.error(`[configApi] GET ${API_BASE}/models failed: HTTP ${response.status}`);
+    } catch (e) {
+      console.error(`[configApi] GET ${API_BASE}/models failed — is the proxy running?`, e);
     }
 
+    // Proxy unavailable: show the bundled list so the UI is not empty. These
+    // entries are not verified against the disk.
     const staticRes = await fetch('/models.json');
     const staticModels = staticRes.ok ? await staticRes.json() : [];
-
-    if (!liveModels) {
-      if (!staticModels.length) {
-        throw new Error('Failed to fetch models (proxy and static fallback both unavailable)');
-      }
-      setModelsCache(staticModels);
-      return staticModels;
+    if (!staticModels.length) {
+      throw new Error('Failed to fetch models (proxy and static fallback both unavailable)');
     }
-
-    const livePaths = new Set(liveModels.map(m => m.path));
-    const merged = [...liveModels];
-    for (const m of staticModels) {
-      if (!livePaths.has(m.path)) merged.push(m);
-    }
-    setModelsCache(merged);
-    return merged;
+    console.warn(`[configApi] proxy unavailable — showing ${staticModels.length} models from /models.json (not verified on disk)`);
+    setModelsCache(staticModels);
+    return staticModels;
   });
 }
 

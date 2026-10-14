@@ -18,7 +18,7 @@ import importlib.util
 
 SCRIPTS = Path(__file__).resolve().parents[4] / "ccc_scripts"
 
-# brewctl has no .py extension; load it by file path.
+# Load the implementation (brewctl.py); ccc_scripts/brewctl is only a wrapper that runs it.
 # Stub heavy orchestration imports before the module executes.
 _stub_rag = MagicMock()
 _stub_rag.chunk_text = MagicMock(return_value=[])
@@ -40,7 +40,7 @@ with patch.dict(sys.modules, {
     "orchestration.rag.store": _stub_store,
     "orchestration.lifecycle": _stub_lifecycle,
 }):
-    _loader = SourceFileLoader("brewctl", str(SCRIPTS / "brewctl"))
+    _loader = SourceFileLoader("brewctl", str(SCRIPTS / "brewctl.py"))
     _spec = importlib.util.spec_from_loader("brewctl", _loader)
     brewctl = importlib.util.module_from_spec(_spec)
     sys.modules["brewctl"] = brewctl

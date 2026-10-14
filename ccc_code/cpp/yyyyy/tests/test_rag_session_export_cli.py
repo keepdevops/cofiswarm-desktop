@@ -235,7 +235,7 @@ SCRIPTS = Path(__file__).resolve().parents[4] / "ccc_scripts"
 
 
 def _load_brewctl():
-    # brewctl has no .py twin on PATH; load the tracked file by path, unstubbed.
+    # Load the implementation by path, unstubbed.
     loader = importlib.machinery.SourceFileLoader("brewctl_export_test", str(SCRIPTS / "brewctl.py"))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     module = importlib.util.module_from_spec(spec)
@@ -253,6 +253,12 @@ def test_brewctl_rag_export_calls_run_export(tmp_path):
     run.assert_called_once_with("3f9a12bc", "architect,security", tmp_path / "p.md", True)
 
 
-def test_brewctl_copies_are_identical():
-    # ccc_scripts/brewctl and brewctl.py are separate tracked files, not a symlink.
-    assert (SCRIPTS / "brewctl").read_bytes() == (SCRIPTS / "brewctl.py").read_bytes()
+def test_brewctl_wrapper_runs_the_implementation():
+    # ccc_scripts/brewctl is a thin wrapper, not a second copy: running it must
+    # reach brewctl.py's argument parser.
+    import subprocess
+    out = subprocess.run([sys.executable, str(SCRIPTS / "brewctl"), "--help"],
+                         capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    assert "rag" in out.stdout
+    assert len((SCRIPTS / "brewctl").read_text().splitlines()) < 30
