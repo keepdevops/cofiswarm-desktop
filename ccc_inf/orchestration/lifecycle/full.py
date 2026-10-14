@@ -13,6 +13,7 @@ import sys
 import time
 from pathlib import Path
 
+from ._owned import env_port, owned_pids_on_port
 from ._proc import kill_pids, lsof_pids_on_port
 from .launch import run_launch
 from .shutdown import run_shutdown
@@ -20,7 +21,7 @@ from .shutdown import run_shutdown
 logger = logging.getLogger(__name__)
 
 REPO = Path(__file__).resolve().parents[3]
-SIDECAR_PORT = 8001
+SIDECAR_PORT = env_port("RAG_INGEST_PORT", 8001)  # the sidecar reads the same var
 RAG_WRAPPER = REPO / "ccc_scripts" / "rag-docker-compose.sh"
 SIDECAR_SCRIPT = REPO / "ccc_scripts" / "rag-ingest-server.py"
 COORD_CONFIG = REPO / "ccc_config" / "coordinator.json"
@@ -166,7 +167,7 @@ def run_up(no_rag: bool = False, no_index: bool = False, index_path: Path | None
 
 
 def _sidecar_down() -> None:
-    pids = lsof_pids_on_port(SIDECAR_PORT)
+    pids = owned_pids_on_port(SIDECAR_PORT)
     if not pids:
         print(f"  no sidecar on :{SIDECAR_PORT}")
         return

@@ -9,6 +9,8 @@
 
 namespace coordinator_kv_ops {
 
+// Slot counts come from each server's /props total_slots; port_slots (agents per
+// port) is only the fallback when /props is unreadable.
 // port_engines lets a caller flag which ports are vLLM (engine=="vllm") so they
 // are cleared via POST /reset_prefix_cache instead of llama's per-slot erase.
 // Ports absent from the map default to the llama slot-erase path (safe).

@@ -2,7 +2,6 @@
 #include "pressure_snapshot_llama_parse.h"
 #include "httplib.h"
 
-#include <algorithm>
 #include <iostream>
 
 json pressure_query_llama_port(const PortInfo& info) {
@@ -58,7 +57,12 @@ json pressure_query_llama_port(const PortInfo& info) {
         }
     }
 
-    long kv_total = n_ctx * std::max(total_slots, 1);
+    // Every llama-server we spawn has a unified KV pool (--kv-unified, see
+    // proxy_configure_spawn_args.h), and then /props reports each slot's n_ctx
+    // as the WHOLE pool — measured on build 9754: -c 2048 --parallel 2 gives
+    // n_ctx 2048 per slot, vs 1024 without the flag. n_ctx * slots would
+    // overstate capacity by the slot count and read usage that much too low.
+    long kv_total = n_ctx;
     long kv_used  = sr.kv_used;
     if (!sr.slots_ok && mr.metric_tokens >= 0) kv_used = mr.metric_tokens;
 

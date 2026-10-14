@@ -1,10 +1,9 @@
 """`brewctl down` must select only the llama-servers this stack spawned.
 
 shutdown.PATTERNS had a bare "llama-server" entry, so `brewctl down` killed
-every llama-server on the machine — including the Go lineage's nomic embed
-server on :8090 (launchd com.cofiswarm.host-rag, RunAtLoad only, so it stayed
-dead until next login) and the Go launcher's inference servers, which pass
-their own --slot-save-path. Ours carry --slot-save-path <MATRIX_SLOTS_DIR>, the
+every llama-server on the machine — including embedding servers and other
+launchers' inference servers this stack never started, which may pass their
+own --slot-save-path. Ours carry --slot-save-path <MATRIX_SLOTS_DIR>, the
 same marker the proxy's Shutdown and matrix-kill.sh match.
 
 Stand-ins: `sh -c 'sleep …; :' llama-server <args>` only LOOKS like a server in
@@ -30,8 +29,8 @@ def test_llama_pattern_selects_only_our_servers():
     fakes = {
         "ours": f"--port 0 --slot-save-path {slots}",
         "lookalike": f"--port 0 --slot-save-path {slots}2",
-        "go_embed": "--embeddings --port 0",
-        "go_launcher": "--port 0 --slot-save-path /Users/x/.local/state/slots",
+        "other_embed": "--embeddings --port 0",
+        "other_launcher": "--port 0 --slot-save-path /Users/x/.local/state/slots",
     }
     procs = {k: subprocess.Popen(["sh", "-c", "sleep 60; :", "llama-server", *a.split(),
                                   "--alias", tag]) for k, a in fakes.items()}
@@ -39,7 +38,7 @@ def test_llama_pattern_selects_only_our_servers():
         time.sleep(0.3)
         selected = set(pgrep_pids(_llama_pattern()))
         assert procs["ours"].pid in selected
-        for name in ("lookalike", "go_embed", "go_launcher"):
+        for name in ("lookalike", "other_embed", "other_launcher"):
             assert procs[name].pid not in selected, f"{name} must not be killed by brewctl down"
     finally:
         for p in procs.values():

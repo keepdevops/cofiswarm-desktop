@@ -100,7 +100,7 @@ add_executable(coordinator
   $<TARGET_OBJECTS:matrix_modes>
   $<TARGET_OBJECTS:matrix_blake2b>)
 target_link_libraries(coordinator PRIVATE
-  matrix_common matrix::prometheus matrix::pq matrix::zmq)
+  matrix_common matrix::prometheus matrix::pq)
 target_compile_definitions(coordinator PRIVATE MATRIX_VERSION="${MATRIX_VERSION}")
 if(MATRIX_MLX_NATIVE_COORD)
   target_sources(coordinator PRIVATE ${MATRIX_MLX_NATIVE_SOURCES})

@@ -1,11 +1,10 @@
 # Third-party dependency resolution for the Matrix native binaries.
 #
-# Exposes three imported INTERFACE targets so the target definitions in the
+# Exposes two imported INTERFACE targets so the target definitions in the
 # top-level CMakeLists stay free of platform branching:
 #
 #   matrix::prometheus  prometheus-cpp core   (required — coordinator /metrics)
 #   matrix::pq          libpq                 (required — RAG retrieval path)
-#   matrix::zmq         libzmq                (required — MATRIX_ZMQ_BUS=1 bus)
 #
 # Resolution order for each is: CMake config package → pkg-config → (prometheus
 # only) FetchContent. The bash build's final fallback of "link bare -l<name> and
@@ -96,55 +95,3 @@ if(NOT _pq_found)
     "  apt install libpq-dev | dnf install libpq-devel | pacman -S postgresql-libs\n"
     "  zypper install postgresql-devel | brew install libpq")
 endif()
-
-# ── libzmq ───────────────────────────────────────────────────────────────────
-# Required, not optional: ccc_scripts/matrix-env.sh exports MATRIX_ZMQ_BUS=1, so
-# the coordinator publishes every token frame onto the Subject→Observer bus.
-add_library(matrix_zmq INTERFACE)
-add_library(matrix::zmq ALIAS matrix_zmq)
-
-set(_zmq_found FALSE)
-if(PKG_CONFIG_FOUND)
-  pkg_check_modules(ZMQ QUIET IMPORTED_TARGET libzmq)
-  if(ZMQ_FOUND)
-    target_link_libraries(matrix_zmq INTERFACE PkgConfig::ZMQ)
-    set(_zmq_found TRUE)
-    message(STATUS "libzmq: pkg-config")
-  endif()
-endif()
-if(NOT _zmq_found)
-  message(FATAL_ERROR
-    "libzmq not found. Install the development package:\n"
-    "  apt install libzmq3-dev | dnf install zeromq-devel | pacman -S zeromq\n"
-    "  zypper install zeromq-devel | brew install zeromq")
-endif()
-
-# cppzmq — the header-only C++ binding (zmq.hpp), used by zmq_event_publisher.cpp
-# and zmq_synthesis_reducer.cpp.
-#
-# This needs its own check: pkg-config libzmq describes the C library, and it
-# resolves happily when zmq.hpp is absent. On Debian/Ubuntu the header lives in
-# cppzmq-dev, which is only a *Recommends* of libzmq3-dev — so any
-# --no-install-recommends install (containers, CI, minimal images) satisfies
-# every pkg-config probe and then dies at the first #include <zmq.hpp>.
-find_path(MATRIX_CPPZMQ_INCLUDE_DIR zmq.hpp
-  HINTS ${ZMQ_INCLUDE_DIRS} ${ZMQ_INCLUDEDIR}
-  PATHS /usr/include /usr/local/include)
-if(NOT MATRIX_CPPZMQ_INCLUDE_DIR)
-  message(FATAL_ERROR
-    "zmq.hpp (cppzmq) not found — libzmq alone is not enough.\n"
-    "  apt install cppzmq-dev | dnf install cppzmq-devel | pacman -S cppzmq\n"
-    "  zypper install cppzmq-devel | brew install cppzmq\n"
-    "  On Debian/Ubuntu note that cppzmq-dev is only a Recommends of libzmq3-dev,\n"
-    "  so --no-install-recommends installs will not have pulled it in.")
-endif()
-message(STATUS "cppzmq: ${MATRIX_CPPZMQ_INCLUDE_DIR}/zmq.hpp")
-target_include_directories(matrix_zmq INTERFACE "${MATRIX_CPPZMQ_INCLUDE_DIR}")
-
-# Shared topic schema for the ZMQ bus lives in the sibling zmq-bridge component.
-set(_zmq_bridge_include "${CMAKE_CURRENT_SOURCE_DIR}/../zmq-bridge/include")
-if(NOT EXISTS "${_zmq_bridge_include}")
-  message(FATAL_ERROR
-    "zmq-bridge headers not found at ${_zmq_bridge_include} — incomplete checkout?")
-endif()
-target_include_directories(matrix_zmq INTERFACE "${_zmq_bridge_include}")

@@ -2,6 +2,7 @@
 #include "proxy_configure_internal.h"
 #include "proxy_configure_spawn_args.h"
 #include "proxy_configure_spawn_detach.h"
+#include "proxy_reap.h"
 #include "matrix_env.h"
 #include <iostream>
 #include <map>
@@ -33,8 +34,10 @@ void spawn_inference_servers(const std::map<int, PortGroup>& pgs,
                       << " [" << spawn_detach::join_names(g.names) << "]\n";
         } else if (g.backend == "mlx") {
             if (hf_n++ > 0) std::this_thread::sleep_for(std::chrono::seconds(5));
-            spawn_detach::spawn_detached(g_env.mlx_python,
-                {"-m","mlx_lm","server","--model",g.model,"--port",ps,"--host","127.0.0.1"}, log);
+            auto mlx_args = proxy_reap::owner_marker_args(g_env.matrix_slots_dir);
+            mlx_args.insert(mlx_args.end(),
+                {"-m","mlx_lm","server","--model",g.model,"--port",ps,"--host","127.0.0.1"});
+            spawn_detach::spawn_detached(g_env.mlx_python, mlx_args, log);
             std::cout << "[Configure] MLX :" << port << " [" << spawn_detach::join_names(g.names) << "]\n";
         } else if (g.backend == "vllm") {
             if (hf_n++ > 0) std::this_thread::sleep_for(std::chrono::seconds(5));
@@ -43,11 +46,13 @@ void spawn_inference_servers(const std::map<int, PortGroup>& pgs,
             // --enable-prefix-caching so POST /reset_prefix_cache (our KV-clear
             // path for vLLM) actually has a cache to reset on every vLLM version
             // (it is default-on only in vLLM V1/≥0.7).
-            spawn_detach::spawn_detached(g_env.vllm_python,
+            auto vllm_args = proxy_reap::owner_marker_args(g_env.matrix_slots_dir);
+            vllm_args.insert(vllm_args.end(),
                 {"-m","vllm.entrypoints.openai.api_server","--model",g.model,
                  "--port",ps,"--host","127.0.0.1","--max-model-len",std::to_string(g.context),
                  "--gpu-memory-utilization",std::string(gmu_buf),
-                 "--enable-prefix-caching"},
+                 "--enable-prefix-caching"});
+            spawn_detach::spawn_detached(g_env.vllm_python, vllm_args,
                 log, /*use_path_search=*/false);
             std::cout << "[Configure] vLLM :" << port << " gpu_mem=" << gmu_buf
                       << " python=" << g_env.vllm_python

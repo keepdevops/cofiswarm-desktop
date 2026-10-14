@@ -99,19 +99,6 @@ fi
 
 # Library headers are probed through pkg-config, matching build_cpp_binaries.sh.
 pkg-config --exists libpq  2>/dev/null || MISSING+=(libpq)
-pkg-config --exists libzmq 2>/dev/null || MISSING+=(libzmq)
-
-# cppzmq (zmq.hpp) must be probed as a HEADER, not via pkg-config: `pkg-config
-# --exists libzmq` describes the C library and succeeds even when the C++ binding
-# is absent. On Debian/Ubuntu zmq.hpp ships in cppzmq-dev, a mere Recommends of
-# libzmq3-dev — so a --no-install-recommends box passes every pkg-config probe
-# and then fails the coordinator build. Probe the real header.
-_cppzmq_found=0
-for _d in /usr/include /usr/local/include $(pkg-config --variable=includedir libzmq 2>/dev/null); do
-  [ -f "$_d/zmq.hpp" ] && { _cppzmq_found=1; break; }
-done
-[ "$_cppzmq_found" -eq 1 ] || MISSING+=(cppzmq)
-unset _cppzmq_found _d
 
 PROM_OK=0
 if pkg-config --exists prometheus-cpp-core 2>/dev/null \
@@ -209,7 +196,7 @@ if [ "$DO_BUILD" -eq 1 ]; then
 
   log "building C++ coordinator + proxy (npm run build:bin)…"
   ( cd "$ROOT" && npm run build:bin ) \
-    || { err "C++ build failed. Check that libpq/libzmq/prometheus-cpp dev headers are visible to pkg-config."; exit 1; }
+    || { err "C++ build failed. Check that libpq/prometheus-cpp dev headers are visible to pkg-config."; exit 1; }
 
   # "file exists and is executable" is NOT enough: a working tree synced from a
   # Mac can already carry Mach-O 'coordinator'/'proxy' at the repo root, so a
@@ -284,6 +271,11 @@ elif [ "$DO_PYTHON" -eq 1 ]; then
     || warn "pip self-upgrade failed — continuing with the bundled pip."
   "$ROOT/.venv/bin/pip" install -r "$REQ" \
     || { err "sidecar dependency install failed — re-run with --no-python for a C++-only install."; exit 1; }
+  # Precompile the sidecar sources with the venv's interpreter (.pyc is
+  # version-specific) so the first start doesn't pay for it, and an install
+  # tree the service user cannot write to doesn't recompile on every start.
+  "$ROOT/.venv/bin/python" -m compileall -q -j 0 "$ROOT/ccc_inf" \
+    || { err "bytecode compile failed — a sidecar source file has an error (see above)."; exit 1; }
   log "Python sidecars ready ✓ (orchestrate :3003, rag-ingest :8001)"
 else
   log "--no-python: skipping venv — orchestrate modes and RAG will be disabled."

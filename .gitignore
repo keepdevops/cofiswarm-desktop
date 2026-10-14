@@ -124,10 +124,3 @@ licensing/keys/
 # Local machine-specific stack env overrides (absolute paths)
 ccc_scripts/matrix-env.local.sh
 
-# Sprint 60 zmq-bridge build output
-ccc_code/cpp/zmq-bridge/build/
-ccc_code/cpp/zmq-bridge/compile_commands.json
-ccc_code/cpp/zmq-bridge/.cache/
-ccc_code/cpp/observer/build/
-ccc_code/cpp/observer/.cache/
-ccc_code/cpp/observer/compile_commands.json

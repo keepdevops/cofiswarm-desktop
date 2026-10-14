@@ -52,6 +52,17 @@ c++ -std=c++17 -O0 -g -o "$ROOT/test_owned_reap" \
   "$ROOT/tests/cpp/test_owned_reap.cpp" \
   -I"$CPP_SRC"
 ls -lart "$ROOT/test_owned_reap"
+echo "Building test_owned_python_reap..."  # mlx/vllm marker + owned port kill
+c++ -std=c++17 -O0 -g -o "$ROOT/test_owned_python_reap" \
+  "$ROOT/tests/cpp/test_owned_python_reap.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_owned_python_reap"
+echo "Building test_kv_erase_all_slots..."  # erase every server slot, not one per agent
+c++ -std=c++17 -O0 -g -o "$ROOT/test_kv_erase_all_slots" \
+  "$ROOT/tests/cpp/test_kv_erase_all_slots.cpp" \
+  "$CPP_SRC/coordinator_kv_ops.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_kv_erase_all_slots"
 echo "Building code_fence_normalize_test..."
 c++ -std=c++17 -O0 -g -o "$ROOT/code_fence_normalize_test" \
   "$ROOT/tests/cpp/code_fence_normalize_test.cpp" \
@@ -162,6 +173,12 @@ c++ -std=c++17 -O0 -g -o "$ROOT/test_port_assign" \
   "$ROOT/tests/cpp/test_port_assign.cpp" \
   -I"$CPP_SRC"
 ls -lart "$ROOT/test_port_assign"
+
+echo "Building test_llama_spawn_args..."  # llama-server gets a unified KV pool
+c++ -std=c++17 -O0 -g -o "$ROOT/test_llama_spawn_args" \
+  "$ROOT/tests/cpp/test_llama_spawn_args.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_llama_spawn_args"
 
 echo "Building test_gpu_layers_default..."  # fix 4: --n-gpu-layers default follows the host
 c++ -std=c++17 -O0 -g -o "$ROOT/test_gpu_layers_default" \

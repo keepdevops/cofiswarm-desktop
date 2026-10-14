@@ -74,6 +74,15 @@ fi
 
 [ "$DO_CLEAN" -eq 1 ] && { log "removing $BUILD_DIR"; rm -rf "$BUILD_DIR"; }
 
+# Same compiler rule as build_cpp_binaries.sh (the shipped build): MATRIX_CC /
+# MATRIX_CXX when set, else plain cc / c++ on PATH — never CC/CXX from the
+# environment (conda's mlx-env sets CC=Homebrew clang, so a CMake build in that
+# shell compiled C with a different compiler than the shipped build). Changing
+# compiler on an existing build dir needs --clean.
+CC_PATH="$(command -v "${MATRIX_CC:-cc}")"   || { err "C compiler not found: ${MATRIX_CC:-cc}"; exit 1; }
+CXX_PATH="$(command -v "${MATRIX_CXX:-c++}")" || { err "C++ compiler not found: ${MATRIX_CXX:-c++}"; exit 1; }
+log "compilers: $CXX_PATH — $("$CXX_PATH" --version 2>&1 | head -1)"
+
 # Same switch, same default as build_cpp_binaries.sh (the shipped build).
 NATIVE_COORD=ON
 [ "${MATRIX_MLX_NATIVE_COORD:-1}" = "1" ] || NATIVE_COORD=OFF
@@ -84,6 +93,8 @@ log "configuring: $BUILD_TYPE, version $MATRIX_VERSION, native MLX coord $NATIVE
 # aborts. Plain "${EXTRA_ARGS[@]}" works on bash 5 (Linux) and dies on macOS.
 cmake -S "$CPP_TREE" -B "$BUILD_DIR" ${GEN_ARGS[@]+"${GEN_ARGS[@]}"} \
   -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
+  -DCMAKE_C_COMPILER="$CC_PATH" \
+  -DCMAKE_CXX_COMPILER="$CXX_PATH" \
   -DMATRIX_VERSION="$MATRIX_VERSION" \
   -DMATRIX_SANITIZE_ADDRESS="$SANITIZE" \
   -DMATRIX_FETCH_PROMETHEUS="$FETCH_PROM" \

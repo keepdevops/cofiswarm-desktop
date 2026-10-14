@@ -3,7 +3,7 @@
 
 Defaults: listens on 127.0.0.1:8002. Override via env:
     FILES_SIDECAR_HOST, FILES_SIDECAR_PORT
-    COFISWARM_SESSIONS_DIR (default ~/.cofiswarm/sessions)
+    MATRIX_SESSIONS_DIR (default ~/.matrix/sessions)
     FILES_MAX_BYTES (default 8 MiB per file)
 
 Run:

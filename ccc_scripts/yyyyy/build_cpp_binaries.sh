@@ -9,6 +9,19 @@ mkdir -p "$ROOT/build/modes"
 # C++ sources live under cpp_core/src/ (moved from src2/ in Phase 1).
 CPP_SRC="$ROOT/cpp_core/src"
 
+# Source lists live in build_cpp_sources.sh. This script is usually run from a
+# copy in a temp dir (build:bin, build-dist.sh, brewctl's auto-rebuild), so look
+# next to it first, then walk up from ROOT to the repo's ccc_scripts/yyyyy/.
+SOURCES_FILE="$(dirname "$0")/build_cpp_sources.sh"
+if [ ! -f "$SOURCES_FILE" ]; then
+  d="$ROOT"
+  while [ "$d" != "/" ] && [ ! -f "$d/ccc_scripts/yyyyy/build_cpp_sources.sh" ]; do d="$(dirname "$d")"; done
+  SOURCES_FILE="$d/ccc_scripts/yyyyy/build_cpp_sources.sh"
+fi
+[ -f "$SOURCES_FILE" ] || { echo "❌ build_cpp_sources.sh not found next to $0 or above $ROOT" >&2; exit 1; }
+# shellcheck source=build_cpp_sources.sh
+. "$SOURCES_FILE"
+
 # Single source of truth for the build version: the repo's package.json. Injected
 # into the coordinator as MATRIX_VERSION so /api/version reports the version
 # installs resolve from.
@@ -41,21 +54,56 @@ fi
 VERSION_FLAG=(-DMATRIX_VERSION="\"${MATRIX_VERSION}\"")
 echo "MATRIX_VERSION=${MATRIX_VERSION}"
 
-echo "Building libmatrix_modes.a (orchestration modes)..."
-MOD_OBJS=()
-shopt -s nullglob
-for f in "$CPP_SRC/modes"/*.cpp; do
-  base=$(basename "$f" .cpp)
-  obj="$ROOT/build/modes/${base}.o"
-  c++ -std=c++17 -O2 -c -o "$obj" "$f" -I"$CPP_SRC"
-  MOD_OBJS+=("$obj")
+# One compiler rule for every build path (this script — dev build:bin and
+# build-dist.sh — and build_cpp_cmake.sh): MATRIX_CC / MATRIX_CXX when set, else
+# the plain cc / c++ on PATH. CC/CXX from the environment are ignored on purpose:
+# conda's mlx-env exports CC=Homebrew clang, which made builds differ by shell.
+CC_BIN="${MATRIX_CC:-cc}"
+CXX_BIN="${MATRIX_CXX:-c++}"
+for c in "$CC_BIN" "$CXX_BIN"; do
+  command -v "$c" >/dev/null 2>&1 || { echo "❌ compiler not found: $c" >&2; exit 1; }
 done
+echo "C++ compiler: $(command -v "$CXX_BIN") — $("$CXX_BIN" --version 2>&1 | head -1)"
+echo "C compiler:   $(command -v "$CC_BIN") — $("$CC_BIN" --version 2>&1 | head -1)"
+
+# Every translation unit compiles in parallel, one job per core
+# (MATRIX_BUILD_JOBS overrides); each binary then links its objects.
+JOBS="${MATRIX_BUILD_JOBS:-$( (command -v nproc >/dev/null 2>&1 && nproc) \
+       || (command -v sysctl >/dev/null 2>&1 && sysctl -n hw.ncpu) || echo 2 )}"
+echo "parallel compile jobs: $JOBS"
+
+# compile_all <out-dir> — compiles every path in SRCS with CXX_FLAGS into
+# <out-dir>, at most $JOBS at once; sets OBJS. Exits on any failed compile.
+compile_all() {
+  local out="$1" f obj pids=() fail=0
+  rm -rf "$out"; mkdir -p "$out"
+  OBJS=()
+  for f in "${SRCS[@]}"; do
+    obj="$out/$(printf '%s' "${f#"$CPP_SRC"/}" | tr '/' '_' | sed 's/\.cpp$/.o/')"
+    OBJS+=("$obj")
+    "$CXX_BIN" "${CXX_FLAGS[@]}" -c -o "$obj" "$f" &
+    pids+=($!)
+    if [ "${#pids[@]}" -ge "$JOBS" ]; then
+      wait "${pids[0]}" || fail=1
+      pids=("${pids[@]:1}")
+    fi
+  done
+  for p in "${pids[@]}"; do wait "$p" || fail=1; done
+  [ "$fail" -eq 0 ] || { echo "❌ compile failed in $out — see the errors above" >&2; exit 1; }
+}
+
+echo "Building libmatrix_modes.a (orchestration modes)..."
+shopt -s nullglob
+SRCS=("$CPP_SRC/modes"/*.cpp)
 shopt -u nullglob
-if [ "${#MOD_OBJS[@]}" -eq 0 ]; then
+if [ "${#SRCS[@]}" -eq 0 ]; then
   echo "❌ No sources under cpp_core/src/modes/*.cpp" >&2
   exit 1
 fi
-ar rcs "$ROOT/build/libmatrix_modes.a" "${MOD_OBJS[@]}"
+CXX_FLAGS=(-std=c++17 -O2 -I"$CPP_SRC")
+compile_all "$ROOT/build/modes"
+rm -f "$ROOT/build/libmatrix_modes.a"
+ar rcs "$ROOT/build/libmatrix_modes.a" "${OBJS[@]}"
 
 uname_s="$(uname -s)"
 MOD_LINK=()
@@ -122,14 +170,18 @@ echo "Building coordinator..."
 #   Linux  → pkg-config (`apt install libpq-dev` ships libpq.pc; prometheus-cpp
 #            built from source installs prometheus-cpp-core.pc). Falls back to
 #            bare -l flags + default search paths if a .pc file isn't found.
-PROM_INC_FLAGS=()              # -I / -L for the compile+link line
+PROM_INC_FLAGS=()              # -I for the compile step
 PQ_INC_FLAGS=()
+PROM_LIB_FLAGS=()              # -L for the link step
+PQ_LIB_FLAGS=()
 PROM_LINK=(-lprometheus-cpp-core)
 PQ_LINK=(-lpq)
 if [ "$uname_s" = "Darwin" ]; then
   BREW_PREFIX="$( (command -v brew >/dev/null 2>&1 && brew --prefix) || echo /opt/homebrew )"
-  PROM_INC_FLAGS=(-I"$BREW_PREFIX/include" -L"$BREW_PREFIX/lib")
-  PQ_INC_FLAGS=(-I"$BREW_PREFIX/opt/libpq/include" -L"$BREW_PREFIX/opt/libpq/lib")
+  PROM_INC_FLAGS=(-I"$BREW_PREFIX/include")
+  PROM_LIB_FLAGS=(-L"$BREW_PREFIX/lib")
+  PQ_INC_FLAGS=(-I"$BREW_PREFIX/opt/libpq/include")
+  PQ_LIB_FLAGS=(-L"$BREW_PREFIX/opt/libpq/lib")
 else
   if command -v pkg-config >/dev/null 2>&1; then
     for mod in prometheus-cpp-core libprometheus-cpp-core; do
@@ -146,136 +198,24 @@ else
   fi
 fi
 
-# Sprint 60 step 2: ZMQ Subject→Observer bus publisher. Shared topic schema is
-# in zmq-bridge/include (sibling of yyyyy); libzmq via pkg-config (step-0 prereq).
-ZMQ_INC_FLAGS=(-I"$ROOT/../zmq-bridge/include")
-ZMQ_LINK=(-lzmq)
-if command -v pkg-config >/dev/null 2>&1 && pkg-config --exists libzmq 2>/dev/null; then
-  ZMQ_INC_FLAGS+=($(pkg-config --cflags libzmq))
-  ZMQ_LINK=($(pkg-config --libs libzmq))
-else
-  echo "⚠️  libzmq not found via pkg-config — linking bare -lzmq (run: brew install zeromq cppzmq pkgconf)" >&2
-fi
-
 # Compile vendored BLAKE2b as C (header uses extern "C" for C++ callers).
-cc -std=c99 -O2 -c -o "$ROOT/build/blake2b.o" "$CPP_SRC/blake2b.c"
+"$CC_BIN" -std=c99 -O2 -c -o "$ROOT/build/blake2b.o" "$CPP_SRC/blake2b.c"
 
-c++ -std=c++17 -O2 "${VERSION_FLAG[@]}" "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}" "${INPROC_FLAGS[@]}" "${INPROC_INCLUDES[@]}" -o "$ROOT/coordinator" \
-   "${PROM_INC_FLAGS[@]}" \
-   "${PQ_INC_FLAGS[@]}" \
-   "${ZMQ_INC_FLAGS[@]}" \
-   "$CPP_SRC/coordinator.cpp" \
-   "$CPP_SRC/coordinator_setup.cpp" \
-   "$CPP_SRC/config/swarm_config_resolve.cpp" \
-   "$CPP_SRC/config/coordinator_config_validate.cpp" \
-   "$CPP_SRC/config/swarm_config_dir_load.cpp" \
-   "$CPP_SRC/config/path_expand.cpp" \
-   "$CPP_SRC/telemetry.cpp" \
-   "$CPP_SRC/coordinator_context.cpp" \
-   "$CPP_SRC/mode_module.cpp" \
-   "$CPP_SRC/session_store.cpp" \
-   "$CPP_SRC/session_store_text.cpp" \
-   "$CPP_SRC/token_ledger.cpp" \
-   "$CPP_SRC/rss_generator.cpp" \
-   "$CPP_SRC/synthesis_budget.cpp" \
-   "$CPP_SRC/synthesis_budget_assemble.cpp" \
-   "$CPP_SRC/synthesis_tiered.cpp" \
-   "$CPP_SRC/coordinator_routes.cpp" \
-   "$CPP_SRC/coordinator_routes_mlx.cpp" \
-   "$CPP_SRC/mlx_session_store.cpp" \
-   "$CPP_SRC/coordinator_routes_agents_meta.cpp" \
-   "$CPP_SRC/coordinator_routes_agent_tokens.cpp" \
-   "$CPP_SRC/coordinator_routes_core.cpp" \
-   "$CPP_SRC/coordinator_routes_dispatch.cpp" \
-   "$CPP_SRC/coordinator_routes_dispatch_prepare.cpp" \
-   "$CPP_SRC/coordinator_routes_architect_stream.cpp" \
-   "$CPP_SRC/zmq_event_publisher.cpp" \
-   "$CPP_SRC/zmq_synthesis_reducer.cpp" \
-   "$CPP_SRC/coordinator_routes_architect_stream_modes.cpp" \
-   "$CPP_SRC/coordinator_routes_architect_stream_graph.cpp" \
-   "$CPP_SRC/coordinator_routes_architect_stream_pipeline.cpp" \
-   "$CPP_SRC/coordinator_routes_architect_stream_router.cpp" \
-   "$CPP_SRC/coordinator_routes_architect_synthesis.cpp" \
-   "$CPP_SRC/coordinator_routes_architect_persist.cpp" \
-   "$CPP_SRC/coordinator_routes_filters.cpp" \
-   "$CPP_SRC/coordinator_routes_health_agents.cpp" \
-   "$CPP_SRC/coordinator_routes_misc.cpp" \
-   "$CPP_SRC/coordinator_kv_ops.cpp" \
-   "$CPP_SRC/coordinator_routes_cache.cpp" \
-   "$CPP_SRC/coordinator_routes_modes.cpp" \
-   "$CPP_SRC/coordinator_routes_modes_put.cpp" \
-   "$CPP_SRC/coordinator_routes_graphs.cpp" \
-   "$CPP_SRC/coordinator_custom_modes.cpp" \
-   "$CPP_SRC/coordinator_routes_presets.cpp" \
-   "$CPP_SRC/coordinator_routes_rag_health.cpp" \
-   "$CPP_SRC/swarm_config_store.cpp" \
-   "$CPP_SRC/swarm_config_roster.cpp" \
-   "$CPP_SRC/agent_client.cpp" \
-   "$CPP_SRC/agent_client_http.cpp" \
-   "$CPP_SRC/inference_backend.cpp" \
-   "$CPP_SRC/inference_backend_http.cpp" \
-   "$CPP_SRC/backend_router.cpp" \
-   "$CPP_SRC/agent_client_pool.cpp" \
-   "$CPP_SRC/agent_health.cpp" \
-   "$CPP_SRC/agent_metrics.cpp" \
-   "$CPP_SRC/agent_stream.cpp" \
-   "$CPP_SRC/agent_stream_pool.cpp" \
-   "$CPP_SRC/agent_stream_sse.cpp" \
-   "$CPP_SRC/pressure_snapshot.cpp" \
-   "$CPP_SRC/pressure_snapshot_llama.cpp" \
-   "$CPP_SRC/pressure_snapshot_vllm.cpp" \
-   "$CPP_SRC/pressure_snapshot_mlx.cpp" \
-   "$CPP_SRC/host_memory.cpp" \
-   "$CPP_SRC/pressure.cpp" \
-   "$CPP_SRC/pressure_evict.cpp" \
-   "$CPP_SRC/pressure_evict_score.cpp" \
-   "$CPP_SRC/response_cache.cpp" \
-   "$CPP_SRC/mlx_inflight.cpp" \
-   "$CPP_SRC/kv_router.cpp" \
-   "$CPP_SRC/code_fence_normalize.cpp" \
-   "$CPP_SRC/rag_config.cpp" \
-   "$CPP_SRC/rag_embed.cpp" \
-   "$CPP_SRC/rag_client.cpp" \
-   "$CPP_SRC/rag_client_http.cpp" \
-   "$ROOT/build/blake2b.o" \
-   "${MLX_SOURCES[@]}" \
-   "${INPROC_SOURCES[@]}" \
-   -I"$CPP_SRC" \
-   "${MOD_LINK[@]}" \
-   "${INPROC_LIBS[@]}" \
-   "${PROM_LINK[@]}" \
-   "${PQ_LINK[@]}" \
-   "${ZMQ_LINK[@]}" \
-   -pthread
+SRCS=("${COORDINATOR_SRCS[@]}" "${MLX_SOURCES[@]}" "${INPROC_SOURCES[@]}")
+CXX_FLAGS=(-std=c++17 -O2 -pthread "${VERSION_FLAG[@]}" "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}"
+           "${INPROC_FLAGS[@]}" "${INPROC_INCLUDES[@]}" "${PROM_INC_FLAGS[@]}" "${PQ_INC_FLAGS[@]}"
+           -I"$CPP_SRC")
+compile_all "$ROOT/build/obj/coordinator"
+"$CXX_BIN" -std=c++17 -O2 -pthread "${SANITIZE_FLAGS[@]}" -o "$ROOT/coordinator" \
+   "${OBJS[@]}" "$ROOT/build/blake2b.o" \
+   "${MOD_LINK[@]}" "${INPROC_LIBS[@]}" \
+   "${PROM_LIB_FLAGS[@]}" "${PQ_LIB_FLAGS[@]}" "${PROM_LINK[@]}" "${PQ_LINK[@]}"
 
 echo "Building proxy..."
-c++ -std=c++17 -O2 -o "$ROOT/proxy" \
-  "$CPP_SRC/proxy.cpp" \
-  "$CPP_SRC/proxy_routes.cpp" \
-  "$CPP_SRC/proxy_routes_system.cpp" \
-  "$CPP_SRC/proxy_routes_convert.cpp" \
-  "$CPP_SRC/proxy_routes_convert_jobs.cpp" \
-  "$CPP_SRC/proxy_routes_orchestrate.cpp" \
-  "$CPP_SRC/proxy_file_io.cpp" \
-  "$CPP_SRC/proxy_models_scan.cpp" \
-  "$CPP_SRC/proxy_configure.cpp" \
-  "$CPP_SRC/proxy_configure_idempotent.cpp" \
-  "$CPP_SRC/proxy_configure_diff.cpp" \
-  "$CPP_SRC/proxy_configure_ports_build.cpp" \
-  "$CPP_SRC/proxy_configure_ports_write.cpp" \
-  "$CPP_SRC/proxy_configure_spawn.cpp" \
-  "$CPP_SRC/config/path_expand.cpp" \
-  "$CPP_SRC/proxy_configure_health.cpp" \
-  "$CPP_SRC/host_memory.cpp" \
-  "$CPP_SRC/proxy_configure_kill_prepare.cpp" \
-  "$CPP_SRC/proxy_configure_coordinator_startup.cpp" \
-  "$CPP_SRC/proxy_shutdown_swarm.cpp" \
-  "$CPP_SRC/proxy_validate.cpp" \
-  "$CPP_SRC/proxy_validate_vllm.cpp" \
-  "$CPP_SRC/proxy_validate_gguf.cpp" \
-  "$CPP_SRC/matrix_env.cpp" \
-  -I"$CPP_SRC" \
-  -pthread
+SRCS=("${PROXY_SRCS[@]}")
+CXX_FLAGS=(-std=c++17 -O2 -pthread -I"$CPP_SRC")
+compile_all "$ROOT/build/obj/proxy"
+"$CXX_BIN" -std=c++17 -O2 -pthread -o "$ROOT/proxy" "${OBJS[@]}"
 
 ### mkdir -p "$ROOT/bin/logs"
 ### cp "$ROOT/src2/swarm-config.json" "$ROOT/bin/."
@@ -286,10 +226,8 @@ ls -lart "$ROOT/coordinator"
 ls -lart "$ROOT/build/libmatrix_modes.a"
 
 echo "Building matrix_config_service..."
-c++ -std=c++17 -O2 -o "$ROOT/matrix_config_service" \
-  "$CPP_SRC/config_service_main.cpp" \
-  -I"$CPP_SRC" \
-  -pthread
+"$CXX_BIN" -std=c++17 -O2 -pthread -o "$ROOT/matrix_config_service" \
+  "$CPP_SRC/config_service_main.cpp" -I"$CPP_SRC"
 ls -lart "$ROOT/matrix_config_service"
 
 echo "Production build complete: coordinator + proxy + matrix_config_service + libmatrix_modes.a."

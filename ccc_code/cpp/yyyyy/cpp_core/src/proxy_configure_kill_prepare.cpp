@@ -2,6 +2,7 @@
 
 #include "httplib.h"
 #include "matrix_env.h"
+#include "proxy_reap.h"
 
 #include <chrono>
 #include <cstdlib>
@@ -20,13 +21,10 @@ void proxy_configure_prepare_and_kill_ports(const std::vector<int>& ports,
 
     // Kill by PORT only — leaves servers on every other port running. This is
     // what makes an incremental configure incremental (vs the blanket pkill).
-    std::string kill_cmd = "lsof -ti:";
-    for (size_t i = 0; i < ports.size(); ++i) {
-        if (i) kill_cmd += ",";
-        kill_cmd += std::to_string(ports[i]);
-    }
-    kill_cmd += " | xargs kill -9 2>/dev/null";
-    system(kill_cmd.c_str());
+    // Only our own listener on each port is killed (proxy_reap.h).
+    const std::string kill_cmd = proxy_reap::owned_port_kill_cmd(ports, g_env.matrix_slots_dir);
+    if (std::system(kill_cmd.c_str()) == -1)
+        std::cerr << "[Configure] failed to run port kill (" << kill_cmd << ")\n";
 
     // Wait for exactly those ports to free up (stale procs can linger and answer
     // health checks with the wrong model).

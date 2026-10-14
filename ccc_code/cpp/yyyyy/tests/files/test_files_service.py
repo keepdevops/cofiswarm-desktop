@@ -3,7 +3,7 @@
 Covers the HTTP boundary (Pydantic validation → status codes) and the
 SessionWorkspace sandbox (traversal containment, roundtrip, copy, isolation).
 Mirrors the RAG endpoint test style: asyncio.run + TestClient(TestServer()).
-Each test gets its own COFISWARM_SESSIONS_DIR so workspaces never collide.
+Each test gets its own MATRIX_SESSIONS_DIR so workspaces never collide.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from orchestration.files.session import SessionWorkspace  # noqa: E402
 
 def _fresh_root():
     d = tempfile.mkdtemp(prefix="files-test-")
-    os.environ["COFISWARM_SESSIONS_DIR"] = d
+    os.environ["MATRIX_SESSIONS_DIR"] = d
     return d
 
 

@@ -9,7 +9,7 @@ Endpoints (all JSON, all CORS *):
 
 A browser cannot touch the filesystem, so this sidecar is the editor's hands.
 Each request is Pydantic-validated (models.py) then executed against a
-SessionWorkspace (session.py) confined to <COFISWARM_SESSIONS_DIR>/<id>/workspace.
+SessionWorkspace (session.py) confined to <MATRIX_SESSIONS_DIR>/<id>/workspace.
 
 Pattern lifted from orchestration/rag/service.py: CORS middleware, loud errors,
 app-factory + main(). CLAUDE.md §1: keep this file under 300 LOC. §2: no silent

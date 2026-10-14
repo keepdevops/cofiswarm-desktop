@@ -24,13 +24,6 @@ export MATRIX_CASCADE_AGENT_DEADLINE_SECS=180
 #   export MATRIX_BIND_HOST=0.0.0.0
 export MATRIX_BIND_HOST=127.0.0.1
 
-# Sprint 60: route the coordinator's token fan-out through the ZeroMQ
-# Subject→Observer bus (publisher seam + synthesis reducer). When truthy,
-# brewctl launch also starts the zmq_broker daemon (XSUB:5560 / XPUB:5561) and
-# the coordinator publishes every write_event frame onto the bus. Unset or 0 →
-# the coordinator stays pure HTTP/SSE. See docs/OBSERVER-ZMQ-SIGNOFF.md.
-export MATRIX_ZMQ_BUS=1
-
 # Machine-specific overrides (e.g. MATRIX_LLAMA_SERVER pointing at your local
 # llama.cpp build) live in matrix-env.local.sh, which is gitignored so absolute
 # paths never get committed. Sourced here if present.

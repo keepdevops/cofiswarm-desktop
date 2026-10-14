@@ -7,14 +7,15 @@ every new process launch starts (the files sidecar on :8002, 0205bf7) ran them
 dry with StopIteration. Mocks here answer any number of calls — PIDs from a
 counter, lsof by port — and tests assert on what matters, not call counts.
 
-Isolation: run_launch copies os.environ, so a shell that sourced matrix-env.sh
-(MATRIX_ZMQ_BUS=1) would try to find/build the ZMQ broker, and port overrides
+Isolation: run_launch copies os.environ, so port overrides from the shell
 would move the ports under test. It also calls configure_engines, which POSTs
 to the proxy on 127.0.0.1:3002 — a LIVE stack if one is running. Both are
 neutralised in _isolated_launch.
 
-Patch-target note: lsof_pids_on_port, kill_pids and configure_engines are
-imported INSIDE run_launch(), so they are patched at their origin modules.
+Patch-target note: owned_pids_on_port and kill_pids are imported at module
+level by launch.py, so they are patched on launch itself; configure_engines is
+imported INSIDE run_launch(), so it is patched at its origin module. Ownership
+filtering itself is covered by test_port_sweep_ownership.py.
 """
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ from unittest.mock import patch
 from orchestration.lifecycle.launch import run_launch
 
 # Env that would change which processes/ports run_launch touches.
-_LAUNCH_ENV = ("MATRIX_ZMQ_BUS", "MATRIX_PROXY_PORT", "MATRIX_COORDINATOR_PORT",
+_LAUNCH_ENV = ("MATRIX_PROXY_PORT", "MATRIX_COORDINATOR_PORT",
                "ORCH_SIDECAR_PORT", "FILES_SIDECAR_PORT")
 
 
@@ -42,7 +43,7 @@ def _fake_repo(tmp_path):
 
 @contextmanager
 def _isolated_launch(tmp_path, *, spawn=None, stale=None, killed=None):
-    """Patch run_launch's side effects. `stale` maps port -> pids lsof reports;
+    """Patch run_launch's side effects. `stale` maps port -> our pids on it;
     `killed` collects every pid kill_pids is asked to kill."""
     stale = stale or {}
     killed = [] if killed is None else killed
@@ -59,9 +60,9 @@ def _isolated_launch(tmp_path, *, spawn=None, stale=None, killed=None):
         st.enter_context(patch("orchestration.lifecycle.launch._source_env_file", return_value={}))
         st.enter_context(patch("orchestration.lifecycle.launch._spawn",
                                side_effect=spawn or (lambda *a, **k: next(pids))))
-        st.enter_context(patch("orchestration.lifecycle._proc.lsof_pids_on_port",
+        st.enter_context(patch("orchestration.lifecycle.launch.owned_pids_on_port",
                                side_effect=lambda port: list(stale.get(port, []))))
-        st.enter_context(patch("orchestration.lifecycle._proc.kill_pids", side_effect=fake_kill))
+        st.enter_context(patch("orchestration.lifecycle.launch.kill_pids", side_effect=fake_kill))
         st.enter_context(patch("orchestration.lifecycle._configure.configure_engines",
                                return_value=True))
         st.enter_context(patch("orchestration.lifecycle.launch.shutil.which",
@@ -133,7 +134,7 @@ def test_run_launch_resets_pid_file_on_clean_start(tmp_path):
 
 def test_run_launch_writes_every_spawned_pid(tmp_path):
     # Every process run_launch starts — proxy, orchestrate sidecar, files
-    # sidecar, UI (and the ZMQ broker when the bus is on) — must land in the
+    # sidecar, UI — must land in the
     # PID file, or `brewctl down` cannot find it. Count-agnostic on purpose.
     pid_file = _fake_repo(tmp_path)
     spawned = []
@@ -150,7 +151,7 @@ def test_run_launch_writes_every_spawned_pid(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Stale-port cleanup via lsof_pids_on_port + kill_pids
+# Stale-port cleanup via owned_pids_on_port + kill_pids
 # ---------------------------------------------------------------------------
 
 def test_run_launch_kills_stale_proxy_before_starting(tmp_path):

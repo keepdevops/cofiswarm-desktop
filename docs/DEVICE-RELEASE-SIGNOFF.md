@@ -13,7 +13,7 @@
 | Track | Doc |
 |-------|-----|
 | Migration structure | [MIGRATION-SIGNOFF.md](./MIGRATION-SIGNOFF.md) |
-| SCALE 0–7 | [MIGRATION-SCALE-SIGNOFF.md](./MIGRATION-SCALE-SIGNOFF.md) |
+| SCALE 0–7 | MIGRATION-SCALE-SIGNOFF.md (doc removed 2026-10-14) |
 | Observability | [OBSERVABILITY-SIGNOFF.md](./OBSERVABILITY-SIGNOFF.md) |
 
 ## Gates

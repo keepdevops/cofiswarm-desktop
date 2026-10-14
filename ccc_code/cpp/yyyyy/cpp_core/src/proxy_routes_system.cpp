@@ -1,5 +1,6 @@
 #include "proxy_routes_system.h"
 #include "matrix_env.h"
+#include "proxy_mlx_restart.h"
 #include "json.hpp"
 #include "httplib.h"
 
@@ -8,7 +9,7 @@
 
 using json = nlohmann::json;
 
-void register_proxy_system_routes(httplib::Server& svr, const std::string& /*proj_root*/) {
+void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_root) {
     auto cors = [](httplib::Response& res) {
         res.set_header("Access-Control-Allow-Origin", "*");
     };
@@ -40,12 +41,14 @@ void register_proxy_system_routes(httplib::Server& svr, const std::string& /*pro
     // out to scripts/start_vllm_servers.sh (which doesn't exist) with hardcoded
     // ports. vLLM is launched through the normal /api/configure spawn path.
 
-    svr.Post("/api/clear-cache", [&cors](const httplib::Request&, httplib::Response& res) {
+    svr.Post("/api/clear-cache", [&cors, proj_root](const httplib::Request&, httplib::Response& res) {
         cors(res);
         json result;
         try {
-            system("pkill -f 'mlx_lm.server' 2>/dev/null");
-            result["mlx_killed"] = "MLX servers restarted to clear state";
+            // mlx_lm.server cannot clear its prompt cache over HTTP; restart
+            // our MLX servers in place (proxy_mlx_restart.h). They used to be
+            // killed here and left down.
+            result["mlx"] = proxy_restart_mlx_servers(proj_root);
 
             httplib::Client coord("127.0.0.1", g_env.coordinator_port);
             coord.set_connection_timeout(5);
@@ -58,6 +61,7 @@ void register_proxy_system_routes(httplib::Server& svr, const std::string& /*pro
 
             res.set_content(result.dump(), "application/json");
         } catch (const std::exception& e) {
+            std::cerr << "[clear-cache] " << e.what() << "\n";
             res.status = 500;
             res.set_content(json{{"error", e.what()}}.dump(), "application/json");
         }

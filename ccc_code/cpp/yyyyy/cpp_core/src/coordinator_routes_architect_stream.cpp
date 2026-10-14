@@ -9,7 +9,6 @@
 #include "token_budget_hierarchy.h"
 #include "session_store.h"
 #include "backend_router.h"
-#include "zmq_event_publisher.h"
 #ifdef MATRIX_MLX_NATIVE_COORD
 #include "mlx_session_store.h"
 #endif
@@ -143,12 +142,6 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
                     }
                     q_cv.notify_one();
                 };
-
-                // Sprint 60 step 2: when MATRIX_ZMQ_BUS=1, re-target the seam to
-                // also PUB each frame onto the ZMQ bus. No caller changes — the
-                // SSE deque above stays the source of truth until parity (step 5)
-                // is signed off; with the flag off this is the identity wrap.
-                write_event = matrix::zmqbus::tee_to_bus(write_event, *run_id_snap);
 
                 std::thread sink_writer([&]() {
                     for (;;) {

@@ -148,7 +148,7 @@ Cofiswarm Server) and are deliberately disconnected. Do not reconnect them.
   `--legacy`, `MATRIX_LEGACY`, `COFISWARM_CUTOVER`, `COFISWARM_REPOS_ROOT` — was removed on
   2026-10-02. Positional arguments now fail with "unknown argument".
 - `scaffold-all-repos.sh` (the generator for the Go repos) was removed from here.
-- `docs/CUTOVER.md` and other sprint docs that describe the bridge are history.
+- The cutover/migration history docs that described the bridge were removed on 2026-10-14.
 
 Some Go-side release gates in `cofiswarm-deploy/test/scripts/` may still read
 `$HOME/cofiswarmdev` or expect tag `v1.1.0-migration`; those are fixed in the Go repos, not here.
@@ -168,6 +168,7 @@ Some Go-side release gates in `cofiswarm-deploy/test/scripts/` may still read
     without it, and only the model-serving agents fail.
 - `cofiswarm-desktop` exits 1 if `dist/bin/proxy` or `dist/bin/coordinator` are missing — run `npm run build:bin`.
   Binaries at the repo root (`./proxy`, `./coordinator`) are from the old dev layout and are no longer used.
-- The `Makefile` has exactly one target (`observer-zmq-parity`); real build/test logic is in
-  `ccc_scripts/`. Do not look for `make test` here.
+- There is no `Makefile`; build/test logic is in `ccc_scripts/`. Do not look for `make test` here.
+- **No ZeroMQ.** The Sprint 60 bus (`zmq-bridge`, `observer`, `zmq_broker`, `MATRIX_ZMQ_*`)
+  was removed on 2026-10-14; streaming is HTTP/SSE only. Do not reintroduce it.
 - 250–300 LOC per file; no silent failures — every error path logs explicitly.

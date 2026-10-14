@@ -10,22 +10,23 @@
 #include <string>
 
 // Reap every inference backend regardless of which launch spawned it — "Shutdown
-// Agent Swarm" means stop it all — but only OUR llama-servers: a bare
-// `pkill -f llama-server` also killed the Go lineage's embed server on :8090 and
-// the Go launcher's inference servers (see proxy_reap.h).
+// Agent Swarm" means stop it all — but only OURS. Bare name kills (`llama-server`,
+// `mlx_lm.server`, `vllm.entrypoints`) also took down servers other tools
+// started and a user's own mlx_lm runs; see proxy_reap.h for the markers we match.
+// Nothing here spawns llama_cpp.server, so it is no longer reaped. The docker
+// CLI takes no marker, so `docker model run` is matched on the exact argument
+// shape proxy_configure_spawn.cpp uses for docker-vllm.
 static void reap_inference_servers() {
-    const std::string owned_llama = proxy_reap::owned_llama_reap_cmd(g_env.matrix_slots_dir);
-    const char* kills[] = {
-        owned_llama.c_str(),
-        "pkill -f 'llama_cpp.server' 2>/dev/null",
-        "pkill -f 'mlx_lm.server' 2>/dev/null",
-        "pkill -f 'vllm.entrypoints' 2>/dev/null",
-        "pkill -f 'docker model run' 2>/dev/null",
+    const std::string& slots = g_env.matrix_slots_dir;
+    const std::string kills[] = {
+        proxy_reap::owned_llama_reap_cmd(slots),
+        proxy_reap::owned_python_reap_cmd(slots),
+        "pkill -f -- 'docker model run .* --backend vllm --port [0-9]+ --gpu-memory-utilization' 2>/dev/null",
     };
-    for (const char* cmd : kills) {
+    for (const std::string& cmd : kills) {
         // pkill returns 1 when nothing matched — not an error for us. Only a -1
         // (failed to run the command at all) is worth logging.
-        if (std::system(cmd) == -1)
+        if (std::system(cmd.c_str()) == -1)
             std::cerr << "[Shutdown] Warning: failed to run reap command (" << cmd << ")\n";
     }
 }

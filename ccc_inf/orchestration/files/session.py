@@ -1,6 +1,6 @@
 """SessionWorkspace — the concrete, sandboxed "Session" the editor reads/writes.
 
-Each session_id owns one directory tree under COFISWARM_SESSIONS_DIR; every
+Each session_id owns one directory tree under MATRIX_SESSIONS_DIR; every
 filesystem op is confined to it by `_resolve`, which re-checks containment
 *after* symlink/`..` resolution so a crafted path can never escape the root.
 
@@ -39,8 +39,11 @@ MAX_FILE_BYTES = int(os.environ.get("FILES_MAX_BYTES", 8 * 1024 * 1024))
 
 
 def _workspace_root() -> Path:
-    base = os.environ.get("COFISWARM_SESSIONS_DIR", "").strip()
-    root = Path(base).expanduser() if base else Path.home() / ".cofiswarm" / "sessions"
+    # ~/.matrix is this product's per-user state dir (run/, slots/ live there
+    # too). The old default, ~/.cofiswarm/sessions, sat inside another product's
+    # state dir under a COFISWARM_* name.
+    base = os.environ.get("MATRIX_SESSIONS_DIR", "").strip()
+    root = Path(base).expanduser() if base else Path.home() / ".matrix" / "sessions"
     return root
 
 

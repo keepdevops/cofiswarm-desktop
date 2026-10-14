@@ -1,8 +1,7 @@
 // Shutdown must reap only the llama-servers THIS proxy spawned. A blanket
-// `pkill -f llama-server` also killed the Go lineage's nomic embed server on
-// :8090 (launchd com.cofiswarm.host-rag, RunAtLoad only — it stayed dead until
-// next login) and the Go launcher's inference servers, which pass their own
-// --slot-save-path. Ours are marked by --slot-save-path <MATRIX_SLOTS_DIR>.
+// `pkill -f llama-server` also killed llama-servers this stack never started —
+// an embedding server, another launcher's inference servers, which may pass
+// their own --slot-save-path. Ours are marked by --slot-save-path <MATRIX_SLOTS_DIR>.
 //
 // Live check with harmless stand-ins: `sh -c 'sleep …; :' <fake argv>` puts the
 // fake llama-server command line in the process table without running anything.
@@ -40,8 +39,8 @@ int main() {
 
     spawn("--port 0 --slot-save-path " + slots);                 // ours
     spawn("--port 0 --slot-save-path " + slots + "2");           // lookalike dir
-    spawn("--embeddings --port 0");                              // Go host-rag embed
-    spawn("--port 0 --slot-save-path /Users/x/.local/state/slots");  // Go launcher
+    spawn("--embeddings --port 0");                              // an embedding server
+    spawn("--port 0 --slot-save-path /Users/x/.local/state/slots");  // another launcher
     usleep(300 * 1000);
     assert(alive("--slot-save-path " + slots + " "));
 
@@ -51,13 +50,13 @@ int main() {
     const bool ours = alive("--slot-save-path " + slots + " ");
     const bool lookalike = alive("--slot-save-path " + slots + "2");
     const bool embed = alive("--embeddings");
-    const bool go = alive("--slot-save-path /Users/x/");
+    const bool other = alive("--slot-save-path /Users/x/");
     std::system(("pkill -f -- '--alias " + g_tag + "'").c_str());  // clean up stand-ins
 
     assert(!ours && "owned llama-server must be reaped");
     assert(lookalike && "a different slots dir sharing our prefix must survive");
-    assert(embed && "the Go lineage embed server must survive");
-    assert(go && "the Go launcher's llama-servers must survive");
+    assert(embed && "an embedding server we did not start must survive");
+    assert(other && "another launcher's llama-servers must survive");
     std::cout << "test_owned_reap: all assertions passed\n";
     return 0;
 }

@@ -38,14 +38,11 @@ Install these first. The exact versions matter for the binaries to load.
 | **C++17 toolchain** | — | **Path B only** — builds `coordinator` + `proxy` | `xcode-select --install` (macOS) / `apt install build-essential` (Linux) |
 | **CMake** | ≥ 3.20 | **Path B only** — the native build is CMake-driven | `brew install cmake` / `apt install cmake` |
 | **Ninja** | any | **Path B only**, optional — much faster builds (falls back to Make) | `brew install ninja` / `apt install ninja-build` |
-| **libpq, libzmq, cppzmq** | — | **Path B only** — the coordinator links all three | macOS: `brew install libpq zeromq cppzmq`<br>Linux: `apt install libpq-dev libzmq3-dev cppzmq-dev` |
+| **libpq** | — | **Path B only** — the coordinator links it (RAG retrieval) | macOS: `brew install libpq`<br>Linux: `apt install libpq-dev` |
 | **prometheus-cpp** | — | **Path B only** — coordinator `/metrics`; built in-tree if absent | macOS: `brew install prometheus-cpp`<br>Linux: `apt install prometheus-cpp-dev` (optional) |
 | **MLX** (`mlx-lm`) | — | **Apple Silicon only**, optional — MLX inference backends | `pip install mlx-lm` |
 
-> **Linux note:** `cppzmq-dev` is a *separate* package from `libzmq3-dev` and is
-> only a `Recommends` of it — so `--no-install-recommends` installs (containers,
-> CI) silently lack `zmq.hpp` and the coordinator will not compile. Install it
-> explicitly. If `prometheus-cpp` is unavailable for your distro, the build
+> **Linux note:** if `prometheus-cpp` is unavailable for your distro, the build
 > fetches and compiles it in-tree automatically; no action needed.
 
 Verify the basics:

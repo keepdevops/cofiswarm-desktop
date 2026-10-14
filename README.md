@@ -356,9 +356,7 @@ ccc_ui/             React UI + browser tooling
   ├─ public/        CRA static assets + index.html
   └─ tools/         Standalone swarmconfig-editor.html
 ccc_code/cpp/       C++ sources
-  ├─ yyyyy/cpp_core/src/   coordinator + proxy + modes (flat/pipeline/cascade/router)
-  ├─ observer/      Observer process
-  └─ zmq-bridge/    ZMQ bus bridge
+  └─ yyyyy/cpp_core/src/   coordinator + proxy + modes (flat/pipeline/cascade/router)
 ccc_inf/            Python control plane (infra)
   ├─ backends/      InferenceBackend ABC + per-engine adapters (llama_cpp, mlx, vllm)
   └─ orchestration/
