@@ -29,7 +29,7 @@ const STEPS = { CONFIGURE: 'configure', WORKSPACE: 'workspace' };
  */
 export default function CoordinatorLayout(props) {
   const {
-    online, activeAgents = [], hostMemory, activeMode, onModeChange, onDeployed,
+    online, activeAgents = [], hostMemory, activeMode, modes = [], onModeChange, onDeployed,
     kvReadings, kvHistory, responses, finalAnswer, loading, error, currentSession, lastMeta,
     stageOutputs, history, onSubmit, onClearSession, onSwitchSession,
     theme, onSetTheme, showHelp, onOpenHelp, onCloseHelp,
@@ -359,6 +359,7 @@ export default function CoordinatorLayout(props) {
         <Workspace
           patternName={patternName}
           activeMode={activeMode}
+          modes={modes}
           agents={agents}
           edges={edges}
           caption={PATTERN_CAPTIONS[pattern] || ''}

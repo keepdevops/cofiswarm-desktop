@@ -4,6 +4,7 @@ import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
 import CoordinatorBody from './CoordinatorBody';
 import SessionSwitcher from './SessionSwitcher';
 import DeployProgress from './DeployProgress';
+import WorkspaceModeBadge from './WorkspaceModeBadge';
 import LivePathways from './LivePathways';
 import { updateOrchestrateHistory } from '../../api/orchestrateApi';
 
@@ -34,7 +35,7 @@ const entryToReply = (entry) => {
  * demo), so the composer always yields visible feedback.
  */
 export default function Workspace({
-  patternName, activeMode = null, agents, edges = [], caption = '', online, activeAgents = [],
+  patternName, activeMode = null, modes = [], agents, edges = [], caption = '', online, activeAgents = [],
   kvReadings = [], kvHistory = new Map(),
   responses, finalAnswer, loading, stageOutputs, error, currentSession, risk = null,
   history = [], onSubmit, onConfigure, onClearSession, onSwitchSession,
@@ -184,7 +185,10 @@ export default function Workspace({
       {/* patternName is the wizard CARD; activeMode is what the coordinator
           actually runs — a launched named graph runs as its own mode, so the
           two differ and only the second one governs the prompt. */}
-      <p className="cf-workspace__sub">{patternName}{activeMode ? ` · ${activeMode}` : ''}</p>
+      <p className="cf-workspace__sub">
+        {patternName}{activeMode ? ` · ${activeMode}` : ''}
+        <WorkspaceModeBadge modes={modes} activeMode={activeMode} />
+      </p>
       <div className="cf-configure__actions cf-workspace__actions">
         <SessionSwitcher
           history={history}
