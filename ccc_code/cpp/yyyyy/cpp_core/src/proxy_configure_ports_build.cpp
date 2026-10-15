@@ -4,9 +4,11 @@
 #include "stack_ports.h"
 #include "proxy_models_scan.h"
 #include "proxy_catalog_resolve.h"
+#include "matrix_env.h"
 #include "httplib.h"
 #include <sys/stat.h>
 
+#include <cstdio>
 #include <iostream>
 #include <map>
 #include <set>
@@ -14,8 +16,44 @@
 #include <netinet/in.h>
 #include <unistd.h>
 
-// A pinned port that already answers /v1/models with this file is the
-// pre-running server the pin was meant to keep. Any other listener is not.
+// A listener is this stack's only when its parent is the proxy binary in
+// g_env.bin_dir. A free port is fine (we will bind it). Any other holder is
+// skipped and pick_port chooses a free one. The roster's port number is not
+// enough on its own.
+static std::string first_stdout_line(const std::string& cmd) {
+    FILE* fp = popen(cmd.c_str(), "r");
+    if (!fp) {
+        std::cerr << "[Configure] popen failed: " << cmd << "\n";
+        return {};
+    }
+    char buf[512];
+    std::string out;
+    if (fgets(buf, sizeof(buf), fp)) out = buf;
+    pclose(fp);
+    return out;
+}
+
+static bool proxy_owns_listener(int port) {
+    if (g_env.bin_dir.empty()) {
+        std::cerr << "[Configure] bin dir unset; listener on :" << port
+                  << " is not treated as this proxy's\n";
+        return false;
+    }
+    const std::string pid_s = first_stdout_line(
+        "lsof -nP -t -iTCP:" + std::to_string(port) + " -sTCP:LISTEN 2>/dev/null");
+    int pid = 0;
+    if (std::sscanf(pid_s.c_str(), "%d", &pid) != 1 || pid <= 0) return false;
+    const std::string ppid_s = first_stdout_line(
+        "ps -o ppid= -p " + std::to_string(pid) + " 2>/dev/null");
+    int ppid = 0;
+    if (std::sscanf(ppid_s.c_str(), "%d", &ppid) != 1 || ppid <= 0) return false;
+    const std::string cmd = first_stdout_line(
+        "ps -o command= -p " + std::to_string(ppid) + " 2>/dev/null");
+    const std::string proxy = g_env.bin_dir + "/proxy";
+    return cmd.find(proxy) != std::string::npos;
+}
+
+// True only to confirm a proxy-owned listener is still the model we expect.
 static bool listener_has_model(int port, const std::string& model) {
     const auto slash = model.rfind('/');
     const std::string base = slash == std::string::npos ? model : model.substr(slash + 1);
@@ -198,39 +236,43 @@ PortBuildResult proxy_configure_build_port_groups(
         };
 
         if (!key_to_port.count(key)) {
-            // Port affinity: if this exact backend+model already runs on a port,
-            // reuse it (even though that port is "busy" — it's our own server) so
-            // the incremental diff can see the group as unchanged. Skip if the
-            // port was already claimed by another group this build.
+            // Port affinity: reuse a port this proxy already serves, or a free
+            // port recorded for this model. A listener whose parent is not
+            // dist/bin/proxy is skipped. A roster pin is not enough.
             auto aff = model_affinity.find(bk + "|" + model);
             bool used_affinity = false;
             if (bk != "docker" && fixed_port <= 0 && aff != model_affinity.end()
-                && !affinity_claimed.count(aff->second) && !fixed_ports.count(aff->second)) {
+                && !affinity_claimed.count(aff->second) && !fixed_ports.count(aff->second)
+                && (ports_assign::is_port_available(aff->second)
+                    || proxy_owns_listener(aff->second))) {
                 key_to_port[key] = aff->second;
                 affinity_claimed.insert(aff->second);
                 fixed_ports.insert(aff->second);  // keep auto-assign away from it
                 used_affinity = true;
+                std::cerr << "[Configure] affinity kept :" << aff->second << "\n";
             }
+            const bool pin_free = fixed_port > 0 && ports_assign::is_port_available(fixed_port);
+            const bool pin_ours = fixed_port > 0 && proxy_owns_listener(fixed_port)
+                && listener_has_model(fixed_port, model);
             if (used_affinity) {
                 // handled
             } else if (bk == "docker") {
                 key_to_port[key] = PROXY_CONFIGURE_DOCKER_PORT;
-            } else if (fixed_port > 0 &&
-                       (ports_assign::is_port_available(fixed_port)
-                        || listener_has_model(fixed_port, model))) {
-                // A free pin, or a listener that already serves this model, stays.
+            } else if (pin_free || pin_ours) {
                 key_to_port[key] = fixed_port;
+                if (pin_ours)
+                    std::cerr << "[Configure] keeping :" << fixed_port
+                              << " (this proxy's server)\n";
             } else if (fixed_port > 0) {
                 int alt = pick_port(-1);
                 std::cerr << "[Configure] port " << fixed_port
-                          << " is in use and does not serve " << model
-                          << "; assigning :" << alt << "\n";
+                          << " is not this proxy's listener; pick_port assigned :"
+                          << alt << "\n";
                 key_to_port[key] = alt;
-            } else if (bk == "docker-vllm" || bk == "mlx" || bk == "vllm") {
-                key_to_port[key] = pick_port(-1);
             } else {
-                while (fixed_ports.count(next_port) || !ports_assign::is_port_available(next_port)) ++next_port;
-                key_to_port[key] = next_port++;
+                int alt = pick_port(-1);
+                std::cerr << "[Configure] pick_port assigned :" << alt << "\n";
+                key_to_port[key] = alt;
             }
         }
 
