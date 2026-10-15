@@ -1,5 +1,7 @@
 import { useState, useCallback } from 'react';
-import { fetchGraphPresets, fetchGraphPreset, saveGraphPreset } from '../../api/graphsApi';
+import {
+  fetchGraphPresets, fetchGraphPreset, saveGraphPreset, deleteGraphPreset,
+} from '../../api/graphsApi';
 import { graphSnapshot, nodesToAgents, PATTERN_TO_MODE } from './coordinatorData';
 
 // Per-pattern auto-saves share the /api/graphs store with user-named presets;
@@ -91,7 +93,7 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
       // Listed but gone — e.g. deleted by another session since the picker was
       // last refreshed. Distinct from offline, so log it distinctly.
       if (!preset) {
-        console.warn(`useGraphPresets: graph "${name}" not found in the store`);
+        console.error(`useGraphPresets: graph "${name}" not found in the store`);
         return false;
       }
       const nodes = Array.isArray(preset.nodes) ? preset.nodes : [];
@@ -144,6 +146,29 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
     }
   }, [online, refresh]);
 
+  // Remove one user-named preset. Clears the loaded badge only when that name
+  // is the one on the canvas, so deleting a different graph cannot un-load it.
+  const remove = useCallback(async (name) => {
+    if (!name) return false;
+    if (!online) {
+      console.warn(`useGraphPresets: delete of "${name}" skipped — coordinator offline, `
+        + '/api/graphs is unavailable. Launch a swarm first.');
+      return false;
+    }
+    try {
+      await deleteGraphPreset(name);
+      if (loadedName === name) {
+        setLoadedName(null);
+        setLoadedBase(null);
+      }
+      await refresh();
+      return true;
+    } catch (err) {
+      console.error('useGraphPresets: delete failed:', err);
+      return false;
+    }
+  }, [online, loadedName, refresh]);
+
   // Per-pattern auto-save (keyed by pattern id) so the drawn graph survives a
   // reload. Independent of the named-preset flow; leaves loadedName untouched.
   const autosave = useCallback(async (patternId, graphPayload) => {
@@ -153,6 +178,6 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
 
   return {
     loadedName, setLoadedName, loadedBase, presets, refresh,
-    payload, restore, load, saveAs, autosave,
+    payload, restore, load, saveAs, remove, autosave,
   };
 }

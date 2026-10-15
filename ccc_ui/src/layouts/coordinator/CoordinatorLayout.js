@@ -214,6 +214,11 @@ export default function CoordinatorLayout(props) {
     return graphPresets.load(name, agents, brewConfig.roles);
   }, [graphPresets, agents, brewConfig.roles]);
 
+  const deleteGraph = useCallback((name) => {
+    if (!name) return Promise.resolve(false);
+    return graphPresets.remove(name);
+  }, [graphPresets]);
+
   // Built-in mode for an edge-less canvas; a graph mode otherwise.
   // What Launch will run — the same answer the Configure label shows.
   const target = launchTarget({
@@ -354,6 +359,7 @@ export default function CoordinatorLayout(props) {
           loadedGraphName={graphPresets.loadedName}
           onSaveGraph={saveGraphAs}
           onLoadGraph={loadGraph}
+          onDeleteGraph={deleteGraph}
           launchTarget={target}
           onLaunch={() => setStep(STEPS.WORKSPACE)}
         />
