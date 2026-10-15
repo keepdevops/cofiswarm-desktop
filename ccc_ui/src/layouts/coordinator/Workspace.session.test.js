@@ -65,15 +65,16 @@ test('switcher is absent when there is no history', () => {
 
 test('workspace header action buttons keep their labels and order', () => {
   const { container } = renderWorkspace({ history, onLaunch: () => {}, onShutdown: () => {} });
-  const buttons = [...container.querySelectorAll('.cf-workspace__top .cf-configure__actions button')];
+  const back = container.querySelector('.cf-workspace__top .cf-workspace__back');
+  expect(back.textContent.replace(/\s+/g, ' ').trim()).toBe('← Configure Agents');
+  const buttons = [...container.querySelectorAll('.cf-workspace__actions button')];
   expect(buttons.map((b) => b.textContent.replace(/\s+/g, ' ').trim())).toEqual([
-    '← Configure Agents',
     '⟲ Prompt History 2',
     '🚀 Launch Agent Swarm',
     '⏹ Shutdown Agent Swarm',
     '+ New Prompt',
   ]);
-  buttons.forEach((b) => expect(b.classList.contains('cf-btn')).toBe(true));
+  [back, ...buttons].forEach((b) => expect(b.classList.contains('cf-btn')).toBe(true));
   // Past-session rows live in the menu, not in the header button row.
   expect(container.querySelectorAll('.cf-sessions__item')).toHaveLength(0);
 });

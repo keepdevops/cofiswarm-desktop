@@ -174,36 +174,34 @@ export default function Workspace({
   return (
     <div className="cf-screen cf-workspace">
       <div className="cf-workspace__top">
-        <div>
-          <h1 className="cf-workspace__title">
-            Workspace Prompt <span className={`cf-live${online ? '' : ' cf-live--off'}`}>{liveLabel}</span>
-          </h1>
-          {/* patternName is the wizard CARD; activeMode is what the coordinator
-              actually runs — a launched named graph runs as its own mode, so the
-              two differ and only the second one governs the prompt. */}
-          <p className="cf-workspace__sub">{patternName}{activeMode ? ` · ${activeMode}` : ''}</p>
-        </div>
-        <div className="cf-configure__actions">
-          <button type="button" className="cf-btn cf-btn--ghost" onClick={onConfigure}>
-            <span aria-hidden="true">←</span> Configure Agents
-          </button>
-          <SessionSwitcher
-            history={history}
-            currentSessionId={currentSession?.sessionId}
-            onPick={switchSession}
-          />
-          <button type="button" className="cf-btn cf-btn--light" onClick={onLaunch}
-            disabled={!onLaunch || deploying || launched || agents.length === 0}>
-            {deploying ? 'Launching…' : <>🚀 Launch Agent Swarm</>}
-          </button>
-          <button type="button" className="cf-btn cf-btn--ghost cf-btn--danger" onClick={onShutdown}
-            disabled={!onShutdown}>
-            {shuttingDown ? 'Shutting down…' : <>⏹ Shutdown Agent Swarm</>}
-          </button>
-          <button type="button" className="cf-btn cf-btn--ghost" onClick={newSession}>
-            + New Prompt
-          </button>
-        </div>
+        <h1 className="cf-workspace__title">
+          Workspace Prompt <span className={`cf-live${online ? '' : ' cf-live--off'}`}>{liveLabel}</span>
+        </h1>
+        <button type="button" className="cf-btn cf-btn--ghost cf-workspace__back" onClick={onConfigure}>
+          <span aria-hidden="true">←</span> Configure Agents
+        </button>
+      </div>
+      {/* patternName is the wizard CARD; activeMode is what the coordinator
+          actually runs — a launched named graph runs as its own mode, so the
+          two differ and only the second one governs the prompt. */}
+      <p className="cf-workspace__sub">{patternName}{activeMode ? ` · ${activeMode}` : ''}</p>
+      <div className="cf-configure__actions cf-workspace__actions">
+        <SessionSwitcher
+          history={history}
+          currentSessionId={currentSession?.sessionId}
+          onPick={switchSession}
+        />
+        <button type="button" className="cf-btn cf-btn--light" onClick={onLaunch}
+          disabled={!onLaunch || deploying || launched || agents.length === 0}>
+          {deploying ? 'Launching…' : <>🚀 Launch Agent Swarm</>}
+        </button>
+        <button type="button" className="cf-btn cf-btn--ghost cf-btn--danger" onClick={onShutdown}
+          disabled={!onShutdown}>
+          {shuttingDown ? 'Shutting down…' : <>⏹ Shutdown Agent Swarm</>}
+        </button>
+        <button type="button" className="cf-btn cf-btn--ghost" onClick={newSession}>
+          + New Prompt
+        </button>
       </div>
 
       {/* Launch feedback: never fail silently — show progress while deploying and
