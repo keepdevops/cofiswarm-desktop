@@ -1,8 +1,10 @@
 #include "coordinator_routes_architect_stream_modes.h"
 #include "modes/pipeline_prompts.h"
+#include "coordinator_custom_modes.h"
 
 #include <algorithm>
 #include <functional>
+#include <iostream>
 #include <map>
 #include <set>
 #include <string>
@@ -126,11 +128,18 @@ std::vector<std::vector<std::string>> forward_layers(const GraphModel& g,
 
 bool graph_mode_active(const nlohmann::json& cfg,
                        const std::vector<Agent>& agents,
-                       const std::string& synth_name) {
-    // Any non-empty edge set is executable now: acyclic graphs run in one pass,
-    // cyclic ones run as bounded iteration (Phase C).
+                       const std::string& synth_name,
+                       const std::string& mode_name) {
+    // Any non-empty edge set is executable on a graph mode: acyclic graphs run
+    // in one pass, cyclic ones run as bounded iteration (Phase C).
     GraphModel g = build_graph(cfg, agents, synth_name);
-    return g.edge_count > 0;
+    if (g.edge_count == 0) return false;
+    if (custom_modes::is_reserved_mode_name(mode_name)) {
+        std::cerr << "⚠️  ignoring " << g.edge_count << " saved edges on built-in mode '"
+                  << mode_name << "' — save them as a graph mode" << std::endl;
+        return false;
+    }
+    return true;
 }
 
 void run_stream_graph_mode(const std::vector<Agent>& agents,

@@ -62,3 +62,41 @@ def test_edges_on_graph_mode_still_accepted(matrix):
     assert s == 200
     s, j = matrix.put('/api/modes/team/agents', {'edges': EDGE})
     assert s == 200 and j['edges'] == EDGE
+
+
+STALE_FLAT = {'flat': {'edges': [
+    {'from': 'architect', 'to': 'reviewer'},
+    {'from': 'reviewer', 'to': 'programmer'},
+]}}
+
+
+@pytest.mark.parametrize('matrix', [{'_modes': STALE_FLAT}], indirect=True)
+def test_stale_edges_on_builtin_mode_ignored_at_dispatch(matrix):
+    matrix.set_mode('flat')
+    events = _stream(matrix, 'hi')
+    assert any(e['event'] == 'done' for e in events)
+    # Graph mode emits one `stage` event per node; flat emits none.
+    assert [e for e in events if e['event'] == 'stage'] == []
+    # Every agent answered: a broadcast, not a chain.
+    answered = {e['data']['agent'] for e in events
+                if e['event'] == 'agent_done' and isinstance(e['data'], dict)}
+    assert answered == {'architect', 'programmer', 'reviewer', 'foreman'}
+    assert "ignoring 2 saved edges on built-in mode 'flat'" in matrix.log_text()
+
+
+@pytest.mark.parametrize('matrix', [{'_modes': STALE_FLAT}], indirect=True)
+def test_stale_edges_on_builtin_mode_warned_at_startup(matrix):
+    # The config validator flags it once at startup, before any prompt runs,
+    # and must not refuse to start (the coordinator answered set_mode at all).
+    matrix.set_mode('flat')
+    assert ('[config] coordinator.modes["flat"].edges: built-in modes never run '
+            'as graphs; 2 edge(s) will be ignored') in matrix.log_text()
+
+
+def test_graph_mode_still_runs_as_graph(matrix):
+    # Control: the same edges on a graph mode still execute as a DAG.
+    matrix.put('/api/graphs/chain', {'base_mode': 'flat', 'nodes': [],
+                                     'edges': STALE_FLAT['flat']['edges']})
+    matrix.set_mode('chain')
+    events = _stream(matrix, 'hi')
+    assert len([e for e in events if e['event'] == 'stage']) == 4

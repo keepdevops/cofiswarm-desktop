@@ -45,14 +45,15 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
                            const std::string& session_id = "");
 
 // True when cfg carries at least one edge whose endpoints are both non-synth
-// roster agents. Acyclicity is NOT required: an acyclic graph runs in a single
-// pass, a cyclic one runs as bounded iteration (Phase C) with back-edges reading
-// the previous round's output. Only an empty edge set falls back to the base
-// mode — which is correct for the swarm pattern, whose zero edges mean "every
-// agent answers independently", i.e. flat.
+// roster agents AND the mode is a graph mode. Acyclicity is NOT required: an
+// acyclic graph runs in a single pass, a cyclic one runs as bounded iteration
+// (Phase C). Built-in modes (flat/pipeline/cascade/router) always return false,
+// so a stale edge set in an old config cannot turn them into DAGs; that case is
+// logged. Graph modes are registered from /api/graphs by custom_modes.
 bool graph_mode_active(const nlohmann::json& cfg,
                        const std::vector<Agent>& agents,
-                       const std::string& synth_name);
+                       const std::string& synth_name,
+                       const std::string& mode_name);
 
 void run_stream_pipeline_mode(const std::vector<Agent>& agents,
                               const nlohmann::json& cfg,
