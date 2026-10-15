@@ -2,6 +2,7 @@
 #include "coordinator_routes_internal.h"
 #include "coordinator_routes_modes_put_impl.h"
 #include "coordinator_routes_modes_put_apply.h"
+#include "coordinator_custom_modes.h"
 
 void handle_mode_agents_put(CoordinatorState& st,
                              const std::string& mode_name,
@@ -34,6 +35,23 @@ void handle_mode_agents_put(CoordinatorState& st,
             res.status = 400;
             res.set_content(json({{"error","order is only supported for pipeline mode"}}).dump(),
                             "application/json");
+            return;
+        }
+        // Built-in modes always run as themselves: a drawn topology is its own
+        // graph mode (custom_modes, /api/graphs). Edges stamped onto flat or
+        // cascade silently turned them into DAGs. Clearing (edges:null / [])
+        // stays allowed so stale edges from an older config can be removed.
+        const bool sets_edges = body.contains("edges") && body["edges"].is_array()
+                                && !body["edges"].empty();
+        if (custom_modes::is_reserved_mode_name(mode_name) && (sets_edges || has_rounds)) {
+            std::cerr << "⚠️  [modes/" << mode_name << "/agents] REJECTED edges/rounds "
+                      << "on built-in mode — use a graph mode" << std::endl;
+            res.status = 400;
+            res.set_content(json({
+                {"error", "built-in mode '" + mode_name + "' cannot carry edges"},
+                {"mode", mode_name},
+                {"hint", "save the graph as a named graph mode: PUT /api/graphs/<name>"}
+            }).dump(), "application/json");
             return;
         }
         if (!has_agents && !has_max && !has_synth && !has_variant && !has_preset

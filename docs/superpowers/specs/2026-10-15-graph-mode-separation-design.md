@@ -81,7 +81,7 @@ coordinator answers **400** and changes nothing:
 ```json
 {"error": "built-in mode 'flat' cannot carry edges",
  "mode": "flat",
- "hint": "save the graph as a named graph mode: POST /api/graphs/<name>"}
+ "hint": "save the graph as a named graph mode: PUT /api/graphs/<name>"}
 ```
 
 `edges: null` and `edges: []` are still accepted, so stale edges can be

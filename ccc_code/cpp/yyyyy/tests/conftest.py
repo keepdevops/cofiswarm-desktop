@@ -108,9 +108,13 @@ def _http(method: str, path: str, body=None) -> tuple[int, dict]:
 
 class MatrixHarness:
     """Convenience wrapper handed to tests."""
-    def __init__(self, mocks: dict[str, MockAgent], proc: subprocess.Popen):
+    def __init__(self, mocks: dict[str, MockAgent], proc: subprocess.Popen, log_path=None):
         self.mocks = mocks
         self.proc = proc
+        self.log_path = log_path
+
+    def log_text(self) -> str:
+        return self.log_path.read_text(errors='replace') if self.log_path else ''
 
     def get(self, path):    return _http('GET', path)
     def post(self, path, body=None):  return _http('POST', path, body)
@@ -143,10 +147,13 @@ def matrix(tmp_path, monkeypatch, request):
     #   @pytest.mark.parametrize('matrix', [{'MATRIX_BACKEND_ROUTING': '1'}],
     #                            indirect=True)
     # Default (no param) leaves the environment unchanged. The reserved key
-    # '_extra_agents' (list of agent specs) is appended to DEFAULT_AGENTS
-    # instead of being exported as an env var.
+    # '_extra_agents' (list of agent specs) is appended to DEFAULT_AGENTS and
+    # '_modes' (dict) seeds coordinator.modes, instead of being exported as env vars.
     extra_env = dict(getattr(request, 'param', None) or {})
     agent_specs = DEFAULT_AGENTS + list(extra_env.pop('_extra_agents', []))
+    # '_modes' seeds coordinator.modes in the generated config, e.g. stale edges
+    # on a built-in mode as an old swarm-config.json would carry them.
+    seed_modes = extra_env.pop('_modes', None)
 
     # Build mock agents.
     mocks = {a['name']: MockAgent(a['name'], a['port']) for a in agent_specs}
@@ -155,6 +162,8 @@ def matrix(tmp_path, monkeypatch, request):
 
     # Synthesize a coordinator config that points at the mocks.
     config = _swarm_config(agent_specs)
+    if seed_modes:
+        config['coordinator']['modes'] = seed_modes
     cfg_path = tmp_path / 'test-config.json'
     cfg_path.write_text(json.dumps(config, indent=2))
 
@@ -176,7 +185,7 @@ def matrix(tmp_path, monkeypatch, request):
         for m in mocks.values(): m.stop()
         pytest.fail(f"coordinator didn't bind {COORD_PORT}\n--- log ---\n{log_text}")
 
-    harness = MatrixHarness(mocks, proc)
+    harness = MatrixHarness(mocks, proc, log_path)
     try:
         yield harness
     finally:
