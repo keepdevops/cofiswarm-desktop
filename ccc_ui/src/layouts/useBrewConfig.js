@@ -2,10 +2,8 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   fetchSwarmConfig, fetchModels, fetchAgents, invalidateModelsCache,
 } from '../api/swarmApi';
-import { PROFILE_CUSTOM, PROFILE_SAFE } from '../components/SwarmConfig.helpers';
 import { computeLayout } from '../components/SwarmConfig.layoutHelpers';
-import { computeRiskEstimate, resolveRamBudget } from '../components/SwarmConfig.risk';
-import { useBrewRoleHandlers } from './useBrewRoleHandlers';
+import { computeRiskEstimate } from '../components/SwarmConfig.risk';
 
 const VLLM_PRESTARTED = [
   { port: 8080, model: 'Qwen2.5-14B' },
@@ -29,41 +27,22 @@ function sameModelSet(a, b) {
   return key(a) === key(b);
 }
 
-function buildConfigLines(layout, selected) {
-  const lines = ['swarm: {', `  agents: ${selected.size},`];
-  layout.slice(0, 6).forEach(s => {
-    const agents = s.agents?.slice(0, 2).join(', ') || '—';
-    lines.push(`  :${s.port} ×${s.parallel} [${agents}]`);
-    if (s.model) lines.push(`    model: ${s.model.split('/').pop()}`);
-  });
-  lines.push('}');
-  return lines;
-}
-
-/** Encapsulates all configure-panel state, effects, and handlers. */
-export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) {
+/** Catalogue loader: live roles, models, and the layout/risk derived from them. */
+export function useBrewConfig({ activeAgents, hostMemory, activeMode }) {
   const [roles, setRoles]               = useState([]);
   const [models, setModels]             = useState([]);
   const [selected, setSelected]         = useState(new Set());
   const [roleModels, setRoleModels]     = useState({});
   const [engine, setEngine]             = useState('llama');
-  const [activeProfile, setActiveProfile] = useState(PROFILE_CUSTOM);
-  const [profileThresholds, setProfileThresholds] = useState({});
-  const [editingAgent, setEditingAgent] = useState(null);
-  const [loadError, setLoadError]       = useState('');
   const [loadRetries, setLoadRetries]   = useState(0);
-  const [profileFit, setProfileFit]     = useState(null);
-
-  const hostMemoryRef = useRef(hostMemory);
-  useEffect(() => { hostMemoryRef.current = hostMemory; }, [hostMemory]);
 
   // `loadRetries` is a LOAD EPOCH, not just a retry counter: bumping it is the
   // only thing that re-runs the fetch effect below, so both the bounded
   // auto-retry and the explicit reloadConfig() path drive it.
   //
   // Bounded auto-retry: the proxy may still be warming up when the UI mounts
-  // (brewctl up races the UI ahead of /api/swarm-config). Silently re-fetch a
-  // few times with backoff before surfacing the manual RETRY screen.
+  // (brewctl up races the UI ahead of /api/swarm-config). Re-fetch a few times
+  // with backoff, then log and stop.
   const AUTO_RETRY_MAX = 5;
   const autoAttemptRef = useRef(0);
   // Throttle window for foreground refreshes, so alt-tabbing repeatedly doesn't
@@ -71,13 +50,9 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
   const RELOAD_MIN_MS = 10000;
   const lastLoadAtRef = useRef(0);
 
-  // A manual edit reverts to the custom profile — drop any auto-fit note.
-  useEffect(() => { if (activeProfile === PROFILE_CUSTOM) setProfileFit(null); }, [activeProfile]);
-
   useEffect(() => {
     let cancelled = false;
     let retryTimer = null;
-    setLoadError('');
     lastLoadAtRef.current = Date.now();
     const activeAgentsPromise = fetchAgents().catch(e => {
       console.error('useBrewConfig fetchAgents failed:', e);
@@ -96,7 +71,6 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
             Object.keys(config || {}));
         }
         setRoles(Array.isArray(config.agents) ? config.agents : []);
-        if (config.coordinator?.profiles) setProfileThresholds(config.coordinator.profiles);
         setModels(prev => (sameModelSet(prev, modelList) ? prev : modelList));
         setSelected(new Set(liveAgents.map(a => a.name)));
         const running = liveAgents[0];
@@ -104,15 +78,6 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
         const preselected = {};
         liveAgents.forEach(a => { if (a.model) preselected[a.name] = a.model; });
         setRoleModels(preselected);
-        const mem = hostMemoryRef.current;
-        const liveUsedGb = mem?.ok && Number.isFinite(mem.used_gb) ? mem.used_gb : null;
-        // Threshold from this host's own total, not the fallback constant: on a
-        // small machine the frozen 28 GB warn line never trips, so a host under
-        // real pressure would still default to CUSTOM instead of SAFE.
-        const { warnGb } = resolveRamBudget(mem);
-        const defaultProfile = liveUsedGb !== null && liveUsedGb > warnGb
-          ? PROFILE_SAFE : (liveAgents.length > 0 ? PROFILE_CUSTOM : PROFILE_SAFE);
-        setActiveProfile(defaultProfile);
         autoAttemptRef.current = 0;
       })
       .catch(e => {
@@ -125,7 +90,6 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
         } else {
           console.error('useBrewConfig load failed after auto-retries:', e);
           autoAttemptRef.current = 0;
-          setLoadError(e.message);
         }
       });
     return () => { cancelled = true; if (retryTimer) clearTimeout(retryTimer); };
@@ -172,14 +136,6 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
     };
   }, [reloadConfig]);
 
-  const engineModels = useMemo(() => models.filter(m => m.backend === engine), [models, engine]);
-
-  const handlers = useBrewRoleHandlers({
-    roles, models, engine, engineModels, profileThresholds,
-    hostMemory, activeMode, activeAgents, onProfileFit: setProfileFit,
-    setEngine, setRoles, setSelected, setRoleModels, setActiveProfile,
-  });
-
   const riskEstimate = useMemo(
     () => computeRiskEstimate(roles, selected, roleModels, models, hostMemory, activeMode, activeAgents),
     [roles, selected, roleModels, models, hostMemory, activeMode, activeAgents],
@@ -195,18 +151,10 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
     );
   }
 
-  const canDeploy  = selected.size > 0 && Array.from(selected).some(n => roleModels[n]);
-  const agentCount = selected.size;
-  const rosterPct  = Math.min(100, (agentCount / Math.max(roles.length, 1)) * 100);
-  const configLines = useMemo(() => buildConfigLines(serverLayout, selected), [serverLayout, selected]);
-
   return {
     roles, setRoles, models, selected, setSelected, roleModels, setRoleModels,
-    engine, activeProfile, profileThresholds, editingAgent, setEditingAgent,
-    loadError, setLoadError, loadRetries, setLoadRetries, invalidateModelsCache,
+    engine, loadRetries, setLoadRetries, invalidateModelsCache,
     reloadConfig,
-    engineModels, riskEstimate, serverLayout, profileFit,
-    canDeploy, agentCount, rosterPct, configLines,
-    ...handlers,
+    riskEstimate, serverLayout,
   };
 }

@@ -1,15 +1,8 @@
 import {
   computeLayout,
-  getProfileRoles,
   chooseModelForRole,
   parseModelSizeBillions,
-  getEngineLabel,
   shortName,
-  ENGINES,
-  PROFILE_SAFE,
-  PROFILE_BALANCED,
-  PROFILE_MAX,
-  PROFILE_MIXED,
 } from './SwarmConfig.helpers';
 
 // ---------------------------------------------------------------------------
@@ -62,32 +55,6 @@ describe('shortName', () => {
 
   it('handles empty string', () => {
     expect(shortName('')).toBe('');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// getEngineLabel
-// ---------------------------------------------------------------------------
-
-describe('getEngineLabel', () => {
-  it('returns LLAMA for llama', () => {
-    expect(getEngineLabel('llama')).toBe('LLAMA');
-  });
-
-  it('returns MLX for mlx', () => {
-    expect(getEngineLabel('mlx')).toBe('MLX');
-  });
-
-  it('returns vLLM for vllm', () => {
-    expect(getEngineLabel('vllm')).toBe('vLLM');
-  });
-
-  it('falls back to id for unknown engine', () => {
-    expect(getEngineLabel('ggml')).toBe('ggml');
-  });
-
-  it('handles empty string', () => {
-    expect(getEngineLabel('')).toBe('');
   });
 });
 
@@ -211,85 +178,6 @@ describe('computeLayout', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// getProfileRoles
-// ---------------------------------------------------------------------------
-
-describe('getProfileRoles', () => {
-  const allRoles = ['architect', 'programmer', 'reviewer', 'foreman', 'debugger'];
-  const ctxMap = {
-    architect: 4096,
-    programmer: 2048,
-    reviewer: 1024,
-    foreman: 512,
-    debugger: 8192,
-  };
-
-  it('safe profile filters to context <= 1024', () => {
-    // Default safe threshold lowered to 1024 (M3 Max 36 GB memory tuning)
-    const result = getProfileRoles(PROFILE_SAFE, allRoles, ctxMap, {});
-    expect(result).toContain('reviewer');       // 1024 <= 1024
-    expect(result).toContain('foreman');        // 512  <= 1024
-    expect(result).not.toContain('programmer'); // 2048 > 1024
-    expect(result).not.toContain('architect');  // 4096 > 1024
-    expect(result).not.toContain('debugger');   // 8192 > 1024
-  });
-
-  it('balanced profile filters to context <= 2048', () => {
-    // Default balanced threshold lowered to 2048
-    const result = getProfileRoles(PROFILE_BALANCED, allRoles, ctxMap, {});
-    expect(result).toContain('programmer');     // 2048 <= 2048
-    expect(result).toContain('reviewer');
-    expect(result).toContain('foreman');
-    expect(result).not.toContain('architect');  // 4096 > 2048
-    expect(result).not.toContain('debugger');   // 8192 > 2048
-  });
-
-  it('max profile filters to context <= 4096', () => {
-    // Default max threshold now 4096 (was null); debugger exceeds it
-    const result = getProfileRoles(PROFILE_MAX, allRoles, ctxMap, {});
-    expect(result).toContain('architect');      // exactly 4096
-    expect(result).toContain('programmer');
-    expect(result).not.toContain('debugger');   // 8192 > 4096
-  });
-
-  it('mixed profile filters to context <= 3072', () => {
-    // Default mixed threshold now 3072 (was null)
-    const result = getProfileRoles(PROFILE_MIXED, allRoles, ctxMap, {});
-    expect(result).toContain('programmer');     // 2048 <= 3072
-    expect(result).not.toContain('architect');  // 4096 > 3072
-    expect(result).not.toContain('debugger');   // 8192 > 3072
-  });
-
-  it('respects custom profileThresholds from config', () => {
-    const thresholds = { safe: { max_context: 600 } };
-    const result = getProfileRoles(PROFILE_SAFE, allRoles, ctxMap, thresholds);
-    expect(result).toContain('foreman');    // 512 <= 600
-    expect(result).not.toContain('reviewer'); // 1024 > 600
-  });
-
-  it('falls back to all roles when nothing passes filter', () => {
-    const thresholds = { safe: { max_context: 100 } }; // nothing qualifies
-    const result = getProfileRoles(PROFILE_SAFE, allRoles, ctxMap, thresholds);
-    expect(result).toEqual(allRoles);
-  });
-
-  it('handles missing context entry — treated as 0', () => {
-    const result = getProfileRoles(PROFILE_SAFE, ['unknown'], { unknown: undefined }, {});
-    expect(result).toContain('unknown'); // 0 <= 2048
-  });
-
-  it('handles empty role list', () => {
-    const result = getProfileRoles(PROFILE_MAX, [], ctxMap, {});
-    expect(result).toEqual([]);
-  });
-
-  it('threshold max_context null means no filter', () => {
-    const thresholds = { custom: { max_context: null } };
-    const result = getProfileRoles('custom', allRoles, ctxMap, thresholds);
-    expect(result).toEqual(allRoles);
-  });
-});
 
 // ---------------------------------------------------------------------------
 // chooseModelForRole
@@ -398,33 +286,6 @@ describe('computeLayout stress — 100 random configurations', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Stress: getProfileRoles with random context maps (100 runs)
-// ---------------------------------------------------------------------------
-
-describe('getProfileRoles stress — 100 random context maps', () => {
-  const profiles = [PROFILE_SAFE, PROFILE_BALANCED, PROFILE_MAX, PROFILE_MIXED];
-  const agents = ['a','b','c','d','e','f','g','h'];
-
-  it('never returns empty when roles are available', () => {
-    const failures = [];
-    for (let i = 0; i < 100; i++) {
-      const ctxMap = Object.fromEntries(
-        agents.map(a => [a, Math.floor(Math.random() * 16384)])
-      );
-      for (const profile of profiles) {
-        const result = getProfileRoles(profile, agents, ctxMap, {});
-        if (result.length === 0) {
-          failures.push(`run ${i} profile=${profile}: returned empty`);
-        }
-        if (!result.every(r => agents.includes(r))) {
-          failures.push(`run ${i} profile=${profile}: result contains unknown roles`);
-        }
-      }
-    }
-    expect(failures).toEqual([]);
-  });
-});
 
 // ---------------------------------------------------------------------------
 // Stress: chooseModelForRole with all roles × all model subsets

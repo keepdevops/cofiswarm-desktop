@@ -27,19 +27,15 @@ jest.mock('./layouts/registry', () => ({
   },
   LAYOUTS: {
     coordinator: { label: 'Coordinator', component: () => null },
-    // synthetic second layout — keeps the "valid layout in URL is honoured"
-    // test meaningful even though Coordinator is the only real layout.
-    alt:        { label: 'Alt',       component: () => null },
   },
 }));
 
 import { useLayoutPreference } from './hooks/useLayoutPreference';
-import { THEMES, LAYOUTS } from './layouts/registry';
+import { THEMES } from './layouts/registry';
 
 // ─── constants ───────────────────────────────────────────────────────────────
 
-const THEME_KEYS  = Object.keys(THEMES);
-const LAYOUT_KEYS = Object.keys(LAYOUTS);
+const THEME_KEYS = Object.keys(THEMES);
 const BUTTON_VARIANTS = [
   'outline-primary', 'outline-accent', 'outline-warn',
   'outline-error', 'outline-orange', 'ghost', 'primary',
@@ -63,18 +59,6 @@ function ThemeSwitcher({ themes }) {
       <span data-testid="current-theme">{theme}</span>
       {themes.map(t => (
         <button key={t} data-testid={`theme-btn-${t}`} onClick={() => setTheme(t)}>{t}</button>
-      ))}
-    </div>
-  );
-}
-
-function LayoutSwitcher({ layouts }) {
-  const { layout, setLayout } = useLayoutPreference();
-  return (
-    <div>
-      <span data-testid="current-layout">{layout}</span>
-      {layouts.map(l => (
-        <button key={l} data-testid={`layout-btn-${l}`} onClick={() => setLayout(l)}>{l}</button>
       ))}
     </div>
   );
@@ -180,32 +164,11 @@ describe('useLayoutPreference — chaos', () => {
     expect(getByTestId('current-theme').textContent).toBe(final);
   });
 
-  it('rapid layout switching stays within valid keys', () => {
-    const { getByTestId } = render(<LayoutSwitcher layouts={LAYOUT_KEYS} />);
-    act(() => {
-      shuffle(LAYOUT_KEYS).forEach(l => fireEvent.click(getByTestId(`layout-btn-${l}`)));
-    });
-    const currentLayout = getByTestId('current-layout').textContent;
-    expect(LAYOUT_KEYS).toContain(currentLayout);
-  });
-
   it('rejects unknown theme — falls back to dark', () => {
     const { result } = renderHook(() => useLayoutPreference());
     act(() => result.current.setTheme('__invalid_theme__'));
     expect(result.current.theme).toBe('dark');
     expect(document.body.getAttribute('data-theme')).toBe('dark');
-  });
-
-  it('rejects unknown layout — falls back to coordinator default', () => {
-    const { result } = renderHook(() => useLayoutPreference());
-    act(() => result.current.setLayout('__invalid_layout__'));
-    expect(result.current.layout).toBe('coordinator');
-  });
-
-  it('maps legacy layout=default to coordinator', () => {
-    window.history.replaceState(null, '', '/?layout=default');
-    const { result } = renderHook(() => useLayoutPreference());
-    expect(result.current.layout).toBe('coordinator');
   });
 
   it('survives localStorage.setItem throwing', () => {
@@ -225,18 +188,16 @@ describe('useLayoutPreference — chaos', () => {
     stub.mockRestore();
   });
 
-  it('ignores unknown theme + layout in URL params — resolves to valid values', () => {
-    window.history.replaceState(null, '', '/?theme=__bad__&layout=__bad__');
+  it('ignores unknown theme in URL params — resolves to a valid theme', () => {
+    window.history.replaceState(null, '', '/?theme=__bad__');
     const { result } = renderHook(() => useLayoutPreference());
     expect(THEME_KEYS).toContain(result.current.theme);
-    expect(LAYOUT_KEYS).toContain(result.current.layout);
   });
 
-  it('valid theme + layout in URL params are honoured', () => {
-    window.history.replaceState(null, '', '/?theme=cobalt&layout=alt');
+  it('valid theme in URL params is honoured', () => {
+    window.history.replaceState(null, '', '/?theme=cobalt');
     const { result } = renderHook(() => useLayoutPreference());
     expect(result.current.theme).toBe('cobalt');
-    expect(result.current.layout).toBe('alt');
   });
 
   it('persists last theme to localStorage after switching', () => {
@@ -262,11 +223,4 @@ describe('useLayoutPreference — chaos', () => {
     });
   });
 
-  it('all layouts can be set', () => {
-    const { result } = renderHook(() => useLayoutPreference());
-    LAYOUT_KEYS.forEach(l => {
-      act(() => result.current.setLayout(l));
-      expect(result.current.layout).toBe(l);
-    });
-  });
 });

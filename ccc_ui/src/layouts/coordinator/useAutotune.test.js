@@ -12,7 +12,7 @@
 import { useState } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { useAutotune } from './useAutotune';
-import { REASON_ALREADY_UNDER, REASON_MAP_NOT_IN } from './coordinatorAutotuneGate';
+import { REASON_ALREADY_UNDER, REASON_MAP_NOT_IN, canApplyAutotune, memoryMapReady } from './coordinatorAutotuneGate';
 import { readHostMemoryMap, fittingRoster, growUntilOver, explainPlan } from './autotuneMapFixture';
 
 const MAP = readHostMemoryMap();
@@ -90,7 +90,7 @@ describe('tunedPlan is only ever written by an explicit apply', () => {
     act(() => { result.current.applyAutotune(); });
     expect(result.current.tunedPlan).toBeNull();
     expect(result.current.agents).toBe(agentsBefore);
-    expect(result.current.canApply).toBe(false);
+    expect(canApplyAutotune(result.current.autotune, memoryMapReady(MAP))).toBe(false);
     expect(warn).not.toHaveBeenCalled();
     expect(error).not.toHaveBeenCalled();
     info.mock.calls.forEach((call) => expect(String(call[0])).toContain(REASON_ALREADY_UNDER));
@@ -106,7 +106,7 @@ describe('tunedPlan is only ever written by an explicit apply', () => {
     expect(plan.reason).toBe(REASON_MAP_NOT_IN);
     expect(plan.ramTotalGb).toBeNull();
     expect(Object.keys(plan.tuned)).toHaveLength(0);
-    expect(result.current.canApply).toBe(false);
+    expect(canApplyAutotune(result.current.autotune, memoryMapReady(null))).toBe(false);
     act(() => { result.current.editProposal('n0', 'context', 2048); });
     act(() => { result.current.appendProposal('n0'); });
     expect(Object.keys(result.current.autotune.tuned)).toHaveLength(0);

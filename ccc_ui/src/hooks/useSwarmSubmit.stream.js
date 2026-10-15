@@ -1,9 +1,8 @@
 export function buildStreamCallbacks({
   assembled, scheduleFlush, flushNow, cancelFlush,
   cancelRef, wallStart,
-  setResponses, setAgentErrors, setFinalAnswer,
+  setFinalAnswer,
   setLastMeta, setLoading, setError, setCurrentSession,
-  onTes,
   resolve, reject,
 }) {
   // Cascade/pipeline stream the synthesizer's combined answer as ordinary
@@ -68,9 +67,6 @@ export function buildStreamCallbacks({
     onRag(data) {  // RAG context meta (top_k/min_score/hits/scoped_sources) for the streamed broadcast
       if (data && typeof data === 'object') setLastMeta(prev => ({ ...(prev || {}), rag: data }));
     },
-    onTes(tes) {  // MS-72: stream TES into sparkline history
-      onTes?.(tes);
-    },
     onSelected({ classifier, agents: picked }) {
       setLastMeta(prev => ({ ...(prev || {}), classifier, selected: picked }));
     },
@@ -98,8 +94,6 @@ export function buildStreamCallbacks({
         setLoading(false);
         cancelRef.current = null;
         reject(new Error(message));
-      } else {
-        setAgentErrors(prev => ({ ...prev, [agent]: message }));
       }
     },
   };

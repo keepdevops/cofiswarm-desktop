@@ -33,7 +33,6 @@ export function useAutotune({
   }, [stamp, solved]);
 
   const mapReady = memoryMapReady(hostMemory);
-  const canApply = canApplyAutotune(plan, mapReady);
 
   const [tunedPlan, setTunedPlan] = useState(null);
   const clearTunedPlan = useCallback(() => setTunedPlan(null), []);
@@ -113,7 +112,7 @@ export function useAutotune({
   }, [fillKey, hostMemory, mapReady, activeMode, deployedAgents, setAgents]);
 
   return {
-    autotune: plan, applyAutotune, tunedPlan, clearTunedPlan, canApply,
+    autotune: plan, applyAutotune, tunedPlan, clearTunedPlan,
     editProposal, dropProposal, appendProposal,
   };
 }

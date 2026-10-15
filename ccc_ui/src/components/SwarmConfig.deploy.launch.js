@@ -1,43 +1,10 @@
-import { configureSwarm, fetchLogs, fetchConfigureStatus } from '../api/swarmApi';
+import { configureSwarm } from '../api/swarmApi';
 import { RAM_WARN_GB } from './SwarmConfig.risk';
 
-export function buildPortAgentMap(layout) {
-  const map = new Map();
-  for (const server of layout) map.set(server.port, server.agents || []);
-  return map;
-}
-
-export function startPollingPorts(portAgentMap, pollRef, setAgentStatuses, stopPolling) {
-  const initial = new Map();
-  for (const names of portAgentMap.values())
-    for (const name of names) initial.set(name, 'pending');
-  setAgentStatuses(initial);
-
-  pollRef.current = setInterval(async () => {
-    try {
-      const data = await fetchConfigureStatus();
-      if (!data) return;
-      setAgentStatuses(prev => {
-        const next = new Map(prev);
-        for (const [portStr, state] of Object.entries(data.ports)) {
-          const port = Number(portStr);
-          const names = portAgentMap.get(port) || [];
-          for (const name of names) next.set(name, state);
-        }
-        return next;
-      });
-      if (!data.active) stopPolling();
-    } catch (err) {
-      console.error('[useDeploy] status poll failed:', err);
-    }
-  }, 2000);
-}
-
 export async function runDeploy({
-  roles, selected, roleModels, models, engine, riskEstimate, layout,
+  roles, selected, roleModels, models, engine, riskEstimate,
   agentOverrides = {}, stripPorts = false,
-  setStatus, setStatusMsg, setLogTail, setAgentStatuses,
-  pollRef, deployingRef, stopPolling, onDeployed,
+  setStatus, setStatusMsg, deployingRef, onDeployed,
 }) {
   if (riskEstimate.blockedGroups.length > 0) {
     const blocked = riskEstimate.blockedGroups
@@ -106,26 +73,16 @@ export async function runDeploy({
   setStatus('deploying');
   const engineLabel = engine === 'mlx' ? 'MLX' : engine === 'vllm' ? 'vLLM' : 'llama-server';
   setStatusMsg(`Starting ${engineLabel} servers... this may take up to 4 minutes on first load`);
-  setLogTail(null);
-
-  const portAgentMap = buildPortAgentMap(layout);
-  startPollingPorts(portAgentMap, pollRef, setAgentStatuses, stopPolling);
 
   try {
     const data = await configureSwarm(agents);
-    stopPolling();
     setStatus('idle');
     onDeployed?.();
     return { ok: true, data };
   } catch (e) {
-    stopPolling();
+    console.error('[runDeploy] configure failed:', e);
     setStatus('error');
     setStatusMsg(e.message);
-    setAgentStatuses(new Map());
-    const ports = (e.failedPorts && e.failedPorts.length > 0) ? e.failedPorts : layout.map(s => s.port);
-    if (ports.length > 0) {
-      fetchLogs(ports).then(({ logs }) => setLogTail(logs)).catch(() => setLogTail([]));
-    }
     // Return the error rather than throwing: several callers fire-and-forget
     // deploy() with no catch. Callers that care (useCoordinatorWiring) inspect
     // result.ok / result.error.

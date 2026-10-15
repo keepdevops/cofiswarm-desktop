@@ -1,7 +1,7 @@
 import { API_BASE, coalesce } from './base';
 
 // Mode-related endpoints live in modesApi.js; re-exported here for backwards compat.
-export { fetchModes, fetchActiveMode, setActiveMode, fetchModeAgents, setModeAgents } from './modesApi';
+export { fetchModes, setActiveMode, fetchModeAgents } from './modesApi';
 
 export async function fetchHistory() {
   const response = await fetch(`${API_BASE}/history`);

@@ -3,15 +3,14 @@
  *
  * Covers:
  * - Initial state defaults
- * - switchBackend: validates values, persists to localStorage
- * - switchBackend: clears MLX session when switching away from mlx
  * - loadHistory: sets history on success, stays online on error
  * - checkStatus: reflects coordinator health response
  * - submit: dispatches streamFn, resolves on onDone
+ * - submit: mlx backend (localStorage) uses the MLX stream
  * - submit: sets error state and rejects on global onError
- * - submit: per-agent errors are non-fatal
+ * - submit: per-agent errors are logged and non-fatal
  * - submit: session ID propagated on followup
- * - Stress: 50 random backend × followup combinations load history successfully
+ * - Stress: 50 random loadHistory calls
  */
 import { act, renderHook } from '@testing-library/react';
 import { useSwarm } from './useSwarm';
@@ -28,7 +27,6 @@ jest.mock('../api/orchestrateApi', () => ({
 jest.mock('../api/swarmApi', () => ({
   submitPromptStream:    jest.fn(),
   submitPromptStreamMlx: jest.fn(),
-  clearMlxSession:       jest.fn(),
   fetchHistory:          jest.fn(),
   checkHealth:           jest.fn(),
 }));
@@ -36,7 +34,6 @@ jest.mock('../api/swarmApi', () => ({
 import {
   submitPromptStream,
   submitPromptStreamMlx,
-  clearMlxSession,
   fetchHistory,
   checkHealth,
 } from '../api/swarmApi';
@@ -71,35 +68,6 @@ test('initial state has sensible defaults', () => {
   expect(s.history).toEqual([]);
   expect(s.online).toBe(false);
   expect(s.backend).toBe('llama');
-  cleanup();
-});
-
-// ---------------------------------------------------------------------------
-// switchBackend
-// ---------------------------------------------------------------------------
-
-test('switchBackend to mlx sets backend and persists', () => {
-  const { ref, cleanup } = mountHook();
-  act(() => { ref.current.switchBackend('mlx'); });
-  expect(ref.current.backend).toBe('mlx');
-  expect(localStorage.getItem('swarm.backend')).toBe('mlx');
-  cleanup();
-});
-
-test('switchBackend ignores unknown values', () => {
-  const { ref, cleanup } = mountHook();
-  act(() => { ref.current.switchBackend('openai'); });
-  expect(ref.current.backend).toBe('llama');
-  cleanup();
-});
-
-test('switchBackend to llama clears MLX session when one exists', async () => {
-  clearMlxSession.mockResolvedValue({});
-  const { ref, cleanup } = mountHook();
-  act(() => { ref.current.switchBackend('mlx'); });
-  act(() => { ref.current.setCurrentSession({ sessionId: 'sid', runId: 'rid' }); });
-  await act(async () => { ref.current.switchBackend('llama'); });
-  expect(clearMlxSession).toHaveBeenCalledWith('sid');
   cleanup();
 });
 
@@ -170,15 +138,17 @@ test('submit calls submitPromptStream for llama backend and resolves on onDone',
   cleanup();
 });
 
-test('submit calls submitPromptStreamMlx for mlx backend', async () => {
+test('submit calls submitPromptStreamMlx when swarm.backend is mlx', async () => {
+  localStorage.setItem('swarm.backend', 'mlx');
   submitPromptStreamMlx.mockImplementation((_p, _t, _opts, cb) => {
     cb.onDone();
     return () => {};
   });
   const { ref, cleanup } = mountHook();
-  act(() => { ref.current.switchBackend('mlx'); });
+  expect(ref.current.backend).toBe('mlx');
   await act(async () => { await ref.current.submit('hi', 0.2); });
   expect(submitPromptStreamMlx).toHaveBeenCalled();
+  expect(submitPromptStream).not.toHaveBeenCalled();
   cleanup();
 });
 
@@ -232,7 +202,8 @@ test('submit per-agent onError is non-fatal', async () => {
     capturedCallbacks.onError('reviewer', 'model crashed');
     capturedCallbacks.onDone();
   });
-  expect(ref.current.agentErrors.reviewer).toBe('model crashed');
+  expect(spy).toHaveBeenCalledWith('[useSwarm] stream error:', 'reviewer', 'model crashed');
+  expect(ref.current.error).toBeNull();
   expect(ref.current.loading).toBe(false);
   spy.mockRestore();
   cleanup();
