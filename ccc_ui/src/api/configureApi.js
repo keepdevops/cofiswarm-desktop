@@ -104,28 +104,6 @@ export async function fetchLogs(ports) {
   }
 }
 
-export async function fetchCacheStats() {
-  try {
-    const res = await fetch(`${API_BASE}/cache`);
-    if (!res.ok) throw new Error(`cache stats failed (${res.status})`);
-    return res.json();
-  } catch (e) {
-    console.error('[configureApi] fetchCacheStats failed:', e);
-    throw e;
-  }
-}
-
-export async function clearCache() {
-  try {
-    const res = await fetch(`${API_BASE}/cache/clear`, { method: 'POST' });
-    if (!res.ok) throw new Error(`cache clear failed (${res.status})`);
-    return res.json();
-  } catch (e) {
-    console.error('[configureApi] clearCache failed:', e);
-    throw e;
-  }
-}
-
 /**
  * Hard-stop the running swarm: the proxy reaps every inference server
  * (llama/mlx/vllm/docker) and kills the coordinator by port, leaving the proxy +

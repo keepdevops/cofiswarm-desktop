@@ -65,19 +65,3 @@ export function setModelsCache(value) {
   modelsCacheAt = Date.now();
 }
 
-/**
- * Normalize a coordinator /api/architect response into { mode, agents, final, meta }.
- * Accepts both the envelope shape (new) and the legacy flat-map shape.
- */
-export function normalizeArchitectResponse(raw) {
-  if (raw && typeof raw === 'object' && !Array.isArray(raw)
-      && raw.agents && typeof raw.agents === 'object') {
-    return {
-      mode: raw.mode || null,
-      agents: raw.agents,
-      final: raw.final ?? null,
-      meta: raw.meta || {},
-    };
-  }
-  return { mode: null, agents: raw || {}, final: null, meta: {} };
-}

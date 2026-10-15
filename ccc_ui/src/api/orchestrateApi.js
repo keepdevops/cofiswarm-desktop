@@ -45,37 +45,3 @@ export async function updateOrchestrateHistory({ runId, result }) {
   }
 }
 
-/**
- * POST /api/orchestrate — blocking JSON call to the Python mode dispatcher.
- * Returns { result, session_id, mode, meta }.
- * opts: { useRag, ragTopK, ragMinScore } — forwarded for server-side RAG retrieval.
- */
-export async function submitOrchestrate(mode, prompt, params = {}, opts = {}) {
-  const body = { mode, prompt, params };
-  if (opts.useRag) {
-    body.use_rag = true;
-    if (opts.ragTopK) body.rag_top_k = opts.ragTopK;
-    if (typeof opts.ragMinScore === 'number') body.rag_min_score = opts.ragMinScore;
-    if (opts.ragRerank) body.rag_rerank = true;
-    if (Array.isArray(opts.ragSources) && opts.ragSources.length > 0)
-      body.rag_sources = opts.ragSources;
-  }
-  let res;
-  try {
-    res = await fetch(`${API_BASE}/orchestrate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-  } catch (err) {
-    console.error('[orchestrate] network error:', err);
-    throw new Error(`Orchestrate network error: ${err.message}`);
-  }
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    const msg = body.error || `orchestrate HTTP ${res.status}`;
-    console.error('[orchestrate] server error:', msg);
-    throw new Error(msg);
-  }
-  return res.json();
-}

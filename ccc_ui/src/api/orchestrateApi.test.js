@@ -13,16 +13,6 @@ describe('orchestrate URLs', () => {
     });
   });
 
-  test('submitOrchestrate posts to /api/orchestrate', async () => {
-    const { submitOrchestrate } = require('./orchestrateApi');
-    await submitOrchestrate('flat', 'hello');
-    expect(fetch).toHaveBeenCalledWith(
-      `${API_BASE}/orchestrate`,
-      expect.objectContaining({ method: 'POST' }),
-    );
-    expect(fetch.mock.calls[0][0]).not.toContain('/api/api/');
-  });
-
   test('saveOrchestrateHistory posts to /api/history/entry', async () => {
     const { saveOrchestrateHistory } = require('./orchestrateApi');
     await saveOrchestrateHistory({ prompt: 'p', result: 'r', mode: 'flat', sessionId: 's' });
