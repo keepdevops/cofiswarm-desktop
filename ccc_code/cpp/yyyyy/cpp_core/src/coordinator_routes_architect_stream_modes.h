@@ -32,7 +32,7 @@ void stream_parallel_staged(
 // graph: execute the per-mode edges as a DAG — each node runs after its
 // predecessors, receiving their outputs as fan-in context; independent nodes in
 // a layer run in parallel. Then the optional synthesizer reduces all outputs.
-// Precondition: graph_mode_active(cfg, agents, synth_name) is true.
+// Precondition: graph_mode_active(cfg, agents, synth_name, mode_name) is true.
 void run_stream_graph_mode(const std::vector<Agent>& agents,
                            const nlohmann::json& cfg,
                            const std::string& synth_name,

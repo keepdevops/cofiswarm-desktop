@@ -120,3 +120,25 @@ def test_modes_list_base_follows_resaved_preset(matrix):
     matrix.put('/api/graphs/team', {'base_mode': 'flat', 'nodes': [], 'edges': EDGE})
     s, modes = matrix.get('/api/modes')
     assert {m['name']: m for m in modes}['team']['base_mode'] == 'flat'
+
+
+def test_builtin_set_is_pinned(matrix):
+    s, modes = matrix.get('/api/modes')
+    assert s == 200
+    assert {m['name'] for m in modes if m['kind'] == 'builtin'} == set(BUILTINS)
+
+
+def test_modes_list_survives_malformed_preset(matrix):
+    # Seeding a malformed _graph_presets entry via config aborts startup in
+    # custom_modes::register_all (pre-existing, deliberately untouched), so
+    # create the preset through the API with a non-string base_mode instead
+    # (PUT drops it, so base falls back to cascade; the hand-edited path is
+    # covered by code review).
+    put_s, put_j = matrix.put('/api/graphs/weird',
+                              {'base_mode': 3, 'nodes': [], 'edges': []})
+    assert put_s == 200, put_j
+    s, modes = matrix.get('/api/modes')
+    assert s == 200, modes
+    by_name = {m['name']: m for m in modes}
+    assert by_name['weird']['kind'] == 'graph'
+    assert by_name['weird']['base_mode'] == 'cascade'

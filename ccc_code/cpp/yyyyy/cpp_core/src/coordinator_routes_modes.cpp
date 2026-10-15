@@ -21,7 +21,16 @@ void register_coordinator_routes_modes(httplib::Server& svr, CoordinatorState& s
                          {"active", m.name == cur}};
             if (!custom_modes::is_reserved_mode_name(m.name) && presets.contains(m.name)) {
                 item["kind"] = "graph";
-                item["base_mode"] = presets[m.name].value("base_mode", std::string("cascade"));
+                std::string base = "cascade";  // same default as custom_modes::apply
+                const json& preset = presets[m.name];
+                if (preset.is_object() && preset.contains("base_mode")
+                    && preset["base_mode"].is_string()) {
+                    base = preset["base_mode"].get<std::string>();
+                } else {
+                    std::cerr << "[modes] preset '" << m.name
+                              << "' has no usable base_mode; reporting cascade" << std::endl;
+                }
+                item["base_mode"] = base;
             } else {
                 item["kind"] = "builtin";
             }
