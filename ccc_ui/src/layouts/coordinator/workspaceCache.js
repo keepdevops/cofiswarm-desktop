@@ -25,14 +25,19 @@ export function backendKind(backend) {
   return 'kv';
 }
 
-// Match an agent to its KV-pressure reading (readings are per-port and carry a
-// `names` list of the agents on that port; some agents also carry `.port`).
-export function cacheInfo(agent, kvReadings) {
-  const reading = kvReadings.find((r) => (r.names || []).includes(agent.name))
+// Match an agent to its KV-pressure reading. Readings are per-port and carry a
+// `names` list; some agents also carry `.port`. metricHistory.portForAgent
+// uses this same match.
+export function readingForAgent(agent, kvReadings) {
+  return kvReadings.find((r) => (r.names || []).includes(agent.name))
     || (agent.port != null ? kvReadings.find((r) => r.port === agent.port) : null)
     || null;
+}
+
+export function cacheInfo(agent, kvReadings) {
+  const reading = readingForAgent(agent, kvReadings);
   const kind = backendKind(agent.backend || agent.engine || reading?.backend);
-  const label = kind === 'mlx' ? 'MLX CACHE' : (kind === 'vllm' ? 'vLLM CACHE' : 'KV CACHE');
+  const label = CACHE_KINDS.find((k) => k.backend === kind)?.label || 'KV CACHE';
   const live = !!reading && Number.isFinite(reading.usage);
   const pct = live ? Math.round(reading.usage * 100) : demoPct(agent.name || agent.id || '');
   return { backend: kind, label, pct, live };

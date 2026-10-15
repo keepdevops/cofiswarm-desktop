@@ -5,20 +5,17 @@
 // expandable charts can plot cache usage % and tokens/sec over time. Kept
 // side-effect-free (mirrors workspaceCache.js) so it stays testable.
 
-import { backendKind } from './workspaceCache';
+import { backendKind, readingForAgent } from './workspaceCache';
 
 // ~2 minutes of history at a 1s cadence = ~120 points per series. Both are the
 // single knobs for window length / memory footprint.
 export const SAMPLE_MS = 1000;
 export const HISTORY_CAP = 120;
 
-// Match an agent to the port of its KV-pressure reading — the SAME logic
-// cacheInfo() uses (readings are per-port and carry a `names` list; some agents
-// also carry `.port`). Returns the port number, or null if it can't be matched.
+// Port of the agent's KV-pressure reading, or the agent's own port when no
+// reading matches.
 export function portForAgent(agent, kvReadings = []) {
-  const reading = kvReadings.find((r) => (r.names || []).includes(agent.name))
-    || (agent.port != null ? kvReadings.find((r) => r.port === agent.port) : null)
-    || null;
+  const reading = readingForAgent(agent, kvReadings);
   return reading ? reading.port : (agent.port ?? null);
 }
 
