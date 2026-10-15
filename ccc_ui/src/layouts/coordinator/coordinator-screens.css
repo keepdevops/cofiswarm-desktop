@@ -5,7 +5,8 @@
 /* Title + actions on one row (caption moved to its own line below) so the
    Back / Launch buttons stay pinned at the top above the graph for every
    pattern, regardless of the pattern name or caption length. */
-.cf-configure { padding-top: var(--space-md); }
+/* Beat .cf-screen's 40px top padding, same as Workspace. */
+.cf-screen.cf-configure { padding-top: 0; }
 .cf-configure__top { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md) var(--space-lg); margin-bottom: var(--space-sm); flex-wrap: wrap; }
 .cf-configure__title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-sm) var(--space-md); font-size: 2.4rem; font-weight: 800; color: #fff; margin: 0; flex: 1 1 auto; min-width: 0; }
 body[data-theme="light"] .cf-configure__title { color: var(--color-text-body); }
@@ -229,28 +230,32 @@ body[data-theme="light"] .cf-modal__title { color: var(--color-text-body); }
    composer footer stays pinned, no matter how much output is posted. Override
    the .cf-screen scroll — the transcript owns scrolling here. */
 .cf-workspace {
-  padding-top: var(--space-md);
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
+/* Beat .cf-screen's 40px top padding. That gap sat empty under the app header. */
+.cf-screen.cf-workspace { padding-top: 0; }
 .cf-workspace__top { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; gap: var(--space-lg); margin-bottom: var(--space-lg); flex-wrap: wrap; }
-/* Header action cluster shares one outer box. 240×36 fits the longest label
-   (Shutdown Agent Swarm) with its icon and the cf-btn padding, so text is not
-   clipped. Configure, graph, roster, and modal buttons are outside this scope. */
+.cf-workspace__top > :first-child { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+/* Header actions size to their labels and share one height. They sit on the
+   title row when the window is wide enough, and wrap under it when it is not,
+   so a control is never clipped. Configure, graph, roster, and modal buttons
+   are outside this scope. */
+.cf-workspace__top .cf-configure__actions { flex-wrap: wrap; max-width: 100%; justify-content: flex-end; }
 .cf-workspace__top .cf-configure__actions > .cf-btn,
 .cf-workspace__top .cf-configure__actions > .cf-sessions {
-  box-sizing: border-box; width: 240px; height: 36px; flex: none;
+  box-sizing: border-box; width: auto; height: 36px; flex: none;
 }
 .cf-workspace__top .cf-configure__actions > .cf-btn {
   justify-content: center; white-space: nowrap;
 }
 .cf-workspace__top .cf-configure__actions > .cf-sessions { display: flex; }
 .cf-workspace__top .cf-configure__actions > .cf-sessions > .cf-btn {
-  box-sizing: border-box; width: 100%; height: 100%;
+  box-sizing: border-box; width: auto; height: 100%;
   justify-content: center; white-space: nowrap;
 }
-.cf-workspace__title { display: flex; align-items: center; gap: var(--space-md); font-size: 2.4rem; font-weight: 800; color: #fff; margin: 0 0 var(--space-xs); }
+.cf-workspace__title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-sm) var(--space-md); font-size: 2.4rem; font-weight: 800; color: #fff; margin: 0 0 var(--space-xs); }
 body[data-theme="light"] .cf-workspace__title { color: var(--color-text-body); }
 .cf-workspace__sub { color: var(--color-text-muted); margin: 0; }
 .cf-live { display: inline-flex; align-items: center; gap: 6px; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; color: var(--cf-blue); padding: 4px 12px; border: 1px solid var(--cf-card-border); border-radius: 999px; }

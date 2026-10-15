@@ -40,6 +40,9 @@ body[data-layout="coordinator"] .coficube-badge { display: none; }
   align-items: center;
   gap: var(--space-sm);
   padding: var(--space-md) var(--space-lg);
+  /* The global `header` rule adds 20px under every header. This shell already
+     pads the bar, so that margin is an empty band above the step title. */
+  margin-bottom: 0;
   border-bottom: 1px solid var(--cf-card-border);
 }
 .cf-logo-img {
