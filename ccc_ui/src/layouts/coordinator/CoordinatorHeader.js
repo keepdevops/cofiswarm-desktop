@@ -2,7 +2,7 @@ import React from 'react';
 
 /** Brand header for the Coordinator wizard: Coficube mark + CofiSwarm
  *  wordmark and a light/dark theme toggle. */
-export default function CoordinatorHeader({ theme, onSetTheme }) {
+export default function CoordinatorHeader({ theme, onSetTheme, onOpenHelp }) {
   const isLight = theme === 'light';
   const next = isLight ? 'dark' : 'light';
   return (
@@ -17,6 +17,17 @@ export default function CoordinatorHeader({ theme, onSetTheme }) {
         <span className="cf-wordmark__name">CofiSwarm</span>
         <span className="cf-wordmark__tag">COORDINATOR</span>
       </span>
+      {onOpenHelp && (
+        <button
+          type="button"
+          className="cf-theme-toggle"
+          onClick={onOpenHelp}
+          aria-label="Help"
+          title="Help — workspace prompt workflow"
+        >
+          ?
+        </button>
+      )}
       {onSetTheme && (
         <button
           type="button"

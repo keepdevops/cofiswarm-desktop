@@ -12,6 +12,8 @@ set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BIN_DIR="${MATRIX_BIN_DIR:-$REPO/dist/bin}"   # shipped layout; see launch.py
+# shellcheck source=stack-ports.sh
+. "$(dirname "${BASH_SOURCE[0]}")/stack-ports.sh"
 
 # pkill -f matches the full command line as an ERE on both platforms. Every
 # pattern below is anchored on something only this stack's processes carry —
@@ -21,7 +23,7 @@ BIN_DIR="${MATRIX_BIN_DIR:-$REPO/dist/bin}"   # shipped layout; see launch.py
 _ere() { printf '%s' "$1" | sed 's/[][\.^$|?*+(){}]/\\&/g'; }
 REPO_RE="$(_ere "$REPO")"
 BIN_RE="$(_ere "${BIN_DIR%/}")"
-SLOTS_DIR="${MATRIX_SLOTS_DIR:-/tmp/matrix-slots}"
+SLOTS_DIR="$(default_slots_dir)"
 SLOTS_RE="$(_ere "$SLOTS_DIR")"
 
 # The proxy/coordinator are spawned as <bin_dir>/proxy (see lifecycle/launch.py).
@@ -46,11 +48,10 @@ for pid in $(pgrep -f "npm.*start" 2>/dev/null); do
     esac
 done
 
-# Free every port the stack binds, honouring the same overrides the launchers
-# read (defaults: 3000 UI, 3002 proxy, 3003 orchestrate sidecar, 8000
-# coordinator, 8001 RAG ingest, 8002 files sidecar).
-PORTS=("${MATRIX_UI_PORT:-3000}" "${MATRIX_PROXY_PORT:-3002}" "${ORCH_SIDECAR_PORT:-3003}"
-       "${MATRIX_COORDINATOR_PORT:-8000}" "${RAG_INGEST_PORT:-8001}" "${FILES_SIDECAR_PORT:-8002}")
+# Free every port the stack binds. Defaults live in stack-ports.sh.
+PORTS=()
+while IFS= read -r _port; do PORTS+=("$_port"); done < <(stack_ports)
+unset _port
 
 # Only LISTENING pids, and only ours. A bare `lsof -ti :PORT` also returns
 # clients connected to the port (a browser tab on the UI), and whatever owns a

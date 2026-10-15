@@ -1,4 +1,5 @@
 #include "rag_config.h"
+#include "stack_ports.h"
 
 #include <cstdlib>
 
@@ -7,8 +8,6 @@ namespace rag {
 namespace {
 constexpr const char* kDefaultDsn =
     "postgresql://matrix:matrix@127.0.0.1:5433/matrix_rag";
-constexpr const char* kDefaultEmbedUrl =
-    "http://127.0.0.1:8001/embed";
 
 std::string env_or(const char* key, const std::string& fallback) {
     const char* v = std::getenv(key);
@@ -28,7 +27,8 @@ Settings settings_from_config(const nlohmann::json& root) {
         s.embed_url = r.value("embed_url", std::string(""));
     }
     s.dsn       = env_or("RAG_DSN",       s.dsn.empty()       ? kDefaultDsn       : s.dsn);
-    s.embed_url = env_or("RAG_EMBED_URL", s.embed_url.empty() ? kDefaultEmbedUrl  : s.embed_url);
+    const std::string embed_fallback = stack_ports::loopback(stack_ports::rag(), "/embed");
+    s.embed_url = env_or("RAG_EMBED_URL", s.embed_url.empty() ? embed_fallback    : s.embed_url);
     if (s.top_k < 1)  s.top_k = 1;
     if (s.top_k > 50) s.top_k = 50;
     return s;

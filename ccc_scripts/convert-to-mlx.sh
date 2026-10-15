@@ -13,7 +13,9 @@ conda activate mlx-env
 
 # Define paths
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BASE_DIR="/Users/Shared/llama/models"
+# shellcheck source=model-dir.sh
+. "$SCRIPT_DIR/model-dir.sh"
+BASE_DIR="$(default_model_dir)"
 
 GGUF_QWEN="${BASE_DIR}/large/Qwen2.5-14B-Instruct-Q4_K_M.gguf"
 GGUF_LLAMA="${BASE_DIR}/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf"

@@ -1,6 +1,7 @@
 #include "proxy_configure_ports.h"
 #include "proxy_configure_ports_assign.h"
 #include "config/path_expand.h"
+#include "stack_ports.h"
 #include "proxy_models_scan.h"
 
 #include <map>
@@ -17,7 +18,7 @@ PortBuildResult proxy_configure_build_port_groups(
     std::set<int> affinity_claimed;  // affinity ports already taken this build
 
     std::map<std::string, int> key_to_port;
-    int next_port = 8080;
+    int next_port = stack_ports::kDynamicPortBase;
     std::set<int> fixed_ports;
     for (const auto& a : result.agents) {
         if (a.contains("port") && a["port"].is_number_integer()) {

@@ -35,6 +35,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "ccc_inf"))
 sys.path.insert(0, str(REPO))
 
+from orchestration.stack_ports import stack_port  # noqa: E402
 from orchestration.lifecycle import (  # noqa: E402
     rag_embedder, run_check, run_down, run_launch, run_shutdown, run_up,
 )
@@ -162,7 +163,7 @@ async def _health(store: PgVectorStore) -> int:
 
 
 def _show_agents() -> int:
-    port = os.environ.get("MATRIX_COORDINATOR_PORT", "3002")
+    port = stack_port("MATRIX_COORDINATOR_PORT")
     url = f"http://127.0.0.1:{port}/api/agents"
     try:
         with urllib.request.urlopen(url, timeout=5) as resp:

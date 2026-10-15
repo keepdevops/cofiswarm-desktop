@@ -14,13 +14,15 @@ static std::string getenv_or(const char* key, std::string def) {
     return def;
 }
 
-static int getenv_int(const char* key, int def) {
-    const char* v = std::getenv(key);
-    if (!v || !v[0]) return def;
-    char* end = nullptr;
-    long n = std::strtol(v, &end, 10);
-    if (end == v || *end) return def;
-    return static_cast<int>(n);
+static std::string platform_default_llama_server() {
+    // Same paths as ccc_scripts/llama-bin.sh and orchestration/llama_bin.py.
+#ifdef __APPLE__
+    return "/Users/Shared/llama/llama.cpp-master/build/bin/llama-server";
+#else
+    const char* prefix = std::getenv("MATRIX_PREFIX");
+    std::string root = (prefix && prefix[0]) ? prefix : "/opt/matrix";
+    return root + "/llama.cpp/build/bin/llama-server";
+#endif
 }
 
 static bool file_exists(const std::string& p) {
@@ -30,14 +32,9 @@ static bool file_exists(const std::string& p) {
 void matrix_env_init(const std::string& project_root) {
     // Model root shared with config/path_expand so rewriting and pre-flight agree.
     const char* def_model = coordinator_config::platform_default_model_dir();
-#ifdef __APPLE__
-    const char* def_llama = "/Users/Shared/llama/llama-server";
-#else
-    const char* def_llama = "/usr/local/bin/llama-server";
-#endif
 
     g_env.model_dir = getenv_or("MATRIX_MODEL_DIR", def_model);
-    g_env.llama_server_bin = getenv_or("MATRIX_LLAMA_SERVER", def_llama);
+    g_env.llama_server_bin = getenv_or("MATRIX_LLAMA_SERVER", platform_default_llama_server());
     g_env.active_config_path = getenv_or("MATRIX_ACTIVE_CONFIG", "/tmp/matrix-active-config.json");
     g_env.matrix_slots_dir = getenv_or("MATRIX_SLOTS_DIR", "/tmp/matrix-slots");
 
@@ -87,7 +84,7 @@ void matrix_env_init(const std::string& project_root) {
             g_env.vllm_python = getenv_or("PYTHON3", "/usr/bin/python3");
     }
 
-    g_env.proxy_port = getenv_int("MATRIX_PROXY_PORT", 3002);
-    g_env.coordinator_port = getenv_int("MATRIX_COORDINATOR_PORT", 8000);
-    g_env.python_coord_port = getenv_int("MLX_COORD_PORT", 3003);
+    g_env.proxy_port = stack_ports::proxy();
+    g_env.coordinator_port = stack_ports::coordinator();
+    g_env.python_coord_port = stack_ports::orchestrate();
 }

@@ -3,6 +3,7 @@
 
 #include "coordinator_routes_includes.h"
 #include "rss_generator.h"
+#include "stack_ports.h"
 
 namespace rss_routes {
 
@@ -12,7 +13,8 @@ inline void register_routes(httplib::Server& svr) {
     auto feed = [](rss_generator::Category cat) {
         return [cat](const httplib::Request&, httplib::Response& res) {
             res.set_header("Access-Control-Allow-Origin", "*");
-            const std::string link = "http://127.0.0.1:8000/api/rss/"
+            const std::string link = stack_ports::loopback(
+                stack_ports::coordinator(), "/api/rss/")
                 + std::string(rss_generator::category_path(cat));
             res.set_content(rss_generator::to_rss_xml(cat, link), "application/rss+xml");
         };

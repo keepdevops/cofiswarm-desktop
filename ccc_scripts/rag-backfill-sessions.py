@@ -35,12 +35,20 @@ logging.basicConfig(
 )
 logger = logging.getLogger("rag-backfill")
 
-DEFAULT_SESSIONS = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sessions.json"
-)
-DEFAULT_URL = os.environ.get(
-    "RAG_INGEST_AGENT_URL", "http://127.0.0.1:8001/ingest-agent"
-)
+_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_SESSIONS = os.path.join(_REPO, "sessions.json")
+_INF = os.path.join(_REPO, "ccc_inf")
+if _INF not in sys.path:
+    sys.path.insert(0, _INF)
+from orchestration.stack_ports import stack_port  # noqa: E402
+
+
+def default_ingest_url() -> str:
+    """RAG_INGEST_AGENT_URL, else the shared RAG ingest port on loopback."""
+    explicit = os.environ.get("RAG_INGEST_AGENT_URL", "").strip()
+    if explicit:
+        return explicit
+    return f"http://127.0.0.1:{stack_port('RAG_INGEST_PORT')}/ingest-agent"
 
 
 def _post(url: str, payload: dict, timeout: float) -> dict:
@@ -96,8 +104,9 @@ def main() -> int:
     p = argparse.ArgumentParser(prog="rag-backfill-sessions")
     p.add_argument("--sessions", default=DEFAULT_SESSIONS,
                    help=f"path to sessions.json (default: {DEFAULT_SESSIONS})")
-    p.add_argument("--url", default=DEFAULT_URL,
-                   help=f"ingest-agent endpoint (default: {DEFAULT_URL})")
+    url_default = default_ingest_url()
+    p.add_argument("--url", default=url_default,
+                   help=f"ingest-agent endpoint (default: {url_default})")
     p.add_argument("--apply", action="store_true",
                    help="actually POST to the store (default: dry run)")
     p.add_argument("--since", default=None,

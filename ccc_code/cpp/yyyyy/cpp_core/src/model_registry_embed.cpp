@@ -9,6 +9,9 @@
 #include "rss_generator.h"
 
 #include <Python.h>
+#include "py_embed_run.h"
+#include "py_source_escape.h"
+#include "mlx_env_prefix.h"
 
 #include <atomic>
 #include <sstream>
@@ -36,10 +39,7 @@ std::atomic<int>  g_pc_idle_secs{600};
 std::atomic<int>  g_model_idle_secs{600};
 
 std::string resolve_home() {
-    const char* env = std::getenv("MLX_ENV_PREFIX");
-    if (env && env[0]) return env;
-    const char* home = std::getenv("HOME");
-    return home ? std::string(home) + "/miniforge3/envs/mlx-env" : "";
+    return mlx_env_prefix();
 }
 
 void ensure_interp() {
@@ -65,30 +65,11 @@ void ensure_interp() {
 
 // Run code, return str(result_var). MUST hold the GIL.
 std::string py_run_read(const char* code, const char* result_var) {
-    PyObject* m = PyImport_AddModule("__main__");
-    PyObject* d = PyModule_GetDict(m);
-    PyObject* ret = PyRun_String(code, Py_file_input, d, d);
-    if (!ret) { PyErr_Print(); return ""; }
-    Py_DECREF(ret);
-    PyObject* v = PyDict_GetItemString(d, result_var);
-    if (!v) return "";
-    PyObject* sv = PyObject_Str(v);
-    if (!sv) return "";
-    const char* s = PyUnicode_AsUTF8(sv);
-    std::string out = s ? s : "";
-    Py_DECREF(sv);
-    return out;
+    return py_embed_run(code, result_var);
 }
 
 std::string esc(const std::string& s) {
-    std::string o; o.reserve(s.size() + 8);
-    for (char c : s) {
-        if      (c == '\\') o += "\\\\";
-        else if (c == '\'') o += "\\'";
-        else if (c == '\n') o += "\\n";
-        else                o += c;
-    }
-    return o;
+    return py_source_escape(s);
 }
 
 }  // namespace

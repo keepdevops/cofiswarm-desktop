@@ -1,4 +1,5 @@
 #pragma once
+#include "stack_ports.h"
 #include <string>
 
 /** Runtime paths and ports — set via environment variables (see scripts/matrix-env.sh, .env.example). */
@@ -14,9 +15,9 @@ struct MatrixEnv {
     /** Directory holding the native binaries (the proxy's own dir; dist/bin when
      *  shipped). Distinct from the project root, which holds runtime data. */
     std::string bin_dir;
-    int proxy_port = 3002;
-    int coordinator_port = 8000;
-    int python_coord_port = 3003;
+    int proxy_port = stack_ports::kProxy;
+    int coordinator_port = stack_ports::kCoordinator;
+    int python_coord_port = stack_ports::kOrchestrate;
 };
 
 extern MatrixEnv g_env;

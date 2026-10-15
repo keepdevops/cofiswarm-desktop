@@ -3,6 +3,7 @@ import './coordinator.css';
 import { computeRiskEstimate } from '../../components/SwarmConfig.risk';
 import { autotuneContexts, autofillContexts } from './coordinatorAutotune';
 import CoordinatorHeader from './CoordinatorHeader';
+import CoordinatorHelp from './CoordinatorHelp';
 import PatternPicker from './PatternPicker';
 import ConfigureAgents from './ConfigureAgents';
 import Workspace from './Workspace';
@@ -32,7 +33,7 @@ export default function CoordinatorLayout(props) {
     online, activeAgents = [], hostMemory, activeMode, onModeChange, onDeployed,
     kvReadings, kvHistory, responses, finalAnswer, loading, error, currentSession, lastMeta,
     stageOutputs, history, onSubmit, onClearSession, onSwitchSession,
-    theme, onSetTheme,
+    theme, onSetTheme, showHelp, onOpenHelp, onCloseHelp,
   } = props;
 
   const [step, setStep] = useState(STEPS.PATTERN);
@@ -379,7 +380,9 @@ export default function CoordinatorLayout(props) {
       <CoordinatorHeader
         theme={theme}
         onSetTheme={onSetTheme}
+        onOpenHelp={onOpenHelp}
       />
+      <CoordinatorHelp open={!!showHelp} onClose={onCloseHelp} />
 
       {step === STEPS.PATTERN && (
         <PatternPicker selected={pattern} onSelect={setPattern} onNext={goConfigure} />

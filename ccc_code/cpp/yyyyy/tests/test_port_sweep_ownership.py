@@ -14,6 +14,7 @@ import time
 
 from orchestration.lifecycle import _owned
 from orchestration.lifecycle._proc import lsof_pids_on_port
+from orchestration.stack_ports import PORT_DEFAULTS
 
 _SERVE = (
     "import socket,sys,time\n"
@@ -62,7 +63,7 @@ def test_stack_ports_follow_overrides():
     env = {"MATRIX_UI_PORT": "4000", "MATRIX_PROXY_PORT": "4002", "RAG_INGEST_PORT": "nope"}
     ports = _owned.stack_ports(env)
     assert ports[:2] == [4000, 4002]
-    assert 8001 in ports            # malformed value falls back to the default
+    assert PORT_DEFAULTS["RAG_INGEST_PORT"] in ports  # malformed value falls back
     assert 3000 not in ports and 3002 not in ports
     assert len(ports) == 6          # UI, proxy, orchestrate, coordinator, RAG, files
 

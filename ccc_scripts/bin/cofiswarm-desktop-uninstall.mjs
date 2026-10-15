@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { homedir, platform } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import { STACK_PORTS, activeConfigPath, slotsDir, stackPort } from './stack-ports.mjs';
 
 const args = parseArgs(process.argv.slice(2));
 if (args.help) { printHelp(); process.exit(0); }
@@ -21,15 +22,11 @@ const KEEP_DATA = args['keep-data'];
 // ── paths ─────────────────────────────────────────────────────────────────
 
 const matrixHome    = join(homedir(), '.matrix');
-const tmpConfig     = '/tmp/matrix-active-config.json';
-const tmpSlots      = '/tmp/matrix-slots';
+const tmpConfig     = activeConfigPath();
+const tmpSlots      = slotsDir();
 const launchdAgent  = join(homedir(), 'Library', 'LaunchAgents', 'com.ccccc.swarm-dashboard.plist');
 
-const PORTS = [
-  { port: 3000, label: 'UI server' },
-  { port: 3002, label: 'proxy' },
-  { port: 8000, label: 'coordinator' },
-];
+const PORTS = STACK_PORTS.map(([name, , label]) => ({ port: stackPort(name), label }));
 
 const PROCESS_PATTERNS = [
   'matrix/dist/bin/proxy',
@@ -197,7 +194,7 @@ What is removed:
   • Running proxy, coordinator, and UI server processes
   • ~/.matrix/run/, ~/.matrix/slots/ (runtime state and logs)
   • ~/.matrix/config.json (user config, only if present)
-  • /tmp/matrix-active-config.json and /tmp/matrix-slots (if present)
+  • ${activeConfigPath()} and ${slotsDir()} (if present)
   • Legacy launchd agent com.ccccc.swarm-dashboard (macOS, if installed)
   • The npm package itself via: npm uninstall -g @keepdevops/cofiswarm-desktop
 `);

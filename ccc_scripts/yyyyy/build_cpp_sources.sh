@@ -1,106 +1,24 @@
 # Translation units for the native binaries, sourced by build_cpp_binaries.sh
-# after it sets CPP_SRC. Keep in step with ccc_code/cpp/yyyyy/cmake/MatrixSources.cmake
-# (the CMake build). Optional MLX / in-process sources are appended by the
-# build script itself, since they depend on its flags.
+# after it sets CPP_SRC. The file names live in native-sources.list, which
+# cmake/MatrixSources.cmake reads too. Optional in-process MLX sources are
+# appended by the build script itself, since they depend on its flags.
 
-COORDINATOR_SRCS=(
-   "$CPP_SRC/coordinator.cpp"
-   "$CPP_SRC/coordinator_setup.cpp"
-   "$CPP_SRC/config/swarm_config_resolve.cpp"
-   "$CPP_SRC/config/coordinator_config_validate.cpp"
-   "$CPP_SRC/config/swarm_config_dir_load.cpp"
-   "$CPP_SRC/config/path_expand.cpp"
-   "$CPP_SRC/telemetry.cpp"
-   "$CPP_SRC/coordinator_context.cpp"
-   "$CPP_SRC/mode_module.cpp"
-   "$CPP_SRC/session_store.cpp"
-   "$CPP_SRC/session_store_text.cpp"
-   "$CPP_SRC/token_ledger.cpp"
-   "$CPP_SRC/rss_generator.cpp"
-   "$CPP_SRC/synthesis_budget.cpp"
-   "$CPP_SRC/synthesis_budget_assemble.cpp"
-   "$CPP_SRC/synthesis_tiered.cpp"
-   "$CPP_SRC/coordinator_routes.cpp"
-   "$CPP_SRC/coordinator_routes_mlx.cpp"
-   "$CPP_SRC/mlx_session_store.cpp"
-   "$CPP_SRC/coordinator_routes_agents_meta.cpp"
-   "$CPP_SRC/coordinator_routes_agent_tokens.cpp"
-   "$CPP_SRC/coordinator_routes_core.cpp"
-   "$CPP_SRC/coordinator_routes_dispatch.cpp"
-   "$CPP_SRC/coordinator_routes_dispatch_prepare.cpp"
-   "$CPP_SRC/coordinator_routes_architect_stream.cpp"
-   "$CPP_SRC/coordinator_routes_architect_stream_modes.cpp"
-   "$CPP_SRC/coordinator_routes_architect_stream_graph.cpp"
-   "$CPP_SRC/coordinator_routes_architect_stream_pipeline.cpp"
-   "$CPP_SRC/coordinator_routes_architect_stream_router.cpp"
-   "$CPP_SRC/coordinator_routes_architect_synthesis.cpp"
-   "$CPP_SRC/coordinator_routes_architect_persist.cpp"
-   "$CPP_SRC/coordinator_routes_filters.cpp"
-   "$CPP_SRC/coordinator_routes_health_agents.cpp"
-   "$CPP_SRC/coordinator_routes_misc.cpp"
-   "$CPP_SRC/coordinator_kv_ops.cpp"
-   "$CPP_SRC/coordinator_routes_cache.cpp"
-   "$CPP_SRC/coordinator_routes_modes.cpp"
-   "$CPP_SRC/coordinator_routes_modes_put.cpp"
-   "$CPP_SRC/coordinator_routes_graphs.cpp"
-   "$CPP_SRC/coordinator_custom_modes.cpp"
-   "$CPP_SRC/coordinator_routes_presets.cpp"
-   "$CPP_SRC/coordinator_routes_rag_health.cpp"
-   "$CPP_SRC/swarm_config_store.cpp"
-   "$CPP_SRC/swarm_config_roster.cpp"
-   "$CPP_SRC/agent_client.cpp"
-   "$CPP_SRC/agent_client_http.cpp"
-   "$CPP_SRC/inference_backend.cpp"
-   "$CPP_SRC/inference_backend_http.cpp"
-   "$CPP_SRC/backend_router.cpp"
-   "$CPP_SRC/agent_client_pool.cpp"
-   "$CPP_SRC/agent_health.cpp"
-   "$CPP_SRC/agent_metrics.cpp"
-   "$CPP_SRC/agent_stream.cpp"
-   "$CPP_SRC/agent_stream_pool.cpp"
-   "$CPP_SRC/agent_stream_sse.cpp"
-   "$CPP_SRC/pressure_snapshot.cpp"
-   "$CPP_SRC/pressure_snapshot_llama.cpp"
-   "$CPP_SRC/pressure_snapshot_vllm.cpp"
-   "$CPP_SRC/pressure_snapshot_mlx.cpp"
-   "$CPP_SRC/host_memory.cpp"
-   "$CPP_SRC/pressure.cpp"
-   "$CPP_SRC/pressure_evict.cpp"
-   "$CPP_SRC/pressure_evict_score.cpp"
-   "$CPP_SRC/response_cache.cpp"
-   "$CPP_SRC/mlx_inflight.cpp"
-   "$CPP_SRC/kv_router.cpp"
-   "$CPP_SRC/code_fence_normalize.cpp"
-   "$CPP_SRC/rag_config.cpp"
-   "$CPP_SRC/rag_embed.cpp"
-   "$CPP_SRC/rag_client.cpp"
-   "$CPP_SRC/rag_client_http.cpp"
-)
+COORDINATOR_SRCS=()
+PROXY_SRCS=()
+MLX_NATIVE_SRCS=()
 
-PROXY_SRCS=(
-  "$CPP_SRC/proxy.cpp"
-  "$CPP_SRC/proxy_routes.cpp"
-  "$CPP_SRC/proxy_routes_system.cpp"
-  "$CPP_SRC/proxy_routes_convert.cpp"
-  "$CPP_SRC/proxy_routes_convert_jobs.cpp"
-  "$CPP_SRC/proxy_routes_orchestrate.cpp"
-  "$CPP_SRC/proxy_file_io.cpp"
-  "$CPP_SRC/proxy_models_scan.cpp"
-  "$CPP_SRC/proxy_configure.cpp"
-  "$CPP_SRC/proxy_configure_idempotent.cpp"
-  "$CPP_SRC/proxy_configure_diff.cpp"
-  "$CPP_SRC/proxy_configure_ports_build.cpp"
-  "$CPP_SRC/proxy_configure_ports_write.cpp"
-  "$CPP_SRC/proxy_configure_spawn.cpp"
-  "$CPP_SRC/config/path_expand.cpp"
-  "$CPP_SRC/proxy_configure_health.cpp"
-  "$CPP_SRC/host_memory.cpp"
-  "$CPP_SRC/proxy_configure_kill_prepare.cpp"
-  "$CPP_SRC/proxy_configure_coordinator_startup.cpp"
-  "$CPP_SRC/proxy_shutdown_swarm.cpp"
-  "$CPP_SRC/proxy_mlx_restart.cpp"
-  "$CPP_SRC/proxy_validate.cpp"
-  "$CPP_SRC/proxy_validate_vllm.cpp"
-  "$CPP_SRC/proxy_validate_gguf.cpp"
-  "$CPP_SRC/matrix_env.cpp"
-)
+_native_list="$(dirname "${BASH_SOURCE[0]}")/native-sources.list"
+[ -f "$_native_list" ] || { echo "native-sources.list missing next to ${BASH_SOURCE[0]}" >&2; return 1 2>/dev/null || exit 1; }
+
+while read -r _role _rel; do
+  case "$_role" in
+    ''|\#*) continue ;;
+    coordinator) COORDINATOR_SRCS+=("$CPP_SRC/$_rel") ;;
+    proxy)       PROXY_SRCS+=("$CPP_SRC/$_rel") ;;
+    mlx-native)  MLX_NATIVE_SRCS+=("$CPP_SRC/$_rel") ;;
+    config-service) ;;
+    *) echo "unknown role in native-sources.list: $_role" >&2; return 1 2>/dev/null || exit 1 ;;
+  esac
+done < "$_native_list"
+
+unset _native_list _role _rel

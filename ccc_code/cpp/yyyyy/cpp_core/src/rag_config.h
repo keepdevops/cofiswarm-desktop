@@ -16,7 +16,8 @@ struct Settings {
     std::string embedder  = "hash";
     std::string dsn;
     // URL of the ingest sidecar /embed endpoint; used when embedder == "mlx".
-    std::string embed_url = "http://127.0.0.1:8001/embed";
+    // Empty until settings_from_config fills it from RAG_EMBED_URL or RAG_INGEST_PORT.
+    std::string embed_url;
     // When non-empty, retrieval is restricted to these source_paths (the user
     // picked specific indexed documents to scope the query to).
     std::vector<std::string> sources;

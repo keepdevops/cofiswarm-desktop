@@ -65,6 +65,34 @@ body[data-theme="light"] .cf-wordmark__name { color: var(--color-text-body); }
 }
 .cf-theme-toggle:hover { border-color: var(--cf-blue); color: var(--cf-blue); }
 
+.cf-help-modal {
+  max-width: 720px; max-height: 85vh; overflow-y: auto;
+  background: var(--cf-card); border: 1px solid var(--cf-card-border);
+  border-radius: 10px; padding: var(--space-lg) var(--space-xl);
+  color: var(--color-text-body);
+}
+.cf-help-head { display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-md); }
+.cf-help-head h2 { margin: 0; flex: 1; font-size: 1.05rem; }
+.cf-help-close {
+  background: transparent; border: none; color: var(--color-text-muted);
+  font-size: 1.4rem; cursor: pointer; line-height: 1;
+}
+.cf-help-lede { font-size: 0.85rem; line-height: 1.5; margin: 0 0 var(--space-md); }
+.cf-help-flow { margin: 0 0 var(--space-md); padding-left: 1.2rem; }
+.cf-help-flow li { margin: 0 0 6px; font-size: 0.82rem; }
+.cf-help-flow span { display: block; color: var(--color-text-muted); font-weight: 400; }
+.cf-help-path {
+  font-size: 0.78rem; color: var(--color-accent); margin: 0 0 var(--space-md);
+  font-family: var(--font-mono);
+}
+.cf-help-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-bottom: var(--space-md); }
+.cf-help-table th, .cf-help-table td {
+  text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--cf-card-border);
+  vertical-align: top;
+}
+.cf-help-table th { color: var(--color-text-muted); font-weight: 600; }
+.cf-help-kv { font-size: 0.8rem; color: var(--color-text-muted); margin: 0; }
+
 /* Each step's screen fills the height left under the header. Pattern/Configure
    scroll as a whole; Workspace overrides this to scroll only its transcript. */
 .cf-screen {

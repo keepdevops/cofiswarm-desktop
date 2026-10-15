@@ -6,6 +6,9 @@
 
 // Python.h must be first when embedding CPython
 #include <Python.h>
+#include "py_embed_run.h"
+#include "py_source_escape.h"
+#include "mlx_env_prefix.h"
 
 #include <algorithm>
 #include <chrono>
@@ -24,10 +27,7 @@ namespace {
 
 std::string resolve_python_home(const std::string& explicit_home) {
     if (!explicit_home.empty()) return explicit_home;
-    const char* env = std::getenv("MLX_ENV_PREFIX");
-    if (env && env[0]) return env;
-    const char* home = std::getenv("HOME");
-    return home ? std::string(home) + "/miniforge3/envs/mlx-env" : "";
+    return mlx_env_prefix();
 }
 
 bool g_py_initialized = false;
@@ -54,33 +54,11 @@ void ensure_interpreter(const std::string& python_home) {
 }
 
 std::string run_and_read(const char* code, const char* result_var) {
-    PyObject* main_mod  = PyImport_AddModule("__main__");
-    PyObject* main_dict = PyModule_GetDict(main_mod);
-
-    PyObject* ret = PyRun_String(code, Py_file_input, main_dict, main_dict);
-    if (!ret) { PyErr_Print(); return ""; }
-    Py_DECREF(ret);
-
-    PyObject* val = PyDict_GetItemString(main_dict, result_var);
-    if (!val) return "";
-    PyObject* str_val = PyObject_Str(val);
-    if (!str_val) return "";
-    const char* s = PyUnicode_AsUTF8(str_val);
-    std::string out = s ? s : "";
-    Py_DECREF(str_val);
-    return out;
+    return py_embed_run(code, result_var);
 }
 
 std::string py_escape(const std::string& s) {
-    std::string out;
-    out.reserve(s.size() + 4);
-    for (char c : s) {
-        if      (c == '\\') out += "\\\\";
-        else if (c == '\'') out += "\\'";
-        else if (c == '\n') out += "\\n";
-        else                out += c;
-    }
-    return out;
+    return py_source_escape(s);
 }
 
 } // namespace

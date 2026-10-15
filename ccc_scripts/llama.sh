@@ -3,7 +3,18 @@
 # llama.cpp Build Script for M3 Mac - Fixed v3 (mlx-env safe)
 # =============================================
 
-BASE_DIR="/Users/Shared/llama"
+if [ "$(uname -s)" != "Darwin" ]; then
+    echo "llama.sh builds the Darwin llama.cpp tree. On Linux, install-linux-tree.sh writes \$MATRIX_PREFIX." >&2
+    exit 1
+fi
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=llama-bin.sh
+. "$SCRIPT_DIR/llama-bin.sh"
+# Ignore MATRIX_LLAMA_SERVER: this script creates the tree the default names.
+_llama_bin="$(MATRIX_LLAMA_SERVER= default_llama_server)"
+# .../llama.cpp-master/build/bin/llama-server → the shared llama root.
+BASE_DIR="$(dirname "$(dirname "$(dirname "$(dirname "$_llama_bin")")")")"
+unset _llama_bin
 LLAMA_DIR="$BASE_DIR/llama.cpp-master"
 MODELS_DIR="$BASE_DIR/models"
 

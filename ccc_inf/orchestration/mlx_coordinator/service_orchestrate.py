@@ -1,18 +1,8 @@
-"""POST /api/orchestrate — Python-backend orchestration mode dispatcher.
-
-Registered in service.make_app() alongside /api/mlx/* routes.
-Accepts {mode, prompt, params, session_id} and dispatches to the
-appropriate Python OrchestrationMode, returning blocking JSON.
-SSE streaming passthrough is added in MS-25-2.
-
-Modes registered here: map_reduce, speculative, critic_debate.
-tree_of_thought is stretch and registered once MS-25-4 caps prove stable.
-"""
+"""POST /api/orchestrate — dispatch map_reduce, speculative, critic_debate, tree_of_thought."""
 from __future__ import annotations
 
 import json
 import logging
-import os
 import time
 import uuid
 from typing import Any
@@ -20,6 +10,8 @@ from typing import Any
 import aiohttp
 from aiohttp import web
 
+from orchestration.http_cors import apply_cors
+from orchestration.stack_ports import rag_base
 from orchestration.modes.base import ModeContext
 from orchestration.modes.critic_debate import CriticDebateMode
 from orchestration.modes.map_reduce import MapReduceMode
@@ -29,18 +21,12 @@ from orchestration.memory_utils import check_mode_memory_ok
 
 logger = logging.getLogger(__name__)
 
-_RAG_BASE = (
-    os.environ.get("RAG_INGEST_HOST", "http://127.0.0.1")
-    + ":"
-    + os.environ.get("RAG_INGEST_PORT", "8001")
-)
-
 
 async def _fetch_rag_chunks(
     query: str, k: int = 3, sources: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Call the RAG ingest service /retrieve and return chunk dicts."""
-    url = f"{_RAG_BASE}/retrieve"
+    url = f"{rag_base()}/retrieve"
     payload: dict[str, Any] = {"query": query, "k": k}
     if sources:
         payload["sources"] = list(sources)
@@ -69,7 +55,7 @@ async def _ingest_agent_responses(
     """
     if not session_id:
         return
-    url = f"{_RAG_BASE}/ingest-agent"
+    url = f"{rag_base()}/ingest-agent"
     async with aiohttp.ClientSession() as s:
         for agent_id, text in agent_text.items():
             if not text or not text.strip():
@@ -222,8 +208,8 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
         "Content-Type": "text/event-stream",
         "Cache-Control": "no-cache",
         "X-Accel-Buffering": "no",
-        "Access-Control-Allow-Origin": "*",
     })
+    apply_cors(resp)
     await resp.prepare(request)
 
     async def send(event: str, data: str) -> None:

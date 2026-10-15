@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { existsSync, mkdirSync, copyFileSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
+import { stackPort } from './stack-ports.mjs';
 
 const SUPPORTED = { darwin: ['arm64'], linux: ['arm64', 'x64'] };
 const { platform, arch } = process;
@@ -68,13 +69,11 @@ const bindHost = process.env.MATRIX_BIND_HOST || '127.0.0.1';
 console.log(`[cofiswarm-desktop] network binding ${bindHost}`
   + (bindHost === '127.0.0.1' ? ' (loopback only — set MATRIX_BIND_HOST=0.0.0.0 to expose)' : ''));
 
-const proxyPort = Number(args.port ?? process.env.MATRIX_PROXY_PORT ?? 3002);
-const coordPort = Number(
-  args['coordinator-port'] ?? process.env.MATRIX_COORDINATOR_PORT ?? 8000
-);
-const uiPort = Number(args['ui-port'] ?? process.env.MATRIX_UI_PORT ?? 3000);
-const orchPort = Number(args['orchestrate-port'] ?? process.env.ORCH_SIDECAR_PORT ?? 3003);
-const ragPort = Number(args['rag-port'] ?? process.env.RAG_INGEST_PORT ?? 8001);
+const proxyPort = stackPort('MATRIX_PROXY_PORT', args.port);
+const coordPort = stackPort('MATRIX_COORDINATOR_PORT', args['coordinator-port']);
+const uiPort = stackPort('MATRIX_UI_PORT', args['ui-port']);
+const orchPort = stackPort('ORCH_SIDECAR_PORT', args['orchestrate-port']);
+const ragPort = stackPort('RAG_INGEST_PORT', args['rag-port']);
 const ragEmbedder = String(args['rag-embedder'] ?? process.env.RAG_INGEST_EMBEDDER ?? 'mlx');
 
 const configPath = resolveConfig(args, pkgRoot);
@@ -249,9 +248,9 @@ Usage:
   cofiswarm-desktop [options]      Start the stack in the foreground; Ctrl-C stops it
 
 Options:
-  --port <n>              Proxy port (default 3002, env MATRIX_PROXY_PORT)
-  --coordinator-port <n>  Coordinator port (default 8000)
-  --ui-port <n>           UI HTTP port (default 3000)
+  --port <n>              Proxy port (env MATRIX_PROXY_PORT)
+  --coordinator-port <n>  Coordinator port (env MATRIX_COORDINATOR_PORT)
+  --ui-port <n>           UI HTTP port (env MATRIX_UI_PORT)
   --profile <name>        Bundled config: default | 16gb | 32gb | 8agents
   --config <path>         Path to a custom swarm-config.json
   -h, --help              Show this help

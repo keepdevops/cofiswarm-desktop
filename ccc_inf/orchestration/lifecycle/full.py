@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-from ._owned import env_port, owned_pids_on_port
+from ._owned import owned_pids_on_port, stack_port
 from ._proc import kill_pids, lsof_pids_on_port
 from .launch import run_launch
 from .shutdown import run_shutdown
@@ -21,7 +21,7 @@ from .shutdown import run_shutdown
 logger = logging.getLogger(__name__)
 
 REPO = Path(__file__).resolve().parents[3]
-SIDECAR_PORT = env_port("RAG_INGEST_PORT", 8001)  # the sidecar reads the same var
+SIDECAR_PORT = stack_port("RAG_INGEST_PORT")  # the sidecar reads the same var
 RAG_WRAPPER = REPO / "ccc_scripts" / "rag-docker-compose.sh"
 SIDECAR_SCRIPT = REPO / "ccc_scripts" / "rag-ingest-server.py"
 COORD_CONFIG = REPO / "ccc_config" / "coordinator.json"

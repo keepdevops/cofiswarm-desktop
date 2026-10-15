@@ -44,7 +44,12 @@ void register_convert_routes(httplib::Server& svr, const std::string& proj_root)
 
         std::string mlx_dir = g_env.model_dir + "/mlx/MLX/" + output_name;
         std::string job_id  = convert_make_job_id();
-        std::string log     = "/tmp/matrix-convert-" + job_id + ".log";
+        if (g_env.matrix_slots_dir.empty()) {
+            res.status = 500;
+            res.set_content(json{{"error","slots dir unset"}}.dump(), "application/json");
+            return;
+        }
+        std::string log     = g_env.matrix_slots_dir + "/convert-" + job_id + ".log";
 
         // Build command: redirect stdout+stderr to log file.
         // Pass HF_TOKEN via --hf-token arg (not env) so it doesn't linger in

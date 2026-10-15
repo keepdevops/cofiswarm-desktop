@@ -22,6 +22,9 @@
 # ================================================
 set -uo pipefail
 
+# shellcheck source=model-dir.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/model-dir.sh"
+
 usage() { sed -n '4,8p' "$0" | sed 's/^# \{0,1\}//'; }
 
 APPLY=0; ASSUME_YES=0; ROOT=""
@@ -37,9 +40,7 @@ for arg in "$@"; do
 done
 
 if [ -z "$ROOT" ]; then
-    if [ -n "${MATRIX_MODEL_DIR:-}" ]; then ROOT="$MATRIX_MODEL_DIR"
-    elif [ "$(uname -s)" = "Darwin" ]; then ROOT="/Users/Shared/llama/models"
-    else ROOT="/opt/matrix/models"; fi
+    ROOT="$(default_model_dir)"
 fi
 
 if [ ! -d "$ROOT" ]; then

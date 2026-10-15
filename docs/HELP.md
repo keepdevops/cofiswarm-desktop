@@ -23,6 +23,28 @@ python3 scripts/brewctl launch
 
 ---
 
+## Workspace prompt workflow
+
+Operator path on `?layout=coordinator` (header **?**). Do not prompt until **LIVE** / toast **Swarm online** (health poll every 2s, 90s cap).
+
+```
+Pattern → Configure Agents → Workspace Prompt → Launch Agent Swarm
+  → wait for toasts → intelligent prompt → Coordinator Team (SSE)
+  → Live Statistics (KV, 250ms)
+```
+
+```mermaid
+flowchart LR
+  UI["React UI :3000"] --> P["proxy :3002"]
+  P --> C["coordinator :8000"]
+  C --> M["active mode"]
+  M --> A["llama / MLX / vLLM"]
+```
+
+Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage) → `POST /api/architect/stream` → C++ stream route → agents. KV **> 0.70** shrinks `max_select` by 1; **> 0.85** by 2.
+
+---
+
 ## UI controls
 
 | Control | What it does |

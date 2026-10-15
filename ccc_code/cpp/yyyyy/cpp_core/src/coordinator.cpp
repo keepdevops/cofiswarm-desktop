@@ -7,6 +7,7 @@
 #include "json.hpp"
 
 #include "config/coordinator_config_validate.h"
+#include "stack_ports.h"
 #include "modes/mode.h"
 
 #include <cstdlib>
@@ -92,10 +93,7 @@ int main(int argc, char* argv[]) {
 
     register_coordinator_routes(svr, state);
 
-    int listen_port = 8000;
-    if (const char* p = std::getenv("MATRIX_COORDINATOR_PORT")) {
-        try { listen_port = std::stoi(p); } catch (...) {}
-    }
+    const int listen_port = stack_ports::coordinator();
     // Bind host — MATRIX_BIND_HOST lets the desktop license pin loopback
     // (127.0.0.1) for non-networked use; default 0.0.0.0 (server/dev).
     const char* bh = std::getenv("MATRIX_BIND_HOST");

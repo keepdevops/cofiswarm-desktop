@@ -14,13 +14,13 @@ import socket
 import subprocess
 from typing import Any
 
+from .llama_bin import llama_server_path, vllm_ports_from_config
+
 logger = logging.getLogger(__name__)
 
 # Conservative fallback when detection fails (Windows / unknown).
 _FALLBACK_AVAILABLE_GB = 16.0
 
-# Mirrors cofiswarm-2-launch.sh: the Linux llama-server install prefix.
-_DEFAULT_MATRIX_PREFIX = "/opt/matrix"
 # Devices that prove a discrete GPU is present without shelling out.
 _GPU_DEVICE_PATHS = (
     "/proc/driver/nvidia/version",  # NVIDIA kernel module loaded
@@ -166,30 +166,9 @@ def _port_open(host: str, port: int, timeout: float = 0.4) -> bool:
         return False
 
 
-def docker_vllm_reachable(ports: tuple[int, ...] = (8080, 8081, 8082, 8083)) -> bool:
-    """True when at least one vLLM port responds (Docker Model Runner)."""
-    return any(_port_open("127.0.0.1", p) for p in ports)
-
-
-def llama_server_path() -> str | None:
-    """Resolve llama-server the way cofiswarm-2-launch.sh does.
-
-    PATH alone is not enough: the blessed Linux install puts the binary at
-    ``$MATRIX_PREFIX/llama.cpp/build/bin/llama-server`` and never symlinks it,
-    so a `shutil.which` probe misses it on every stock install.
-    """
-    env_path = os.environ.get("MATRIX_LLAMA_SERVER", "").strip()
-    if env_path:
-        if os.path.isfile(env_path) and os.access(env_path, os.X_OK):
-            return env_path
-        logger.warning("MATRIX_LLAMA_SERVER=%s is not an executable file", env_path)
-
-    prefix = os.environ.get("MATRIX_PREFIX", "").strip() or _DEFAULT_MATRIX_PREFIX
-    candidate = os.path.join(prefix, "llama.cpp", "build", "bin", "llama-server")
-    if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
-        return candidate
-
-    return shutil.which("llama-server")
+def docker_vllm_reachable() -> bool:
+    """True when a configured vLLM agent port accepts a connection."""
+    return any(_port_open("127.0.0.1", p) for p in vllm_ports_from_config())
 
 
 def gpu_present() -> bool:

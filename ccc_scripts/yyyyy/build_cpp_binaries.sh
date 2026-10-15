@@ -121,7 +121,7 @@ if [ "${MATRIX_MLX_NATIVE_COORD:-1}" = "1" ]; then
   MLX_FLAGS+=("-DMATRIX_MLX_NATIVE_COORD=1")
   # MS-68 Phase 2a: the unified model registry (accounting + pressure) links into
   # the coordinator whenever native MLX routes are on.
-  MLX_SOURCES+=("$CPP_SRC/model_registry.cpp")
+  MLX_SOURCES+=("${MLX_NATIVE_SRCS[@]}")
   echo "MLX native coordinator routes ENABLED (MATRIX_MLX_NATIVE_COORD=1)"
 else
   echo "⚠️  MATRIX_MLX_NATIVE_COORD=0 — this coordinator differs from the shipped build" >&2
@@ -147,7 +147,20 @@ INPROC_INCLUDES=()
 INPROC_SOURCES=()
 INPROC_LIBS=()
 if [ "${MATRIX_MLX_INPROC:-0}" = "1" ]; then
-  MLX_ENV="${MLX_ENV_PREFIX:-$HOME/miniforge3/envs/mlx-env}"
+  _mlx_sh="$(dirname "$0")/../mlx-env.sh"
+  if [ ! -f "$_mlx_sh" ]; then
+    d="$ROOT"
+    while [ "$d" != "/" ] && [ ! -f "$d/ccc_scripts/mlx-env.sh" ]; do d="$(dirname "$d")"; done
+    _mlx_sh="$d/ccc_scripts/mlx-env.sh"
+  fi
+  if [ ! -f "$_mlx_sh" ]; then
+    echo "FATAL: mlx-env.sh not found (needed for MATRIX_MLX_INPROC)" >&2
+    exit 4
+  fi
+  # shellcheck source=../mlx-env.sh
+  . "$_mlx_sh"
+  MLX_ENV="$(default_mlx_env)"
+  unset _mlx_sh
   PY_INC="$MLX_ENV/include/python3.12"
   PY_DYLIB="$MLX_ENV/lib/libpython3.12.dylib"
   if [ ! -f "$PY_INC/Python.h" ] || [ ! -f "$PY_DYLIB" ]; then

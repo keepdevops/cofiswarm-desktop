@@ -8,8 +8,8 @@ import subprocess
 from pathlib import Path
 
 from ._owned import (
-    BIN_DIR, OWNED_LLAMA_PATTERN, OWNER_MARKER_PATTERN, SLOTS_DIR, env_port,
-    owned_pids_on_port, pid_is_owned, stack_ports,
+    BIN_DIR, OWNED_LLAMA_PATTERN, OWNER_MARKER_PATTERN, SLOTS_DIR,
+    owned_pids_on_port, pid_is_owned, stack_port, stack_ports,
 )
 from ._proc import kill_pids, pgrep_pids
 
@@ -118,7 +118,7 @@ def run_shutdown() -> int:
     _disable_launchd()
 
     print("-" * 60)
-    ui_port = env_port("MATRIX_UI_PORT", 3000)
+    ui_port = stack_port("MATRIX_UI_PORT")
     blocked = owned_pids_on_port(ui_port)
     if blocked:
         print(f"  ! port {ui_port} still blocked by {blocked}")

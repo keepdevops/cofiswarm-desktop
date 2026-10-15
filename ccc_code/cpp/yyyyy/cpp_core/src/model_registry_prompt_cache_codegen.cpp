@@ -3,22 +3,15 @@
 // embed runtime in model_registry_prompt_cache.cpp.
 
 #include "model_registry_prompt_cache_codegen.h"
+#include "py_source_escape.h"
 
 #include <sstream>
 
 namespace model_mem {
 namespace {
 
-// Escape a string for embedding in single-quoted Python source.
 std::string pc_esc(const std::string& s) {
-    std::string o; o.reserve(s.size() + 8);
-    for (char c : s) {
-        if      (c == '\\') o += "\\\\";
-        else if (c == '\'') o += "\\'";
-        else if (c == '\n') o += "\\n";
-        else                o += c;
-    }
-    return o;
+    return py_source_escape(s);
 }
 
 }  // namespace

@@ -9,24 +9,12 @@ import glob
 import json
 import logging
 import os
-import platform
 from pathlib import Path
 from typing import Any
 
+from .model_dir import default_model_dir
 
-def _default_model_dir() -> str:
-    """Fallback for MATRIX_MODEL_DIR, mirroring the C++ matrix_env.cpp defaults.
-
-    Both branches must match cpp_core/src/matrix_env.cpp — the coordinator and
-    these sidecars resolve model paths independently, so a disagreement sends
-    them to different directories and the sidecars silently find no models.
-    """
-    if platform.system() == "Darwin":
-        return "/Users/Shared/llama/models"
-    return "/opt/matrix/models"
-
-
-os.environ.setdefault("MATRIX_MODEL_DIR", _default_model_dir())
+os.environ.setdefault("MATRIX_MODEL_DIR", default_model_dir())
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 

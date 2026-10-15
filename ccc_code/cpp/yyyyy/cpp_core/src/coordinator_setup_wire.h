@@ -6,6 +6,7 @@
 #include "coordinator_presets_dir.h"
 #include "coordinator_custom_modes.h"
 #include "modes/mode.h"
+#include "stack_ports.h"
 #include <iostream>
 #include <string>
 
@@ -42,7 +43,7 @@ inline void wire_agents(CoordinatorState& state, const nlohmann::json& config) {
                        : (engine == "mlx" ? 1 : 0);
         Agent ag;
         ag.name              = a["name"].get<std::string>();
-        ag.port              = a.value("port", 8080);
+        ag.port              = a.value("port", stack_ports::kDynamicPortBase);
         ag.read_timeout_secs = a.value("read_timeout_secs", 120);
         ag.max_tokens        = a.value("max_tokens", 1024);
         ag.system_prompt     = a.value("system_prompt", std::string(""));

@@ -12,7 +12,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from ._owned import env_port, owned_pids_on_port
+from ._owned import owned_pids_on_port, stack_port
 from ._proc import kill_pids
 
 logger = logging.getLogger(__name__)
@@ -132,7 +132,7 @@ def run_launch() -> int:
 
     # Kill any stale proxy on the proxy port so the freshest binary always runs.
     # This also handles the case where the binary was rebuilt after last launch.
-    stale = owned_pids_on_port(env_port("MATRIX_PROXY_PORT", 3002, env))
+    stale = owned_pids_on_port(stack_port("MATRIX_PROXY_PORT", env))
     if stale:
         print(f"Stopping stale proxy (pid={stale}) ...")
         survivors = kill_pids(stale)
@@ -151,7 +151,7 @@ def run_launch() -> int:
     # clean, and warn early if the binary is missing.
     coord_bin = bin_dir / "coordinator"
     if coord_bin.is_file() and os.access(coord_bin, os.X_OK):
-        stale_coord = owned_pids_on_port(env_port("MATRIX_COORDINATOR_PORT", 8000, env))
+        stale_coord = owned_pids_on_port(stack_port("MATRIX_COORDINATOR_PORT", env))
         if stale_coord:
             print(f"Stopping stale coordinator (pid={stale_coord}) ...")
             survivors = kill_pids(stale_coord)
@@ -179,7 +179,7 @@ def run_launch() -> int:
     # MS-144: Python mlx-coordinator (:3003) decommissioned for /api/mlx/*.
     # MS-142: thin orchestrate sidecar still needed for /api/orchestrate*.
     # Kill any stale :3003 process before starting the fresh sidecar.
-    orch_port = int(env.get("ORCH_SIDECAR_PORT", "3003"))
+    orch_port = stack_port("ORCH_SIDECAR_PORT", env)
     stale_mlx = owned_pids_on_port(orch_port)
     if stale_mlx:
         print(f"Stopping stale process on :{orch_port} ...")
@@ -203,7 +203,7 @@ def run_launch() -> int:
     # Session file workspace sidecar (:8002) — backs the CodeMirror editor's
     # open/save/copy against per-session sandboxed directories. Browser-direct
     # loopback (like RAG :8001), so no proxy forwarding needed.
-    files_port = int(env.get("FILES_SIDECAR_PORT", "8002"))
+    files_port = stack_port("FILES_SIDECAR_PORT", env)
     stale_files = owned_pids_on_port(files_port)
     if stale_files:
         print(f"Stopping stale process on :{files_port} ...")
@@ -223,7 +223,10 @@ def run_launch() -> int:
     # Bring up the model engines now so a headless `brewctl up` is fully usable
     # without the UI. Idempotent + non-fatal: see _configure.configure_engines.
     from ._configure import configure_engines
-    proxy_port = int(env.get("MATRIX_PROXY_PORT", "3002"))
+    proxy_port = stack_port("MATRIX_PROXY_PORT", env)
+    env.setdefault("REACT_APP_PROXY_PORT", str(proxy_port))
+    env.setdefault("REACT_APP_API_BASE", f"http://127.0.0.1:{proxy_port}/api")
+    env.setdefault("REACT_APP_MLX_API_BASE", f"http://127.0.0.1:{proxy_port}/api/mlx")
     configure_engines(REPO, proxy_port)
 
     print("Starting UI (npm start) ...")
@@ -233,6 +236,7 @@ def run_launch() -> int:
         f.write(f"{ui_pid}\n")
 
     print(f"proxy pid={proxy_pid}  ui pid={ui_pid}")
-    print("SWARM MATRIX started -> http://localhost:3000")
+    ui_port = stack_port("MATRIX_UI_PORT", env)
+    print(f"SWARM MATRIX started -> http://localhost:{ui_port}")
     print("=" * 60)
     return 0

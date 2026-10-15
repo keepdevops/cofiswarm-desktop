@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Mapping
 
 from ._proc import lsof_pids_on_port
+from ..stack_ports import PORT_ENV as _PORT_ENV, stack_port
 
 logger = logging.getLogger(__name__)
 
@@ -57,37 +58,9 @@ _OWNED_MODULES = (
     "rag-ingest-server.py",
 )
 
-# (env var, default) for every port the stack binds — the same names
-# cofiswarm-desktop.mjs and launch.py read.
-_PORT_ENV = (
-    ("MATRIX_UI_PORT", 3000),
-    ("MATRIX_PROXY_PORT", 3002),
-    ("ORCH_SIDECAR_PORT", 3003),
-    ("MATRIX_COORDINATOR_PORT", 8000),
-    ("RAG_INGEST_PORT", 8001),
-    ("FILES_SIDECAR_PORT", 8002),
-)
-
-
-def env_port(name: str, default: int, env: Mapping[str, str] | None = None) -> int:
-    """Port from env, or the default. A malformed value is logged, not guessed."""
-    raw = (os.environ if env is None else env).get(name, "").strip()
-    if not raw:
-        return default
-    try:
-        port = int(raw)
-    except ValueError:
-        logger.error("%s=%r is not a port number; using %d", name, raw, default)
-        return default
-    if not 0 < port < 65536:
-        logger.error("%s=%d is out of range; using %d", name, port, default)
-        return default
-    return port
-
-
 def stack_ports(env: Mapping[str, str] | None = None) -> list[int]:
     """Every port the stack binds, honouring the port overrides."""
-    ports = [env_port(name, default, env) for name, default in _PORT_ENV]
+    ports = [stack_port(name, env) for name, _default in _PORT_ENV]
     return list(dict.fromkeys(ports))
 
 
