@@ -13,8 +13,10 @@ dependencies:
   - pyyaml>=6
   # RAG / embedding stack
   - numpy>=1.26
+  # Tests
   - pytest>=8
   - pytest-asyncio>=0.23
+  - requests>=2.31   # tests/mlx_coordinator talk to a live coordinator with it
   - pip
   - pip:
       # MLX (Apple Silicon only — installed via pip since conda channel coverage is uneven)

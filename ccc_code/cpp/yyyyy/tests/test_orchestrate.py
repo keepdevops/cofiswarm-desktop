@@ -1,6 +1,7 @@
 """Tests for /api/orchestrate and /api/orchestrate/stream handlers."""
 from __future__ import annotations
 
+import asyncio
 import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -11,6 +12,15 @@ from backends.base import TokenChunk
 from orchestration.manager import AgentConfig
 from orchestration.mlx_coordinator.backend import MlxBackend
 from orchestration.mlx_coordinator.service_orchestrate import _fetch_rag_chunks
+
+
+def _run_async(fn):
+    """Run an async test body with asyncio.run, so no pytest-asyncio plugin is
+    needed (it is not in mlx-env, and @pytest.mark.asyncio failed without it)."""
+    def wrapper():
+        return asyncio.run(fn())
+    wrapper.__name__, wrapper.__doc__ = fn.__name__, fn.__doc__
+    return wrapper
 
 
 @pytest.fixture(autouse=True)
@@ -83,7 +93,7 @@ def _make_orchestrate_app(tokens=("ok",)):
 # _fetch_rag_chunks
 # ---------------------------------------------------------------------------
 
-@pytest.mark.asyncio
+@_run_async
 async def test_fetch_rag_chunks_returns_chunks_on_200():
     mock_resp = AsyncMock()
     mock_resp.status = 200
@@ -102,7 +112,7 @@ async def test_fetch_rag_chunks_returns_chunks_on_200():
     assert chunks == [{"content": "hit"}]
 
 
-@pytest.mark.asyncio
+@_run_async
 async def test_fetch_rag_chunks_returns_empty_on_http_error():
     mock_resp = AsyncMock()
     mock_resp.status = 503
@@ -120,7 +130,7 @@ async def test_fetch_rag_chunks_returns_empty_on_http_error():
     assert chunks == []
 
 
-@pytest.mark.asyncio
+@_run_async
 async def test_fetch_rag_chunks_returns_empty_on_network_error():
     with patch("orchestration.mlx_coordinator.service_orchestrate.aiohttp.ClientSession",
                side_effect=OSError("connection refused")):
@@ -327,11 +337,13 @@ class TestOrchestrateStreamEndpoint(AioHTTPTestCase):
 
 def test_ms142_sidecar_module_exists():
     """MS-142: orchestration/mlx_coordinator/sidecar.py must exist."""
+    # Resolve through the import system, not a path relative to this test file:
+    # the package moved to ccc_inf/ and the hardcoded path broke silently.
+    import importlib.util
     import pathlib
-    sidecar = (
-        pathlib.Path(__file__).resolve().parents[1]
-        / "orchestration" / "mlx_coordinator" / "sidecar.py"
-    )
+    spec = importlib.util.find_spec("orchestration.mlx_coordinator.sidecar")
+    assert spec and spec.origin, "MS-142: orchestration.mlx_coordinator.sidecar not importable"
+    sidecar = pathlib.Path(spec.origin)
     assert sidecar.is_file(), "MS-142: sidecar.py not found"
     src = sidecar.read_text()
     assert "register_orchestrate_routes" in src, "sidecar must register orchestrate routes"
@@ -341,11 +353,11 @@ def test_ms142_sidecar_module_exists():
 
 def test_ms142_launch_starts_sidecar():
     """MS-142: launch.py must spawn the orchestrate sidecar."""
+    import importlib.util
     import pathlib
-    src = (
-        pathlib.Path(__file__).resolve().parents[1]
-        / "orchestration" / "lifecycle" / "launch.py"
-    ).read_text()
+    spec = importlib.util.find_spec("orchestration.lifecycle.launch")
+    assert spec and spec.origin, "orchestration.lifecycle.launch not importable"
+    src = pathlib.Path(spec.origin).read_text()
     assert "sidecar" in src, "launch.py must start the orchestrate sidecar"
     assert "ORCH_SIDECAR_PORT" in src, "launch.py must respect ORCH_SIDECAR_PORT"
 
