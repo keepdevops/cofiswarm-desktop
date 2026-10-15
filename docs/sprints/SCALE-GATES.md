@@ -155,7 +155,7 @@ Create `docs/sprints/SCALE-N.md` per sprint:
 
 ## Configure snapshot
 
-- swarm-config profile: default | 16gb | 32gb
+- swarm-config: the generated roster, sized by GET /api/memory
 - `MATRIX_CASCADE_AGENT_DEADLINE_SECS`:
 - KV quant notes:
 

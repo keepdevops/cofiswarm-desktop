@@ -130,10 +130,9 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   feeds (`coordinator.rss.enabled`; model load/evict + token-regulation events,
   published by the in-process MLX build).
 - **SAVE CODE** — export every agent's code blocks to one timestamped file.
-- **Pre-built swarm configs** — `swarm-config.json` (generated; see below),
-  plus authored variants `swarm-config-12gb.json` (smallest supported tier —
-  CPU-only Linux and 12 GB VMs), `swarm-config-16gb.json`,
-  `swarm-config-32gb.json`, `swarm-config-8agents-text-image.json`.
+- **One swarm config** — `swarm-config.json` (generated; see below). The
+  Workspace auto-tune table sizes that roster from this machine's memory map
+  (`GET /api/memory`), not from a 12/16/32 GB file.
 - **Roster profiles** — which models sit on the GPU is a profile under
   `ccc_config/rosters/<name>/`, not a code change. `python3
   ccc_scripts/build_swarm_config.py --engine llama|vllm|mlx` / `--profile NAME`

@@ -9,9 +9,6 @@
   { "name": "DeepSeek-Coder-V2-Lite-Instruct",        "path": "/opt/matrix/models/MLX/MLX/DeepSeek-Coder-V2-Lite-Instruct",           "backend": "mlx"   },
   { "name": "gemma-4-31b-4bit",                       "path": "/opt/matrix/models/MLX/MLX/gemma-4-31b-4bit",                          "backend": "mlx"   },
   { "name": "Llama-3.2-1B-Instruct-4bit",             "path": "/opt/matrix/models/MLX/MLX/Llama-3.2-1B-Instruct-4bit",                "backend": "mlx"   },
-  { "name": "persist-test",                           "path": "/opt/matrix/models/MLX/MLX/persist-test",                              "backend": "mlx"   },
   { "name": "Qwen2.5-14B-Instruct",                   "path": "/opt/matrix/models/MLX/MLX/Qwen2.5-14B-Instruct",                      "backend": "mlx"   },
-  { "name": "test-llama-1b-4bit",                     "path": "/opt/matrix/models/MLX/MLX/test-llama-1b-4bit",                        "backend": "mlx"   },
-  { "name": "test-token-flow",                        "path": "/opt/matrix/models/MLX/MLX/test-token-flow",                           "backend": "mlx"   },
   { "name": "ai/gemma3",                              "path": "ai/gemma3",                                                                    "backend": "docker"}
 ]
