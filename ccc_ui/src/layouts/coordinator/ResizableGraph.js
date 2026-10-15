@@ -1,29 +1,14 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { clamp, readStoredNumber, writeStoredNumber } from './resizableStorage';
 
 const KEY_STEP = 24;
+const LABEL = 'ResizableGraph';
 // Transcript slice kept under the canvas. 120px already filled a short
 // workspace, so the cap equalled the current height and a drag could not grow it.
 const BODY_FLOOR = 72;
 
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-
-function readStored(key, fallback) {
-  try {
-    const v = parseInt(localStorage.getItem(key), 10);
-    return Number.isFinite(v) ? v : fallback;
-  } catch (err) {
-    console.error('ResizableGraph: localStorage read failed:', err);
-    return fallback;
-  }
-}
-
-function persist(key, v) {
-  try {
-    localStorage.setItem(key, String(Math.round(v)));
-  } catch (err) {
-    console.error('ResizableGraph: localStorage write failed:', err);
-  }
-}
+const readStored = (key, fallback) => readStoredNumber(key, fallback, LABEL);
+const persist = (key, v) => writeStoredNumber(key, v, LABEL, { round: true });
 
 /**
  * Largest graph height that still leaves a slice of the workspace transcript.
