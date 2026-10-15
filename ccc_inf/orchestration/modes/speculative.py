@@ -13,6 +13,7 @@ from typing import AsyncIterator
 from backends.base import GenerateRequest
 from .base import Event, ModeContext, OrchestrationMode
 from ._helpers import clamp_text, estimate_tokens, prompt_budget, rag_xml
+from ._helpers.roles import pick_roles
 
 logger = logging.getLogger(__name__)
 
@@ -30,12 +31,7 @@ class SpeculativeMode(OrchestrationMode):
     mode_id = "speculative"
 
     async def execute(self, ctx: ModeContext, query: str) -> AsyncIterator[Event]:
-        drafter_id = ctx.params.get("drafter")
-        verifier_id = ctx.params.get("verifier")
-        if not drafter_id or not verifier_id:
-            logger.error("speculative: missing drafter/verifier in params (got %s)",
-                         ctx.params)
-            raise ValueError("speculative: drafter and verifier required in params")
+        drafter_id, verifier_id = pick_roles(ctx, self.mode_id, "drafter", "verifier")
 
         drafter_cfg = ctx.agent(drafter_id)
         verifier_cfg = ctx.agent(verifier_id)

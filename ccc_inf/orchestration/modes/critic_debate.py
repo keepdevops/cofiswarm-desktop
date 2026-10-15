@@ -7,6 +7,7 @@ from typing import AsyncIterator
 from backends.base import GenerateRequest
 from .base import Event, ModeContext, OrchestrationMode
 from ._helpers import clamp_text, estimate_tokens, fit_sections, prompt_budget, rag_xml
+from ._helpers.roles import pick_roles
 
 logger = logging.getLogger(__name__)
 
@@ -15,12 +16,7 @@ class CriticDebateMode(OrchestrationMode):
     mode_id = "critic_debate"
 
     async def execute(self, ctx: ModeContext, query: str) -> AsyncIterator[Event]:
-        gen_id = ctx.params.get("generator")
-        critic_id = ctx.params.get("critic")
-        if not gen_id or not critic_id:
-            logger.error("critic_debate: generator and critic required (params=%s)",
-                         ctx.params)
-            raise ValueError("critic_debate: generator and critic required")
+        gen_id, critic_id = pick_roles(ctx, self.mode_id, "generator", "critic")
         max_rounds = int(ctx.params.get("max_rounds", 3))
 
         gen_cfg = ctx.agent(gen_id)

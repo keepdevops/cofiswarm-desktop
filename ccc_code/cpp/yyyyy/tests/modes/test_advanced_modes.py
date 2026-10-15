@@ -142,8 +142,24 @@ def test_speculative_drafter_verifier_round_trip():
     assert any(e.kind == "token" and e.agent_id == "verifier" for e in events)
 
 
-def test_speculative_missing_params_raises():
-    ctx = _ctx(["a", "b"], {"fake": FakeBackend()})
+def test_speculative_defaults_drafter_verifier_from_agents():
+    # The UI sends no params: drafter/verifier fall back to roster order, like
+    # tree_of_thought's generator/scorer, instead of failing every run.
+    backends = {"fake": ScriptedBackend("draft-block", "draft-block", "x")}
+    ctx = ModeContext(
+        swarm={"a": _agent("a"), "b": _agent("b")},
+        backends=backends,
+        agents=["a", "b"],
+        params={"block_size": 5},
+        request_id="test",
+    )
+    events = _collect("speculative", ctx)
+    assert events[-1].kind == "result"
+    assert any(e.kind == "token" and e.agent_id == "b" for e in events)
+
+
+def test_speculative_no_agents_raises():
+    ctx = _ctx([], {"fake": FakeBackend()})
     with pytest.raises(ValueError, match="drafter and verifier"):
         _collect("speculative", ctx)
 
@@ -198,8 +214,23 @@ def test_critic_debate_max_rounds_when_no_ship():
     assert events[-1].meta["rounds"] == 2
 
 
-def test_critic_debate_missing_roles_raises():
-    ctx = _ctx(["a"], {"fake": FakeBackend()})
+def test_critic_debate_defaults_roles_from_agents():
+    # No params (what the UI sends): generator/critic come from roster order.
+    backends = {"fake": ScriptedBackend("proposal", "SHIP looks good")}
+    ctx = ModeContext(
+        swarm={"g": _agent("g"), "c": _agent("c")},
+        backends=backends,
+        agents=["g", "c"],
+        params={},
+        request_id="test",
+    )
+    events = _collect("critic_debate", ctx)
+    assert events[-1].kind == "result"
+    assert events[-1].meta["verdict"] == "SHIP"
+
+
+def test_critic_debate_no_agents_raises():
+    ctx = _ctx([], {"fake": FakeBackend()})
     with pytest.raises(ValueError, match="generator and critic"):
         _collect("critic_debate", ctx)
 
