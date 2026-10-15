@@ -4,10 +4,6 @@ export function useAppState({ error, showToast, activeMode, modeWarnings, memory
   const [showConfig, setShowConfig]         = useState(true);
   const [deployPending, setDeployPending]   = useState(false);
   const [showHelp, setShowHelp]             = useState(false);
-  const [showConverter, setShowConverter]   = useState(false);
-  const [showRagAdmin, setShowRagAdmin]     = useState(false);
-  const [showCachePanel, setShowCachePanel] = useState(false);
-  const [cacheStatus, setCacheStatus]       = useState('idle');
   const [useRag, setUseRag]                 = useState(false);
 
   const warningsByModeWithMemory = useMemo(() => {
@@ -32,10 +28,6 @@ export function useAppState({ error, showToast, activeMode, modeWarnings, memory
     showConfig, setShowConfig,
     deployPending, setDeployPending,
     showHelp, setShowHelp,
-    showConverter, setShowConverter,
-    showRagAdmin, setShowRagAdmin,
-    showCachePanel, setShowCachePanel,
-    cacheStatus, setCacheStatus,
     useRag, setUseRag,
     warningsByModeWithMemory,
   };

@@ -39,9 +39,7 @@ function App() {
     flatPickAgent, setFlatPickAgent, modeWarnings, refreshModes, refreshAgents, handleModeChange,
     memoryPressure,
     showConfig, setShowConfig, deployPending, setDeployPending,
-    showHelp, setShowHelp, showConverter, setShowConverter,
-    showRagAdmin, setShowRagAdmin, showCachePanel, setShowCachePanel,
-    cacheStatus, setCacheStatus, useRag, setUseRag, warningsByModeWithMemory,
+    showHelp, setShowHelp, useRag, setUseRag, warningsByModeWithMemory,
   } = useAppCoreState({ showToast });
 
   const { layout, theme, setLayout, setTheme } = useLayoutPreference();
@@ -77,14 +75,11 @@ function App() {
   });
 
   const {
-    handleToggleConfig, handleToggleHistory,
-    handleOpenConverter, handleOpenRagAdmin, handleOpenCachePanel, handleOpenHelp,
-    handleDeployed, handleClearCache, handleExpandProgrammer,
+    handleToggleConfig, handleToggleHistory, handleOpenHelp,
+    handleDeployed, handleExpandProgrammer,
   } = useAppHandlers({
     checkStatus, refreshAgents, loadHistory, showToast,
-    setShowConfig, setShowConverter, setShowHistory,
-    setShowHelp, setShowRagAdmin, setShowCachePanel,
-    setDeployPending, setCacheStatus, handleSubmit,
+    setShowConfig, setShowHistory, setShowHelp, setDeployPending, handleSubmit,
   });
 
   const { overrun: budgetExhausted } = useTokenBudget({
@@ -101,19 +96,18 @@ function App() {
     responses, agentErrors, finalAnswer, loading, error, history, lastMeta,
     currentSession, backend, switchBackend,
     showConfig, showHistory, showConfigPanel, deployPending,
-    showHelp, showConverter, showRagAdmin, showCachePanel, cacheStatus, useRag,
+    showHelp, useRag,
     flatPickAgent, excludedBreaker, stageOutputs,
     warningsByModeWithMemory, memoryPressure, theme, layout,
     pendingPrompt, selectedPrompt, selectedTemperature,
-    handleModeChange, handleClearCache,
-    handleToggleConfig, handleToggleHistory, handleOpenConverter,
-    handleOpenRagAdmin, handleOpenCachePanel, handleOpenHelp,
+    handleModeChange,
+    handleToggleConfig, handleToggleHistory, handleOpenHelp,
     setTheme, setLayout, handleDeployed,
     handleHistorySelect, handleSubmit, handleQualityPass,
     setSelectedPrompt, handleFollowUp, handleClearSession, handleSwitchSession, handleForked,
     handleSaveCode, setFlatPickAgent, handleSendBestContinue, setUseRag,
     handleExpandProgrammer,
-    setShowHelp, setShowRagAdmin, setShowCachePanel,
+    setShowHelp,
     budgetExhausted,
     qualityPassTarget, setQualityPassTarget,
   });
