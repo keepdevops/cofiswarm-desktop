@@ -218,6 +218,7 @@ describe('useCoordinatorState — KV polling', () => {
 describe('useCoordinatorState — mode changes', () => {
   it('handleModeChange updates activeMode', async () => {
     setActiveMode.mockResolvedValue({ mode: 'pipeline' });
+    fetchModes.mockResolvedValue(makeModes('pipeline')); // coordinator reports the new mode on refetch
     const { stateRef, cleanup } = mountHook(true);
     await flush();
 
@@ -239,6 +240,7 @@ describe('useCoordinatorState — mode changes', () => {
 
   it('marks correct mode active in modes list', async () => {
     setActiveMode.mockResolvedValue({ mode: 'cascade' });
+    fetchModes.mockResolvedValue(makeModes('cascade')); // coordinator reports the new mode on refetch
     const { stateRef, cleanup } = mountHook(true);
     await flush();
 
@@ -256,6 +258,7 @@ describe('useCoordinatorState — mode changes', () => {
     act(() => { stateRef.current.setFlatPickAgent('architect'); });
     expect(stateRef.current.flatPickAgent).toBe('architect');
 
+    fetchModes.mockResolvedValue(makeModes('pipeline')); // coordinator reports the new mode on refetch
     await act(async () => { await stateRef.current.handleModeChange('pipeline'); });
     expect(stateRef.current.flatPickAgent).toBeNull();
     cleanup();
@@ -267,6 +270,7 @@ describe('useCoordinatorState — mode changes', () => {
     const modes = ['flat', 'pipeline', 'cascade'];
 
     setActiveMode.mockResolvedValue({ mode: 'cascade' });
+    fetchModes.mockResolvedValue(makeModes('cascade')); // coordinator reports the new mode on refetch
     await act(async () => {
       await stateRef.current.handleModeChange('flat');
       await stateRef.current.handleModeChange('pipeline');
@@ -380,6 +384,7 @@ describe('useCoordinatorState — dynamic role switching stress', () => {
 
     fetchAgents.mockResolvedValue(makeAgents(['architect', 'programmer', 'foreman']));
     setActiveMode.mockResolvedValue({ mode: 'pipeline' });
+    fetchModes.mockResolvedValue(makeModes('pipeline'));
 
     await act(async () => {
       await Promise.all([

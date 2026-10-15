@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import CoordinatorLayout from './CoordinatorLayout';
+import { ToastProvider } from '../../components/ToastManager';
 import * as swarmApi from '../../api/swarmApi';
 import * as configureApi from '../../api/configureApi';
 import * as modesApi from '../../api/modesApi';
@@ -24,7 +25,6 @@ beforeEach(() => {
   swarmApi.fetchLogs.mockResolvedValue({ logs: [] });
   swarmApi.fetchConfigureStatus.mockResolvedValue({});
   configureApi.shutdownSwarm.mockResolvedValue({ ok: true });
-  modesApi.setModeEdges.mockResolvedValue({});
   configureApi.fetchSwarmStatus.mockResolvedValue({ online: true });
   swarmApi.fetchSwarmStatus?.mockResolvedValue?.({ online: true });
   graphsApi.fetchGraphPresets.mockResolvedValue([]);
@@ -36,7 +36,7 @@ beforeEach(() => {
 const b = (re) => screen.getByRole('button', { name: re });
 
 async function toWorkspace() {
-  render(<CoordinatorLayout online activeAgents={[]} hostMemory={{ ok: true, used_gb: 1, total_gb: 64 }} />);
+  render(<ToastProvider><CoordinatorLayout online activeAgents={[]} hostMemory={{ ok: true, used_gb: 1, total_gb: 64 }} /></ToastProvider>);
   await waitFor(() => expect(swarmApi.fetchSwarmConfig).toHaveBeenCalled());
   fireEvent.click(screen.getAllByRole('radio')[0]);
   await waitFor(() => b(/Workspace Prompt/i));
@@ -60,7 +60,7 @@ test('Launch -> Shutdown -> Launch actually redeploys', async () => {
 });
 
 test('Launch stays usable after shutdown even once the coordinator reads OFFLINE', async () => {
-  const { rerender } = render(<CoordinatorLayout online activeAgents={[]} hostMemory={{ ok: true, used_gb: 1, total_gb: 64 }} />);
+  const { rerender } = render(<ToastProvider><CoordinatorLayout online activeAgents={[]} hostMemory={{ ok: true, used_gb: 1, total_gb: 64 }} /></ToastProvider>);
   await waitFor(() => expect(swarmApi.fetchSwarmConfig).toHaveBeenCalled());
   fireEvent.click(screen.getAllByRole('radio')[0]);
   await waitFor(() => b(/Workspace Prompt/i));
@@ -73,7 +73,7 @@ test('Launch stays usable after shutdown even once the coordinator reads OFFLINE
   await waitFor(() => expect(configureApi.shutdownSwarm).toHaveBeenCalledTimes(1));
 
   // the swarm is down: the app's poller flips `online` false
-  rerender(<CoordinatorLayout online={false} activeAgents={[]} hostMemory={{ ok: true, used_gb: 1, total_gb: 64 }} />);
+  rerender(<ToastProvider><CoordinatorLayout online={false} activeAgents={[]} hostMemory={{ ok: true, used_gb: 1, total_gb: 64 }} /></ToastProvider>);
   await waitFor(() => expect(b(/Launch Agent Swarm/i).disabled).toBe(false));
   fireEvent.click(b(/Launch Agent Swarm/i));
   await waitFor(() => expect(swarmApi.configureSwarm).toHaveBeenCalledTimes(2));

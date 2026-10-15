@@ -6,13 +6,14 @@ import CoordinatorHeader from './CoordinatorHeader';
 import CoordinatorHelp from './CoordinatorHelp';
 import ConfigureAgents from './ConfigureAgents';
 import Workspace from './Workspace';
-import { setModeEdges } from '../../api/modesApi';
 import { shutdownSwarm } from '../../api/configureApi';
 import { useBrewConfig } from '../useBrewConfig';
 import { useDeploy } from '../../components/SwarmConfig.deploy';
 import { useCoordinatorWiring } from './useCoordinatorWiring';
 import { useGraphPresets } from './useGraphPresets';
-import { PATTERNS, PATTERN_TO_MODE, rolesToAgents } from './coordinatorData';
+import { PATTERNS, rolesToAgents } from './coordinatorData';
+import { launchTarget } from './coordinatorLaunchTarget';
+import { persistLaunchGraph } from './coordinatorLaunchPersist';
 import { patternTopology, PATTERN_CAPTIONS } from './coordinatorTopology';
 
 const STEPS = { CONFIGURE: 'configure', WORKSPACE: 'workspace' };
@@ -209,11 +210,12 @@ export default function CoordinatorLayout(props) {
     return graphPresets.load(name, agents, brewConfig.roles);
   }, [graphPresets, agents, brewConfig.roles]);
 
-  // The runner for a template, or cascade when the canvas has no template yet.
-  // A loaded named graph launches as itself.
-  const baseMode = PATTERN_TO_MODE[pattern] || graphPresets.loadedBase || 'cascade';
-  const namedGraph = graphPresets.loadedName;
-  const effectiveMode = namedGraph || baseMode;
+  // Built-in mode for an edge-less canvas; a graph mode otherwise.
+  // What Launch will run — the same answer the Configure label shows.
+  const target = launchTarget({
+    namedGraph: graphPresets.loadedName, pattern,
+    edgeCount: edges.length, loadedBase: graphPresets.loadedBase,
+  });
 
   // Picking a template draws that pattern's pathways over the current roster.
   // The same template again leaves hand-drawn edges alone. A different template
@@ -245,43 +247,14 @@ export default function CoordinatorLayout(props) {
         setLaunchError(result.error.message || 'Launch failed. Check the CONFIGURE logs.');
         return;
       }
-      // Persist the drawn graph so it survives a reload and the coordinator runs
-      // it. Two writes, both best-effort (a failed persist must not fail an
-      // otherwise-successful launch):
-      //   1. edges + rounds → the resolved backend MODE, where the graph executor
-      //      reads them for the now-active mode (this endpoint is gated to the 4
-      //      real modes, so it must use the mode name, not the pattern id).
-      //   2. the full graph snapshot (nodes + positions + edges + rounds) → the
-      //      ungated per-pattern preset, so added nodes rehydrate on return.
-      //
-      // A named graph launches as its own mode and must not stamp its edges onto
-      // the shared base mode. Otherwise the drawn pathways are the intent: write
-      // them onto the template's runner, and keep the per-pattern snapshot.
-      if (online) {
-        const roundsOpt = graphHasCycle ? { rounds } : {};
-        if (!namedGraph) {
-          const nameById = Object.fromEntries(agents.map((a) => [a.id, a.name]));
-          const wire = edges
-            .map((e) => ({ from: nameById[e.from], to: nameById[e.to] }))
-            .filter((e) => e.from && e.to);
-          try {
-            await setModeEdges(baseMode, wire, roundsOpt);
-          } catch (err) {
-            console.error('CoordinatorLayout: persist mode edges failed:', err);
-          }
-          if (pattern) {
-            await graphPresets.autosave(
-              pattern, graphPresets.payload(pattern, agents, edges, rounds, graphHasCycle));
-          }
-        } else {
-          try {
-            await graphPresets.saveAs(namedGraph, payloadFor(namedGraph));
-            await onModeChange?.(namedGraph);
-          } catch (err) {
-            console.error('CoordinatorLayout: activate custom graph mode failed:', err);
-          }
-        }
-      }
+      // Built-in modes never receive edges: a canvas with edges launches as a
+      // graph mode (named, or the scratch graph-<pattern>). Failures here are
+      // shown but do not fail an otherwise-successful deploy.
+      const persistError = await persistLaunchGraph({
+        online, pattern, agents, edges, rounds, graphHasCycle,
+        graphPresets, payloadFor, onModeChange,
+      });
+      if (persistError) setLaunchError(persistError);
       reset();
       // Latch the button ONLY when a deploy actually reached the proxy.
       // launch() also returns success-with-no-deploy — the offline/demo path (no
@@ -307,7 +280,7 @@ export default function CoordinatorLayout(props) {
       setLaunching(false);
     }
   }, [launch, pattern, agents, edges, online, rounds, graphHasCycle, reset, graphPresets,
-      onModeChange, onClearSession, baseMode, namedGraph, payloadFor]);
+      onModeChange, onClearSession, payloadFor]);
 
   // Hard-stop the running swarm. Reaps every inference server + the coordinator
   // via the proxy, then re-enables Launch (setLaunched(false)) and drops the live
@@ -377,7 +350,7 @@ export default function CoordinatorLayout(props) {
           loadedGraphName={graphPresets.loadedName}
           onSaveGraph={saveGraphAs}
           onLoadGraph={loadGraph}
-          effectiveMode={effectiveMode}
+          launchTarget={target}
           onLaunch={() => setStep(STEPS.WORKSPACE)}
         />
       )}
