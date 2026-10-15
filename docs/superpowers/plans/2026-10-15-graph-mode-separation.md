@@ -434,6 +434,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ccc_code/cpp/yyyyy/c
 - Modify: `ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream_graph.cpp` (`graph_mode_active`, ~line 127)
 - Modify: `ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream_modes.h` (declaration, ~line 52)
 - Modify: `ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream.cpp` (call site, ~line 220)
+- Modify: `ccc_code/cpp/yyyyy/cpp_core/src/config/coordinator_config_validate_entries.h` (`validate_mode_entry`, the `edges` block ~line 85)
 - Modify: `ccc_code/cpp/yyyyy/tests/test_builtin_mode_edges.py`
 
 **Interfaces:**
@@ -465,6 +466,15 @@ def test_stale_edges_on_builtin_mode_ignored_at_dispatch(matrix):
     assert "ignoring 2 saved edges on built-in mode 'flat'" in matrix.log_text()
 
 
+@pytest.mark.parametrize('matrix', [{'_modes': STALE_FLAT}], indirect=True)
+def test_stale_edges_on_builtin_mode_warned_at_startup(matrix):
+    # The config validator flags it once at startup, before any prompt runs,
+    # and must not refuse to start (the coordinator answered set_mode at all).
+    matrix.set_mode('flat')
+    assert ('[config] coordinator.modes["flat"].edges: built-in modes never run '
+            'as graphs; 2 edge(s) will be ignored') in matrix.log_text()
+
+
 def test_graph_mode_still_runs_as_graph(matrix):
     # Control: the same edges on a graph mode still execute as a DAG.
     matrix.put('/api/graphs/chain', {'base_mode': 'flat', 'nodes': [],
@@ -474,10 +484,10 @@ def test_graph_mode_still_runs_as_graph(matrix):
     assert len([e for e in events if e['event'] == 'stage']) == 4
 ```
 
-- [ ] **Step 2: Run and confirm the first fails**
+- [ ] **Step 2: Run and confirm the two new built-in tests fail**
 
-Run: `python3 -m pytest tests/test_builtin_mode_edges.py -k "dispatch or still_runs" -v`
-Expected: `test_stale_edges_on_builtin_mode_ignored_at_dispatch` FAILS (stage events present). `test_graph_mode_still_runs_as_graph` PASSES.
+Run: `python3 -m pytest tests/test_builtin_mode_edges.py -k "dispatch or still_runs or startup" -v`
+Expected: `test_stale_edges_on_builtin_mode_ignored_at_dispatch` FAILS (stage events present) and `test_stale_edges_on_builtin_mode_warned_at_startup` FAILS (no `[config]` line). `test_graph_mode_still_runs_as_graph` PASSES.
 
 - [ ] **Step 3: Change the signature and implementation**
 
@@ -524,6 +534,33 @@ In `coordinator_routes_architect_stream.cpp`, change the call to:
 
 Also update the comment above it: "when the active mode is a graph mode with a non-empty `edges` graph, run the graph executor; built-in modes ignore stored edges (logged)".
 
+- [ ] **Step 3b: Warn at startup in the config validator**
+
+In `config/coordinator_config_validate_entries.h`, add above `validate_mode_entry`:
+
+```cpp
+// The four built-in modes never run as graphs (see custom_modes::is_reserved_mode_name,
+// which this mirrors — that header pulls in CoordinatorState, which the validator
+// must not depend on). Keep the two lists identical.
+inline bool is_builtin_mode_name(const std::string& name) {
+    return name == "flat" || name == "pipeline" || name == "cascade" || name == "router";
+}
+```
+
+In `validate_mode_entry`, inside `if (cfg.contains("edges"))`, after the `else { for … }` loop that checks entry shape (still inside the `else` branch, so `edges` is known to be an array), add:
+
+```cpp
+            if (is_builtin_mode_name(mode_name) && !cfg["edges"].empty()) {
+                // A warning, not a failure: the edges are ignored at dispatch,
+                // and refusing to start over a stale config would be worse.
+                warn("coordinator.modes[\"" + mode_name + "\"].edges: built-in modes "
+                     "never run as graphs; " + std::to_string(cfg["edges"].size())
+                     + " edge(s) will be ignored");
+            }
+```
+
+Do not set `r.ok = false`. Add `#include <string>` if it is not already reachable.
+
 - [ ] **Step 4: Confirm there are no other callers**
 
 Run (repo root): `grep -rn "graph_mode_active" ccc_code/cpp/yyyyy/cpp_core ccc_code/cpp/yyyyy/tests`
@@ -537,9 +574,9 @@ Expected: all PASS.
 - [ ] **Step 6: Commit**
 
 ```bash
-git commit -m "Coordinator: built-in modes ignore stale edges at dispatch, with a warning.
+git commit -m "Coordinator: built-in modes ignore stale edges at dispatch, with warnings at startup and dispatch.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream_graph.cpp ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream_modes.h ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream.cpp ccc_code/cpp/yyyyy/tests/test_builtin_mode_edges.py
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ccc_code/cpp/yyyyy/cpp_core/src/config/coordinator_config_validate_entries.h ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream_graph.cpp ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream_modes.h ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream.cpp ccc_code/cpp/yyyyy/tests/test_builtin_mode_edges.py
 ```
 
 ---
