@@ -70,6 +70,14 @@ describe('offline — nothing reaches the coordinator', () => {
     expect(result.current.loadedBase).toBeNull();
   });
 
+  test('saveAs with force:true saves even while offline (launch just confirmed the coordinator)', async () => {
+    const { result } = mount(false);
+    let ok;
+    await act(async () => { ok = await result.current.saveAs('graph-x', PAYLOAD, { force: true, load: false }); });
+    expect(ok).toBe(true);
+    expect(saveGraphPreset).toHaveBeenCalledWith('graph-x', PAYLOAD);
+  });
+
   test('refresh, restore and load stay gated too', async () => {
     const { result, s } = mount(false);
     await act(async () => {

@@ -195,3 +195,12 @@ test('Save As refuses a reserved name and says so', async () => {
   await waitFor(() => expect(screen.getByText(/"flat" is reserved/)).toBeTruthy());
   expect(onSaveGraph).not.toHaveBeenCalled();
 });
+
+test('Save As refuses the scratch graph- prefix and says so', async () => {
+  jest.spyOn(window, 'prompt').mockReturnValue('graph-fanout');
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  const { onSaveGraph } = setup();
+  fireEvent.click(screen.getByTitle('Save as a new named graph'));
+  await waitFor(() => expect(screen.getByText(/"graph-fanout" is reserved for unsaved launches/)).toBeTruthy());
+  expect(onSaveGraph).not.toHaveBeenCalled();
+});

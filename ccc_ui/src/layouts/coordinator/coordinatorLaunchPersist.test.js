@@ -19,7 +19,7 @@ function run(over = {}) {
   const onModeChange = over.onModeChange || jest.fn().mockResolvedValue(true);
   const payloadFor = jest.fn((name) => ({ name }));
   const p = persistLaunchGraph({
-    online: true, pattern: 'fanout', agents, edges: twoEdges, rounds: 2,
+    deployed: true, pattern: 'fanout', agents, edges: twoEdges, rounds: 2,
     graphHasCycle: false, graphPresets, payloadFor, onModeChange, ...over,
   });
   return { p, graphPresets, onModeChange, payloadFor };
@@ -28,7 +28,7 @@ function run(over = {}) {
 test('unsaved canvas with edges is saved as graph-<pattern> and activated', async () => {
   const { p, graphPresets, onModeChange } = run();
   await expect(p).resolves.toBeNull();
-  expect(graphPresets.saveAs).toHaveBeenCalledWith('graph-fanout', { name: 'graph-fanout' }, { load: false });
+  expect(graphPresets.saveAs).toHaveBeenCalledWith('graph-fanout', { name: 'graph-fanout' }, { load: false, force: true });
   expect(onModeChange).toHaveBeenCalledWith('graph-fanout');
   expect(graphPresets.autosave).toHaveBeenCalledWith('fanout', expect.any(Object));
 });
@@ -44,8 +44,7 @@ test('a loaded named graph is saved in place and activated, no pattern autosave'
   const graphPresets = presets({ loadedName: 'team', loadedBase: 'cascade' });
   const { p, onModeChange } = run({ graphPresets, pattern: null });
   await expect(p).resolves.toBeNull();
-  expect(graphPresets.saveAs).toHaveBeenCalledWith('team', { name: 'team' });
-  expect(graphPresets.saveAs.mock.calls[0][2]).toBeUndefined();
+  expect(graphPresets.saveAs).toHaveBeenCalledWith('team', { name: 'team' }, { force: true });
   expect(graphPresets.autosave).not.toHaveBeenCalled();
   expect(onModeChange).toHaveBeenCalledWith('team');
 });
@@ -65,12 +64,20 @@ test('a failed mode switch is reported', async () => {
   await expect(p).resolves.toMatch(/switching to graph mode graph-fanout/);
 });
 
-test('offline does nothing', async () => {
-  const { p, graphPresets, onModeChange } = run({ online: false });
+test('a launch that did not deploy does nothing', async () => {
+  const { p, graphPresets, onModeChange } = run({ deployed: false });
   await expect(p).resolves.toBeNull();
   expect(graphPresets.saveAs).not.toHaveBeenCalled();
   expect(graphPresets.autosave).not.toHaveBeenCalled();
   expect(onModeChange).not.toHaveBeenCalled();
+});
+
+test('a deployed launch persists even when the captured online prop was stale', async () => {
+  const { p, graphPresets, onModeChange } = run({ online: false, deployed: true });
+  await expect(p).resolves.toBeNull();
+  expect(graphPresets.saveAs).toHaveBeenCalledWith(
+    'graph-fanout', { name: 'graph-fanout' }, { load: false, force: true });
+  expect(onModeChange).toHaveBeenCalledWith('graph-fanout');
 });
 
 afterEach(() => jest.restoreAllMocks());

@@ -55,3 +55,14 @@ test('isReservedGraphName refuses built-ins and pattern keys', () => {
   expect(isReservedGraphName('pattern:fanout')).toBe(true);
   expect(isReservedGraphName('team')).toBe(false);
 });
+
+test('a legacy preset named after a built-in mode is not a named graph', () => {
+  expect(launchTarget({ namedGraph: 'flat', pattern: 'swarm', edgeCount: 0 }))
+    .toMatchObject({ mode: 'flat', kind: 'builtin' });
+  expect(launchTarget({ namedGraph: 'flat', pattern: 'fanout', edgeCount: 2 }))
+    .toMatchObject({ mode: 'graph-fanout', kind: 'graph', autoGraph: true });
+});
+
+test('python orchestrate mode names are reserved', () => {
+  expect(isReservedGraphName('map_reduce')).toBe(true);
+});

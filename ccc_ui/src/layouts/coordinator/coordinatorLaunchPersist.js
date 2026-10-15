@@ -14,9 +14,11 @@ import { launchTarget, describeLaunchTarget } from './coordinatorLaunchTarget';
  * mode while the label claims otherwise.
  */
 export async function persistLaunchGraph({
-  online, pattern, agents, edges, rounds, graphHasCycle, graphPresets, payloadFor, onModeChange,
+  deployed, pattern, agents, edges, rounds, graphHasCycle, graphPresets, payloadFor, onModeChange,
 }) {
-  if (!online) return null;
+  // Gate on the deploy that just happened, not the `online` prop captured when
+  // Launch was clicked (stale after Shutdown -> Launch or a cold launch).
+  if (!deployed) return null;
   const target = launchTarget({
     namedGraph: graphPresets.loadedName, pattern,
     edgeCount: edges.length, loadedBase: graphPresets.loadedBase,
@@ -31,8 +33,8 @@ export async function persistLaunchGraph({
   if (target.kind === 'graph') {
     // The scratch graph-<pattern> is overwritten per launch, never "loaded".
     const saved = target.autoGraph
-      ? await graphPresets.saveAs(target.mode, payloadFor(target.mode), { load: false })
-      : await graphPresets.saveAs(target.mode, payloadFor(target.mode));
+      ? await graphPresets.saveAs(target.mode, payloadFor(target.mode), { load: false, force: true })
+      : await graphPresets.saveAs(target.mode, payloadFor(target.mode), { force: true });
     if (!saved) {
       console.error(`persistLaunchGraph: saving ${label} failed`);
       return `Swarm launched, but ${label} could not be saved — the coordinator `

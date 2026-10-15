@@ -53,8 +53,6 @@ export async function setModeAgents(name, agentNames, opts = {}) {
   if (Number.isInteger(opts.stage_context_chars)) body.stage_context_chars = opts.stage_context_chars;
   if (Array.isArray(opts.order)) body.order = opts.order;
   else if (opts.order === null) body.order = null;
-  if (Array.isArray(opts.edges)) body.edges = opts.edges;
-  else if (opts.edges === null) body.edges = null;
   const response = await fetch(`${API_BASE}/modes/${encodeURIComponent(name)}/agents`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },

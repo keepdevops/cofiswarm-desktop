@@ -111,7 +111,7 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
   // Save under a user-chosen name (Save As, or Save-in-place when name is the
   // loaded preset). Returns true on success.
   // `load: false` writes the preset without marking it loaded (scratch graph modes).
-  const saveAs = useCallback(async (name, graphPayload, { load = true } = {}) => {
+  const saveAs = useCallback(async (name, graphPayload, { load = true, force = false } = {}) => {
     if (!name) return false;
     // Gated on `online` like refresh/restore/load: presets live in the
     // coordinator's /api/graphs store, so with the coordinator down this POST can
@@ -123,7 +123,9 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
     // USER-INITIATED: refresh/restore run ambiently and have nothing to explain,
     // but a Save the user clicked must never disappear without a reason on the
     // record (no silent failures).
-    if (!online) {
+    // `force: true` skips this gate: the launch path has just confirmed the
+    // coordinator is up while the `online` prop may still be the stale pre-launch value.
+    if (!online && !force) {
       console.warn(`useGraphPresets: save of "${name}" skipped — coordinator offline, `
         + '/api/graphs is unavailable. Launch a swarm first.');
       return false;

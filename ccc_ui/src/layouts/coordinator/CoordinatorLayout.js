@@ -251,7 +251,7 @@ export default function CoordinatorLayout(props) {
       // graph mode (named, or the scratch graph-<pattern>). Failures here are
       // shown but do not fail an otherwise-successful deploy.
       const persistError = await persistLaunchGraph({
-        online, pattern, agents, edges, rounds, graphHasCycle,
+        deployed: !!result?.deployed, pattern, agents, edges, rounds, graphHasCycle,
         graphPresets, payloadFor, onModeChange,
       });
       if (persistError) setLaunchError(persistError);

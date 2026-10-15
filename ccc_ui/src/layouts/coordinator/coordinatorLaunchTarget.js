@@ -1,4 +1,5 @@
 import { PATTERN_TO_MODE } from './coordinatorData';
+import { PYTHON_ORCHESTRATE_MODES } from '../../utils/modeManifest';
 
 /**
  * What Launch will make the coordinator run, decided in one place so the
@@ -19,14 +20,16 @@ export function autoGraphName(pattern) {
 // Names the coordinator never promotes to a mode (custom_modes::apply skips them),
 // so a graph saved under one would launch as plain base mode with its edges dropped.
 export function isReservedGraphName(name) {
-  return BUILTIN_MODES.has(name) || String(name).startsWith(PATTERN_PREFIX);
+  return BUILTIN_MODES.has(name) || PYTHON_ORCHESTRATE_MODES.has(name)
+    || String(name).startsWith(PATTERN_PREFIX);
 }
 
 export function launchTarget({
   namedGraph = null, pattern = null, edgeCount = 0, loadedBase = null,
 } = {}) {
   const baseMode = PATTERN_TO_MODE[pattern] || loadedBase || 'cascade';
-  if (namedGraph) return { mode: namedGraph, kind: 'graph', baseMode, autoGraph: false };
+  // A legacy preset saved under a reserved name is never promoted to a mode.
+  if (namedGraph && !isReservedGraphName(namedGraph)) return { mode: namedGraph, kind: 'graph', baseMode, autoGraph: false };
   if (edgeCount > 0) {
     return { mode: autoGraphName(pattern), kind: 'graph', baseMode, autoGraph: true };
   }

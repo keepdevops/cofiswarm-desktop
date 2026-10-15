@@ -65,6 +65,12 @@ export default function GraphPresetBar({
       showToast(`"${trimmed}" is reserved — pick another name for this graph.`, 'error');
       return;
     }
+    // Launch overwrites the scratch graph-<pattern> on every unsaved launch.
+    if (trimmed.startsWith('graph-')) {
+      console.error(`GraphPresetBar: refused scratch-prefixed graph name "${trimmed}"`);
+      showToast(`"${trimmed}" is reserved for unsaved launches — pick another name for this graph.`, 'error');
+      return;
+    }
     runSave(() => onSaveGraph(trimmed), trimmed);
   }, [onSaveGraph, runSave, showToast]);
 
