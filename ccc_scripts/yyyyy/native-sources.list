@@ -65,7 +65,7 @@ coordinator pressure.cpp
 coordinator pressure_evict.cpp
 coordinator pressure_evict_score.cpp
 coordinator response_cache.cpp
-coordinator mlx_inflight.cpp
+coordinator agent_inflight.cpp
 coordinator kv_router.cpp
 coordinator code_fence_normalize.cpp
 coordinator rag_config.cpp
