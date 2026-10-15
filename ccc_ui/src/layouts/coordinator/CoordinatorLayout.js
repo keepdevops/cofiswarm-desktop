@@ -161,9 +161,8 @@ export default function CoordinatorLayout(props) {
   const patternName = graphPresets.loadedName
     || PATTERNS.find((p) => p.id === pattern)?.name
     || 'Custom';
-  // Pass the full scanned catalogue ({ name, path, backend }) — not just names —
-  // so the wizard sends absolute model paths + the matching backend at launch.
-  // Bare names fail MLX/llama validation (must be an absolute local path).
+  // Catalogue entries include path + backend. Configure also accepts a bare
+  // catalogue name in JSON; the proxy resolves it against this same scan.
   const modelCatalog = (brewConfig.models || []).filter((m) => m && (m.path || m.name));
 
   // Full reset: rebuild the default roster (live swarm roles, or the built-in

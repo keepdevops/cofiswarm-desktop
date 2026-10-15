@@ -3,6 +3,7 @@
 #include "config/path_expand.h"
 #include "stack_ports.h"
 #include "proxy_models_scan.h"
+#include "proxy_catalog_resolve.h"
 #include "httplib.h"
 #include <sys/stat.h>
 
@@ -44,20 +45,24 @@ PortBuildResult proxy_configure_build_port_groups(
         }
     }
 
-    // Resolve model references to absolute paths. expand_model_path handles
-    // ${MATRIX_MODEL_DIR} tokens + the legacy prefix; a *bare name* (no '/', e.g.
-    // "Llama-3.2-1B-Instruct-4bit" picked from the wizard catalogue) is looked up
-    // against the SAME scanner that backs /api/models, so the catalogue and
-    // launch always agree regardless of how deep the model is nested. Unresolved
-    // names pass through so downstream validation reports them loudly.
-    nlohmann::json model_catalog;   // lazily scanned once, only if a bare name appears
+    // Resolve model references against the GET /api/models catalogue.
+    // JSON may store a catalogue name (no '/') or a recipe path. Tokens and
+    // /opt/matrix prefixes go through expand_model_path; a missing file is
+    // looked up by name / unique family (Q5 recipe → sole Q4 on disk).
+    nlohmann::json model_catalog;
     bool scanned = false;
     auto resolve_model = [&](const std::string& raw) -> std::string {
         std::string p = coordinator_config::expand_model_path(raw);
-        if (p.empty() || p.find('/') != std::string::npos) return p;
+        struct stat st{};
+        if (!p.empty() && p.find('/') != std::string::npos && stat(p.c_str(), &st) == 0)
+            return p;
         if (!scanned) { model_catalog = proxy_scan_models_from_env(); scanned = true; }
-        for (const auto& m : model_catalog)
-            if (m.value("name", "") == p) return m.value("path", p);
+        std::string hit = proxy_catalog_resolve(model_catalog, raw, p);
+        if (!hit.empty()) {
+            if (hit != p)
+                std::cerr << "[Configure] catalogue bound '" << raw << "' -> " << hit << std::endl;
+            return hit;
+        }
         return p;
     };
     for (auto& a : result.agents) {

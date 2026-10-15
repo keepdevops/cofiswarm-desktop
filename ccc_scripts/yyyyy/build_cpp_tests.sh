@@ -56,6 +56,11 @@ c++ -std=c++17 -O0 -g -o "$ROOT/swarm_config_store_test" \
   -I"$CPP_SRC"
 ls -lart "$ROOT/swarm_config_store_test"
 
+echo "Building test_catalog_resolve..."
+c++ -std=c++17 -O0 -g -o "$ROOT/test_catalog_resolve" \
+  "$ROOT/tests/cpp/test_catalog_resolve.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_catalog_resolve"
 echo "Building test_path_expand..."
 c++ -std=c++17 -O0 -g -o "$ROOT/test_path_expand" \
   "$ROOT/tests/cpp/test_path_expand.cpp" \
