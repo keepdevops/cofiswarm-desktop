@@ -1,4 +1,5 @@
 import React from 'react';
+import { REASON_MAP_NOT_IN } from './coordinatorAutotuneGate';
 
 /**
  * Risk Advisor — surfaces WHY a wizard launch is blocked (or elevated) for
@@ -150,7 +151,7 @@ export default function RiskAdvisor({ risk, autotune, tunedPlan, onAutotune, onR
             ⚡ {tuneLabel}
           </button>
         )}
-        {!canTune && autotune && !autotune.feasible && (
+        {!canTune && autotune && !autotune.feasible && autotune.reason !== REASON_MAP_NOT_IN && (
           <button type="button" className="cf-btn cf-btn--ghost cf-btn--sm" disabled
             title="Context tuning alone can't fit this roster — reduce agents or model size">
             Auto-tune unavailable

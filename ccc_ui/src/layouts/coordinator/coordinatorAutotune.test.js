@@ -1,5 +1,9 @@
 import { autotuneContexts, autofillContexts } from './coordinatorAutotune';
 import { computeRiskEstimate, RAM_WARN_RATIO } from '../../components/SwarmConfig.risk';
+import { REASON_ALREADY_UNDER, REASON_MAP_NOT_IN, REASON_NO_SMALLER } from './coordinatorAutotuneGate';
+import { readHostMemoryMap, fittingRoster, growUntilOver, explainPlan } from './autotuneMapFixture';
+
+const MAP = readHostMemoryMap();
 
 // Re-derive the projection the same way the solver does, so tests assert against
 // the real oracle rather than hand-computed GB.
@@ -19,31 +23,32 @@ const mkAgents = (defs) => defs.map((d, i) => ({
 }));
 
 describe('autotuneContexts', () => {
-  test('already under budget → no-op', () => {
-    const models = [{ path: '/m/gemma-2b.gguf', backend: 'llama', size_bytes: 1e9 }];
-    const agents = mkAgents([{ name: 'a', model: '/m/gemma-2b.gguf', context: 2048 }]);
-    const r = autotuneContexts({ agents, models });
-    expect(r.feasible).toBe(true);
-    expect(r.alreadyUnder).toBe(true);
+  test('already under budget → no-op against the live map', () => {
+    const { agents, models } = fittingRoster();
+    const r = autotuneContexts({ agents, models, hostMemory: MAP });
+    if (!r.alreadyUnder || r.reason !== REASON_ALREADY_UNDER) {
+      throw new Error(`expected alreadyUnder\n${explainPlan(r, MAP)}`);
+    }
     expect(Object.keys(r.tuned)).toHaveLength(0);
   });
 
-  test('KV-bound roster tunes down and re-projects under target', () => {
-    const models = [{ path: '/m/coder-32b.gguf', backend: 'llama', size_bytes: 4e9 }];
-    // 4 agents on one model at a huge context → blocks purely on KV. The proxy
-    // clamps the server at its 65536-token default cap (ctx_cap can only lower
-    // it), so KV is ~19 GB: size the host so that blocks (24 GB) while weights +
-    // floor KV still fit — i.e. KV-bound, exercising the context solver rather
-    // than the weight-bound downgrade path.
-    const hostMemory = { ok: true, total_gb: 24, used_gb: 4 };
-    const agents = mkAgents([0, 1, 2, 3].map((i) => ({
-      name: `a${i}`, model: '/m/coder-32b.gguf', context: 90000,
-    })));
-    const before = project(agents, models, hostMemory);
-    expect(before.blockedGroups.length).toBeGreaterThan(0); // sanity: starts blocked
+  test('map not in yet does not plan against the fallback total', () => {
+    const { agents, models } = fittingRoster();
+    const r = autotuneContexts({ agents, models, hostMemory: null });
+    expect(r.reason).toBe(REASON_MAP_NOT_IN);
+    expect(r.ramTotalGb).toBeNull();
+    expect(Object.keys(r.tuned)).toHaveLength(0);
+  });
 
-    const r = autotuneContexts({ agents, models, hostMemory });
-    expect(r.feasible).toBe(true);
+  test('roster scaled past the live map tunes back under the target', () => {
+    const { agents, models } = growUntilOver(MAP);
+    const before = project(agents, models, MAP);
+    expect(before.totalRamGb).toBeGreaterThan(before.ramTotalGb * RAM_WARN_RATIO);
+
+    const r = autotuneContexts({ agents, models, hostMemory: MAP });
+    if (!r.feasible || Object.keys(r.tuned).length === 0) {
+      throw new Error(`expected a non-empty plan\n${explainPlan(r, MAP)}`);
+    }
     expect(r.alreadyUnder).toBe(false);
 
     // Every tuned context is a lowered multiple of 256, >= 1024.
@@ -57,21 +62,22 @@ describe('autotuneContexts', () => {
     expect(ctxs.size).toBe(1);
 
     // Independent re-projection of the applied roster is within target.
-    const after = project(apply(agents, r.tuned), models, hostMemory);
+    const after = project(apply(agents, r.tuned), models, MAP);
     expect(after.totalRamGb).toBeLessThanOrEqual(before.ramTotalGb * RAM_WARN_RATIO + 1e-6);
     expect(after.blockedGroups.length).toBe(0);
   });
 
-  test('weight-bound (many large models) → infeasible with advice, no tuning', () => {
-    const models = ['a', 'b', 'c', 'd'].map((k) => ({
-      path: `/m/big-${k}-70b.gguf`, backend: 'llama', size_bytes: 9e9,
-    }));
-    const agents = mkAgents(models.map((m, i) => ({
-      name: `a${i}`, model: m.path, context: 8192,
-    })));
-    const r = autotuneContexts({ agents, models });
+  test('no smaller model is distinct from already under', () => {
+    const models = [{
+      path: '/scan/only-model.gguf', backend: 'llama', size_bytes: MAP.total_gb * 1e9,
+    }];
+    const agents = mkAgents([{ name: 'a0', model: models[0].path, context: 2048 }]);
+    const r = autotuneContexts({ agents, models, hostMemory: MAP });
+    expect(r.reason).toBe(REASON_NO_SMALLER);
     expect(r.feasible).toBe(false);
+    expect(r.alreadyUnder).toBe(false);
     expect(r.advice.length).toBeGreaterThan(0);
+    expect(Object.keys(r.tuned)).toHaveLength(0);
   });
 
   // Regression: on a 12 GB host the flat 6 GB OS floor was larger than the
@@ -209,10 +215,14 @@ describe('autotuneContexts', () => {
     const agents = mkAgents([0, 1, 2].map((i) => ({
       name: `a${i}`, model: '/m/llama-8b-mlx', backend: 'mlx', context: 120000,
     })));
-    const before = project(agents, models);
-    if (before.blockedGroups.length === 0) return; // rate-dependent; skip if not blocking
-    const r = autotuneContexts({ agents, models });
-    const after = project(apply(agents, r.tuned), models);
+    const before = project(agents, models, MAP);
+    const r = autotuneContexts({ agents, models, hostMemory: MAP });
+    if (r.alreadyUnder) {
+      expect(r.reason).toBe(REASON_ALREADY_UNDER);
+      expect(Object.keys(r.tuned)).toHaveLength(0);
+      return;
+    }
+    const after = project(apply(agents, r.tuned), models, MAP);
     expect(after.totalRamGb).toBeLessThanOrEqual(before.totalRamGb);
   });
 });
@@ -223,9 +233,9 @@ describe('autofillContexts', () => {
   test('raises context to use headroom and stays under target; idempotent', () => {
     const models = [{ path: '/m/gemma-2b.gguf', backend: 'llama', size_bytes: 1e9 }];
     const agents = mkAgents([{ name: 'a', model: '/m/gemma-2b.gguf', context: 2048 }]);
-    const before = project(agents, models);
+    const before = project(agents, models, MAP);
 
-    const r = autofillContexts({ agents, models });
+    const r = autofillContexts({ agents, models, hostMemory: MAP });
     // Something grew, and every filled context is a raised multiple of 256.
     expect(Object.keys(r.tuned).length).toBeGreaterThan(0);
     for (const { context } of Object.values(r.tuned)) {
@@ -234,21 +244,21 @@ describe('autofillContexts', () => {
     }
     // Re-projection of the applied roster is still under the WARN budget.
     const filled = apply(agents, r.tuned);
-    const after = project(filled, models);
+    const after = project(filled, models, MAP);
     expect(after.totalRamGb).toBeLessThanOrEqual(before.ramTotalGb * RAM_WARN_RATIO + 1e-6);
 
     // Idempotent: a filled roster has no further headroom to hand back.
-    const again = autofillContexts({ agents: filled, models });
+    const again = autofillContexts({ agents: filled, models, hostMemory: MAP });
     expect(Object.keys(again.tuned)).toHaveLength(0);
   });
 
   test('never fills past ctx_cap / slots (no proxy truncation)', () => {
-    const models = [{ path: '/m/llama-8b.gguf', backend: 'llama', size_bytes: 4.5e9 }];
+    const models = [{ path: '/m/llama-8b.gguf', backend: 'llama', size_bytes: 1e9 }];
     const agents = withCap([0, 1].map((i) => ({
       name: `a${i}`, model: '/m/llama-8b.gguf', context: 1024, ctx_cap: 8192,
     })));
     const slots = agents.length;
-    const r = autofillContexts({ agents, models });
+    const r = autofillContexts({ agents, models, hostMemory: MAP });
     expect(Object.keys(r.tuned).length).toBeGreaterThan(0);
     for (const { context } of Object.values(r.tuned)) {
       expect(context).toBeLessThanOrEqual(8192 / slots); // per-agent ceiling
@@ -257,26 +267,23 @@ describe('autofillContexts', () => {
   });
 
   test('over-budget roster is left untouched (down-tune owns it)', () => {
-    const models = [{ path: '/m/coder-32b.gguf', backend: 'llama', size_bytes: 4e9 }];
-    const agents = mkAgents([0, 1, 2, 3].map((i) => ({
-      name: `a${i}`, model: '/m/coder-32b.gguf', context: 90000,
-    })));
-    const before = project(agents, models);
-    expect(before.totalRamGb).toBeGreaterThan(before.ramTotalGb * RAM_WARN_RATIO); // over budget
-    const r = autofillContexts({ agents, models });
+    const grown = growUntilOver(MAP);
+    const before = project(grown.agents, grown.models, MAP);
+    expect(before.totalRamGb).toBeGreaterThan(before.ramTotalGb * RAM_WARN_RATIO);
+    const r = autofillContexts({ agents: grown.agents, models: grown.models, hostMemory: MAP });
     expect(Object.keys(r.tuned)).toHaveLength(0);
   });
 
   test('fewer agents on a shared model yields more context per survivor', () => {
-    const models = [{ path: '/m/llama-8b.gguf', backend: 'llama', size_bytes: 4.5e9 }];
+    const models = [{ path: '/m/llama-8b.gguf', backend: 'llama', size_bytes: 1e9 }];
     const cap = { ctx_cap: 65536 };
     const three = withCap([0, 1, 2].map((i) => ({
       name: `a${i}`, model: '/m/llama-8b.gguf', context: 1024, ...cap })));
     const two = withCap([0, 1].map((i) => ({
       name: `a${i}`, model: '/m/llama-8b.gguf', context: 1024, ...cap })));
 
-    const ctx3 = Object.values(autofillContexts({ agents: three, models }).tuned)[0]?.context ?? 1024;
-    const ctx2 = Object.values(autofillContexts({ agents: two, models }).tuned)[0]?.context ?? 1024;
+    const ctx3 = Object.values(autofillContexts({ agents: three, models, hostMemory: MAP }).tuned)[0]?.context ?? 1024;
+    const ctx2 = Object.values(autofillContexts({ agents: two, models, hostMemory: MAP }).tuned)[0]?.context ?? 1024;
     expect(ctx2).toBeGreaterThan(ctx3); // dropping an agent gives survivors more
   });
 });

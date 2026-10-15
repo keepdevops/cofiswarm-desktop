@@ -307,6 +307,10 @@ body[data-theme="light"] .cf-modal__title { color: var(--color-text-body); }
 .cf-workspace__title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-sm) var(--space-md); font-size: 2.4rem; font-weight: 800; color: #fff; margin: 0 0 var(--space-xs); flex: 1 1 auto; min-width: 0; }
 body[data-theme="light"] .cf-workspace__title { color: var(--color-text-body); }
 .cf-workspace__sub { color: var(--color-text-muted); margin: 0; }
+.cf-orch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-md); margin: var(--space-xs) 0; font-size: var(--font-size-sm); }
+.cf-orch__field { display: inline-flex; align-items: center; gap: var(--space-xs); color: var(--color-text-muted); }
+.cf-orch__field select { background: var(--cf-card); color: var(--color-text-body); border: 1px solid var(--cf-card-border); border-radius: var(--space-xs); padding: var(--space-xs) var(--space-sm); font: inherit; }
+.cf-orch__error { color: var(--color-error); font-size: var(--font-size-xs); }
 .cf-workspace__graph { color: var(--cf-gold); margin-left: var(--space-sm); }
 .cf-live {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;

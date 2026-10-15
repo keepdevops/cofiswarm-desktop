@@ -1,10 +1,12 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import WorkspaceAgents from './WorkspaceAgents';
+import WorkspaceAutotuneTable from './WorkspaceAutotuneTable';
 import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
 import CoordinatorBody from './CoordinatorBody';
 import SessionSwitcher from './SessionSwitcher';
 import DeployProgress from './DeployProgress';
 import WorkspaceModeBadge from './WorkspaceModeBadge';
+import OrchestrationBar, { modeParamsOpts } from './OrchestrationBar';
 import LivePathways from './LivePathways';
 import { updateOrchestrateHistory } from '../../api/orchestrateApi';
 
@@ -13,12 +15,7 @@ const greeting = (session, patternName, count) => ({
   text: `Hello! I'm running the ${patternName} architecture. ${count} specialized agents are ready.`,
 });
 
-// Keys on a history entry that are metadata, not per-agent output. Mirrors the
-// set in useSessionHandlers so we reconstruct replies the same way.
 const META_KEYS = new Set(['prompt', 'temperature', 'timestamp', '_final', '_mode', '_session_id', '_run_id']);
-
-// Collapse one history run into the coordinator's reply text: the synthesized
-// final if present, else the per-agent output joined the way liveText does.
 const entryToReply = (entry) => {
   if (entry._final) return entry._final;
   const names = Object.keys(entry).filter((k) => !META_KEYS.has(k) && entry[k]);
@@ -38,9 +35,11 @@ export default function Workspace({
   patternName, activeMode = null, modes = [], agents, edges = [], caption = '', online, activeAgents = [],
   kvReadings = [], kvHistory = new Map(),
   responses, finalAnswer, loading, stageOutputs, error, currentSession, risk = null,
-  history = [], onSubmit, onConfigure, onClearSession, onSwitchSession,
+  history = [], onSubmit, onConfigure, onClearSession, onSwitchSession, onModeChange,
   onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
   onShutdown, shuttingDown = false, shutdownError = null,
+  autotunePlan = null, models = [], mapReady = false,
+  onEditProposal, onDropProposal, onAppendProposal, onApplyAutotune,
 }) {
   const [tab, setTab] = useState('session');
   const [session, setSession] = useState(1);
@@ -50,6 +49,8 @@ export default function Workspace({
   // React.memo by re-creating its onEdit handler every render.
   const messagesRef = useRef(messages);
   useEffect(() => { messagesRef.current = messages; }, [messages]);
+  const modeParamsRef = useRef({}); // roles from OrchestrationBar, sent with the next prompt
+  const setModeParams = useCallback((p) => { modeParamsRef.current = p; }, []);
   const [draft, setDraft] = useState('');
   const [awaiting, setAwaiting] = useState(false);
   const bodyRef = useRef(null);
@@ -114,7 +115,7 @@ export default function Workspace({
     if (typeof onSubmit === 'function') {
       setAwaiting(true);
       try {
-        onSubmit(text, 0.7, {});
+        onSubmit(text, 0.7, modeParamsOpts(modeParamsRef.current));
       } catch (err) {
         console.error('Workspace: onSubmit failed:', err);
         setAwaiting(false);
@@ -182,13 +183,12 @@ export default function Workspace({
           <span aria-hidden="true">←</span> Configure Agents
         </button>
       </div>
-      {/* patternName is the wizard CARD; activeMode is what the coordinator
-          actually runs — a launched named graph runs as its own mode, so the
-          two differ and only the second one governs the prompt. */}
       <p className="cf-workspace__sub">
         {patternName}{activeMode ? ` · ${activeMode}` : ''}
         <WorkspaceModeBadge modes={modes} activeMode={activeMode} />
       </p>
+      <OrchestrationBar modes={modes} activeMode={activeMode} activeAgents={activeAgents}
+        onModeChange={onModeChange} onParamsChange={setModeParams} />
       <div className="cf-configure__actions cf-workspace__actions">
         <SessionSwitcher
           history={history}
@@ -208,8 +208,6 @@ export default function Workspace({
         </button>
       </div>
 
-      {/* Launch feedback: never fail silently — show progress while deploying and
-          surface any launch error inline (mirrors the Configure screen). */}
       {deploying && (
         deployStatus === 'error'
           ? <p className="cf-deploy-status cf-deploy-status--error">Launch error: {deployMsg}</p>
@@ -286,6 +284,11 @@ export default function Workspace({
         </div>
       ) : (
         <>
+          <WorkspaceAutotuneTable
+            agents={agents} plan={autotunePlan} models={models} mapReady={mapReady}
+            onChange={onEditProposal} onDelete={onDropProposal}
+            onAppend={onAppendProposal} onApply={onApplyAutotune}
+          />
           <CoordinatorMemoryPanel risk={risk} kvReadings={kvReadings} />
           <WorkspaceAgents roster={roster} kvReadings={kvReadings} kvHistory={kvHistory} />
         </>

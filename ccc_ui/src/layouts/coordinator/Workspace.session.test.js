@@ -78,3 +78,17 @@ test('workspace header action buttons keep their labels and order', () => {
   // Past-session rows live in the menu, not in the header button row.
   expect(container.querySelectorAll('.cf-sessions__item')).toHaveLength(0);
 });
+
+test('agents tab shows the auto-tune plan for the workspace roster', () => {
+  renderWorkspace({
+    autotunePlan: {
+      reason: 'already within budget', alreadyUnder: true, feasible: true,
+      tuned: {}, from: {}, advice: [],
+    },
+    mapReady: false,
+  });
+  fireEvent.click(screen.getByRole('tab', { name: /Live Statistics/i }));
+  expect(screen.getByRole('table', { name: 'Auto-tune plan' })).toBeTruthy();
+  expect(screen.getByText('already within budget')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Auto-tune to fit budget/ }).disabled).toBe(true);
+});
