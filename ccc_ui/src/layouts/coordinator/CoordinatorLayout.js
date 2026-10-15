@@ -359,6 +359,7 @@ export default function CoordinatorLayout(props) {
         <Workspace
           patternName={patternName}
           activeMode={activeMode}
+          onModeChange={onModeChange}
           modes={modes}
           agents={agents}
           edges={edges}
