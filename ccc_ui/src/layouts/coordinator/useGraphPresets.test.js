@@ -60,6 +60,16 @@ describe('offline — nothing reaches the coordinator', () => {
     expect(result.current.loadedBase).toBeNull();
   });
 
+  test('saveAs with load:false saves but does not mark the preset loaded', async () => {
+    const { result } = mount(true);
+    let ok;
+    await act(async () => { ok = await result.current.saveAs('graph-x', PAYLOAD, { load: false }); });
+    expect(ok).toBe(true);
+    expect(saveGraphPreset).toHaveBeenCalledWith('graph-x', PAYLOAD);
+    expect(result.current.loadedName).toBeNull();
+    expect(result.current.loadedBase).toBeNull();
+  });
+
   test('refresh, restore and load stay gated too', async () => {
     const { result, s } = mount(false);
     await act(async () => {

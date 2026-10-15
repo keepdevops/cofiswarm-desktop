@@ -28,7 +28,7 @@ function run(over = {}) {
 test('unsaved canvas with edges is saved as graph-<pattern> and activated', async () => {
   const { p, graphPresets, onModeChange } = run();
   await expect(p).resolves.toBeNull();
-  expect(graphPresets.saveAs).toHaveBeenCalledWith('graph-fanout', { name: 'graph-fanout' });
+  expect(graphPresets.saveAs).toHaveBeenCalledWith('graph-fanout', { name: 'graph-fanout' }, { load: false });
   expect(onModeChange).toHaveBeenCalledWith('graph-fanout');
   expect(graphPresets.autosave).toHaveBeenCalledWith('fanout', expect.any(Object));
 });
@@ -45,6 +45,7 @@ test('a loaded named graph is saved in place and activated, no pattern autosave'
   const { p, onModeChange } = run({ graphPresets, pattern: null });
   await expect(p).resolves.toBeNull();
   expect(graphPresets.saveAs).toHaveBeenCalledWith('team', { name: 'team' });
+  expect(graphPresets.saveAs.mock.calls[0][2]).toBeUndefined();
   expect(graphPresets.autosave).not.toHaveBeenCalled();
   expect(onModeChange).toHaveBeenCalledWith('team');
 });

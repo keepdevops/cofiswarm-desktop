@@ -110,7 +110,8 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
 
   // Save under a user-chosen name (Save As, or Save-in-place when name is the
   // loaded preset). Returns true on success.
-  const saveAs = useCallback(async (name, graphPayload) => {
+  // `load: false` writes the preset without marking it loaded (scratch graph modes).
+  const saveAs = useCallback(async (name, graphPayload, { load = true } = {}) => {
     if (!name) return false;
     // Gated on `online` like refresh/restore/load: presets live in the
     // coordinator's /api/graphs store, so with the coordinator down this POST can
@@ -129,10 +130,10 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
     }
     try {
       await saveGraphPreset(name, graphPayload);
-      setLoadedName(name);
+      if (load) setLoadedName(name);
       // Save As under a NEW name re-bases: the payload just written becomes this
       // preset's base, so a later in-place save can't carry the old one over.
-      setLoadedBase(graphPayload?.base_mode || null);
+      if (load) setLoadedBase(graphPayload?.base_mode || null);
       await refresh();
       return true;
     } catch (err) {

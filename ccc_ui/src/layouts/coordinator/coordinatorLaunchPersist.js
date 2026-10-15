@@ -29,11 +29,14 @@ export async function persistLaunchGraph({
   }
 
   if (target.kind === 'graph') {
-    const saved = await graphPresets.saveAs(target.mode, payloadFor(target.mode));
+    // The scratch graph-<pattern> is overwritten per launch, never "loaded".
+    const saved = target.autoGraph
+      ? await graphPresets.saveAs(target.mode, payloadFor(target.mode), { load: false })
+      : await graphPresets.saveAs(target.mode, payloadFor(target.mode));
     if (!saved) {
       console.error(`persistLaunchGraph: saving ${label} failed`);
       return `Swarm launched, but ${label} could not be saved — the coordinator `
-        + 'is still on its previous mode. See the console for details.';
+        + 'did not switch to it. See the console for details.';
     }
   }
 
@@ -41,7 +44,7 @@ export async function persistLaunchGraph({
   if (switched === false) {
     console.error(`persistLaunchGraph: switching to ${label} failed`);
     return `Swarm launched, but switching to ${label} failed — the coordinator `
-      + 'is still on its previous mode. See the console for details.';
+      + 'did not switch to it. See the console for details.';
   }
   return null;
 }
