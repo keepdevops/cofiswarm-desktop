@@ -189,8 +189,8 @@ block is ~13 KB against the ~0.9 KB `ccc_config/coordinator.json` generates. Ove
 it wholesale would silently delete every saved mode and preset.
 
 The roster directories are tracked; the assembled `swarm-config-<name>.json` files are
-build artifacts and gitignored, exactly like `swarm-config.json`. The hand-authored
-`ccc_ui/public/swarm-config-{12,16,32}gb.json` tier files are unrelated and stay tracked.
+build artifacts and gitignored, exactly like `swarm-config.json`. Sizing is the live
+memory map (`GET /api/memory`), not a 12/16/32 GB config file.
 
 Profiles shipped for a 12 GB card, all measured on an RTX 3080 Ti:
 

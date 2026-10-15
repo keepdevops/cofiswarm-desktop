@@ -156,9 +156,9 @@ Per-agent config is the **source of truth** in `config/agents/<name>.json`
 (plus `config/coordinator.json`). Model paths use `${MATRIX_MODEL_DIR}/...`
 placeholders, expanded at load time, **failing loudly** on any unresolved var.
 `python3 scripts/build_swarm_config.py` regenerates the gitignored
-`swarm-config.json` build artifact (and its `public/` copy). Authored variants:
-`swarm-config-12gb.json`, `swarm-config-16gb.json`, `swarm-config-32gb.json`,
-`swarm-config-8agents-text-image.json`.
+`swarm-config.json` build artifact (and its `public/` copy). The Workspace
+auto-tune table sizes that roster from this machine's memory map
+(`GET /api/memory`).
 
 ---
 

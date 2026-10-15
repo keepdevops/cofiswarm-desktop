@@ -199,6 +199,13 @@ function parseArgs(argv) {
 }
 
 function resolveConfig(args, pkgRoot) {
+  if (args.profile) {
+    const bundled = join(pkgRoot, 'dist/config', `${args.profile}.json`);
+    if (!existsSync(bundled)) {
+      console.error(`[cofiswarm-desktop] no bundled config dist/config/${args.profile}.json`);
+      process.exit(1);
+    }
+  }
   const candidates = [
     args.config,
     args.profile && join(pkgRoot, 'dist/config', `${args.profile}.json`),
@@ -251,7 +258,7 @@ Options:
   --port <n>              Proxy port (env MATRIX_PROXY_PORT)
   --coordinator-port <n>  Coordinator port (env MATRIX_COORDINATOR_PORT)
   --ui-port <n>           UI HTTP port (env MATRIX_UI_PORT)
-  --profile <name>        Bundled config: default | 16gb | 32gb | 8agents
+  --profile <name>        Bundled config: dist/config/<name>.json (default)
   --config <path>         Path to a custom swarm-config.json
   -h, --help              Show this help
 
