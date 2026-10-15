@@ -15,7 +15,7 @@ export function useCoordinatorState(online) {
   const [agentMeta, setAgentMeta]       = useState({});
   const [modes, setModes]               = useState([]);
   const [activeMode, setActiveModeState] = useState(null);
-  const { kvReadings, kvFetchFailed }   = useKvPoller(online);
+  const { kvReadings }                 = useKvPoller(online);
   const kvHistory                       = useKvHistory(kvReadings);
   const [hostMemory, setHostMemory]     = useState(null);
   const [modeWarnings, setModeWarnings] = useState([]);
@@ -76,7 +76,7 @@ export function useCoordinatorState(online) {
 
   return {
     activeAgents, agentMeta, modes, activeMode,
-    kvReadings, kvFetchFailed, kvHistory,
+    kvReadings, kvHistory,
     hostMemory,
     modeWarnings, refreshModes, refreshAgents, handleModeChange,
   };

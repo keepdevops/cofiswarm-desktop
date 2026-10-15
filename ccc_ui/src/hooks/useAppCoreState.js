@@ -6,15 +6,15 @@ import { useAppState } from './useAppState';
 export function useAppCoreState({ showToast }) {
   const swarm = useSwarm();
   const {
-    responses, agentErrors, finalAnswer, loading, error, history, online,
+    responses, finalAnswer, loading, error, history, online,
     submit, loadHistory, checkStatus,
     setResponses, setFinalAnswer, lastMeta, setLastMeta,
-    currentSession, setCurrentSession, backend, switchBackend,
+    currentSession, setCurrentSession, backend,
   } = swarm;
 
   const coordinator = useCoordinatorState(online);
   const {
-    activeAgents, modes, activeMode, kvReadings, kvFetchFailed, kvHistory, hostMemory,
+    activeAgents, modes, activeMode, kvReadings, kvHistory, hostMemory,
     modeWarnings, refreshModes, refreshAgents, handleModeChange,
   } = coordinator;
 
@@ -23,11 +23,11 @@ export function useAppCoreState({ showToast }) {
   const appState = useAppState({ error, showToast });
 
   return {
-    responses, agentErrors, finalAnswer, loading, error, history, online,
+    responses, finalAnswer, loading, error, history, online,
     submit, loadHistory, checkStatus,
     setResponses, setFinalAnswer, lastMeta, setLastMeta,
-    currentSession, setCurrentSession, backend, switchBackend,
-    activeAgents, modes, activeMode, kvReadings, kvFetchFailed, kvHistory, hostMemory,
+    currentSession, setCurrentSession, backend,
+    activeAgents, modes, activeMode, kvReadings, kvHistory, hostMemory,
     modeWarnings, refreshModes, refreshAgents, handleModeChange,
     memoryPressure,
     ...appState,

@@ -53,7 +53,7 @@ function resolve(paramVal, storageVal, valid, def) {
 }
 
 export function useLayoutPreference() {
-  const [layout, setLayoutState] = useState(() =>
+  const [layout] = useState(() =>
     resolve(readParam('layout'), readStorage(STORAGE_LAYOUT), LAYOUTS, DEFAULT_LAYOUT)
   );
   const [theme, setThemeState] = useState(() =>
@@ -67,13 +67,6 @@ export function useLayoutPreference() {
     syncUrl(layout, theme);
   }, [theme, layout]);
 
-  const setLayout = (id) => {
-    const normalized = normalizeLayoutId(id);
-    const safe = LAYOUTS[normalized] ? normalized : DEFAULT_LAYOUT;
-    setLayoutState(safe);
-    writeStorage(STORAGE_LAYOUT, safe);
-  };
-
   const setTheme = (id) => {
     const safe = THEMES[id] ? id : DEFAULT_THEME;
     document.body.setAttribute('data-theme', safe); // instant — no flash before effect fires
@@ -81,5 +74,5 @@ export function useLayoutPreference() {
     // storage write handled by the effect to avoid writing twice
   };
 
-  return { layout, theme, setLayout, setTheme };
+  return { layout, theme, setTheme };
 }

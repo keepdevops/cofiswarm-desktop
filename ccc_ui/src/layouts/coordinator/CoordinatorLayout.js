@@ -31,7 +31,7 @@ const STEPS = { CONFIGURE: 'configure', WORKSPACE: 'workspace' };
 export default function CoordinatorLayout(props) {
   const {
     online, activeAgents = [], hostMemory, activeMode, modes = [], onModeChange, onDeployed,
-    kvReadings, kvHistory, responses, finalAnswer, loading, error, currentSession, lastMeta,
+    kvReadings, kvHistory, responses, finalAnswer, loading, error, currentSession,
     stageOutputs, history, onSubmit, onClearSession, onSwitchSession,
     theme, onSetTheme, showHelp, onOpenHelp, onCloseHelp,
   } = props;
@@ -70,7 +70,7 @@ export default function CoordinatorLayout(props) {
     appliedPatternRef.current = patternId;
   }, [agents]);
 
-  const brewConfig = useBrewConfig({ online, activeAgents, hostMemory, activeMode });
+  const brewConfig = useBrewConfig({ activeAgents, hostMemory, activeMode });
   // Pulled out so callbacks can depend on the stable callback itself rather than
   // on the whole brewConfig bag, which changes identity on every load.
   const { reloadConfig } = brewConfig;
@@ -399,7 +399,6 @@ export default function CoordinatorLayout(props) {
           loading={loading}
           error={error}
           currentSession={currentSession}
-          lastMeta={lastMeta}
           stageOutputs={stageOutputs}
           history={history}
           onSubmit={onSubmit}

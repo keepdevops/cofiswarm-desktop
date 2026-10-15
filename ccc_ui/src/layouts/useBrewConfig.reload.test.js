@@ -26,7 +26,7 @@ const B = { path: '/m/b.gguf', name: 'b', backend: 'llama', size_bytes: 2e9 };
 const CONFIG = { agents: [{ name: 'architect', model: '/m/a.gguf' }] };
 
 const mount = () => renderHook(() => useBrewConfig({
-  online: true, activeAgents: [], hostMemory: null, activeMode: null,
+  activeAgents: [], hostMemory: null, activeMode: null,
 }));
 
 // Let the mount fetch settle before asserting on reloads.

@@ -159,12 +159,13 @@ describe('useCoordinatorState — KV polling', () => {
     cleanup();
   });
 
-  it('kvFetchFailed set on poll error', async () => {
+  it('logs a pressure poll error and keeps readings empty', async () => {
     fetchKvPressure.mockRejectedValue(new Error('net'));
     const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     const { stateRef, cleanup } = mountHook(true);
     await flush();
-    expect(stateRef.current.kvFetchFailed).toBe(true);
+    expect(consoleSpy).toHaveBeenCalled();
+    expect(stateRef.current.kvReadings).toEqual([]);
     consoleSpy.mockRestore();
     cleanup();
   });
@@ -191,7 +192,7 @@ describe('useCoordinatorState — KV polling', () => {
     cleanup();
   });
 
-  it('recovers from poll error — clears kvFetchFailed after success', async () => {
+  it('recovers from a poll error and stores the next reading', async () => {
     let n = 0;
     fetchKvPressure.mockImplementation(() => {
       n++;
@@ -201,10 +202,11 @@ describe('useCoordinatorState — KV polling', () => {
     const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     const { stateRef, cleanup } = mountHook(true);
     await flush();
-    expect(stateRef.current.kvFetchFailed).toBe(true);
+    expect(stateRef.current.kvReadings).toEqual([]);
+    expect(consoleSpy).toHaveBeenCalled();
 
     await flush(1000);
-    expect(stateRef.current.kvFetchFailed).toBe(false);
+    expect(stateRef.current.kvReadings).toEqual([{ port: 8080, ok: true }]);
     consoleSpy.mockRestore();
     cleanup();
   });

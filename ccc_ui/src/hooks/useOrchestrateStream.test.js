@@ -27,7 +27,6 @@ test('runOrchestrateStream resolves with final text and saves history', async ()
   const cancelRef = { current: null };
   const setters = {
     setResponses: jest.fn(),
-    setAgentErrors: jest.fn(),
     setFinalAnswer: jest.fn(),
     setLastMeta: jest.fn(),
     setLoading: jest.fn(),

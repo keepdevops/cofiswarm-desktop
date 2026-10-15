@@ -1,11 +1,9 @@
 import { renderHook, act } from '@testing-library/react';
 import { useDeploy } from './SwarmConfig.deploy';
-import { configureSwarm, fetchLogs, fetchConfigureStatus } from '../api/swarmApi';
+import { configureSwarm } from '../api/swarmApi';
 
 jest.mock('../api/swarmApi', () => ({
   configureSwarm: jest.fn(),
-  fetchLogs: jest.fn(),
-  fetchConfigureStatus: jest.fn(),
 }));
 
 const LOW_RISK = {
@@ -37,8 +35,6 @@ describe('useDeploy (Brew / LAUNCH SWARM)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     configureSwarm.mockResolvedValue({ ok: true });
-    fetchConfigureStatus.mockResolvedValue({ active: false, ports: {} });
-    fetchLogs.mockResolvedValue({ logs: [] });
   });
 
   it('rejects deploy when no agent has a model', async () => {
@@ -134,6 +130,5 @@ describe('useDeploy (Brew / LAUNCH SWARM)', () => {
     act(() => result.current.reset());
     expect(result.current.status).toBe('idle');
     expect(result.current.statusMsg).toBe('');
-    expect(result.current.agentStatuses.size).toBe(0);
   });
 });

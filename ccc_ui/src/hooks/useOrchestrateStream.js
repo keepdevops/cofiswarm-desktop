@@ -37,12 +37,10 @@ export function runOrchestrateStream({
   wallStart,
   cancelRef,
   setResponses,
-  setAgentErrors,
   setFinalAnswer,
   setLastMeta,
   setLoading,
   setError,
-  onTes,
 }) {
   const { assembled, scheduleFlush, flushNow, cancelFlush } =
     createRafResponseAccumulator(setResponses);
@@ -67,7 +65,6 @@ export function runOrchestrateStream({
         },
         onDone(data) {
           flushNow();
-          if (typeof data?.meta?.tes === 'number') onTes?.(data.meta.tes);
           const resultText = data?.result
             || Object.values(assembled).map(a => a.join('')).join('');
           setFinalAnswer(resultText || null);
@@ -91,7 +88,9 @@ export function runOrchestrateStream({
             result: resultText || '',
             mode: orchestrateMode,
             sessionId: data?.session_id || '',
-          }).catch(() => {});
+          }).catch((err) => {
+            console.error('[useOrchestrateStream] save history failed:', err);
+          });
           resolve({ final: resultText, meta: data?.meta });
         },
         onError(agentId, message) {
@@ -102,8 +101,6 @@ export function runOrchestrateStream({
             setLoading(false);
             cancelRef.current = null;
             reject(new Error(message));
-          } else {
-            setAgentErrors(prev => ({ ...prev, [agentId]: message }));
           }
         },
       },

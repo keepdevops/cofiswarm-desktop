@@ -5,9 +5,8 @@ import { buildStreamCallbacks } from './useSwarmSubmit.stream';
 
 export function useSwarmSubmit({
   currentSession, backend, cancelRef,
-  setLoading, setError, setResponses, setAgentErrors,
+  setLoading, setError, setResponses,
   setFinalAnswer, setLastMeta, setCurrentSession,
-  onTes,
 }) {
   const submit = useCallback((prompt, temperature = 0.7, opts = {}) => {
     if (cancelRef.current) { cancelRef.current(); cancelRef.current = null; }
@@ -15,7 +14,6 @@ export function useSwarmSubmit({
     setLoading(true);
     setError(null);
     setResponses({});
-    setAgentErrors({});
     setFinalAnswer(null);
     setLastMeta(null);
 
@@ -29,7 +27,7 @@ export function useSwarmSubmit({
         ragOpts: { useRag: opts.useRag, ragTopK: opts.ragTopK, ragMinScore: opts.ragMinScore, ragSources: opts.ragSources, saveToRag: opts.saveToRag },
         wallStart,
         cancelRef,
-        setResponses, setAgentErrors, setFinalAnswer, setLastMeta, setLoading, setError,
+        setResponses, setFinalAnswer, setLastMeta, setLoading, setError,
       });
     }
 
@@ -49,16 +47,15 @@ export function useSwarmSubmit({
         buildStreamCallbacks({
           assembled, scheduleFlush, flushNow, cancelFlush,
           cancelRef, wallStart,
-          setResponses, setAgentErrors, setFinalAnswer,
+          setFinalAnswer,
           setLastMeta, setLoading, setError, setCurrentSession,
-          onTes,
           resolve, reject,
         }),
       );
     });
   }, [currentSession, backend, cancelRef,
-      setLoading, setError, setResponses, setAgentErrors,
-      setFinalAnswer, setLastMeta, setCurrentSession, onTes]);
+      setLoading, setError, setResponses,
+      setFinalAnswer, setLastMeta, setCurrentSession]);
 
   return { submit };
 }
