@@ -439,6 +439,13 @@ Some Go-side release gates in `cofiswarm-deploy/test/scripts/` may still read
   prints `[Configure] BUG:` if a non-llama backend ever reaches it. `normalizeBackend()`
   in `coordinatorData.js` maps the legacy spellings on the UI side, so saved graphs
   migrate instead of 400-ing.
+- **Built-in modes never run as graphs.** `flat`/`pipeline`/`cascade`/`router` reject
+  `edges`/`rounds` on `PUT /api/modes/<m>/agents` (HTTP 400; `edges:null` still clears),
+  and edges left on one by an older `swarm-config.json` are ignored at dispatch with an
+  `⚠️ ignoring N saved edges` line. A drawn topology runs as its own graph mode — a
+  named `/api/graphs` preset, or the scratch `graph-<pattern>` the UI saves on Launch.
+  `/api/modes` reports `kind: builtin|graph` and `base_mode`. Before this, the UI
+  stamped the Fan-out card's edges onto `flat`, which then ran as a 3-layer DAG.
 - **An agent with no backend defaults to `llama`** (`DEFAULT_BACKEND`). It used to default
   to `mlx`, which is Apple-Silicon-only — on a Linux/CUDA host every backend-less agent
   became an MLX agent that could never start.
