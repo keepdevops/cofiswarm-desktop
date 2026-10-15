@@ -446,6 +446,9 @@ Some Go-side release gates in `cofiswarm-deploy/test/scripts/` may still read
   named `/api/graphs` preset, or the scratch `graph-<pattern>` the UI saves on Launch.
   `/api/modes` reports `kind: builtin|graph` and `base_mode`. Before this, the UI
   stamped the Fan-out card's edges onto `flat`, which then ran as a 3-layer DAG.
+  Every wizard card except Swarm draws default edges, so those cards launch as
+  `graph-<pattern>` (e.g. Router runs as a DAG, not the classifier) — pick Swarm or
+  clear the edges to run a built-in mode.
 - **An agent with no backend defaults to `llama`** (`DEFAULT_BACKEND`). It used to default
   to `mlx`, which is Apple-Silicon-only — on a Linux/CUDA host every backend-less agent
   became an MLX agent that could never start.
