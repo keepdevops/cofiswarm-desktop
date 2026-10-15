@@ -1,13 +1,32 @@
 #include "coordinator_routes_includes.h"
 #include "coordinator_routes_internal.h"
 #include "coordinator_routes_modes_config.h"
+#include "coordinator_custom_modes.h"
 
 void register_coordinator_routes_modes(httplib::Server& svr, CoordinatorState& st) {
     svr.Get("/api/modes", [&st](const httplib::Request&, httplib::Response& res) {
         const std::string cur = modes::active();
+        // Graph modes are user-named /api/graphs presets (custom_modes). Read the
+        // stored preset for base_mode so a re-saved preset reports its new base.
+        json presets = json::object();
+        {
+            std::lock_guard<std::mutex> lock(st.modes_config_mutex);
+            if (st.modes_config.contains("_graph_presets")
+                && st.modes_config["_graph_presets"].is_object())
+                presets = st.modes_config["_graph_presets"];
+        }
         json out = json::array();
-        for (const auto& m : modes::list())
-            out.push_back({{"name", m.name}, {"description", m.description}, {"active", m.name == cur}});
+        for (const auto& m : modes::list()) {
+            json item = {{"name", m.name}, {"description", m.description},
+                         {"active", m.name == cur}};
+            if (!custom_modes::is_reserved_mode_name(m.name) && presets.contains(m.name)) {
+                item["kind"] = "graph";
+                item["base_mode"] = presets[m.name].value("base_mode", std::string("cascade"));
+            } else {
+                item["kind"] = "builtin";
+            }
+            out.push_back(item);
+        }
         res.set_content(out.dump(), "application/json");
     });
 

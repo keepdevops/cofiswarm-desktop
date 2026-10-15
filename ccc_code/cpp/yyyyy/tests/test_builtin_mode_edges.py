@@ -100,3 +100,23 @@ def test_graph_mode_still_runs_as_graph(matrix):
     matrix.set_mode('chain')
     events = _stream(matrix, 'hi')
     assert len([e for e in events if e['event'] == 'stage']) == 4
+
+
+def test_modes_list_reports_kind_and_base(matrix):
+    matrix.put('/api/graphs/team', {'base_mode': 'cascade', 'nodes': [], 'edges': EDGE})
+    s, modes = matrix.get('/api/modes')
+    assert s == 200
+    by_name = {m['name']: m for m in modes}
+    for b in BUILTINS:
+        assert by_name[b]['kind'] == 'builtin'
+        assert 'base_mode' not in by_name[b]
+    assert by_name['team']['kind'] == 'graph'
+    assert by_name['team']['base_mode'] == 'cascade'
+
+
+def test_modes_list_base_follows_resaved_preset(matrix):
+    # custom_modes registers once; the reported base must follow the stored preset.
+    matrix.put('/api/graphs/team', {'base_mode': 'cascade', 'nodes': [], 'edges': EDGE})
+    matrix.put('/api/graphs/team', {'base_mode': 'flat', 'nodes': [], 'edges': EDGE})
+    s, modes = matrix.get('/api/modes')
+    assert {m['name']: m for m in modes}['team']['base_mode'] == 'flat'
