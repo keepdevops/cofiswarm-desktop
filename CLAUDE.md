@@ -35,7 +35,7 @@ ccc_code/cpp/       C++ coordinator + proxy source (cpp_core/)
 ccc_config/         agents/, coordinator.json, system_cluster.yaml
 ccc_docker/         Dockerfiles (dev, metal, vllm-metal), pgvector/, production/
 ccc_inf/            backends/ + orchestration/ (Python: lifecycle, rag/store.py)
-ccc_scripts/        brewctl, bin/cofiswarm-desktop.mjs, build + launch scripts
+ccc_scripts/        brewctl, bin/cofiswarm-desktop.mjs, build + launch scripts, bench/
 ccc_test/           repo-level tests (launcher/) — node --test ccc_test/launcher/*.test.mjs
 ccc_ui/             React app (src/, public/, splash/)
 coordinator/ proxy/ built C++ services
@@ -76,7 +76,9 @@ Embedders are `hash` or `mlx` (**not** `nomic` — that is the Go lineage's embe
 
 ## Running it
 
-`brewctl` (`ccc_scripts/brewctl.py`) is the local orchestrator:
+`ccc_scripts/brewctl` is the local orchestrator. `brewctl.py` is a **symlink to it**,
+not a second copy — the two were separate tracked files that drifted (the `.py` one lost
+`reap` and the llama embedder), so edit `brewctl` and never resurrect a parallel file.
 
 ```bash
 ./ccc_scripts/brewctl up --no-index   # pgvector + sidecar + proxy + UI
@@ -86,8 +88,27 @@ Embedders are `hash` or `mlx` (**not** `nomic` — that is the Go lineage's embe
 ./ccc_scripts/brewctl shutdown        # stop UI, proxy, coordinator, workers
 ```
 
+`up` and `launch` also take `--engine llama|vllm|mlx` / `--profile NAME`, so choosing the
+engine no longer requires going through `cofiswarm-2-launch.sh`:
+
+```bash
+./ccc_scripts/brewctl up --engine llama --no-index
+./ccc_scripts/brewctl up --engine vllm  --no-index
+```
+
+Both delegate to `build_swarm_config.main()` rather than reimplementing resolution, so the
+ordering, the ambiguity error, the preserved `coordinator`/`ui`/`rag` sections and the
+sticky `.default*` markers are identical to the `build_swarm_config.py --engine` path.
+Selection runs **before anything spawns** — `run_launch()` POSTs `swarm-config.json` to
+`/api/configure`, so a failed selection must return without starting rather than come up
+on the previously-installed roster. With neither flag it is a no-op: a bare `brewctl up`
+leaves `swarm-config.json` untouched, unlike the wrapper, which installs the recorded
+default.
+
 `ccc_scripts/cofiswarm-2-launch.sh` is the blessed wrapper — it checks conda, pins
-`MATRIX_LLAMA_SERVER` (per-OS, see Gotchas), then runs `brewctl up --no-index`.
+`MATRIX_LLAMA_SERVER` (per-OS, see Gotchas), installs the roster profile (see below),
+then runs `brewctl up --no-index`. It takes `--profile NAME` / `--list-profiles`; any
+other flag is forwarded to `brewctl`.
 `cofiswarm-3-down.sh` is its counterpart: `brewctl down`, stop the pgvector container
 if Docker is present, then `brewctl check`.
 
@@ -114,11 +135,232 @@ coordinator from its own directory, not the project root.
 
 `npm publish` is deliberately blocked by `prepublishOnly`.
 
+## Roster profiles
+
+One GPU cannot hold every model at once, so **which models are resident is a deployment
+choice, not a code change.** A profile is an alternative agent roster under
+`ccc_config/rosters/<name>/`, same per-agent JSON schema as `ccc_config/agents/`.
+
+```bash
+python3 ccc_scripts/build_swarm_config.py --list                     # profiles, engines, default
+python3 ccc_scripts/build_swarm_config.py --engine vllm              # stack-wide engine
+python3 ccc_scripts/build_swarm_config.py --profile coding           # build only
+python3 ccc_scripts/build_swarm_config.py --profile coding --activate
+python3 ccc_scripts/build_swarm_config.py --set-default vllm
+python3 ccc_scripts/build_swarm_config.py --stock                    # ignore default, use ccc_config/agents/
+./ccc_scripts/cofiswarm-2-launch.sh --engine vllm                    # or --profile coding
+```
+
+Resolution order: explicit `--profile` → `--engine` → `--stock` → the name in
+`ccc_config/rosters/.default` → `ccc_config/agents/`. A bare invocation that resolves
+through the default marker **activates** it, otherwise the setting would do nothing.
+`--profile` and `--engine` together is an error: a profile already fixes its engine.
+
+### Engine selection is stack-wide, not per agent
+
+**The engines cannot share a GPU.** vLLM claims its `--gpu-memory-utilization` slice of
+*total* VRAM up front; llama.cpp offloads into whatever is left. So on a single card the
+engine is a property of the whole stack, which is why it is modelled at the profile layer
+(`ccc_scripts/swarm_profiles.py`) rather than per agent.
+
+A profile's engine is **derived from its agents**, never stored as a separate label that
+could drift from the roster it claims to describe. `--engine X` resolves to the profile
+recorded in `.default-X`, else the sole profile using X; **ambiguity is an error**, not a
+guess — silently picking one of three llama rosters would change which models load.
+`--engine` is sticky: it rewrites `.default` and `.default-<engine>` so the next bare
+launch keeps the choice.
+
+Mixed-engine rosters are still supported and tested (`ccc_ui/src/components/mixedEngines.test.js`
+covers engine-segregated port groups, per-engine KV accounting, 200-case stress runs) —
+they simply do not fit a 12 GB card.
+
+### UI: the Stack engine selector
+
+`ConfigureAgents` renders `StackEngineSelect` above the roster: a segmented
+llama.cpp / vLLM / MLX control that bulk-applies to every agent. It reports **"Mixed"**
+honestly rather than rewriting a deliberately mixed roster, and per-agent override stays
+in `EditAgentModal`. Switching **does not clear model assignments** on purpose — models
+are per-engine (vLLM needs safetensors, llama.cpp needs GGUF), so discarding the
+operator's choices silently would be worse than telling them to re-check.
+
+**Activation swaps `agents[]` only and preserves `coordinator`/`ui`/`rag`.** The live
+`swarm-config.json` accumulates modes and presets saved at runtime — its coordinator
+block is ~13 KB against the ~0.9 KB `ccc_config/coordinator.json` generates. Overwriting
+it wholesale would silently delete every saved mode and preset.
+
+The roster directories are tracked; the assembled `swarm-config-<name>.json` files are
+build artifacts and gitignored, exactly like `swarm-config.json`. The hand-authored
+`ccc_ui/public/swarm-config-{12,16,32}gb.json` tier files are unrelated and stay tracked.
+
+Profiles shipped for a 12 GB card, all measured on an RTX 3080 Ti:
+
+| profile | shape | note |
+|---|---|---|
+| `vllm` | one vLLM server, all 13 agents | **default**; ~10.6 GB, best concurrency |
+| `balanced` | Coder-7B + Phi-4-mini + 1B on GPU, 14B on CPU | keeps both quality tiers |
+| `balanced-spec` | `balanced` + speculative decoding on the Coder-7B | **1.5-1.8x on code, 0.47x on prose**, +726 MB |
+| `coding` | Coder-14B (4 coding + reasoner) + 1B | best single coding model |
+| `reasoning` | R1-14B + 3B | fast reasoner, **no VRAM left for the RAG embedder** |
+
+Per-engine and per-mode numbers for this card are in
+[`docs/engine-and-mode-benchmarks.md`](docs/engine-and-mode-benchmarks.md),
+reproducible with the `ccc_scripts/bench` harness (`python3 -m bench engine
+--engine llama-gpu|llama-cpu|vllm`, `python3 -m bench modes`). It is stdlib-only
+and refuses any non-loopback host, so it is safe on a disconnected box. Two
+results that contradict the obvious guess: **Phi-4-mini prefills 18x slower than
+the Coder-7B** (139 vs 2490 tok/s) while decoding 55% faster — prefill and decode
+do not rank the same way, and it serves 7 of the 13 agents — and **`router1b` has
+`parallel=1`**, so four concurrent requests serialise rather than batch (TTFT p50
+0.021s → 1.210s), which is in the critical path of every routed request because
+`foreman` on that port is the router classifier.
+
+**`balanced-spec` is `balanced` with llama.cpp's native speculative decoding** on the
+`coder7b` group, driven from `extra_args` — no code path of its own. Measured on the
+RTX 3080 Ti against Coder-7B with `--spec-draft-n-max 8`.
+
+**It is not a uniform speedup, and it can be a large slowdown.** The gain is
+entirely a function of how predictable the output is to the 0.5B draft: accepted
+draft tokens are nearly free, rejected ones are wasted verification. Same server,
+same prompts, 256 `max_tokens`, median of 3 (`docs/benchmark-data.txt` §6):
+
+| probe | `balanced` | `balanced-spec` | ratio |
+|---|---|---|---|
+| pure code (write a class) | 123.7 tok/s | **181.1** | **1.46x** |
+| boilerplate (20 dataclasses) | 120.6 | **219.0** | **1.82x** |
+| prose (no code, no lists) | 120.8 | **57.1** | **0.47x — 2.1x SLOWER** |
+
+The baseline is flat at ~121 tok/s whatever the content, as it must be with no
+speculation; only the `-spec` column moves. So an earlier "1.27x single-request"
+reading was a code-shaped prompt, not a general result — on prose-leaning
+workloads the profile is a **net loss** (short 0.52x, medium 0.94x, long 0.68x,
+4-concurrent 0.92x).
+
+**Which modes benefit is the opposite of the intuitive answer.** Measured end to end
+through the coordinator at a fixed 6-agent roster, of which only `architect` and
+`debugger` sit on the spec-enabled `coder7b` group (`docs/benchmark-data.txt`,
+`coordinator modes` blocks), tok/s `balanced` → `balanced-spec`:
+
+| mode | short | medium | long |
+|---|---|---|---|
+| `flat` | 126.6 → **190.3** | 136.9 → **229.5** | 127.8 → **186.8** |
+| `cascade` | 148.7 → **174.0** | 163.9 → **220.9** | 162.8 → **199.1** |
+| `pipeline` | 137.1 → 156.7 | 141.3 → 158.9 | 138.4 → **129.2** |
+| `router` | 144.4 → **117.5** | 112.8 → 110.9 | 171.1 → **115.5** |
+
+`flat` and `cascade` gain **most**, not least: both join on every agent, so making
+the two coder agents finish sooner releases the barrier sooner. `pipeline` is
+near-flat — its spec agents are 2 of 6 *sequential* stages, and each stage inherits
+a growing prose context, which is where speculation loses. `router` is consistently
+**worse**: it selects 1-2 agents, `foreman` and the Phi-4-mini agents gain nothing,
+and the run still pays speculation overhead on prose-shaped output. An earlier note
+here claimed the reverse (a `router` lever that "barely moves `flat`/`cascade`") on
+saturated-batch reasoning; at this roster size the fan-out does not saturate the
+card, so that argument does not apply.
+
+On top of that: **+726 MB measured** on the `coder7b` group (5742 → 6468 MiB;
+`balanced` totals 10.8 GB, `balanced-spec` 11.5 GB of 12), which is why it is a
+separate profile rather than the default.
+
+**What predicts the gain is the AGENT'S OUTPUT SHAPE, not the user's topic.** That
+is why the mode numbers above improve on prose-leaning prompts: `architect`'s system
+prompt mandates "ASCII UML diagrams, component relationships" and `debugger` emits
+structured root-cause analysis, so both produce highly predictable text whatever
+they are asked about. An agent whose system prompt calls for flowing prose will lose
+on the same profile. Check `system_prompt`, not the question.
+
+Re-measure with `python3 -m bench engine --engine llama-gpu --port 8086 --report FILE`
+and `python3 -m bench modes --report FILE` under each profile rather than trusting a
+single number — including these.
+
+Three traps, all found the hard way:
+
+- **`--spec-draft-model` alone does nothing.** `--spec-type` defaults to `none`, so the
+  draft model loads, is never used, and throughput is byte-identical. `--spec-type
+  draft-simple` is what activates it.
+- **`--draft-max` / `--draft-min` were removed** from this llama.cpp build; the current
+  names are `--spec-draft-n-max` / `--spec-draft-n-min`. Recipes copied from older docs
+  fail here.
+- **It is near-lossless, not bit-identical.** Batched draft verification takes a
+  different numeric path than single-token decode, so a near-tie argmax can flip — a
+  300-token generation matched baseline for 833 chars, then chose a synonym.
+
+It requires `small/Qwen2.5-Coder-0.5B-Instruct-Q8_0.gguf` (`models_hf.sh` fetches it by
+default); llama-server will not start without it. `build_swarm_config.py` expands
+`${MATRIX_MODEL_DIR}` in `extra_args` as well as in `model`, so no absolute path is
+committed. Not to be confused with the Python `speculative` orchestrate mode, which is
+a different and unrelated thing (see `modes/speculative.py`).
+
+**`context` means different things per backend.** For llama the server's `-c` is
+`context * parallel` (`proxy_configure_spawn_args.h`); for vLLM `context` maps straight
+to `--max-model-len` (`proxy_configure_spawn.cpp`). The vLLM profiles therefore drop
+`gpu_layers` / `flash_attn` / `ctx_cap` / `parallel` rather than leave stale llama knobs.
+
+**A `--device none` in an agent's `extra_args` pins it to CPU, and `extra_args` merges
+per SERVER GROUP.** `foreman` and `reasoner` carry one in the stock roster — a deliberate
+workaround, since the full roster is 1.63x this card. But co-group a pinned agent with
+unpinned ones and the whole group lands on CPU at ~5 tok/s while `--n-gpu-layers 99` is
+still on the command line.
+
+## The vLLM backend module
+
+vLLM is an **optional, self-contained backend**. The C++ side already supports it —
+`proxy_configure_spawn.cpp` branches per port group, `proxy_validate_vllm.cpp` validates,
+`matrix_env.cpp` resolves the interpreter — so adding it required **no code changes**.
+
+```bash
+bash ccc_scripts/install-linux-vllm.sh          # conda env `matrix-vllm` (--check / --force)
+bash ccc_scripts/vllm-models.sh --list          # known AWQ models
+bash ccc_scripts/vllm-models.sh --model coder7b # -> $MATRIX_MODEL_DIR/vllm/
+./ccc_scripts/cofiswarm-2-launch.sh --profile vllm
+```
+
+Isolation is total: conda env `matrix-vllm` — the backend env, distinct from the
+`vllm-env` control plane despite the names; see Environment — weights under
+`$MATRIX_MODEL_DIR/vllm/` (never the GGUF tree), roster in `ccc_config/rosters/vllm/`.
+Delete all three and the stack is unchanged.
+
+**The env NAME is load-bearing.** `matrix_env.cpp` probes
+`~/{miniforge3,mambaforge,miniconda3,anaconda3}/envs/matrix-vllm/bin/python3` and
+`/opt/conda/envs/matrix-vllm/bin/python3`, first hit wins. Name it anything else and the
+proxy silently falls back to `/usr/bin/python3`, which has no vllm — surfacing much later
+as an opaque spawn failure. `MATRIX_VLLM_PYTHON` overrides it.
+
+**vLLM cannot read GGUF.** `proxy_validate_vllm.cpp` rejects a `.gguf` path and a bare
+HuggingFace id outright; it wants a directory with `config.json` + safetensors + tokenizer.
+
+**`VLLM_USE_FLASHINFER_SAMPLER=0` is exported by the launcher, deliberately.** FlashInfer
+JIT-compiles its sampling kernel at engine start with whatever `nvcc` is on PATH; when the
+system toolkit is older than torch's CUDA (here nvcc 12.0 vs torch cu130) that build fails
+on its bundled CCCL headers and the engine aborts with `EngineCore failed to start` —
+which reads like an OOM and is not. Unset it once the toolkit matches.
+
+vLLM claims its `--gpu-memory-utilization` slice of **total** VRAM up front, so it cannot
+share a 12 GB card with llama servers. The `vllm` profile is one model for all 13 agents
+at `gmu 0.86`, which leaves the bge embedder its ~454 MiB so RAG keeps working.
+
 ## Environment
 
-Conda env **`mlx-env`** (`environment.yml`, python 3.11, mlx-lm via pip). This env is
-*required* here — and it sets `CC=/opt/homebrew/opt/llvm/bin/clang`, which **breaks the Go
-builds in `~/cofiswarm`**. Deactivate it before working in that lineage.
+Conda env **`vllm-env`** (`environment.yml`, python 3.11, mlx-lm via pip on Apple Silicon;
+`environment-linux.yml` drops that pip block). This env is *required* here — and on macOS
+it sets `CC=/opt/homebrew/opt/llvm/bin/clang`, which **breaks the Go builds in
+`~/cofiswarm`**. Deactivate it before working in that lineage.
+
+**`vllm-env` is the control plane, NOT the vLLM backend.** It holds `brewctl`, the
+`orchestration` package, the RAG sidecar and pytest, and it is required whichever engine
+you serve with — llama, vLLM or MLX. The vLLM *engine* lives in a separate env,
+**`matrix-vllm`**, which is what actually carries the vllm wheels. Two similar names,
+opposite meanings; they coexist deliberately.
+
+The classic failure is activating `matrix-vllm` and running `./brewctl up` directly:
+`brewctl`'s `#!/usr/bin/env python3` resolves into that env, which has no `structlog`, and
+you get an import traceback rather than a diagnosis. `cofiswarm-2-launch.sh` catches this
+via `cofiswarm-check-conda.sh` (exact `CONDA_DEFAULT_ENV` match); calling `brewctl`
+straight bypasses the guard. `conda activate vllm-env` first.
+
+The env was called `mlx-env` until Aug 2026 — a macOS-era name that described nothing
+installed on a Linux/CUDA box. `matrix_env.cpp` still probes the old names first when
+resolving the *MLX* interpreter (`matrix-mlx` → `mlx-env` → `mlx` → `vllm-env`), so an
+existing pre-rename install keeps working.
 
 ## Licensing — enforcement removed
 
@@ -138,6 +380,13 @@ sources) exports it. Neither the proxy nor the coordinator has any auth in front
 of it, so `0.0.0.0` is an explicit `MATRIX_BIND_HOST` opt-in. A "why can't
 anything reach it from another machine" report is usually this, working correctly.
 
+**The binary's own default is the opposite.** `proxy.cpp` falls back to `0.0.0.0`
+when `MATRIX_BIND_HOST` is unset, so running `./proxy` directly — bypassing both
+`brewctl` and `cofiswarm-desktop` — publishes an unauthenticated proxy on every
+interface. Export `MATRIX_BIND_HOST=127.0.0.1` for any ad-hoc launch. Bare `./proxy`
+also defaults `MATRIX_LLAMA_SERVER` to `/usr/local/bin/llama-server`, which exists on
+neither supported OS layout.
+
 ## No link to the Go lineage
 
 This repo and `~/cofiswarm/repos` are **separate products** (Cofiswarm Desktop and
@@ -155,7 +404,13 @@ Some Go-side release gates in `cofiswarm-deploy/test/scripts/` may still read
 
 ## Gotchas
 
-- **`MATRIX_LLAMA_SERVER` is resolved per-OS by `cofiswarm-2-launch.sh`**, from `uname -s`:
+- **`MATRIX_LLAMA_SERVER` is resolved per-OS from `uname -s`, in two places**:
+  `cofiswarm-2-launch.sh` (which exits 1 on an unsupported OS) and, as a `:-` fallback,
+  `matrix-env.sh` — so `brewctl up --engine llama` works without the wrapper instead of
+  falling through to the proxy's `/usr/local/bin/llama-server` default, which exists on
+  neither supported layout. `matrix-env.sh` is *sourced*, so an unrecognised OS is left
+  unset there rather than exiting the caller's shell. `matrix-env.sh` likewise carries
+  `VLLM_USE_FLASHINFER_SAMPLER=0` for the same reason. The paths:
   - **macOS** → `/Users/Shared/llama/llama.cpp-master/build/bin/llama-server`. Do *not*
     use `/Users/Shared/llama/llama-server` (Apr 2026) — it has a dangling `@rpath` to
     `llama.cpp/build/bin/libmtmd.0.dylib` and crashes on load; the `llama.cpp-master`
@@ -171,4 +426,32 @@ Some Go-side release gates in `cofiswarm-deploy/test/scripts/` may still read
 - There is no `Makefile`; build/test logic is in `ccc_scripts/`. Do not look for `make test` here.
 - **No ZeroMQ.** The Sprint 60 bus (`zmq-bridge`, `observer`, `zmq_broker`, `MATRIX_ZMQ_*`)
   was removed on 2026-10-14; streaming is HTTP/SSE only. Do not reintroduce it.
+- **Backend ids are `llama` · `mlx` · `vllm` (+ `docker`, `docker-vllm`) — never
+  `llamacpp`.** `/api/configure` now **rejects an unknown or wrong-typed backend with
+  HTTP 400** and a `[Configure] REJECTED:` line, before anything spawns
+  (`proxy_configure_ports_build.cpp`). It did not always: spawn's final `else` is the
+  llama branch, so an unrecognised id started a llama server and *looked* correct while
+  every explicit `backend == "llama"` test missed it — wrong health-probe branch,
+  unclassified KV-pressure metrics, no 5 s stagger between llama servers. The UI shipped
+  `llamacpp` on exactly that silent path. A present-but-non-string `backend`/`engine`
+  (`"backend": 7`) is likewise rejected rather than treated as absent, which used to make
+  it fall through to the filename-extension default and spawn. The spawn fallthrough now
+  prints `[Configure] BUG:` if a non-llama backend ever reaches it. `normalizeBackend()`
+  in `coordinatorData.js` maps the legacy spellings on the UI side, so saved graphs
+  migrate instead of 400-ing.
+- **An agent with no backend defaults to `llama`** (`DEFAULT_BACKEND`). It used to default
+  to `mlx`, which is Apple-Silicon-only — on a Linux/CUDA host every backend-less agent
+  became an MLX agent that could never start.
+- **`brewctl check` only lists `llama-server`** (`lifecycle/check.py`). A running vLLM or
+  MLX engine does not appear, so "0 processes running" is not proof the GPU is free —
+  confirm with `nvidia-smi` before concluding a model is down.
+- **The engine kill-list lives in `lifecycle/reap.py` as `SERVER_PATTERNS`, and
+  `shutdown.py` derives from it.** Add a new backend there and `brewctl down`, `shutdown`
+  and `reap` all pick it up. They were once two hand-maintained lists that drifted: vLLM
+  was added to `reap` only, so `brewctl down` left an engine holding the entire 12 GB card
+  and the next launch could not allocate. Kills stay ownership-gated
+  (`lifecycle/_owned.py`, `proxy_reap.h`, `matrix-kill.sh` listener-only plus the owner
+  marker): a pattern nominates candidates, and only this stack's processes are signalled.
+  The retitled `VLLM::` worker has no owner marker, so it is named explicitly. Do not go
+  back to a blanket `pkill` by engine name or port.
 - 250–300 LOC per file; no silent failures — every error path logs explicitly.

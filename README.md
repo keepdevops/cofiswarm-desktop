@@ -5,31 +5,26 @@
 [![GitHub stars](https://img.shields.io/github/stars/keepdevops/cofiswarmdev?style=flat-square&logo=github&color=00ff9d)](https://github.com/keepdevops/cofiswarmdev)
 [![Release](https://img.shields.io/github/actions/workflow/status/keepdevops/cofiswarmdev/release.yml?style=flat-square&label=release%20build)](https://github.com/keepdevops/cofiswarmdev/actions/workflows/release.yml)
 
-> **The local-first multi-agent coding swarm.** Privacy-first, no cloud, no API keys —
-> turns your Apple Silicon or NVIDIA box into a 16-agent dev team.
-
-A multi-agent local-LLM workbench. Dispatches prompts to 16 specialised agents
-(architect, programmer, security, reviewer, …) across four orchestration modes
-(flat, pipeline, cascade, router) against local inference servers (llama.cpp,
+A multi-agent local-LLM workbench. Dispatches prompts multiple specialized agents
+(Architect, Programmer, Security, Reviewer, etc.) across several orchestration modes
+(Flat, Pipeline, Cascade, Router, etc.) against local inference servers (llama.cpp,
 MLX, vLLM). Supports multi-turn conversation threads, pgvector RAG context
 injection, per-agent circuit breakers, and a live metrics
-dashboard — all in a React UI with no cloud dependency.
+dashboard, all in a React UI with no cloud dependency.
 
-## How it compares
+## Comparisons
 
-### vs. AI coding IDEs
+### Cofiswarm Desktop vs. AI coding IDEs
 
 | | Cofiswarm Desktop | Cursor | Aider | Cline |
 |---|---|---|---|---|
 | Runs fully local | **Yes** | No | Optional | Optional |
-| Multi-agent orchestration | **Yes (16)** | No | No | No |
 | Mix backends per agent | **MLX + llama.cpp + vLLM** | No | No | No |
 | Coordinator modes | **Flat · Pipeline · Cascade · Router** | — | — | — |
 | Multi-turn conversation | **Yes (per-session threads)** | Yes | Yes | Yes |
 | RAG / codebase context | **Yes (pgvector, per-agent)** | Yes | Yes | Partial |
-| Open source | **Yes** | No | Yes | Yes |
 
-### vs. MCP / agent frameworks
+### Cofiswarm Desktop vs. MCP / agent frameworks
 
 | | Cofiswarm Desktop | CrewAI | LangGraph | AutoGen | OpenDevin | MetaGPT |
 |---|---|---|---|---|---|---|
@@ -73,7 +68,7 @@ it with Cofiswarm Desktop for parallel planning + deep execution.
 
 ## Features
 
-- **16 specialised agent roles** — architect, foreman, programmer, specialist,
+- ** multiple specialised agent roles** — architect, foreman, programmer, specialist,
   security, api, database, frontend, reviewer, tester, optimizer, debugger,
   devops, scout, synthesis, documenter. Each has a tuned system prompt and a
   colour in the UI.
@@ -110,7 +105,7 @@ it with Cofiswarm Desktop for parallel planning + deep execution.
 - **Multi-turn conversation threads** — sessions auto-continue after the first
   BROADCAST. The `ConversationThread` panel shows the full turn history.
   Session state is persisted in `sessions.json` and reset by CLEAR KV.
-- **UI layout** — **Brewlate** (`?layout=brewlate` or omit layout);
+- **UI layout** — **Cofiswarm** (`?layout=cofiswarm` or omit layout);
   `?layout=default` also resolves to Brewlate.
 - **Visual layout editor** — flow, freeform, and grid editing modes with
   localStorage persistence for custom dashboard arrangements.
@@ -198,14 +193,14 @@ from-source developer setup (build binaries + `brewctl up`).
 ## Requirements
 
 - **macOS** (Apple Silicon recommended; Intel Macs can run LLAMA-only swarms).
-- **Node ≥ 18 < 23, npm ≥ 9** — React UI and proxy.
+- **Node ≥ 20 < 23, npm ≥ 9** — React UI and proxy.
 - **Python ≥ 3.10** — `brewctl`, orchestration layer, MLX coordinator, and RAG pipeline.
 - **C++17 toolchain (clang)** — `xcode-select --install` builds `coordinator` and `proxy`.
 - **For LLAMA**: `llama-server` from llama.cpp on `PATH`.
 - **For MLX**: `pip install mlx-lm` (Apple Silicon only). MLX routes are handled natively by the C++ coordinator — no separate Python process required.
 - **For vLLM**: Docker Desktop with Model Runner enabled (shared OpenAI-compatible endpoint on port 12434).
 - **For RAG**: Docker Desktop for the pgvector container (`docker compose -f ccc_docker/pgvector/docker-compose.yml up -d`).
-- **Distribution (`npm i -g @keepdevops/cofiswarm-desktop`)**: the published package bundles the C++ binaries (`dist/bin/`, fetched per-platform on install) **and** the Python sidecars (`dist/python/`); `postinstall` builds a venv from `dist/python/requirements.txt` and `matrix` launches the orchestrate (:3003) + rag-ingest (:8001) sidecars alongside the coordinator/proxy. The venv builds on **macOS/arm64 and Linux alike** — `requirements.txt` carries PEP 508 markers on `mlx`/`mlx-lm`, so pip skips them off Apple Silicon. Orchestrate modes need only **Python 3**; the **MLX RAG embedder and MLX backends** are the Apple-Silicon-only parts (use the `hash` embedder elsewhere). RAG needs the pgvector container. If the venv can't be built at all, `matrix` runs C++-only with orchestrate modes + RAG disabled.
+- **Distribution (`npm i -g @keepdevops/cofiswarm-desktop`)**: the published package bundles the C++ binaries (`dist/bin/`, fetched per-platform on install) **and** the Python sidecars (`dist/python/`); `postinstall` builds a venv from `dist/python/requirements.txt` and `cofiswarm-desktop` launches the orchestrate (:3003) + rag-ingest (:8001) sidecars alongside the coordinator/proxy. The venv builds on **macOS/arm64 and Linux alike** — `requirements.txt` carries PEP 508 markers on `mlx`/`mlx-lm`, so pip skips them off Apple Silicon. Orchestrate modes need only **Python 3**; the **MLX RAG embedder and MLX backends** are the Apple-Silicon-only parts (use the `hash` embedder elsewhere). RAG needs the pgvector container. If the venv can't be built at all, `cofiswarm-desktop` runs C++-only with orchestrate modes + RAG disabled.
 - **GGUF / MLX model files on disk.** Agent profiles reference models via `${MATRIX_MODEL_DIR}/...` (defaults to `/Users/Shared/llama/models` on macOS, `/opt/matrix/models` on Linux). Override with `export MATRIX_MODEL_DIR=/your/path`, or set per-agent in the UI.
 
 See **[INSTALL.md](INSTALL.md)** for step-by-step new-machine setup, or
@@ -361,7 +356,7 @@ ccc_inf/            Python control plane (infra)
   ├─ backends/      InferenceBackend ABC + per-engine adapters (llama_cpp, mlx, vllm)
   └─ orchestration/
       ├─ manager.py     SwarmFactory: loads ccc_config/agents/*.json (Pydantic)
-      ├─ mlx_coordinator/  Python MLX coordinator (DEPRECATED — use C++ native /api/mlx/*)
+      ├─ orchestrate/   Orchestrate sidecar (:3003) — engine-agnostic, was mlx_coordinator/
       ├─ modes/         Plugin modes: flat/pipeline/cascade/router + …
       ├─ lifecycle/     Process lifecycle helpers
       ├─ telemetry/     structlog JSON logging + Prometheus /metrics
@@ -381,7 +376,6 @@ ccc_scripts/
   ├─ build_swarm_config.py  Merge ccc_config/agents/*.json → swarm-config.json
   ├─ migrate_swarm_config.py  Split legacy swarm-config.json → ccc_config/agents/
   └─ rag-docker-compose.sh  pgvector stack wrapper (up/down/psql/nuke/…)
-ccc_test/           Test scripts + standalone harnesses
 craco.config.js     CRA override — relocates the app to ccc_ui/ (incl. jest paths)
 swarm-config.json   Generated merged agent config
 docs/               Documentation
@@ -433,7 +427,7 @@ python3 ccc_scripts/brewctl rag index . --embedder hash --force
 `psql` (shell into `matrix_rag`), and `nuke` (down + volume wipe).
 Auto-detects `docker compose` vs legacy `docker-compose`.
 
-Conda env: `conda env update -n mlx-env -f environment.yml`.
+Conda env: `conda env update -n vllm-env -f environment.yml`.
 Tests: `pytest tests/modes tests/telemetry tests/rag`.
 
 ### Coordinator RAG hook (opt-in)

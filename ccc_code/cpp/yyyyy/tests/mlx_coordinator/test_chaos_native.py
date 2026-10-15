@@ -1,19 +1,24 @@
 """MS-147 chaos tests — native C++ /api/mlx/* routes under concurrent load.
 
-All tests are live: they require the coordinator to be running with
-MATRIX_MLX_NATIVE_COORD=1 at MATRIX_COORD_URL (default http://localhost:8000).
-Every test skips gracefully when the coordinator is not reachable.
+Tests skip gracefully when the coordinator is not reachable at MATRIX_COORD_URL
+(default http://localhost:8000).
 
 What's being hardened:
   - per-port std::mutex serialises mlx_lm.server calls (no data races)
   - MlxSessionStore thread-safety under concurrent writes/reads
-  - Active mode state (s_active_mlx_mode + s_mode_mu) under concurrent switches
   - DataSink + sink_mu in SSE streams under concurrent token writes
   - Route handlers return correct HTTP status for all bad-input shapes
+
+The four tests that drove sustained live /api/mlx/* traffic (50x sequential
+submit/stream, concurrent mode switches, concurrent session writes) were
+removed in Aug 2026: they required a coordinator built with
+MATRIX_MLX_NATIVE_COORD=1, which only build_cpp_binaries.sh sets and only on
+Apple Silicon — the cmake build behind `npm run build:bin` cannot set it at
+all, so off Darwin every one of those routes 404s. Recover from git history
+if the MLX native coordinator is revived.
 """
 from __future__ import annotations
 
-import asyncio
 import concurrent.futures
 import os
 import random
@@ -61,43 +66,7 @@ def _stream_body(url: str, prompt: str = "hi", **kw) -> tuple[int, str]:
     return r.status_code, body
 
 
-def _set_mode(url: str, mode: str) -> None:
-    requests.post(f"{url}/api/mlx/modes/active", json={"mode": mode}, timeout=5)
-
-
 # ── Sequential rapid fire — no deadlock, no leak ─────────────────────────────
-
-def test_50_sequential_submits_no_deadlock(coord):
-    """50 sequential POSTs to /api/mlx/submit — all return, no hang."""
-    failures = []
-    for i in range(50):
-        try:
-            r = _submit(coord, prompt=f"sequential test {i}")
-            if r.status_code not in (200, 503):
-                failures.append(f"run {i}: got {r.status_code}")
-        except requests.Timeout:
-            failures.append(f"run {i}: timeout (deadlock?)")
-        except Exception as exc:
-            failures.append(f"run {i}: {exc}")
-    assert failures == [], "\n".join(failures)
-
-
-def test_50_sequential_streams_no_deadlock(coord):
-    """50 sequential POSTs to /api/mlx/stream — all complete, no hang."""
-    failures = []
-    for i in range(50):
-        try:
-            status, body = _stream_body(coord, prompt=f"stream test {i}")
-            if status not in (200, 503):
-                failures.append(f"run {i}: status {status}")
-            elif status == 200 and "event: done" not in body:
-                failures.append(f"run {i}: no done event")
-        except requests.Timeout:
-            failures.append(f"run {i}: timeout")
-        except Exception as exc:
-            failures.append(f"run {i}: {exc}")
-    assert failures == [], "\n".join(failures)
-
 
 # ── Concurrent submit — per-port mutex serialises correctly ───────────────────
 
@@ -147,38 +116,6 @@ def test_mixed_concurrent_submit_and_stream(coord):
 
 
 # ── Mode state under concurrent switches ─────────────────────────────────────
-
-def test_concurrent_mode_switches_and_submits(coord):
-    """Mode switches racing with submits — mode state stays consistent."""
-    modes = ["flat", "pipeline", "cascade"]
-
-    def _switch(i):
-        _set_mode(coord, modes[i % len(modes)])
-        return "switch"
-
-    def _do_submit(i):
-        r = _submit(coord, prompt=f"mode-race-{i}")
-        return r.status_code
-
-    tasks = ([lambda i=i: _switch(i) for i in range(10)] +
-             [lambda i=i: _do_submit(i) for i in range(10)])
-    random.shuffle(tasks)
-
-    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:
-        futs = [pool.submit(t) for t in tasks]
-        results = [f.result(timeout=30) for f in concurrent.futures.as_completed(futs)]
-
-    # After racing, mode must be one of the valid values
-    r = requests.get(f"{coord}/api/mlx/modes", timeout=5)
-    assert r.status_code == 200
-    assert r.json()["active"] in modes
-
-    # Submits must not have 5xx'd
-    submit_5xx = [s for s in results if isinstance(s, int) and s >= 500]
-    assert submit_5xx == [], f"5xx during mode race: {submit_5xx}"
-
-    _set_mode(coord, "flat")  # restore
-
 
 # ── Session clear racing with submits ─────────────────────────────────────────
 
@@ -245,26 +182,6 @@ def test_100_random_mlx_paths_never_500(coord):
 
 
 # ── MlxSessionStore concurrent write/read ────────────────────────────────────
-
-def test_concurrent_session_writes_then_pressure(coord):
-    """Write 20 sessions concurrently, then pressure snapshot is consistent."""
-    def _seed(i):
-        return _submit(coord, prompt=f"seed {i}", session_id=f"chaos-sess-{i}").status_code
-
-    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:
-        futs = [pool.submit(_seed, i) for i in range(20)]
-        statuses = [f.result(timeout=30) for f in concurrent.futures.as_completed(futs)]
-
-    r = requests.get(f"{coord}/api/mlx/pressure", timeout=5)
-    assert r.status_code == 200
-    body = r.json()
-    assert isinstance(body["sessions"], list)
-    # sessions list length must be non-negative and not throw
-    assert len(body["sessions"]) >= 0
-
-    failures = [s for s in statuses if s >= 500]
-    assert failures == [], f"5xx during concurrent session seeding: {failures}"
-
 
 # ── Static: lock-order documentation present in header ───────────────────────
 

@@ -32,13 +32,27 @@ class SlotState:
     """Per-slot KV cache state, mirrors llama-server /slots response fields."""
     is_processing: bool = False
     cache_tokens: int = 0
+    # `current` schema only: llama-server no longer reports whole-slot
+    # occupancy, just the prompt resident in the slot and the tokens decoded
+    # for its current/last task. `prompt_tokens=None` means the slot has never
+    # served a request, so it reports neither field.
+    prompt_tokens: int | None = None
+    decoded_tokens: int = 0
 
 
 @dataclass
 class KvState:
-    """Configurable KV pressure state served on /props, /slots, /metrics."""
+    """Configurable KV pressure state served on /props, /slots, /metrics.
+
+    `schema` selects which llama-server generation to imitate:
+      legacy  — /slots carries `cache_tokens`, /metrics carries
+                `llamacpp:kv_cache_usage_ratio` + `llamacpp:kv_cache_tokens`
+      current — neither exists; occupancy must be derived from
+                `n_prompt_tokens` + `next_token[].n_decoded`
+    """
     n_ctx: int = 4096
     slots: List[SlotState] = field(default_factory=lambda: [SlotState()])
+    schema: str = "legacy"
 
     @property
     def total_slots(self) -> int:
@@ -50,6 +64,8 @@ class KvState:
 
     @property
     def kv_used_tokens(self) -> int:
+        if self.schema == "current":
+            return sum((s.prompt_tokens or 0) + s.decoded_tokens for s in self.slots)
         return sum(s.cache_tokens for s in self.slots)
 
     @property
@@ -66,15 +82,30 @@ class KvState:
         }
 
     def slots_json(self) -> list:
+        if self.schema == "current":
+            out = []
+            for i, s in enumerate(self.slots):
+                slot = {"id": i, "n_ctx": self.n_ctx, "speculative": False,
+                        "is_processing": s.is_processing}
+                if s.prompt_tokens is not None:
+                    slot["n_prompt_tokens"] = s.prompt_tokens
+                    slot["n_prompt_tokens_cache"] = 0
+                    slot["next_token"] = [{"n_decoded": s.decoded_tokens}]
+                out.append(slot)
+            return out
         return [
             {"is_processing": s.is_processing, "cache_tokens": s.cache_tokens}
             for s in self.slots
         ]
 
     def metrics_text(self) -> str:
-        lines = [
-            f"llamacpp:kv_cache_usage_ratio {self.usage_ratio:.6f}",
-            f"llamacpp:kv_cache_tokens {self.kv_used_tokens}",
+        lines = []
+        if self.schema != "current":
+            lines += [
+                f"llamacpp:kv_cache_usage_ratio {self.usage_ratio:.6f}",
+                f"llamacpp:kv_cache_tokens {self.kv_used_tokens}",
+            ]
+        lines += [
             f"llamacpp:requests_processing {self.slots_busy}",
             "llamacpp:n_decode_total 0",
             "llamacpp:prompt_tokens_total 0",

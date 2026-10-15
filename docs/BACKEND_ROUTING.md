@@ -41,5 +41,5 @@ Values: `auto`, `llama_metal`, `python_mlx`, or omit for legacy.
 ```bash
 bash scripts/build_cpp_binaries.sh
 ./test_backend_registry && ./test_backend_selection && ./test_backend_router && ./test_routing_decision_log
-~/miniforge3/envs/mlx-env/bin/python -m pytest tests/mlx_coordinator/test_mlx_backend_wrapper.py -q
+~/miniforge3/envs/vllm-env/bin/python -m pytest tests/mlx_coordinator/test_mlx_backend_wrapper.py -q
 ```

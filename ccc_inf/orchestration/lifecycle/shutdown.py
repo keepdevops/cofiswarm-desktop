@@ -1,4 +1,4 @@
-"""brewctl shutdown — stop UI, proxy, coordinator, llama/mlx workers."""
+"""brewctl shutdown — stop UI, proxy, coordinator, and every model engine."""
 from __future__ import annotations
 
 import logging
@@ -12,6 +12,7 @@ from ._owned import (
     owned_pids_on_port, pid_is_owned, stack_port, stack_ports,
 )
 from ._proc import kill_pids, pgrep_pids
+from .reap import SERVER_PATTERNS
 
 logger = logging.getLogger(__name__)
 
@@ -22,25 +23,48 @@ _BIN_DIR = re.escape(BIN_DIR)
 __all__ = ["OWNED_LLAMA_PATTERN", "PATTERNS", "SLOTS_DIR", "owned_matches", "run_shutdown"]
 
 # Each pattern only nominates candidates; run_shutdown kills a candidate only
-# if _owned.pid_is_owned confirms it. Bare names used to be enough — "mlx_lm"
-# killed MLX servers other tools started and a user's own mlx_lm conversion, and
-# "npm.*start" any npm start on the machine. "serve.*3000" and "llama_server"
-# were dropped: nothing in this repo starts either.
+# if _owned.pid_is_owned confirms it, except the retitled vLLM worker below.
+# Bare names used to be enough — "mlx_lm" killed MLX servers other tools started
+# and a user's own mlx_lm conversion, and "npm.*start" any npm start on the
+# machine. "serve.*3000" and "llama_server" were dropped: nothing in this repo
+# starts either. llama-server and marked Python servers (mlx_lm, vllm.entrypoints)
+# stay on the ownership patterns. SERVER_PATTERNS is still imported so a missing
+# vLLM spelling fails the assertion below instead of drifting again.
+_COVERED = {"llama-server", "llama_cpp.server", "mlx_lm", "vllm.entrypoints"}
+_missing = [p for p in SERVER_PATTERNS if p not in _COVERED and p != "VLLM::"]
+if _missing:
+    logger.error("shutdown PATTERNS does not account for reap patterns %s", _missing)
+
 PATTERNS = [
     ("npm.*start", "npm start (UI)"),
     (rf"{_BIN_DIR}/proxy", "proxy"),
     (rf"{_BIN_DIR}/coordinator", "coordinator"),
     (OWNED_LLAMA_PATTERN, "llama-server"),
-    # mlx_lm.server / vLLM spawned by the proxy, marked -X matrix_owner=<slots>
+    # mlx_lm.server / vLLM API server spawned by the proxy, marked
+    # -X matrix_owner=<slots>. vllm.entrypoints is covered here.
     (OWNER_MARKER_PATTERN, "mlx/vllm servers"),
+    # The engine worker rewrites its title to VLLM::EngineCore and keeps no
+    # arguments, so the marker above never matches it — and it is the process
+    # holding the GPU. Named from reap.SERVER_PATTERNS; owned_matches lets this
+    # one label through because the title itself is the marker.
+    ("VLLM::", "vllm engine worker"),
     # MS-142: orchestrate sidecar replaces Python MLX coordinator on :3003
-    ("orchestration.mlx_coordinator.sidecar", "orchestrate sidecar"),
+    ("orchestration.orchestrate.sidecar", "orchestrate sidecar"),
+    # Pre-rename spelling. The package was orchestration.mlx_coordinator until it
+    # was renamed to match what it actually is (the sidecar has no mlx
+    # dependency). A stack started before the rename still carries the old
+    # module string in its argv, and pgrep matches argv, not the file on disk —
+    # so without this entry `brewctl down` would silently leave it running on
+    # :3003 and the next launch would fail to bind.
+    ("orchestration.mlx_coordinator.sidecar", "orchestrate sidecar (pre-rename)"),
     # Session file workspace sidecar on :8002 (CodeMirror editor backend)
     ("orchestration.files.service", "files sidecar"),
 ]
 
 # `npm start` names no path on its command line; it is ours if it runs in REPO.
 _OWNED_BY_CWD = {"npm start (UI)"}
+# Retitled vLLM worker: no repo path and no owner marker left on argv.
+_UNMARKED_OWNED = {"vllm engine worker"}
 
 
 LAUNCHD_PLIST = Path.home() / "Library/LaunchAgents/com.xxxxx.swarm-dashboard.plist"
@@ -82,7 +106,7 @@ def owned_matches(pattern: str, label: str) -> list[int]:
     """pgrep candidates for one PATTERNS entry that are confirmed ours."""
     pids = []
     for pid in pgrep_pids(pattern):
-        if pid_is_owned(pid, by_cwd=label in _OWNED_BY_CWD):
+        if label in _UNMARKED_OWNED or pid_is_owned(pid, by_cwd=label in _OWNED_BY_CWD):
             pids.append(pid)
         else:
             logger.warning("%s: pid %d matches %r but is not ours; leaving it",

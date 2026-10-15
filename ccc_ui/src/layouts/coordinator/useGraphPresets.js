@@ -77,10 +77,23 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
   // Explicitly load a named preset — replaces roster + edges wholesale and marks
   // it as the loaded graph so a subsequent Save overwrites it in place.
   const load = useCallback(async (name, fallbackRoster, liveRoles = []) => {
-    if (!online || !name) return;
+    if (!name) return false;
+    // Gated on `online` like saveAs, and reported the same way: this is
+    // USER-INITIATED (the Load dropdown), so an offline pick must not silently
+    // do nothing. Returns a boolean the bar turns into a toast.
+    if (!online) {
+      console.warn(`useGraphPresets: load of "${name}" skipped — coordinator offline, `
+        + '/api/graphs is unavailable. Launch a swarm first.');
+      return false;
+    }
     try {
       const preset = await fetchGraphPreset(name);
-      if (!preset) return;
+      // Listed but gone — e.g. deleted by another session since the picker was
+      // last refreshed. Distinct from offline, so log it distinctly.
+      if (!preset) {
+        console.warn(`useGraphPresets: graph "${name}" not found in the store`);
+        return false;
+      }
       const nodes = Array.isArray(preset.nodes) ? preset.nodes : [];
       const roster = nodes.length ? nodesToAgents(nodes, liveRoles) : fallbackRoster;
       if (nodes.length) setAgents(roster);
@@ -88,8 +101,10 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
       if (Number.isInteger(preset.rounds) && preset.rounds >= 1) setRounds(preset.rounds);
       setLoadedName(name);
       setLoadedBase(preset.base_mode || null);
+      return true;
     } catch (err) {
       console.error('useGraphPresets: load failed:', err);
+      return false;
     }
   }, [online, setAgents, setEdges, setRounds]);
 
@@ -97,6 +112,21 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
   // loaded preset). Returns true on success.
   const saveAs = useCallback(async (name, graphPayload) => {
     if (!name) return false;
+    // Gated on `online` like refresh/restore/load: presets live in the
+    // coordinator's /api/graphs store, so with the coordinator down this POST can
+    // only ever 503. Ungated, 💾 Save looked like it worked — the button cleared
+    // its busy state, the `false` return was discarded by the caller, and the
+    // only trace was a generic fetch error in the console.
+    //
+    // Logged rather than bare-returned like its siblings, because this one is
+    // USER-INITIATED: refresh/restore run ambiently and have nothing to explain,
+    // but a Save the user clicked must never disappear without a reason on the
+    // record (no silent failures).
+    if (!online) {
+      console.warn(`useGraphPresets: save of "${name}" skipped — coordinator offline, `
+        + '/api/graphs is unavailable. Launch a swarm first.');
+      return false;
+    }
     try {
       await saveGraphPreset(name, graphPayload);
       setLoadedName(name);
@@ -109,7 +139,7 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
       console.error('useGraphPresets: save failed:', err);
       return false;
     }
-  }, [refresh]);
+  }, [online, refresh]);
 
   // Per-pattern auto-save (keyed by pattern id) so the drawn graph survives a
   // reload. Independent of the named-preset flow; leaves loadedName untouched.

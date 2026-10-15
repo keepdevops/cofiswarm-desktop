@@ -1,14 +1,370 @@
 #!/usr/bin/env python3
-"""brewctl — command entry point. The CLI lives in brewctl.py next to this file.
+"""brewctl — unified CLI for the cofiswarm control plane.
 
-This used to be a second, byte-identical copy of brewctl.py. It now runs that
-file as __main__, so there is one implementation and `./brewctl` keeps working.
+    brewctl up [--no-rag]       Bring up the full stack: pgvector + RAG sidecar + proxy + UI.
+    brewctl down [--full]       Stop UI/proxy/coordinator/workers/sidecar (+pgvector with --full).
+    brewctl check               Show running llama-server processes + RAM/port/model.
+    brewctl reap [--dry-run]    Kill ORPHANED model servers (llama/MLX/vLLM on ports no live agent uses).
+    brewctl launch              Start proxy + UI only (no pgvector, no sidecar).
+    brewctl shutdown            Stop UI, proxy, coordinator, and worker processes.
+    brewctl rag index <path>    Walk path, chunk, embed, upsert into pgvector.
+    brewctl rag query <text>    Run a top-k retrieval and print results.
+    brewctl rag sources         List ingested sources (path, chunk count, latest).
+    brewctl rag delete <path>   Remove all chunks for one source_path.
+    brewctl rag health          Probe pgvector connectivity.
+    brewctl agents              Show agent engines + inference_backend overrides.
+
+CHOOSING THE INFERENCE ENGINE
+-----------------------------
+`up` and `launch` take --engine llama|vllm|mlx (or --profile NAME) to pick which
+engine the stack serves with, so a bring-up no longer has to go through
+cofiswarm-2-launch.sh:
+
+    brewctl up --engine llama --no-index     # llama.cpp roster
+    brewctl up --engine vllm  --no-index     # vLLM roster
+    brewctl up --profile coding --no-index   # an exact roster (fixes its own engine)
+
+The engine is stack-wide, never per agent: vLLM claims its
+--gpu-memory-utilization slice of TOTAL VRAM up front and llama.cpp offloads
+into whatever is left, so one card cannot host both. Selecting an engine
+therefore swaps the whole agent roster. Without either flag swarm-config.json is
+left exactly as it is, which is the historical behaviour.
+
+check/launch/shutdown are implemented natively in orchestration/lifecycle/.
+The legacy matrix-{1,2,3}-*.sh scripts are still present but deprecated.
 """
-import runpy
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import logging
+import os
 import sys
+import urllib.request
 from pathlib import Path
 
-_impl = Path(__file__).resolve().with_name("brewctl.py")
-if not _impl.is_file():
-    sys.exit(f"brewctl: implementation not found at {_impl}")
-runpy.run_path(str(_impl), run_name="__main__")
+REPO = Path(__file__).resolve().parent.parent
+# Reorg: the `orchestration` package now lives under ccc_inf/, not at the repo
+# root. Make it importable for this CLI regardless of cwd. (matrix-env.sh wires
+# the same path for the child coordinator/proxy processes via PYTHONPATH.)
+sys.path.insert(0, str(REPO / "ccc_inf"))
+sys.path.insert(0, str(REPO))
+# swarm_profiles / build_swarm_config sit beside this script. sys.path[0] already
+# covers a direct ./brewctl, but not `python3 -c "import brewctl"` or a symlink
+# resolved from elsewhere, so name the directory explicitly.
+sys.path.insert(0, str(REPO / "ccc_scripts"))
+
+from orchestration.lifecycle import (  # noqa: E402
+    rag_embedder, run_check, run_down, run_launch, run_reap, run_shutdown, run_up,
+)
+from orchestration.rag import chunk_text, retrieve  # noqa: E402
+from orchestration.rag.embed import HashEmbedder, LlamaEmbedder, MLXEmbedder  # noqa: E402
+from orchestration.rag.store import (  # noqa: E402
+    PgVectorStore, UpsertRow, file_ingest_allowed,
+)
+from swarm_profiles import ENGINES  # noqa: E402
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
+logger = logging.getLogger("brewctl")
+
+INDEXABLE = {".py", ".cpp", ".cc", ".cxx", ".h", ".hpp", ".c",
+             ".ts", ".tsx", ".js", ".jsx", ".md", ".txt", ".yaml", ".yml"}
+
+
+def _pick_embedder(name: str):
+    if name == "mlx":
+        return MLXEmbedder()
+    if name == "llama":
+        return LlamaEmbedder()
+    if name == "hash":
+        return HashEmbedder()
+    raise ValueError(f"unknown embedder: {name}")
+
+
+async def _index(path: Path, embedder, store: PgVectorStore) -> int:
+    if not file_ingest_allowed():
+        logger.error(
+            "filesystem indexing is disabled (history-only RAG); "
+            "set RAG_ALLOW_FILE_INGEST=1 to index %s", path)
+        return 0
+    files = [p for p in path.rglob("*")
+             if p.is_file() and p.suffix.lower() in INDEXABLE
+             and "node_modules" not in p.parts and "build" not in p.parts]
+    logger.info("indexing %d files under %s", len(files), path)
+
+    total = 0
+    batch: list[UpsertRow] = []
+    for fp in files:
+        try:
+            text = fp.read_text(errors="replace")
+        except OSError as exc:
+            logger.error("read failed %s: %s", fp, exc)
+            continue
+        chunks = chunk_text(str(fp), text)
+        if not chunks:
+            continue
+        vecs = await embedder.embed([c.content for c in chunks])
+        for c, v in zip(chunks, vecs):
+            batch.append(UpsertRow(
+                source_path=c.source_path,
+                chunk_idx=c.chunk_idx,
+                content=c.content,
+                embedding=v,
+                metadata=c.metadata,
+            ))
+        if len(batch) >= 256:
+            total += await store.upsert_chunks(batch)
+            batch.clear()
+    if batch:
+        total += await store.upsert_chunks(batch)
+    logger.info("upserted %d chunks", total)
+    return total
+
+
+async def _query(text: str, k: int, embedder, store: PgVectorStore) -> None:
+    hits = await retrieve(text, embedder=embedder, store=store, k=k)
+    for i, h in enumerate(hits):
+        print(f"#{i} dist={h.distance:.4f} {h.source_path}")
+        print("  " + (h.content[:200].replace("\n", " ⏎ ")) + ("..." if len(h.content) > 200 else ""))
+
+
+async def _sources(store: PgVectorStore) -> None:
+    rows = await store.list_sources()
+    if not rows:
+        print("(no sources indexed)")
+        return
+    print(f"{'CHUNKS':>7}  {'LATEST':<26}  SOURCE")
+    for r in rows:
+        print(f"{r['chunks']:>7}  {(r['latest'] or '-'):<26}  {r['source_path']}")
+
+
+async def _delete(source_path: str, store: PgVectorStore) -> None:
+    removed = await store.delete_source(source_path)
+    print(f"deleted {removed} chunks for {source_path}")
+
+
+async def _purge_files(store: PgVectorStore, *, apply: bool) -> int:
+    """Remove every chunk whose source_path is NOT session/chat history.
+
+    History is keyed ``agent://<session_id>/<agent_id>`` (live /ingest-agent
+    + the sessions backfill). Anything else is a filesystem-indexed source
+    file that should not be in a history-only store. Dry-run unless --apply.
+    """
+    rows = await store.list_sources()
+    targets = [r["source_path"] for r in rows
+               if not str(r["source_path"]).startswith("agent://")]
+    if not targets:
+        print("nothing to purge: every source is agent:// history")
+        return 0
+    chunks = sum(int(r["chunks"]) for r in rows
+                 if not str(r["source_path"]).startswith("agent://"))
+    print(f"{'PURGE' if apply else 'WOULD PURGE'} "
+          f"{len(targets)} non-history sources ({chunks} chunks):")
+    for sp in targets:
+        print(f"  {sp}")
+    if not apply:
+        print("\ndry run — re-run with --apply to delete")
+        return 0
+    removed = await store.delete_sources(targets)
+    print(f"\ndeleted {removed} chunks across {len(targets)} sources")
+    return 0
+
+
+async def _health(store: PgVectorStore) -> int:
+    try:
+        pool = await store._pool_or_connect()
+        async with pool.acquire() as conn:
+            await conn.fetchval("SELECT 1")
+        print("ok")
+        return 0
+    except Exception as exc:
+        logger.error("rag health probe failed: %s", exc)
+        print(f"error: {exc}")
+        return 1
+
+
+def _show_agents() -> int:
+    port = os.environ.get("MATRIX_COORDINATOR_PORT", "3002")
+    url = f"http://127.0.0.1:{port}/api/agents"
+    try:
+        with urllib.request.urlopen(url, timeout=5) as resp:
+            agents = json.loads(resp.read().decode())
+    except Exception as exc:
+        logger.error("GET %s failed: %s", url, exc)
+        return 1
+    if not agents:
+        print("(no agents)")
+        return 0
+    print(f"{'NAME':<16} {'ENGINE':<8} {'BACKEND':<10} {'INFERENCE':<14} PORT")
+    for a in agents:
+        print(f"{a.get('name','?'):<16} {a.get('engine','?'):<8} "
+              f"{a.get('backend',''):<10} {a.get('inference_backend','(legacy)'):<14} "
+              f"{a.get('port','?')}")
+    return 0
+
+
+def _select_roster(engine: str | None, profile: str | None) -> int:
+    """Install the roster for ENGINE (or PROFILE) as swarm-config.json. 0 = ok.
+
+    Engine selection is stack-wide, not per agent: vLLM claims its
+    --gpu-memory-utilization slice of TOTAL VRAM up front and llama.cpp offloads
+    into whatever is left, so two engines cannot share one card. Choosing an
+    engine therefore means swapping the entire agent roster, which is what
+    build_swarm_config does.
+
+    Delegated rather than reimplemented: the resolution order, the "N profiles
+    use this engine" ambiguity error, the preservation of the live
+    coordinator/ui/rag sections, and the sticky .default / .default-<engine>
+    markers must stay byte-identical to `build_swarm_config.py --engine`. Two
+    copies of that logic would drift, and the failure mode is silent — the stack
+    would come up on a different roster than the one it reports.
+
+    With neither flag this is a no-op, so a bare `brewctl up` still leaves
+    swarm-config.json untouched exactly as before.
+    """
+    if engine is None and profile is None:
+        return 0
+    if engine and profile:
+        logger.error("pass --engine or --profile, not both: a profile already "
+                     "fixes its engine")
+        return 2
+
+    # Imported here, not at module scope: build_swarm_config calls
+    # logging.basicConfig() at import time. basicConfig only ever configures the
+    # root logger once, so at module scope it would win and reformat every
+    # brewctl log line. By now ours is already installed.
+    import build_swarm_config  # noqa: E402,PLC0415
+
+    argv = ["--engine", engine] if engine else ["--profile", profile, "--activate"]
+    try:
+        rc = build_swarm_config.main(argv)
+    except SystemExit as exc:  # it exits directly on an unknown/unsafe name
+        rc = int(exc.code or 0)
+    if rc != 0:
+        # Loud, because the alternative is worse than not starting: coming up on
+        # whatever roster happened to be installed while reporting the requested
+        # one.
+        logger.error("roster selection failed (rc=%d) — stack NOT started", rc)
+    return rc
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(prog="brewctl")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    def add_engine_flags(sp: argparse.ArgumentParser) -> None:
+        """--engine/--profile for the subcommands that spawn model engines."""
+        sp.add_argument("--engine", choices=list(ENGINES), default=None,
+                        help="stack-wide inference engine "
+                             f"({'|'.join(ENGINES)}); resolves to that engine's "
+                             "roster profile, activates it, and makes the choice "
+                             "sticky for the next bare launch")
+        sp.add_argument("--profile", metavar="NAME", default=None,
+                        help="activate an exact roster from ccc_config/rosters/NAME/ "
+                             "(a profile already fixes its own engine, so this is "
+                             "mutually exclusive with --engine)")
+
+    sub.add_parser("check", help="Show running llama-server processes")
+    rp = sub.add_parser("reap", help="Kill orphaned llama-servers no live agent uses")
+    rp.add_argument("--dry-run", action="store_true",
+                    help="Show what would be killed without killing.")
+    sub.add_parser("agents", help="List coordinator agents and backend overrides")
+    lch = sub.add_parser("launch", help="Start proxy + UI only")
+    add_engine_flags(lch)
+    sub.add_parser("shutdown", help="Stop UI, proxy, coordinator, workers")
+
+    up = sub.add_parser("up", help="Bring up pgvector + sidecar + proxy + UI")
+    up.add_argument("--no-rag", action="store_true",
+                    help="Skip pgvector + ingest sidecar (proxy + UI only).")
+    up.add_argument("--no-index", action="store_true",
+                    help="Skip auto-indexing the repo on startup.")
+    up.add_argument("--index-path", type=Path, default=None,
+                    help="Directory to auto-index (requires "
+                         "RAG_ALLOW_FILE_INGEST=1; off by default).")
+    add_engine_flags(up)
+
+    dn = sub.add_parser("down", help="Stop UI/proxy/coordinator/workers/sidecar")
+    dn.add_argument("--full", action="store_true",
+                    help="Also stop the pgvector docker stack.")
+
+    rag = sub.add_parser("rag", help="RAG / pgvector ops")
+    rag_sub = rag.add_subparsers(dest="rag_cmd", required=True)
+
+    idx = rag_sub.add_parser(
+        "index",
+        help="Index a directory (requires RAG_ALLOW_FILE_INGEST=1)")
+    idx.add_argument("path", type=Path)
+    idx.add_argument("--embedder", choices=["hash", "mlx"], default=rag_embedder())
+
+    qry = rag_sub.add_parser("query", help="Top-k retrieval")
+    qry.add_argument("text")
+    qry.add_argument("-k", type=int, default=3)
+    qry.add_argument("--embedder", choices=["hash", "mlx"], default=rag_embedder())
+
+    rag_sub.add_parser("sources", help="List ingested sources")
+
+    dele = rag_sub.add_parser("delete", help="Remove all chunks for one source_path")
+    dele.add_argument("source_path")
+
+    purge = rag_sub.add_parser(
+        "purge-files",
+        help="Delete all non-history chunks (keeps only agent:// sources)")
+    purge.add_argument("--apply", action="store_true",
+                       help="Actually delete (default: dry run)")
+
+    rag_sub.add_parser("health", help="Probe pgvector connectivity")
+
+    args = p.parse_args()
+
+    if args.cmd == "check":
+        return run_check()
+    if args.cmd == "reap":
+        return run_reap(apply=not args.dry_run)
+    if args.cmd == "agents":
+        return _show_agents()
+    # Roster selection happens BEFORE anything is spawned: run_launch() POSTs
+    # swarm-config.json to /api/configure, so the file has to be the intended one
+    # by then. A failure here returns without starting the stack.
+    if args.cmd == "launch":
+        rc = _select_roster(args.engine, args.profile)
+        return rc if rc else run_launch()
+    if args.cmd == "shutdown":
+        return run_shutdown()
+    if args.cmd == "up":
+        rc = _select_roster(args.engine, args.profile)
+        if rc:
+            return rc
+        return run_up(no_rag=args.no_rag, no_index=args.no_index, index_path=args.index_path)
+    if args.cmd == "down":
+        return run_down(full=args.full)
+
+    needs_embedder = args.rag_cmd in {"index", "query"}
+    embedder = _pick_embedder(args.embedder) if needs_embedder else None
+    store = PgVectorStore()
+
+    rc = {"code": 0}
+
+    async def _go() -> None:
+        try:
+            if args.rag_cmd == "index":
+                await _index(args.path, embedder, store)
+            elif args.rag_cmd == "query":
+                await _query(args.text, args.k, embedder, store)
+            elif args.rag_cmd == "sources":
+                await _sources(store)
+            elif args.rag_cmd == "delete":
+                await _delete(args.source_path, store)
+            elif args.rag_cmd == "purge-files":
+                rc["code"] = await _purge_files(store, apply=args.apply)
+            elif args.rag_cmd == "health":
+                rc["code"] = await _health(store)
+        finally:
+            await store.close()
+
+    asyncio.run(_go())
+    return rc["code"]
+
+
+if __name__ == "__main__":
+    sys.exit(main())

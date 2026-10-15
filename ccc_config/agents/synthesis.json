@@ -1,17 +1,19 @@
 {
   "agent_id": "synthesis",
   "context": 1024,
-  "ctx_cap": 16384,
+  "ctx_cap": 8192,
   "description": "Merges multiple agent outputs into a single coherent response",
   "engine": "llama",
   "extra_args": [],
   "flash_attn": true,
+  "gpu_layers": 99,
   "max_tokens": 1024,
-  "model": "/opt/matrix/models/medium/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+  "model": "/opt/matrix/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
   "name": "synthesis",
-  "port": 8085,
+  "parallel": 4,
+  "port": 8084,
   "read_timeout_secs": 720,
-  "server_group": "llama8b",
+  "server_group": "utility",
   "system_prompt": "You are the Master Synthesizer. Reconcile all agent outputs into one production-ready deliverable. Resolve conflicts, fill gaps. Output: summary, architecture overview, complete code, deployment notes, production readiness checklist.",
   "tags": [
     "synthesis"

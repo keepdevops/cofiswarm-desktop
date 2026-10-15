@@ -14,8 +14,6 @@ import signal
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import pytest
-
 from orchestration.lifecycle._proc import kill_pids, lsof_pids_on_port, _pid_alive
 from orchestration.lifecycle.launch import _already_running
 

@@ -25,9 +25,11 @@ test('new node on a scanned model gets a synthesized role and is selected', () =
   const r = buildDeployRoster(roles, nodes, roleModels, catalog);
   expect(r.selected.has('Reviewer')).toBe(true);
   const synth = r.roles.find((x) => x.name === 'Reviewer');
+  // Node carries the legacy 'llamacpp'; the deploy roster must emit 'llama',
+  // the only spelling proxy_configure_spawn.cpp dispatches on.
   expect(synth).toMatchObject({
-    name: 'Reviewer', model: '/models/qwen-coder', backend: 'llamacpp',
-    engine: 'llamacpp', system_prompt: 'review code',
+    name: 'Reviewer', model: '/models/qwen-coder', backend: 'llama',
+    engine: 'llama', system_prompt: 'review code',
   });
   expect(r.mergedModels.Reviewer).toBe('/models/qwen-coder');
   expect(r.unresolved).toEqual([]);

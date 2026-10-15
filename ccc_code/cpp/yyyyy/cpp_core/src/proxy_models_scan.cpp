@@ -11,6 +11,24 @@
 
 namespace {
 
+// A HuggingFace directory (config.json + weights) is consumable by BOTH the MLX
+// and vLLM backends, so the scan used to advertise every one of them twice. On a
+// host where MLX cannot run that extra entry is not merely useless, it is
+// actively harmful: it is the FIRST match for the path, so a UI picking a model
+// by path selects the MLX variant, posts an MLX roster, and /api/configure then
+// tears down the working vLLM engine to spawn an MLX server on :8080 that can
+// never start — a reconfigure loop that kills the swarm every time it runs.
+//
+// MLX is Apple-Silicon-only (Metal + arm64), so offer it only where it exists.
+// Compile-time, not runtime: a Linux build has no MLX runtime at all.
+constexpr bool mlx_backend_available() {
+#if defined(__APPLE__) && defined(__aarch64__)
+    return true;
+#else
+    return false;
+#endif
+}
+
 void scan_dir(const std::string& dir, json& result, int max_depth = 1) {
     DIR* d = opendir(dir.c_str());
     if (!d) return;
@@ -33,7 +51,8 @@ void scan_dir(const std::string& dir, json& result, int max_depth = 1) {
             if (stat(p.c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) continue;
             if (access((p + "/config.json").c_str(), F_OK) == 0) {
                 off_t sz = models_scan_impl::mlx_dir_size(p);
-                result.push_back({{"name", name}, {"path", p}, {"backend", "mlx"}, {"size_bytes", sz}});
+                if (mlx_backend_available())
+                    result.push_back({{"name", name}, {"path", p}, {"backend", "mlx"}, {"size_bytes", sz}});
                 result.push_back({{"name", name}, {"path", p}, {"backend", "vllm"}, {"size_bytes", sz}});
             } else if (max_depth > 0) {
                 scan_dir(p, result, max_depth - 1);
@@ -81,7 +100,8 @@ json proxy_scan_models_from_env() {
             if (stat(p.c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) continue;
             if (access((p + "/config.json").c_str(), F_OK) == 0) {
                 off_t sz = models_scan_impl::mlx_dir_size(p);
-                result.push_back({{"name", name}, {"path", p}, {"backend", "mlx"}, {"size_bytes", sz}});
+                if (mlx_backend_available())
+                    result.push_back({{"name", name}, {"path", p}, {"backend", "mlx"}, {"size_bytes", sz}});
                 result.push_back({{"name", name}, {"path", p}, {"backend", "vllm"}, {"size_bytes", sz}});
             } else {
                 scan_dir(p, result);

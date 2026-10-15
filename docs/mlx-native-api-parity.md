@@ -186,7 +186,7 @@ Operational guardrails enforced by **MS-171** (deferred resource manager). HTTP 
 }
 ```
 
-**C++ target:** same shape; `inflight` from `mlx_inflight.cpp`.
+**C++ target:** same shape; `inflight` from `agent_inflight.cpp`.
 
 ---
 

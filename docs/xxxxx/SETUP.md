@@ -1,4 +1,4 @@
-# Matrix Swarm — Setup Guide
+# CofiSwarm  Setup Guide
 
 Step-by-step instructions to get from a fresh clone to a running swarm.
 
@@ -127,8 +127,8 @@ python3 scripts/brewctl shutdown
 ## 9. Conda / Python environment
 
 ```bash
-conda env update -n mlx-env -f environment.yml
-conda activate mlx-env
+conda env update -n vllm-env -f environment.yml
+conda activate vllm-env
 ```
 
 The `environment.yml` pins `mlx-lm`, `pydantic`, `structlog`, `psycopg2`, and other Python dependencies used by the orchestration layer and RAG pipeline.

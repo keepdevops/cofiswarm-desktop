@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from 'react';
+import { useToast } from '../../components/ToastManager';
 
 /**
  * Save / Save As / Load controls for the Agent Execution Graph. Presets persist
@@ -7,6 +8,11 @@ import React, { useState, useCallback } from 'react';
  * saves under an explicit name (Save As) or, when called with no name, in place
  * under the currently-loaded preset. `onLoadGraph(name)` hydrates a preset.
  *
+ * Both callbacks resolve false rather than throwing when the store is
+ * unreachable, so this bar raises an error toast on that path — a save or load
+ * the user clicked must never look like it worked when nothing happened.
+ * Requires a <ToastProvider> above it (mounted at the app root in index.js).
+ *
  * A loaded named graph launches as its own coordinator mode. The label shows
  * the mode this canvas will actually run.
  */
@@ -14,29 +20,59 @@ export default function GraphPresetBar({
   savedGraphs = [], loadedGraphName, onSaveGraph, onLoadGraph, effectiveMode = '',
 }) {
   const [busy, setBusy] = useState(false);
+  const showToast = useToast();
 
-  const run = useCallback(async (fn) => {
+  /**
+   * Run a preset-store call and SURFACE its failure. Presets live in the
+   * coordinator's /api/graphs store, so both save and load fail outright
+   * whenever the coordinator is down — but they only resolve `false` and log,
+   * which this bar used to discard. The control cleared its busy state and the
+   * graph looked saved (or loaded) when nothing had happened.
+   *
+   * A throw is caught too: these callbacks are best-effort by convention only,
+   * and an unhandled rejection here would be just as invisible as a false.
+   *
+   * `hint` is per-verb because the failure modes differ — a save can only fail
+   * on the store, a load can also name a graph that no longer exists.
+   */
+  const runGuarded = useCallback(async (fn, verb, label, hint) => {
     setBusy(true);
-    try { await fn(); }
-    finally { setBusy(false); }
-  }, []);
+    try {
+      if (await fn() === false) {
+        showToast(`Couldn't ${verb} graph "${label}" — ${hint}. `
+          + 'See the console for details.', 'error');
+      }
+    } catch (err) {
+      console.error(`GraphPresetBar: ${verb} threw:`, err);
+      showToast(`Couldn't ${verb} graph "${label}" — ${err.message || 'unexpected error'}.`, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }, [showToast]);
+
+  const runSave = useCallback((fn, label) => runGuarded(
+    fn, 'save', label, "the coordinator's graph store is unavailable"), [runGuarded]);
 
   const promptSave = useCallback((seed) => {
     const name = window.prompt('Save Agent Execution Graph as:', seed || '');
     const trimmed = name && name.trim();
-    if (trimmed) run(() => onSaveGraph(trimmed));
-  }, [onSaveGraph, run]);
+    if (trimmed) runSave(() => onSaveGraph(trimmed), trimmed);
+  }, [onSaveGraph, runSave]);
 
   // Save in place when a named preset is loaded; otherwise prompt for a name.
+  // The in-place call stays argument-less so CoordinatorLayout's payloadFor can
+  // still recognise it as a save over the loaded preset and keep its base_mode.
   const save = useCallback(() => {
-    if (loadedGraphName) run(() => onSaveGraph());
+    if (loadedGraphName) runSave(() => onSaveGraph(), loadedGraphName);
     else promptSave('');
-  }, [loadedGraphName, onSaveGraph, promptSave, run]);
+  }, [loadedGraphName, onSaveGraph, promptSave, runSave]);
 
   const onPick = useCallback((e) => {
     const name = e.target.value;
-    if (name) run(() => onLoadGraph(name));
-  }, [onLoadGraph, run]);
+    if (!name) return;
+    runGuarded(() => onLoadGraph(name), 'load', name,
+      'the graph store is unavailable, or that graph no longer exists');
+  }, [onLoadGraph, runGuarded]);
 
   return (
     <div className="cf-graph__presets">

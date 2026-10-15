@@ -66,16 +66,27 @@ export function useCoordinatorRefresh({
           model:   a.model   || agentMeta[a.name]?.model   || null,
           backend: a.backend || agentMeta[a.name]?.backend || null,
         }));
-        // Only update when agent list actually changed — avoids re-rendering
-        // PromptInput on every poll and dropping keystrokes mid-typing.
-        setActiveAgents(prev => {
-          if (prev.length === next.length &&
-              prev.every((a, i) => a.name === next[i].name && a.backend === next[i].backend))
-            return prev;
-          activeAgentsRef.current = next;
-          refreshModeReadiness(null, next);
-          return next;
-        });
+        // Only update when the agent list actually changed — avoids re-rendering
+        // PromptInput on every poll and dropping keystrokes mid-typing. `model`
+        // is part of that comparison now: activeAgents reaches the wizard as
+        // `deployedAgents` in both the risk estimate and the auto-tune plan, so a
+        // swap that kept the same names and backends used to leave those
+        // projections stale for the rest of the session. Model swaps are rare,
+        // unlike the per-poll identity churn this guard was written for.
+        //
+        // Compared against the ref rather than inside a setState updater: the
+        // updater is not invoked synchronously, so a flag set in there cannot
+        // gate the refreshModeReadiness call below — and a side effect inside a
+        // state reducer double-fires under StrictMode anyway.
+        const prev = activeAgentsRef.current;
+        const unchanged = prev.length === next.length
+          && prev.every((a, i) => a.name === next[i].name
+            && a.backend === next[i].backend
+            && a.model === next[i].model);
+        if (unchanged) return;
+        activeAgentsRef.current = next;
+        setActiveAgents(next);
+        refreshModeReadiness(null, next);
       })
       .catch(err => console.error('useCoordinatorState: refreshAgents failed:', err)),
   [mountedRef, activeAgentsRef, agentMeta, setActiveAgents, refreshModeReadiness]);

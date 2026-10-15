@@ -7,10 +7,11 @@ export { fetchHostMemory, fetchKvPressure, clearKvCache, checkHealth, setCacheCo
 
 /**
  * Fetch available model files from the models directory.
- * The proxy's scan of the model directory is the only source when it answers:
- * the /models.json static list used to be merged in on every call, so models
- * that were not on disk showed up in the picker. The static list is now used
- * only when the proxy is unreachable or errors, and that is logged.
+ * The proxy's scan of the model directory is the only source when it answers,
+ * including an empty list: that scan is the catalogue. The /models.json static
+ * list used to be merged in on every call, so models that were not on disk
+ * showed up in the picker. The static list is now used only when the proxy is
+ * unreachable or errors, and that is logged.
  */
 export async function fetchModels() {
   const now = Date.now();
@@ -31,8 +32,9 @@ export async function fetchModels() {
       console.error(`[configApi] GET ${API_BASE}/models failed — is the proxy running?`, e);
     }
 
-    // Proxy unavailable: show the bundled list so the UI is not empty. These
-    // entries are not verified against the disk.
+    // Proxy unavailable or the scan failed: show the bundled list so the UI is
+    // not empty. A successful scan, including [], already returned above and
+    // is the catalogue. These entries are not verified against the disk.
     const staticRes = await fetch('/models.json');
     const staticModels = staticRes.ok ? await staticRes.json() : [];
     if (!staticModels.length) {

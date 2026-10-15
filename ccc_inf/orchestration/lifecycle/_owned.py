@@ -60,6 +60,7 @@ OWNER_MARKER_PATTERN = _apply_slots(owned_marker())
 # Python services launched with `-m module` carry no repo path on their
 # command line, so they are recognised by module/script name instead.
 _OWNED_MODULES = (
+    "orchestration.orchestrate.sidecar",
     "orchestration.mlx_coordinator.sidecar",
     "orchestration.files.service",
     "rag-ingest-server.py",

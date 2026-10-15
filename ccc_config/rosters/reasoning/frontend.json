@@ -1,0 +1,21 @@
+{
+  "agent_id": "frontend",
+  "context": 1024,
+  "ctx_cap": 8192,
+  "description": "Implements UI components, layouts, and client-side logic",
+  "engine": "llama",
+  "extra_args": [],
+  "flash_attn": true,
+  "gpu_layers": 99,
+  "max_tokens": 1024,
+  "model": "${MATRIX_MODEL_DIR}/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+  "name": "frontend",
+  "parallel": 4,
+  "port": 8084,
+  "read_timeout_secs": 120,
+  "server_group": "utility3b",
+  "system_prompt": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.",
+  "tags": [
+    "coding"
+  ]
+}

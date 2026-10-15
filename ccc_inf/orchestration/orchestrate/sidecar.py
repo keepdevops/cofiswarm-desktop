@@ -4,6 +4,13 @@ Runs on ORCH_SIDECAR_PORT (default 3003). Handles map_reduce, speculative,
 critic_debate, tree_of_thought modes. No mlx dependency; all agents speak
 the OpenAI /v1/chat/completions HTTP API so MlxBackend works for any engine.
 
+That last point is why this package is `orchestration.orchestrate` and not the
+`orchestration.mlx_coordinator` it was called until Aug 2026: the name described
+the decommissioned Python MLX coordinator, not this process, which serves llama
+and vLLM rosters just as well. MlxBackend keeps its name because its documented
+quirks (system prompt merged into the user turn, GET /v1/models as the health
+probe) really are MLX's — it is merely OpenAI-compatible enough to reuse.
+
 Started by brewctl launch; stopped by brewctl shutdown.
 """
 from __future__ import annotations
@@ -16,9 +23,9 @@ from aiohttp import web
 
 from orchestration.http_cors import cors_middleware
 from orchestration.stack_ports import stack_port
-from orchestration.manager import SwarmFactory
-from orchestration.mlx_coordinator.backend import MlxBackend
-from orchestration.mlx_coordinator.service_orchestrate import register_orchestrate_routes
+from orchestration.manager import load_deployed_swarm
+from orchestration.orchestrate.backend import MlxBackend
+from orchestration.orchestrate.service_orchestrate import register_orchestrate_routes
 
 logger = logging.getLogger(__name__)
 
@@ -36,11 +43,18 @@ def _agent_port(agent_id: str, port: int) -> int:
 
 
 def _build_backends(swarm: dict) -> dict:
-    """One MlxBackend per agent — works for any engine (llama/mlx speak same API)."""
+    """One MlxBackend per agent — works for any engine (llama/mlx speak same API).
+
+    Keyed by agent_id, NOT by cfg.engine. Every agent in a llama roster has
+    engine == "llama", so an engine-keyed dict collapsed all 13 into a single
+    entry and the last one built won: every orchestrate agent then generated
+    against that one port, so the reasoner never reached the 14B and every
+    request inherited the wrong context size. Each agent carries its own port,
+    system prompt and max_tokens, so each needs its own backend.
+    """
     backends: dict[str, MlxBackend] = {}
     for agent_id, cfg in swarm.items():
-        key = cfg.engine or cfg.server_group or agent_id
-        backends[key] = MlxBackend(
+        backends[agent_id] = MlxBackend(
             port=_agent_port(agent_id, cfg.port),
             agent_id=agent_id,
             system_prompt=cfg.system_prompt,
@@ -53,10 +67,12 @@ def make_sidecar_app() -> web.Application:
     app = web.Application(middlewares=[cors_middleware()])
 
     async def on_startup(a: web.Application) -> None:
-        factory = SwarmFactory()
-        swarm = factory.load_swarm()
+        # The DEPLOYED roster, not the stock ccc_config/agents/ one: those
+        # disagree whenever a profile is active, and the sidecar must dial the
+        # ports the proxy actually spawned.
+        swarm = load_deployed_swarm()
         if not swarm:
-            logger.error("orch-sidecar: no agents found in config/agents/")
+            logger.error("orch-sidecar: no agents in the deployed roster")
             raise RuntimeError("no agents configured")
         a["swarm"] = swarm
         a["backends"] = _build_backends(swarm)

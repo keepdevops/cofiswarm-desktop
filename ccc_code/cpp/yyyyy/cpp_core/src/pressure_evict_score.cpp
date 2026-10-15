@@ -1,4 +1,5 @@
 #include "pressure_evict_score.h"
+#include "pressure_snapshot_llama_parse.h"  // pressure_slot_decoded
 #include "httplib.h"
 
 #include <algorithm>
@@ -35,6 +36,14 @@ PortState read_port_state(int port) {
                     int id = s.value("id", idx);
                     long c = s.value("cache_tokens", -1L);
                     if (c < 0) c = s.value("n_past", -1L);
+                    // Same fallback the pressure snapshot uses: current
+                    // llama-server builds report neither field, and reading
+                    // only those left every slot at 0 tokens — so usage never
+                    // crossed the threshold and eviction silently never fired.
+                    if (c < 0) {
+                        const long prompt_tokens = s.value("n_prompt_tokens", -1L);
+                        if (prompt_tokens >= 0) c = prompt_tokens + pressure_slot_decoded(s);
+                    }
                     bool busy = s.value("is_processing", false);
                     if (c > 0) st.kv_used += c;
                     st.slots.emplace_back(id, std::max(c, 0L), busy);

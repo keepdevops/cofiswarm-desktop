@@ -5,7 +5,7 @@ import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from backends.base import GenerateRequest, HealthStatus
-from orchestration.mlx_coordinator.backend import MlxBackend, get_pressure, _inflight
+from orchestration.orchestrate.backend import MlxBackend, get_pressure, _inflight
 
 
 def _run(coro):
@@ -203,7 +203,7 @@ def test_embed_raises():
 
 def test_inflight_increments_and_decrements():
     _reset_inflight()
-    from orchestration.mlx_coordinator.backend import _inc, _dec, get_pressure
+    from orchestration.orchestrate.backend import _inc, _dec, get_pressure
 
     async def run():
         await _inc(8083)
@@ -220,7 +220,7 @@ def test_inflight_increments_and_decrements():
 
 def test_inflight_never_goes_below_zero():
     _reset_inflight()
-    from orchestration.mlx_coordinator.backend import _dec, get_pressure
+    from orchestration.orchestrate.backend import _dec, get_pressure
 
     async def run():
         await _dec(9999)

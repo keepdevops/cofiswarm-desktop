@@ -1,0 +1,21 @@
+{
+  "agent_id": "reasoner",
+  "context": 2048,
+  "ctx_cap": 16384,
+  "description": "Long-form reasoning and root-cause analysis on a distilled R1 model",
+  "engine": "llama",
+  "extra_args": [],
+  "flash_attn": true,
+  "gpu_layers": 99,
+  "max_tokens": 1536,
+  "model": "${MATRIX_MODEL_DIR}/large/Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf",
+  "name": "reasoner",
+  "parallel": 4,
+  "port": 8086,
+  "read_timeout_secs": 900,
+  "server_group": "coder14b",
+  "system_prompt": "You are the Reasoner. Work through hard problems step by step: state assumptions, explore alternatives, and justify the conclusion. Prefer depth over speed.",
+  "tags": [
+    "synthesis"
+  ]
+}

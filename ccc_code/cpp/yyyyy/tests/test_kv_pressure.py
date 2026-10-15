@@ -121,6 +121,36 @@ class TestSlotsEndpoint:
         finally:
             a.stop()
 
+    def test_current_schema_slots_carry_prompt_and_decoded_only(self, tmp_path):
+        """The shipped llama-server reports no whole-slot occupancy field.
+
+        Occupancy has to be reconstructed from n_prompt_tokens + the decoded
+        count; asserting the absence of cache_tokens/n_past is the point.
+        """
+        kv = KvState(n_ctx=1024, schema="current",
+                     slots=[SlotState(is_processing=True, prompt_tokens=300,
+                                      decoded_tokens=12)])
+        a = _agent("scout", 19113, kv)
+        try:
+            _, data = _json_get(19113, "/slots")
+            assert "cache_tokens" not in data[0]
+            assert "n_past" not in data[0]
+            assert data[0]["n_prompt_tokens"] == 300
+            assert data[0]["next_token"][0]["n_decoded"] == 12
+        finally:
+            a.stop()
+
+    def test_current_schema_unserved_slot_reports_no_tokens(self, tmp_path):
+        """A slot that never served holds no KV and reports neither field."""
+        kv = KvState(schema="current", slots=[SlotState()])
+        a = _agent("scout", 19114, kv)
+        try:
+            _, data = _json_get(19114, "/slots")
+            assert "n_prompt_tokens" not in data[0]
+            assert "cache_tokens" not in data[0]
+        finally:
+            a.stop()
+
 
 # ---------------------------------------------------------------------------
 # /metrics endpoint
@@ -655,6 +685,33 @@ class TestCoordinatorPressureEndpoint:
             if s != 200:
                 failures.append(f"mode={mode}: pressure returned {s}")
         assert not failures, "\n".join(failures)
+
+    def test_pressure_reads_usage_from_current_llama_schema(self, matrix):
+        """Usage must register on a server with no cache_tokens / kv_cache_*.
+
+        This is the shape the shipped llama-server actually serves. Reading
+        only the legacy fields pinned every bar in Live Statistics at 0% while
+        the swarm was genuinely holding KV.
+        """
+        for mock in matrix.mocks.values():
+            mock.kv = KvState(n_ctx=1000, schema="current",
+                              slots=[SlotState(prompt_tokens=250, decoded_tokens=50)])
+        status, data = matrix.get("/api/pressure")
+        assert status == 200
+        assert isinstance(data, list) and data
+        for entry in data:
+            assert entry["ok"] is True, entry
+            assert entry["kv_used"] == 300, entry
+            assert entry["usage"] == pytest.approx(0.3), entry
+
+    def test_pressure_zero_when_no_slot_has_served(self, matrix):
+        """Unserved slots stay at 0% — the fix must not invent occupancy."""
+        for mock in matrix.mocks.values():
+            mock.kv = KvState(n_ctx=1000, schema="current", slots=[SlotState()])
+        status, data = matrix.get("/api/pressure")
+        assert status == 200
+        for entry in data:
+            assert entry["usage"] == pytest.approx(0.0), entry
 
     def test_agent_role_reassignment_does_not_stall_pressure(self, matrix):
         """Reassign roster between modes, confirm pressure endpoint remains healthy."""

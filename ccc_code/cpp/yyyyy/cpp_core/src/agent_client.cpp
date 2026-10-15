@@ -3,7 +3,7 @@
 #include "agent_health.h"
 #include "backend_router.h"
 #include "inference_backend.h"
-#include "mlx_inflight.h"
+#include "agent_inflight.h"
 #include "response_cache.h"
 #include "utf8_sanitize.h"
 
@@ -38,9 +38,12 @@ static std::string call_agent_impl(const Agent& agent,
     if (backend_router::should_route(agent))
         backend_router::record_decision(agent.name, routing);
 
-    std::unique_ptr<mlx_inflight::Scope> mlx_pressure;
+    // NB: gated on engine == "mlx" — the non-streaming path counts inflight for
+    // MLX only, while agent_stream_llama.h counts it for every engine. Left as
+    // found; widening it here would change what the gauges report.
+    std::unique_ptr<agent_inflight::Scope> inflight_scope;
     if (work.engine == "mlx")
-        mlx_pressure = std::make_unique<mlx_inflight::Scope>(work.port);
+        inflight_scope = std::make_unique<agent_inflight::Scope>(work.port);
     semaphore_acquire(work.port);
 
     AttemptResult attempt;

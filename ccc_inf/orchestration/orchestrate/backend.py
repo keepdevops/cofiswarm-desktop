@@ -47,6 +47,38 @@ def get_pressure() -> dict[int, int]:
     return dict(_inflight)
 
 
+class _PrefillStripper:
+    """Removes an echoed prefill from a token stream, if the server echoes one.
+
+    llama.cpp replays the trailing assistant message before its continuation, and
+    fuses it into the first SSE chunk ("<prefill> ensuring"), so the echo cannot
+    be dropped by skipping a chunk — it has to be consumed character-wise.
+
+    Servers that do NOT echo must keep working, so this buffers only while what
+    it has seen is still a prefix of the prefill. The moment the stream diverges
+    it releases everything, which means a non-echoing backend loses nothing.
+    """
+
+    def __init__(self, prefill: str) -> None:
+        self.want = prefill
+        self.seen = ""
+        self.done = not prefill
+
+    def feed(self, text: str) -> str:
+        if self.done:
+            return text
+        self.seen += text
+        if self.seen.startswith(self.want):
+            self.done = True
+            return self.seen[len(self.want):]
+        if self.want.startswith(self.seen):
+            return ""  # still matching — keep buffering
+        # Diverged: this server did not echo. Release what we held back.
+        self.done = True
+        out, self.seen = self.seen, ""
+        return out
+
+
 class MlxBackend(InferenceBackend):
     """Streams from one mlx_lm.server instance (OpenAI-compatible)."""
 
@@ -69,16 +101,24 @@ class MlxBackend(InferenceBackend):
             )
         return self._session
 
-    def _build_messages(self, prompt: str) -> list[dict]:
-        """Merge system_prompt + prompt into a single user message (MLX convention)."""
+    def _build_messages(self, prompt: str, prefill: str = "") -> list[dict]:
+        """Merge system_prompt + prompt into a single user message (MLX convention).
+
+        A non-empty PREFILL is appended as a trailing assistant turn, which is how
+        an OpenAI-compatible endpoint is asked to continue a partial answer rather
+        than start a new one.
+        """
         if self.system_prompt:
             content = f"{self.system_prompt}\n\n{prompt}"
         else:
             content = prompt
-        return [{"role": "user", "content": content}]
+        messages = [{"role": "user", "content": content}]
+        if prefill:
+            messages.append({"role": "assistant", "content": prefill})
+        return messages
 
     async def generate_stream(self, req: GenerateRequest) -> AsyncIterator[TokenChunk]:
-        messages = self._build_messages(req.prompt)
+        messages = self._build_messages(req.prompt, req.prefill)
         # Omit the OpenAI "model" field: mlx_lm.server serves the single model it
         # was launched with and returns 404 for an unknown id like "default". The
         # C++ MLX path (agent_stream_llama.h stream_mlx) omits it for the same reason.
@@ -100,6 +140,7 @@ class MlxBackend(InferenceBackend):
         await _inc(self.port)
         t_start = time.monotonic()
         completion_tokens = 0
+        strip = _PrefillStripper(req.prefill)
 
         try:
             session = self._get_session()
@@ -128,7 +169,9 @@ class MlxBackend(InferenceBackend):
                     text = delta.get("content", "")
                     if text:
                         completion_tokens += 1
-                        yield TokenChunk(text=text)
+                        text = strip.feed(text)
+                        if text:
+                            yield TokenChunk(text=text)
 
         except asyncio.TimeoutError:
             logger.error("mlx-backend %s: request timed out", self.agent_id)

@@ -54,7 +54,9 @@ ccc_code/cpp/yyyyy/cpp_core/.clangd
 
 # Build artifacts / cruft
 ccc_code/cpp/yyyyy/_buildtmp/
-# Scratch copy of build_cpp_binaries.sh used by build:bin + build-dist.sh (left on a failed build)
+# Scratch copy of build_cpp_binaries.sh used by build:bin + build-dist.sh (left on a failed build).
+# lifecycle/_build.py also drops a copy here to run the C++ rebuild with a correct ROOT.
+# Regenerated on every stale-source launch, so a tracked copy just drifts from ccc_scripts/yyyyy/ — the real one.
 ccc_code/cpp/yyyyy/_distbuild/
 **/a.out
 **/a.out.txt
@@ -74,6 +76,16 @@ memory_default.json
 # Local swarm-config variant (not part of the tracked profile set)
 /swarm-config-fewmodels.json
 
+# Per-profile monoliths built from ccc_config/rosters/<name>/ by
+# build_swarm_config.py --profile. The ROSTER directories are the tracked
+# source; these assembled files are artifacts, same as swarm-config.json.
+# The 12/16/32gb tier files under public/ are hand-authored and stay tracked.
+/swarm-config-*.json
+/ccc_ui/public/swarm-config-*.json
+!/ccc_ui/public/swarm-config-12gb.json
+!/ccc_ui/public/swarm-config-16gb.json
+!/ccc_ui/public/swarm-config-32gb.json
+
 # Logs
 logs/
 *.log
@@ -83,6 +95,16 @@ agent_logs/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+
+# Python virtualenvs. The supported environment is conda `vllm-env`
+# (environment.yml); a venv is a local convenience for the Linux install path —
+# the orchestration/RAG deps that back the ingest sidecar and the proxy's
+# embedding calls. It carries ~118 MB of platform-specific binaries and
+# interpreter symlinks, none of which are portable to another host.
+.venv/
+venv/
+ENV/
+pyvenv.cfg
 
 # OS
 .DS_Store

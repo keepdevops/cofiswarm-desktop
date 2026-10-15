@@ -1,4 +1,4 @@
-# Installing Matrix Swarm on a New Machine
+# Installing CofiSwarm on a New Machine
 
 Step-by-step setup for a fresh macOS (Apple Silicon) or Linux (x64 / arm64) box.
 

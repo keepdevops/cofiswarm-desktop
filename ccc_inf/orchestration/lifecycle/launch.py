@@ -192,7 +192,7 @@ def run_launch() -> int:
     python = shutil.which("python3") or shutil.which("python") or "python3"
     print(f"Starting orchestrate sidecar (:{orch_port}) ...")
     sidecar_pid = _spawn(
-        [python, "-m", "orchestration.mlx_coordinator.sidecar", "--port", str(orch_port)],
+        [python, "-m", "orchestration.orchestrate.sidecar", "--port", str(orch_port)],
         logs / "orch_sidecar.log",
         env,
     )

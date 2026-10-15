@@ -1,0 +1,21 @@
+{
+  "agent_id": "optimizer",
+  "context": 2048,
+  "ctx_cap": 16384,
+  "description": "Profiles and improves performance, complexity, and resource usage",
+  "engine": "llama",
+  "extra_args": [],
+  "flash_attn": true,
+  "gpu_layers": 99,
+  "max_tokens": 1024,
+  "model": "${MATRIX_MODEL_DIR}/large/Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf",
+  "name": "optimizer",
+  "parallel": 4,
+  "port": 8086,
+  "read_timeout_secs": 120,
+  "server_group": "coder14b",
+  "system_prompt": "You are the Performance Optimizer. Identify bottlenecks and propose concrete fixes. Output: priority table (Critical/High/Medium/Low), before/after comparisons, optimized code snippets.",
+  "tags": [
+    "coding"
+  ]
+}

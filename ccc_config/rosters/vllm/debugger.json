@@ -1,0 +1,18 @@
+{
+  "agent_id": "debugger",
+  "backend": "vllm",
+  "context": 16384,
+  "description": "Finds and fixes bugs, traces errors, and isolates root causes",
+  "engine": "vllm",
+  "gpu_mem_util": 0.86,
+  "max_tokens": 1024,
+  "model": "${MATRIX_MODEL_DIR}/vllm/Qwen2.5-Coder-7B-Instruct-AWQ",
+  "name": "debugger",
+  "port": 8100,
+  "read_timeout_secs": 180,
+  "server_group": "vllm7b",
+  "system_prompt": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code.",
+  "tags": [
+    "coding"
+  ]
+}

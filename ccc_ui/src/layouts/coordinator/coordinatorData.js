@@ -40,11 +40,31 @@ export const MODELS = [
   'mixtral-8x7b', 'gemma-2-9b',
 ];
 
+// ids MUST be the strings the proxy dispatches on (proxy_configure_spawn.cpp):
+// llama | mlx | vllm. This list said 'llamacpp', which the proxy does not know —
+// spawn fell through its final else and started llama-server anyway, so it
+// looked correct, while every explicit `backend == "llama"` test missed it: the
+// health probe took the wrong branch, KV-pressure metrics were unclassified, and
+// the deliberate 5s stagger between llama servers never applied.
 export const BACKENDS = [
-  { id: 'mlx', label: 'MLX' },
+  { id: 'llama', label: 'llama.cpp (llama-server)' },
   { id: 'vllm', label: 'vLLM' },
-  { id: 'llamacpp', label: 'Llama.cpp' },
+  { id: 'mlx', label: 'MLX' },
 ];
+
+// Ids that older saved configs may carry, mapped to what the proxy understands.
+const BACKEND_ALIASES = { llamacpp: 'llama', 'llama.cpp': 'llama', llama_cpp: 'llama' };
+
+/** Normalise any stored backend id to a proxy-recognised one. */
+export function normalizeBackend(id) {
+  if (!id) return '';
+  return BACKEND_ALIASES[id] || id;
+}
+
+// Backend for an agent that names none. Was 'mlx', which is Apple-Silicon-only:
+// on a Linux/CUDA host every backend-less agent became an MLX agent that could
+// never start. llama.cpp is the one backend that runs on every supported host.
+export const DEFAULT_BACKEND = 'llama';
 
 // Default roster + execution graph mirrored from the reference design. Node
 // coordinates are the initial graph layout; the wizard clones this so edits
@@ -55,7 +75,7 @@ export const DEFAULT_AGENTS = [
   { id: 'code', name: 'Code & Tool Agent', model: 'groq-llama-3.3-70b', role: 'Code generation and tool execution', backend: 'vllm', x: 560, y: 40 },
   { id: 'critic', name: 'Critic Validator', model: 'gemini-2.0-flash', role: 'Critique and validate proposed answers', backend: 'mlx', x: 820, y: 40 },
   { id: 'synth', name: 'Synthesizer', model: 'grok-3-beta', role: 'Merge agent outputs into a final answer', backend: 'mlx', x: 150, y: 230 },
-  { id: 'exec', name: 'Executor', model: 'qwen2.5-coder', role: 'Execute the validated plan', backend: 'llamacpp', x: 410, y: 230 },
+  { id: 'exec', name: 'Executor', model: 'qwen2.5-coder', role: 'Execute the validated plan', backend: 'llama', x: 410, y: 230 },
 ];
 
 export const NODE_W = 190;
@@ -92,7 +112,7 @@ export function rolesToAgents(roles, roleModels = {}) {
     name: r.name,
     model: roleModels[r.name] || r.model || '',
     role: r.system_prompt || r.description || `${r.name} agent`,
-    backend: r.engine || r.backend || 'mlx',
+    backend: normalizeBackend(r.engine || r.backend) || DEFAULT_BACKEND,
     // Per-agent KV levers, seeded from the live role. Editable in the wizard so
     // the OOM gate can be brought under budget without leaving the Coordinator.
     context: Number(r.context) > 0 ? Number(r.context) : undefined,
@@ -121,7 +141,7 @@ export function graphSnapshot(agents) {
       const node = {
         name: a.name,
         model: a.model || '',
-        backend: a.backend || 'mlx',
+        backend: normalizeBackend(a.backend) || DEFAULT_BACKEND,
         role: a.role || '',
         x: Number(a.x) || 0,
         y: Number(a.y) || 0,
@@ -155,7 +175,7 @@ export function nodesToAgents(nodes, liveRoles = []) {
       name: n.name,
       model: n.model || '',
       role: n.role || `${n.name} agent`,
-      backend: n.backend || 'mlx',
+      backend: normalizeBackend(n.backend) || DEFAULT_BACKEND,
       context: pickNum(live?.context) ?? pickNum(n.context),
       ctx_cap: pickNum(live?.ctx_cap) ?? pickNum(n.ctx_cap), 
       // Live role only: a drawn-only node deploys without flash_attn

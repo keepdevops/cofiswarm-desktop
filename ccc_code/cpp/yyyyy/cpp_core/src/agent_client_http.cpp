@@ -6,7 +6,7 @@
 #include "inference_backend.h"
 #include "json.hpp"
 #include "kv_router.h"
-#include "mlx_inflight.h"
+#include "agent_inflight.h"
 #include "prefix_cache.h"
 #include "session_context.h"
 #include "token_ledger.h"
@@ -113,7 +113,7 @@ AttemptResult call_agent_once(const Agent& agent,
 
             if (agent.engine == "mlx" && ctoks >= 0) {
                 double secs = std::chrono::duration<double>(t_end - t_start).count();
-                mlx_inflight::record_completion(agent.port, secs, ctoks);
+                agent_inflight::record_completion(agent.port, secs, ctoks);
             }
             if (!out.text.empty()) {
                 out.ok = true;

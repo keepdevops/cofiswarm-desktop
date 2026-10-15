@@ -37,6 +37,15 @@ struct SlotsResult {
     bool kv_field_seen = false;
 };
 
+// Tokens a slot has decoded for its current/last task. Newer llama-server
+// builds report them in a `next_token` array (one entry per sampled stream).
+inline long pressure_slot_decoded(const json& s) {
+    if (!s.contains("next_token") || !s["next_token"].is_array()) return 0;
+    long acc = 0;
+    for (const auto& nt : s["next_token"]) acc += nt.value("n_decoded", 0L);
+    return acc;
+}
+
 inline SlotsResult parse_slots_response(const std::string& body, int port) {
     SlotsResult r;
     try {
@@ -48,14 +57,23 @@ inline SlotsResult parse_slots_response(const std::string& body, int port) {
             bool processing = s.value("is_processing", false);
             long c = s.value("cache_tokens", -1L);
             if (c < 0) c = s.value("n_past", -1L);
+            // Current llama-server builds expose neither field (nor the
+            // llamacpp:kv_cache_* metrics), which left every reading at 0% —
+            // the pressure bar looked dead on a perfectly healthy swarm. What
+            // they do expose is the prompt resident in the slot plus what it
+            // has decoded; that sum IS the slot's KV occupancy, and it
+            // outlives the request because the slot keeps its cache for
+            // prefix reuse. A slot that has never served (no n_prompt_tokens)
+            // holds nothing and is left unreported.
+            if (c < 0) {
+                const long prompt_tokens = s.value("n_prompt_tokens", -1L);
+                if (prompt_tokens >= 0) c = prompt_tokens + pressure_slot_decoded(s);
+            }
             if (c >= 0) r.kv_field_seen = true;
             if (c < 0 && processing
                 && s.contains("next_token") && s["next_token"].is_array()) {
                 r.kv_field_seen = true;
-                long acc = 0;
-                for (const auto& nt : s["next_token"])
-                    acc += nt.value("n_decoded", 0L);
-                c = acc;
+                c = pressure_slot_decoded(s);
             }
             if (c > 0) r.kv_used += c;
             if (processing) ++r.busy;

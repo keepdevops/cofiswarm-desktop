@@ -1,13 +1,16 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import AgentGraph from './AgentGraph';
 import EditAgentModal from './EditAgentModal';
 import ResizableColumns from './ResizableColumns';
 import ResizableGraph from './ResizableGraph';
 import RiskAdvisor from './RiskAdvisor';
+import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
 import DeployProgress from './DeployProgress';
 import GraphPresetBar from './GraphPresetBar';
 import PatternPicker from './PatternPicker';
-import { shortModel } from './coordinatorData';
+import { shortModel, normalizeBackend, DEFAULT_BACKEND } from './coordinatorData';
+import StackEngineSelect from './StackEngineSelect';
+import { unknownModels } from './coordinatorAutotuneKeys';
 
 let seq = 100;
 const nextId = () => `n${seq++}`;
@@ -21,7 +24,7 @@ export default function ConfigureAgents({
   patternName, patternId = null, onSelectPattern, agents, edges, setAgents, setEdges, onLaunch,
   models, launching = false, deployStatus = 'idle', deployMsg = '',
   launchError = null, caption = '', onResetGraph, onRestoreDefaults,
-  risk = null, autotune = null, tunedPlan = null, onAutotune,
+  risk = null, autotune = null, tunedPlan = null, onAutotune, onReloadModels, kvReadings = [],
   showRounds = false, rounds = 2, onRoundsChange,
   savedGraphs = [], loadedGraphName = null, onSaveGraph, onLoadGraph,
   effectiveMode = '',
@@ -56,7 +59,7 @@ export default function ConfigureAgents({
     const firstBackend = (first && typeof first === 'object') ? first.backend : null;
     const agent = {
       id, name: `Agent ${agents.length + 1}`, model: firstModel || '',
-      role: 'New agent role', backend: firstBackend || 'mlx',
+      role: 'New agent role', backend: normalizeBackend(firstBackend) || DEFAULT_BACKEND,
       x: 60 + (agents.length % 4) * 260, y: 40 + Math.floor(agents.length / 4) * 190,
     };
     setAgents((list) => [...list, agent]);
@@ -117,10 +120,32 @@ export default function ConfigureAgents({
     setPending(null);
   }, [onRestoreDefaults, setPending]);
 
+  // Stack-wide engine change: rewrite every agent's backend. The model stays as
+  // it is on purpose — models are per-engine (vLLM needs safetensors, llama.cpp
+  // needs GGUF) and silently clearing them would discard the operator's choices.
+  // The selector says to re-check assignments instead.
+  const selectEngine = useCallback((engineId) => {
+    setAgents((prev) => prev.map((a) => (a.backend === engineId ? a : { ...a, backend: engineId })));
+  }, [setAgents]);
+
   const saveAgent = useCallback((draft) => {
     setAgents((list) => list.map((a) => (a.id === draft.id ? draft : a)));
     setEditing(null);
   }, [setAgents]);
+
+  // An agent pointing at a model that is no longer in the scanned catalogue is
+  // charged modelWeightRam's 8B FALLBACK_SIZE_B, so the projection — and every
+  // auto-tune decision built on it — is a guess, and the launch will reject the
+  // agent as unresolved. EditAgentModal deliberately keeps the missing path
+  // selectable so the roster isn't silently rewritten, which means nothing else
+  // in the UI shows this. Flag it here rather than moving the estimator's
+  // fallback, which is the shared oracle for the launch gate.
+  const missingModels = useMemo(() => unknownModels(agents, models), [agents, models]);
+  useEffect(() => {
+    if (missingModels.size === 0) return;
+    console.warn('ConfigureAgents: agents on models missing from the catalogue:',
+      agents.filter((a) => missingModels.has(a.id)).map((a) => `${a.name} → ${a.model}`));
+  }, [missingModels, agents]);
 
   return (
     <div className="cf-screen cf-configure">
@@ -137,6 +162,7 @@ export default function ConfigureAgents({
           </button>
         </div>
       </div>
+      <StackEngineSelect agents={agents} onSelect={selectEngine} disabled={launching} />
       <p className="cf-configure__sub">
         {caption
           ? `${caption} Add, edit, and draw relationships to customize.`
@@ -157,6 +183,8 @@ export default function ConfigureAgents({
       <RiskAdvisor risk={risk} autotune={autotune} tunedPlan={tunedPlan}
         onAutotune={onAutotune} onRestore={onRestoreDefaults} />
 
+      <CoordinatorMemoryPanel risk={risk} kvReadings={kvReadings} />
+
       <ResizableColumns
         left={(
         <aside className="cf-roster">
@@ -172,6 +200,10 @@ export default function ConfigureAgents({
                 <div className="cf-roster__meta">
                   <span className="cf-roster__name">{a.name}</span>
                   <span className="cf-roster__model" title={a.model}>{shortModel(a.model) || a.model}</span>
+                  {missingModels.has(a.id) && (
+                    <span className="cf-roster__warn" role="img" aria-label="Model missing from catalogue"
+                      title="This model is not in the scanned catalogue — memory is estimated and launch will fail. Pick another in Edit.">⚠</span>
+                  )}
                 </div>
                 <div className="cf-roster__btns">
                   <button type="button" className="cf-link" onClick={() => setEditing(a)}>
@@ -208,6 +240,12 @@ export default function ConfigureAgents({
               <button type="button" className="cf-btn cf-btn--warn cf-btn--sm" onClick={restoreDefaults}
                 title="Restore the default agents and relationships, discarding all changes">
                 ⤺ Restore Defaults</button>
+              {onReloadModels && (
+                <button type="button" className="cf-btn cf-btn--ghost cf-btn--sm"
+                  onClick={onReloadModels}
+                  title="Re-scan the models directory. The catalogue also refreshes when this window regains focus.">
+                  ↻ Refresh Models</button>
+              )}
               {showRounds && (
                 <label className="cf-rounds" title="Bounded-iteration rounds for this cyclic graph (feedback loops replay this many times)">
                   ↻ Rounds

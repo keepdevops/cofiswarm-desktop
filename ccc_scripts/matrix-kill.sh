@@ -17,9 +17,11 @@ BIN_DIR="${MATRIX_BIN_DIR:-$REPO/dist/bin}"   # shipped layout; see launch.py
 
 # pkill -f matches the full command line as an ERE on both platforms. Every
 # pattern below is anchored on something only this stack's processes carry —
-# bare names ("mlx_lm", "npm start") also killed MLX servers other tools started, a
-# user's own mlx_lm run, and any npm start on the machine. Same rules as
-# lifecycle/_owned.py and cpp_core/src/proxy_reap.h.
+# bare names ("llama-server", "mlx_lm", "npm start") also killed servers other
+# tools started, a user's own mlx_lm run, and any npm start on the machine.
+# Same rules as lifecycle/_owned.py and cpp_core/src/proxy_reap.h.
+# reap.SERVER_PATTERNS also names llama_cpp.server (nothing here starts it) and
+# vllm.entrypoints (the API server carries the owner marker below).
 _ere() { printf '%s' "$1" | sed 's/[][\.^$|?*+(){}]/\\&/g'; }
 REPO_RE="$(_ere "$REPO")"
 BIN_RE="$(_ere "${BIN_DIR%/}")"
@@ -31,9 +33,14 @@ MARKER_RE="$(apply_slots_pattern "$OWNED_MARKER_PATTERN" "$SLOTS_RE")"
 # The proxy/coordinator are spawned as <bin_dir>/proxy (see lifecycle/launch.py).
 pkill -f "${BIN_RE}/(proxy|coordinator)" 2>/dev/null || true
 # llama-server and Python servers: patterns from stack-defaults.sh.
+# The marker covers mlx_lm and vllm.entrypoints this stack spawned.
 pkill -f -- "$LLAMA_RE" 2>/dev/null || true
 pkill -f -- "$MARKER_RE" 2>/dev/null || true
-pkill -f "orchestration\.mlx_coordinator\.sidecar|orchestration\.files\.service" 2>/dev/null || true
+# The vLLM engine worker retitles itself VLLM::EngineCore and drops the marker
+# while holding the GPU. The title is unique to that worker.
+pkill -f 'VLLM::' 2>/dev/null || true
+# Both sidecar spellings: the package was mlx_coordinator until the rename.
+pkill -f "orchestration\.(orchestrate|mlx_coordinator)\.sidecar|orchestration\.files\.service" 2>/dev/null || true
 
 # `npm start` names no path on its command line: it is ours if it runs in REPO.
 _cwd() {
@@ -61,7 +68,7 @@ _owned() {
     cmd="$(ps -o command= -p "$1" 2>/dev/null)" || return 1
     case "$cmd" in
         *"$REPO/"*|*"${BIN_DIR%/}/"*) return 0 ;;
-        *orchestration.mlx_coordinator.sidecar*|*orchestration.files.service*|*rag-ingest-server.py*) return 0 ;;
+        *orchestration.orchestrate.sidecar*|*orchestration.mlx_coordinator.sidecar*|*orchestration.files.service*|*rag-ingest-server.py*|*VLLM::*) return 0 ;;
     esac
     printf '%s\n' "$cmd" | grep -Eq -- "${LLAMA_RE}|${MARKER_RE}"
 }

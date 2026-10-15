@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import WorkspaceAgents from './WorkspaceAgents';
+import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
 import CoordinatorBody from './CoordinatorBody';
 import SessionSwitcher from './SessionSwitcher';
 import DeployProgress from './DeployProgress';
@@ -35,7 +36,7 @@ const entryToReply = (entry) => {
 export default function Workspace({
   patternName, activeMode = null, agents, edges = [], caption = '', online, activeAgents = [],
   kvReadings = [], kvHistory = new Map(),
-  responses, finalAnswer, loading, stageOutputs, error, currentSession,
+  responses, finalAnswer, loading, stageOutputs, error, currentSession, risk = null,
   history = [], onSubmit, onConfigure, onClearSession, onSwitchSession,
   onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
   onShutdown, shuttingDown = false, shutdownError = null,
@@ -282,7 +283,10 @@ export default function Workspace({
           </div>
         </div>
       ) : (
-        <WorkspaceAgents roster={roster} kvReadings={kvReadings} kvHistory={kvHistory} />
+        <>
+          <CoordinatorMemoryPanel risk={risk} kvReadings={kvReadings} />
+          <WorkspaceAgents roster={roster} kvReadings={kvReadings} kvHistory={kvHistory} />
+        </>
       )}
     </div>
   );

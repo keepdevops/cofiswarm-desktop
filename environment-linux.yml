@@ -5,16 +5,21 @@
 #   * the pip: block (mlx, mlx-lm, mlx-embedding-models) — Apple-Silicon wheels
 #     with no Linux build.
 #
-# The env NAME stays 'mlx-env' on purpose, however odd it reads here:
-# ccc_scripts/cofiswarm-check-conda.sh matches CONDA_DEFAULT_ENV against that
-# exact string, and ccc_scripts/cofiswarm-2-launch.sh refuses to run without it.
-# Renaming this breaks the blessed launcher.
+# The env NAME must match environment.yml: cofiswarm-check-conda.sh matches
+# CONDA_DEFAULT_ENV against that exact string, and cofiswarm-2-launch.sh
+# refuses to run without it. Renaming one file alone breaks the launcher.
+#
+# 'vllm-env' names the control plane — brewctl, the orchestration package, the
+# RAG sidecar. It is NOT the vLLM backend env: that is 'matrix-vllm', which
+# matrix_env.cpp probes for independently and which holds the vllm wheels.
+# Both exist side by side; activating the wrong one is the classic failure
+# (brewctl's `env python3` lands in matrix-vllm, which has no structlog).
 #
 # Usage:  conda env create -f environment-linux.yml   (or mamba / micromamba)
 #
 # Without mlx the MLX RAG embedder and MLX agent backends are unavailable —
 # use the hash embedder and GGUF/llama.cpp or vLLM agents.
-name: mlx-env
+name: vllm-env
 channels:
   - conda-forge
 dependencies:
@@ -28,6 +33,11 @@ dependencies:
   - pyyaml>=6
   # RAG / embedding stack
   - numpy>=1.26
+  # Test deps — keep in step with environment.yml. requests is test/tooling only
+  # (the sidecars never import it), and without it pytest cannot COLLECT
+  # ccc_code/cpp/yyyyy/tests/mlx_coordinator/ — the directory errors rather than
+  # skipping, which hides the source-text assertions that DO run off Apple.
   - pytest>=8
   - pytest-asyncio>=0.23
+  - requests>=2.31
   - pip

@@ -6,6 +6,18 @@
 
 set -e  # Exit on error
 
+# macOS arm64 only: mlx_lm is built on Metal and does not install on Linux, and
+# every path below is the /Users/Shared macOS model layout. Without this the
+# script gets as far as `conda activate mlx-env` and then fails inside
+# mlx_lm.convert with an import error that reads like a broken conda env rather
+# than an unsupported platform.
+if [ "$(uname -s)" != "Darwin" ]; then
+    echo "convert-to-mlx.sh requires macOS + MLX (this host is $(uname -s))." >&2
+    echo "Linux runs GGUF directly through llama-server — no conversion needed;" >&2
+    echo "fetch models with ./ccc_scripts/models_hf.sh." >&2
+    exit 1
+fi
+
 echo "🚀 Starting GGUF → MLX conversion..."
 
 # Activate environment

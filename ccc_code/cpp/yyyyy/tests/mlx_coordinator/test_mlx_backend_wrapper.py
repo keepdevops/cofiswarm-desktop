@@ -5,7 +5,7 @@ import asyncio
 import pytest
 
 from backends.base import GenerateRequest, InferenceBackend
-from orchestration.mlx_coordinator.backend import MlxBackend
+from orchestration.orchestrate.backend import MlxBackend
 
 
 def _run_async(fn):

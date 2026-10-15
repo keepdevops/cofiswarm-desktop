@@ -16,6 +16,15 @@ class GenerateRequest:
     temperature: float = 0.2
     stop: Sequence[str] = ()
     extra: dict[str, Any] | None = None
+    # Partial assistant turn the model should CONTINUE rather than answer afresh.
+    # Sent as a trailing assistant message, so the backend must return only the
+    # new text (llama.cpp echoes the prefill back and the backend strips it).
+    #
+    # Appending the partial answer to the user message instead does NOT work: a
+    # chat endpoint reads that as a user turn ending mid-answer and responds by
+    # restarting from the top. That is what made speculative emit the same
+    # opening nine times in one response.
+    prefill: str = ""
 
 
 @dataclass(frozen=True)

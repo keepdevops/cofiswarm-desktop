@@ -42,8 +42,8 @@
     "x64"
   ],
   "engines": {
-    "node": ">=18.0.0",
-    "npm": ">=9.0.0"
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
   },
   "scripts": {
     "prestart": "node ccc_scripts/ensure-react-scripts-patch.mjs",

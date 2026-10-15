@@ -75,9 +75,14 @@ void matrix_env_init(const std::string& project_root) {
     if (!mlx_from_env.empty()) {
         g_env.mlx_python = mlx_from_env;
     } else {
+        // matrix-mlx > mlx-env > mlx, then vllm-env last. The control-plane
+        // env carries mlx-lm on Apple Silicon, so it is a valid fallback, but
+        // a dedicated MLX env must win. On Linux it has no mlx, which costs
+        // nothing: MLX agents cannot run there either way.
         std::vector<std::string> env_names;
         for (int i = 0; i < stack_defaults::kMlxEnvNameCount; ++i)
             env_names.emplace_back(stack_defaults::kMlxEnvNames[i]);
+        env_names.emplace_back("vllm-env");
         g_env.mlx_python = find_conda_python(home, env_names);
         if (g_env.mlx_python.empty())
             g_env.mlx_python = getenv_or("PYTHON3", "/usr/bin/python3");

@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import './coordinator.css';
 import { computeRiskEstimate } from '../../components/SwarmConfig.risk';
-import { autotuneContexts, autofillContexts } from './coordinatorAutotune';
+import { useAutotune } from './useAutotune';
 import CoordinatorHeader from './CoordinatorHeader';
 import CoordinatorHelp from './CoordinatorHelp';
 import ConfigureAgents from './ConfigureAgents';
@@ -66,6 +66,9 @@ export default function CoordinatorLayout(props) {
   }, [agents]);
 
   const brewConfig = useBrewConfig({ online, activeAgents, hostMemory, activeMode });
+  // Pulled out so callbacks can depend on the stable callback itself rather than
+  // on the whole brewConfig bag, which changes identity on every load.
+  const { reloadConfig } = brewConfig;
   const { status: deployStatus, statusMsg, deploy, reset } =
     useDeploy({ onDeployed });
 
@@ -101,47 +104,13 @@ export default function CoordinatorLayout(props) {
     setLoadedName(null);
   }, [setLoadedName]);
 
-  // Auto-tune plan: lowered per-agent contexts that fit the roster under budget.
-  // Same inputs/deps as wizardRisk so the advisor panel stays in sync with the
-  // gate; applying it writes the tuned contexts back and wizardRisk recomputes.
-  const autotune = useMemo(() => autotuneContexts({
-    agents, models: brewConfig.models, hostMemory, activeMode, deployedAgents: activeAgents,
-  }), [agents, brewConfig.models, hostMemory, activeMode, activeAgents]);
-
-  const applyAutotune = useCallback(() => {
-    const tuned = autotune?.tuned || {};
-    setAgents((list) => list.map((a) => (tuned[a.id] ? { ...a, ...tuned[a.id] } : a)));
-  }, [autotune]);
-
-  // Auto-fill: when the roster's MEMBERSHIP changes (an agent added/removed), the
-  // freed KV headroom is handed back by raising every survivor's per-agent
-  // context to min(ctx_cap/slots, budget). Keyed on the sorted name set — NOT on
-  // context values — so a user's manual context edit is never clobbered, and the
-  // idempotent solver converges in one pass (re-running a filled roster is a
-  // no-op). Down-tune (autotune) still owns the over-budget case; fill only runs
-  // when there is headroom, so the two never fight.
-  const rosterKey = useMemo(
-    () => agents.map((a) => a.name).sort().join('|'), [agents]);
-  const lastFilledRef = useRef(null);
-  useEffect(() => {
-    if (lastFilledRef.current === rosterKey) return;
-    lastFilledRef.current = rosterKey;
-    const { tuned } = autofillContexts({
-      agents, models: brewConfig.models, hostMemory, activeMode, deployedAgents: activeAgents,
-    });
-    if (tuned && Object.keys(tuned).length > 0) {
-      setAgents((list) => list.map((a) => (tuned[a.id] ? { ...a, ...tuned[a.id] } : a)));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rosterKey, brewConfig.models, hostMemory, activeMode, activeAgents]);
-
-  // Sticky Auto-tune table: retain the last non-empty tune plan so the table
-  // stays up after applying (which drops risk to LOW and would otherwise unmount
-  // the whole advisor). Cleared when the roster is restored to defaults.
-  const [tunedPlan, setTunedPlan] = useState(null);
-  useEffect(() => {
-    if (autotune && (autotune.perGroupChanges || []).length > 0) setTunedPlan(autotune);
-  }, [autotune]);
+  // Auto-tune: the live plan, the apply, the sticky (and self-invalidating)
+  // result table, and the upward auto-fill all live in useAutotune. Its inputs
+  // mirror wizardRisk exactly so the advisor can never disagree with the gate.
+  const { autotune, applyAutotune, tunedPlan, clearTunedPlan } = useAutotune({
+    agents, setAgents, models: brewConfig.models,
+    hostMemory, activeMode, deployedAgents: activeAgents,
+  });
 
   // Seed the roster from the live swarm roles once they load (exactly once). If
   // a pattern was already applied (user picked it before roles arrived), relay
@@ -196,8 +165,9 @@ export default function CoordinatorLayout(props) {
     setAgents(roster);
     if (pattern) applyTopology(pattern, roster);
     else setEdges([]);
-    setTunedPlan(null); // drop the sticky Auto-tune table — roster is back to defaults
-  }, [brewConfig.roles, brewConfig.roleModels, applyTopology, pattern, clearLoadedGraph]);
+    clearTunedPlan(); // drop the sticky Auto-tune table — roster is back to defaults
+  }, [brewConfig.roles, brewConfig.roleModels, applyTopology, pattern, clearLoadedGraph,
+    clearTunedPlan]);
 
   // Save the current graph as a named preset (Save As with an explicit name, or
   // Save-in-place under the loaded preset when name is omitted). Returns the
@@ -386,8 +356,10 @@ export default function CoordinatorLayout(props) {
           autotune={autotune}
           tunedPlan={tunedPlan}
           onAutotune={applyAutotune}
+          kvReadings={kvReadings}
           onResetGraph={() => { if (!pattern) return; clearLoadedGraph(); applyTopology(pattern); }}
           onRestoreDefaults={restoreDefaults}
+          onReloadModels={() => reloadConfig(true)}
           showRounds={graphHasCycle}
           rounds={rounds}
           onRoundsChange={setRounds}
@@ -411,6 +383,7 @@ export default function CoordinatorLayout(props) {
           activeAgents={activeAgents}
           kvReadings={kvReadings}
           kvHistory={kvHistory}
+          risk={wizardRisk}
           responses={responses}
           finalAnswer={finalAnswer}
           loading={loading}

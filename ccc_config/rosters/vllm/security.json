@@ -1,0 +1,18 @@
+{
+  "agent_id": "security",
+  "backend": "vllm",
+  "context": 16384,
+  "description": "Identifies vulnerabilities and hardens code against attacks",
+  "engine": "vllm",
+  "gpu_mem_util": 0.86,
+  "max_tokens": 1024,
+  "model": "${MATRIX_MODEL_DIR}/vllm/Qwen2.5-Coder-7B-Instruct-AWQ",
+  "name": "security",
+  "port": 8100,
+  "read_timeout_secs": 120,
+  "server_group": "vllm7b",
+  "system_prompt": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.",
+  "tags": [
+    "review"
+  ]
+}

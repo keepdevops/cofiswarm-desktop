@@ -45,8 +45,11 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
                            const std::string& session_id = "");
 
 // True when cfg carries at least one edge whose endpoints are both non-synth
-// roster agents AND the resulting graph is acyclic (Phase B executes DAGs only;
-// cyclic patterns fall back to their base mode until bounded iteration lands).
+// roster agents. Acyclicity is NOT required: an acyclic graph runs in a single
+// pass, a cyclic one runs as bounded iteration (Phase C) with back-edges reading
+// the previous round's output. Only an empty edge set falls back to the base
+// mode — which is correct for the swarm pattern, whose zero edges mean "every
+// agent answers independently", i.e. flat.
 bool graph_mode_active(const nlohmann::json& cfg,
                        const std::vector<Agent>& agents,
                        const std::string& synth_name);

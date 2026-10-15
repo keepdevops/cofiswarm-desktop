@@ -120,6 +120,11 @@ export function scoreGroups(groups, models) {
     const modelSizeB  = parseModelSizeBillions(g.modelPath);
     const kvRate      = kvGbPer1kTokens(modelSizeB, g.engine, g.flashAttn);
     const kvGb        = (rawCtx / 1024) * kvRate;
+    // Per-group model-weight RAM, mirroring modelWeightRam() so the panel's
+    // "Drop → reclaims" math sums back to the gate's totals. Dropping a group's
+    // last agent unloads its server, freeing weights + this group's KV.
+    const weightGb    = (modelSizeB ?? FALLBACK_SIZE_B) * Q4_GB_PER_B;
+    const reclaimGb   = weightGb + kvGb;
     const warnings    = [];
     let   riskLevel   = 'ok';
     if (g.engine === 'mlx' && parallel >= 2) {
@@ -131,7 +136,8 @@ export function scoreGroups(groups, models) {
       riskLevel = 'block';
     }
     return { ...g, parallel, perAgentCtx, effectiveCtx: rawCtx, rawCtx, ctxCap,
-             capped: perAgentCtx * parallel > ctxCap, modelSizeB, kvRate, kvGb, overheadGb: serverOverheadGb(parallel),
+             capped: perAgentCtx * parallel > ctxCap, modelSizeB, kvRate, kvGb,
+             weightGb, reclaimGb, overheadGb: serverOverheadGb(parallel),
              score: kvGb, warnings, riskLevel };
   });
 }

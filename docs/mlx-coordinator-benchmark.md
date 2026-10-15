@@ -59,7 +59,7 @@ All C++ coordinator overheads are **sub-millisecond at p50** and well within the
    writes the first SSE frame (`agent_start`) synchronously as the provider
    opens — the connection-pool reuse from MS-148 keeps the socket warm.
 
-3. **Pressure is cheapest (0.4 ms).** It reads `mlx_inflight` atomics and a
+3. **Pressure is cheapest (0.4 ms).** It reads `agent_inflight` atomics and a
    `MlxSessionStore` snapshot under one mutex — no I/O, no allocation beyond the
    JSON dump.
 

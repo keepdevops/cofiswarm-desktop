@@ -126,7 +126,7 @@ const pyChildren = [];
 if (pyAvailable) {
   console.log(`[cofiswarm-desktop] orchestrate: http://127.0.0.1:${orchPort} (python)`);
   const orchestrate = spawn(
-    venvPy, ['-m', 'orchestration.mlx_coordinator.sidecar', '--port', String(orchPort)],
+    venvPy, ['-m', 'orchestration.orchestrate.sidecar', '--port', String(orchPort)],
     { cwd: pythonDir, env, stdio: 'inherit' },
   );
   console.log(`[cofiswarm-desktop] rag-ingest:  http://127.0.0.1:${ragPort} (python, embedder=${ragEmbedder})`);
