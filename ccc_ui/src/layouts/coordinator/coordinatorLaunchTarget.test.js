@@ -1,5 +1,6 @@
 import {
-  launchTarget, describeLaunchTarget, autoGraphName, isReservedGraphName, BUILTIN_MODES,
+  launchTarget, describeLaunchTarget, autoGraphName, isReservedGraphName, isNewNamedGraph,
+  BUILTIN_MODES,
 } from './coordinatorLaunchTarget';
 
 describe('launchTarget', () => {
@@ -65,4 +66,12 @@ test('a legacy preset named after a built-in mode is not a named graph', () => {
 
 test('python orchestrate mode names are reserved', () => {
   expect(isReservedGraphName('map_reduce')).toBe(true);
+});
+
+test('isNewNamedGraph is only a name that is not loaded and not already saved', () => {
+  const presets = [{ name: 'graph-fanout' }, { name: 'new' }];
+  expect(isNewNamedGraph('prompt-clear-check', { loadedName: null, presets })).toBe(true);
+  expect(isNewNamedGraph('graph-fanout', { loadedName: null, presets })).toBe(false);
+  expect(isNewNamedGraph('prompt-clear-check', { loadedName: 'prompt-clear-check', presets })).toBe(false);
+  expect(isNewNamedGraph(undefined, { loadedName: 'prompt-clear-check', presets })).toBe(false);
 });

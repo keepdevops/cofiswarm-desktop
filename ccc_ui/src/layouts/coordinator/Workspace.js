@@ -9,20 +9,7 @@ import WorkspaceModeBadge from './WorkspaceModeBadge';
 import OrchestrationBar, { modeParamsOpts } from './OrchestrationBar';
 import LivePathways from './LivePathways';
 import { updateOrchestrateHistory } from '../../api/orchestrateApi';
-
-const greeting = (session, patternName, count) => ({
-  id: `greet-${session}`, from: 'coordinator',
-  text: `Hello! I'm running the ${patternName} architecture. ${count} specialized agents are ready.`,
-});
-
-const META_KEYS = new Set(['prompt', 'temperature', 'timestamp', '_final', '_mode', '_session_id', '_run_id']);
-const entryToReply = (entry) => {
-  if (entry._final) return entry._final;
-  const names = Object.keys(entry).filter((k) => !META_KEYS.has(k) && entry[k]);
-  if (names.length === 0) return '';
-  if (names.length === 1) return entry[names[0]];
-  return names.map((n) => `**${n}**\n${entry[n]}`).join('\n\n');
-};
+import { entryToReply, greeting, useCreatedGraphReset } from './workspaceSession';
 
 /**
  * Step 3 — "Workspace". A live coordinator session. Prompts are sent through
@@ -40,6 +27,7 @@ export default function Workspace({
   onShutdown, shuttingDown = false, shutdownError = null,
   autotunePlan = null, models = [], mapReady = false,
   onEditProposal, onDropProposal, onAppendProposal, onApplyAutotune,
+  createdGraph = null,
 }) {
   const [tab, setTab] = useState('session');
   const [session, setSession] = useState(1);
@@ -53,6 +41,8 @@ export default function Workspace({
   const setModeParams = useCallback((p) => { modeParamsRef.current = p; }, []);
   const [draft, setDraft] = useState('');
   const [awaiting, setAwaiting] = useState(false);
+  // Drop the previous run's responses until the next send. Parent state can lag.
+  const [hiddenLive, setHiddenLive] = useState(false);
   const bodyRef = useRef(null);
   // Stick-to-bottom intent: true while the user is at/near the bottom, false
   // once they scroll up to review. Guards the autoscroll effect so a live run's
@@ -62,13 +52,16 @@ export default function Workspace({
 
   // Aggregate the live streaming answer: the synthesized final if present,
   // otherwise the concatenated per-agent output as it arrives.
+  const viewFinal = hiddenLive ? null : finalAnswer;
+  const viewResponses = hiddenLive ? {} : responses;
+  const viewStages = hiddenLive ? [] : stageOutputs;
   const liveText = useMemo(() => {
-    if (finalAnswer) return finalAnswer;
-    const entries = Object.entries(responses || {}).filter(([, t]) => t);
+    if (viewFinal) return viewFinal;
+    const entries = Object.entries(viewResponses || {}).filter(([, t]) => t);
     if (entries.length === 0) return '';
     if (entries.length === 1) return entries[0][1];
     return entries.map(([name, t]) => `**${name}**\n${t}`).join('\n\n');
-  }, [finalAnswer, responses]);
+  }, [viewFinal, viewResponses]);
 
   const onBodyScroll = useCallback(() => {
     const el = bodyRef.current;
@@ -85,12 +78,12 @@ export default function Workspace({
   // When a live run settles (loading falls, text or error arrived), commit the
   // result into the transcript and stop showing the streaming block.
   useEffect(() => {
-    if (!awaiting || loading) return;
+    if (hiddenLive || !awaiting || loading) return;
     const text = error ? `⚠ ${error}` : liveText;
     if (!text) return;
     setMessages((m) => [...m, { id: `c${m.length}`, from: 'coordinator', text }]);
     setAwaiting(false);
-  }, [awaiting, loading, error, liveText]);
+  }, [hiddenLive, awaiting, loading, error, liveText]);
 
   // Persist an in-editor code edit back into a committed message. Stable so
   // CoordinatorBody's React.memo isn't defeated by a fresh callback each render.
@@ -110,6 +103,7 @@ export default function Workspace({
     const text = draft.trim();
     if (!text || awaiting) return;
     stickRef.current = true; // re-pin: the user wants to watch their new reply
+    setHiddenLive(false);
     setMessages((m) => [...m, { id: `u${m.length}`, from: 'user', text }]);
     setDraft('');
     if (typeof onSubmit === 'function') {
@@ -136,7 +130,11 @@ export default function Workspace({
   // session_id is minted on the next prompt) and reset the transcript.
   const newSession = useCallback(() => {
     stickRef.current = true; // fresh transcript starts pinned to the bottom
-    onClearSession?.();
+    try { onClearSession?.(); }
+    catch (err) {
+      console.error('Workspace: New Prompt failed to clear the coordinator session:', err);
+    }
+    setHiddenLive(true);
     const next = session + 1;
     setSession(next);
     setMessages([greeting(next, patternName, agents.length)]);
@@ -144,6 +142,9 @@ export default function Workspace({
     setAwaiting(false);
     setTab('session');
   }, [onClearSession, session, patternName, agents.length]);
+  const resetRef = useRef(newSession);
+  resetRef.current = newSession;
+  useCreatedGraphReset(createdGraph, activeMode, resetRef);
 
   // Switch to a past session: rebuild the transcript from that session's runs
   // (prompt → user bubble, synthesized/agent output → coordinator bubble) and
@@ -161,6 +162,7 @@ export default function Workspace({
       // now (stamped on append, backfilled on load).
       if (reply) rebuilt.push({ id: `hc${i}`, from: 'coordinator', text: reply, runId: e._run_id });
     });
+    setHiddenLive(false);
     setMessages(rebuilt);
     setDraft('');
     setAwaiting(false);
@@ -244,8 +246,8 @@ export default function Workspace({
             <span className="cf-context">🧠 Context: 128k</span>
           </div>
           <LivePathways
-            agents={agents} edges={edges} loading={loading}
-            responses={responses} stageOutputs={stageOutputs} caption={caption}
+            agents={agents} edges={edges} loading={hiddenLive ? false : loading}
+            responses={viewResponses} stageOutputs={viewStages} caption={caption}
           />
           <div className="cf-session__body" ref={bodyRef} onScroll={onBodyScroll}>
             {messages.map((m) => (
