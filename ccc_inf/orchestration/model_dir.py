@@ -1,15 +1,12 @@
 """Per-OS model root when MATRIX_MODEL_DIR is unset.
 
-Must match cpp_core/src/config/path_expand.cpp platform_default_model_dir.
-The coordinator and these sidecars resolve model paths independently, so a
-disagreement sends them to different directories.
+The path comes from ccc_config/stack-defaults.json, the same table
+path_expand.cpp reads through the generated header.
 """
 from __future__ import annotations
 
-import platform
+from .stack_defaults import model_dir
 
 
 def default_model_dir() -> str:
-    if platform.system() == "Darwin":
-        return "/Users/Shared/llama/models"
-    return "/opt/matrix/models"
+    return model_dir()

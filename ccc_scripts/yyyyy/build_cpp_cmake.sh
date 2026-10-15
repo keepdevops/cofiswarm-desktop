@@ -29,6 +29,9 @@ ROOT="$(cd "$(dirname "$0")" && while [ ! -f package.json ] && [ "$PWD" != / ]; 
 CPP_TREE="$ROOT/ccc_code/cpp/yyyyy"
 [ -f "$CPP_TREE/CMakeLists.txt" ] || { err "missing $CPP_TREE/CMakeLists.txt — incomplete checkout?"; exit 1; }
 
+python3 "$ROOT/ccc_scripts/gen_stack_defaults.py" \
+  || { err "gen_stack_defaults.py failed"; exit 1; }
+
 BUILD_DIR="$CPP_TREE/build-cmake"
 BUILD_TYPE=Release
 DO_CLEAN=0

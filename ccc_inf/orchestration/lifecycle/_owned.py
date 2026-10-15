@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Mapping
 
 from ._proc import lsof_pids_on_port
+from ..stack_defaults import owned_llama, owned_marker, slots_dir as _slots_dir
 from ..stack_ports import PORT_ENV as _PORT_ENV, stack_port
 
 logger = logging.getLogger(__name__)
@@ -30,16 +31,9 @@ REPO = Path(__file__).resolve().parents[3]
 # to REPO/dist/bin, the shipped layout (see launch.py).
 BIN_DIR = (os.environ.get("MATRIX_BIN_DIR", "").strip() or str(REPO / "dist" / "bin")).rstrip("/")
 
-# llama-server: only OURS. Ours carry --slot-save-path <MATRIX_SLOTS_DIR> — the
-# same marker the proxy's Shutdown (cpp_core/src/proxy_reap.h) and
-# matrix-kill.sh match. `( |$)` stops the match at the directory so
-# /tmp/matrix-slots2 is not ours.
 def _default_slots_dir() -> str:
-    """Same directory cofiswarm-desktop creates under ~/.matrix/slots."""
-    home = os.environ.get("HOME", "").strip()
-    if home:
-        return os.path.join(home, ".matrix", "slots")
-    return "/tmp/matrix-slots"
+    """Directory cofiswarm-desktop creates. The relative path is in the table."""
+    return _slots_dir()
 
 
 SLOTS_DIR = os.environ.get("MATRIX_SLOTS_DIR", "").strip() or _default_slots_dir()
@@ -51,12 +45,17 @@ def ere_escape(text: str) -> str:
     return re.sub(r"([\\.^$|?*+()\[\]{}])", r"\\\1", text)
 
 
-OWNED_LLAMA_PATTERN = rf"llama-server.*--slot-save-path {ere_escape(SLOTS_DIR)}( |$)"
+def _apply_slots(template: str) -> str:
+    if "{slots}" not in template:
+        logger.error("ownership pattern missing {slots}: %s", template)
+        return template
+    return template.replace("{slots}", ere_escape(SLOTS_DIR))
 
-# mlx_lm.server / vLLM: the proxy starts them as
-# `python -X matrix_owner=<MATRIX_SLOTS_DIR> -m …` (cpp_core/src/proxy_reap.h).
-# An mlx_lm.server another tool started, or a user's own mlx_lm run, has no marker.
-OWNER_MARKER_PATTERN = rf"-X matrix_owner={ere_escape(SLOTS_DIR)}( |$)"
+
+# Patterns come from ccc_config/stack-defaults.json. `( |$)` stops the match
+# at the directory so a longer path with the same prefix is not ours.
+OWNED_LLAMA_PATTERN = _apply_slots(owned_llama())
+OWNER_MARKER_PATTERN = _apply_slots(owned_marker())
 
 # Python services launched with `-m module` carry no repo path on their
 # command line, so they are recognised by module/script name instead.

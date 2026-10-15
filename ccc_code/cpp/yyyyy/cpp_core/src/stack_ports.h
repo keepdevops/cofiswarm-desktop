@@ -1,21 +1,21 @@
 #pragma once
-// Desktop stack ports. The numbers live here and only here on the C++ side.
-// Matching helpers: orchestration/stack_ports.py, ccc_scripts/stack-ports.sh,
-// ccc_scripts/bin/stack-ports.mjs, ccc_ui/src/api/stackPorts.js.
+// Desktop stack ports. Numbers, names, and aliases come from
+// ccc_config/stack-defaults.json via stack_defaults_gen.h.
+#include "stack_defaults_gen.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <string>
 
 namespace stack_ports {
 
-constexpr int kUi = 3000;
-constexpr int kProxy = 3002;
-constexpr int kOrchestrate = 3003;
-constexpr int kCoordinator = 8000;
-constexpr int kRag = 8001;
-constexpr int kFiles = 8002;
-// First port the configure allocator assigns to llama-server and mode backends.
-constexpr int kDynamicPortBase = 8080;
+constexpr int kUi = stack_defaults::kUi;
+constexpr int kProxy = stack_defaults::kProxy;
+constexpr int kOrchestrate = stack_defaults::kOrchestrate;
+constexpr int kCoordinator = stack_defaults::kCoordinator;
+constexpr int kRag = stack_defaults::kRag;
+constexpr int kFiles = stack_defaults::kFiles;
+constexpr int kDynamicPortBase = stack_defaults::kDynamicPortBase;
 
 inline int from_env(const char* key, int fallback) {
     const char* v = std::getenv(key);
@@ -30,21 +30,34 @@ inline int from_env(const char* key, int fallback) {
     return static_cast<int>(n);
 }
 
-// `primary` wins when set. `alias` covers the older name (MLX_COORD_PORT).
+// `primary` wins when set. A non-empty alias covers the older name.
 inline int from_env_alias(const char* primary, const char* alias, int fallback) {
     const char* v = std::getenv(primary);
     if (v && v[0]) return from_env(primary, fallback);
-    return from_env(alias, fallback);
+    if (alias && alias[0]) return from_env(alias, fallback);
+    return fallback;
 }
 
-inline int ui() { return from_env("MATRIX_UI_PORT", kUi); }
-inline int proxy() { return from_env("MATRIX_PROXY_PORT", kProxy); }
-inline int orchestrate() {
-    return from_env_alias("ORCH_SIDECAR_PORT", "MLX_COORD_PORT", kOrchestrate);
+inline int ui() {
+    return from_env_alias(stack_defaults::kNameUi, stack_defaults::kAliasUi, kUi);
 }
-inline int coordinator() { return from_env("MATRIX_COORDINATOR_PORT", kCoordinator); }
-inline int rag() { return from_env("RAG_INGEST_PORT", kRag); }
-inline int files() { return from_env("FILES_SIDECAR_PORT", kFiles); }
+inline int proxy() {
+    return from_env_alias(stack_defaults::kNameProxy, stack_defaults::kAliasProxy, kProxy);
+}
+inline int orchestrate() {
+    return from_env_alias(stack_defaults::kNameOrchestrate,
+                          stack_defaults::kAliasOrchestrate, kOrchestrate);
+}
+inline int coordinator() {
+    return from_env_alias(stack_defaults::kNameCoordinator,
+                          stack_defaults::kAliasCoordinator, kCoordinator);
+}
+inline int rag() {
+    return from_env_alias(stack_defaults::kNameRag, stack_defaults::kAliasRag, kRag);
+}
+inline int files() {
+    return from_env_alias(stack_defaults::kNameFiles, stack_defaults::kAliasFiles, kFiles);
+}
 
 inline std::string loopback(int port, const char* path) {
     return "http://127.0.0.1:" + std::to_string(port) + (path ? path : "");

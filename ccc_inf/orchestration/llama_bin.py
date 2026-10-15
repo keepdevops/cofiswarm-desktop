@@ -1,27 +1,24 @@
 """llama-server binary location.
 
-Must match ccc_scripts/llama-bin.sh and matrix_env.cpp
-platform_default_llama_server. MATRIX_LLAMA_SERVER wins when it is set.
+The per-OS path comes from ccc_config/stack-defaults.json. The Darwin build
+next to its dylibs is the one that loads; the short llama-server path has a
+dangling @rpath. MATRIX_LLAMA_SERVER wins when it is set.
 """
 from __future__ import annotations
 
 import json
 import logging
 import os
-import platform
 import shutil
+
+from .stack_defaults import llama_server
 
 logger = logging.getLogger(__name__)
 
 
 def platform_default_llama_server() -> str:
     """Per-OS binary used when MATRIX_LLAMA_SERVER is unset."""
-    if platform.system() == "Darwin":
-        # The short /Users/Shared/llama/llama-server build has a dangling
-        # @rpath and will not load. The cpp-master build ships its dylibs.
-        return "/Users/Shared/llama/llama.cpp-master/build/bin/llama-server"
-    prefix = os.environ.get("MATRIX_PREFIX", "").strip() or "/opt/matrix"
-    return os.path.join(prefix, "llama.cpp", "build", "bin", "llama-server")
+    return llama_server()
 
 
 def llama_server_path() -> str | None:

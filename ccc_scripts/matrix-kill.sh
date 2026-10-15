@@ -25,15 +25,14 @@ REPO_RE="$(_ere "$REPO")"
 BIN_RE="$(_ere "${BIN_DIR%/}")"
 SLOTS_DIR="$(default_slots_dir)"
 SLOTS_RE="$(_ere "$SLOTS_DIR")"
+LLAMA_RE="$(apply_slots_pattern "$OWNED_LLAMA_PATTERN" "$SLOTS_RE")"
+MARKER_RE="$(apply_slots_pattern "$OWNED_MARKER_PATTERN" "$SLOTS_RE")"
 
 # The proxy/coordinator are spawned as <bin_dir>/proxy (see lifecycle/launch.py).
 pkill -f "${BIN_RE}/(proxy|coordinator)" 2>/dev/null || true
-# llama-server: ours carry --slot-save-path <MATRIX_SLOTS_DIR>. A bare pattern
-# also killed llama-servers this stack never started (embedding servers, other
-# launchers'). `( |$)` stops the match at the directory.
-pkill -f -- "llama-server.*--slot-save-path ${SLOTS_RE}( |\$)" 2>/dev/null || true
-# mlx_lm.server / vLLM: the proxy starts them as python -X matrix_owner=<slots>.
-pkill -f -- "-X matrix_owner=${SLOTS_RE}( |\$)" 2>/dev/null || true
+# llama-server and Python servers: patterns from stack-defaults.sh.
+pkill -f -- "$LLAMA_RE" 2>/dev/null || true
+pkill -f -- "$MARKER_RE" 2>/dev/null || true
 pkill -f "orchestration\.mlx_coordinator\.sidecar|orchestration\.files\.service" 2>/dev/null || true
 
 # `npm start` names no path on its command line: it is ours if it runs in REPO.
@@ -64,7 +63,7 @@ _owned() {
         *"$REPO/"*|*"${BIN_DIR%/}/"*) return 0 ;;
         *orchestration.mlx_coordinator.sidecar*|*orchestration.files.service*|*rag-ingest-server.py*) return 0 ;;
     esac
-    printf '%s\n' "$cmd" | grep -Eq -- "llama-server.*--slot-save-path ${SLOTS_RE}( |\$)|-X matrix_owner=${SLOTS_RE}( |\$)"
+    printf '%s\n' "$cmd" | grep -Eq -- "${LLAMA_RE}|${MARKER_RE}"
 }
 
 # lsof is on macOS by default but optional on a minimal Linux install; ss

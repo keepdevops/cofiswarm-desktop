@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { existsSync, mkdirSync, copyFileSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
-import { stackPort } from './stack-ports.mjs';
+import { slotsDir as defaultSlotsDir, stackPort } from './stack-ports.mjs';
 
 const SUPPORTED = { darwin: ['arm64'], linux: ['arm64', 'x64'] };
 const { platform, arch } = process;
@@ -84,7 +84,7 @@ console.log(`[cofiswarm-desktop] config:      ${configPath}`);
 // config/coordinator.json, agent_logs/ and logs/ there — keeping runtime state
 // out of the (possibly read-only) install tree.
 const runDir = join(homedir(), '.matrix', 'run');
-const slotsDir = join(homedir(), '.matrix', 'slots');
+const slotsDir = defaultSlotsDir();
 mkdirSync(runDir, { recursive: true });
 mkdirSync(join(runDir, 'logs'), { recursive: true });
 mkdirSync(join(runDir, 'agent_logs'), { recursive: true });

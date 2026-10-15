@@ -1,4 +1,5 @@
 #include "path_expand.h"
+#include "stack_defaults_gen.h"
 
 #include <cstdlib>
 
@@ -11,8 +12,8 @@ const char* kEnvKey = "MATRIX_MODEL_DIR";
 // name: the legacy macOS dir and the Linux/FHS default. Either is rewritten to
 // the host's MATRIX_MODEL_DIR so the same config launches on both platforms.
 const std::string kPortablePrefixes[] = {
-    "/Users/Shared/llama/models/",
-    "/opt/matrix/models/",
+    std::string(stack_defaults::kModelDirDarwin) + "/",
+    std::string(stack_defaults::kModelDirLinux) + "/",
 };
 
 std::string strip_trailing_slash(std::string s) {
@@ -31,9 +32,9 @@ bool replace_token(std::string& s, const std::string& token, const std::string& 
 
 const char* platform_default_model_dir() {
 #ifdef __APPLE__
-    return "/Users/Shared/llama/models";
+    return stack_defaults::kModelDirDarwin;
 #else
-    return "/opt/matrix/models";
+    return stack_defaults::kModelDirLinux;
 #endif
 }
 

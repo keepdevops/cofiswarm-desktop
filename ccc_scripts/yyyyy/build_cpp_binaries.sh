@@ -63,6 +63,16 @@ CXX_BIN="${MATRIX_CXX:-c++}"
 for c in "$CC_BIN" "$CXX_BIN"; do
   command -v "$c" >/dev/null 2>&1 || { echo "❌ compiler not found: $c" >&2; exit 1; }
 done
+_repo="$ROOT"
+while [ "$_repo" != "/" ] && [ ! -f "$_repo/ccc_scripts/gen_stack_defaults.py" ]; do
+  _repo="$(dirname "$_repo")"
+done
+if [ ! -f "$_repo/ccc_scripts/gen_stack_defaults.py" ]; then
+  echo "❌ gen_stack_defaults.py not found above $ROOT" >&2
+  exit 1
+fi
+python3 "$_repo/ccc_scripts/gen_stack_defaults.py"
+
 echo "C++ compiler: $(command -v "$CXX_BIN") — $("$CXX_BIN" --version 2>&1 | head -1)"
 echo "C compiler:   $(command -v "$CC_BIN") — $("$CC_BIN" --version 2>&1 | head -1)"
 

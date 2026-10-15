@@ -34,6 +34,7 @@ cp "$ROOT/swarm-config-8agents-text-image.json" "$DIST/config/8agents.json"
 # coordinator.json — the launcher stages this into the run dir so the proxy's
 # configure + port-write paths (config/coordinator.json) resolve.
 cp "$ROOT/ccc_config/coordinator.json"              "$DIST/config/coordinator.json"
+cp "$ROOT/ccc_config/stack-defaults.json"           "$DIST/config/stack-defaults.json"
 
 # ── Python sidecars: orchestrate (:3003) + rag-ingest (:8001) ─────────────────
 # Mirror the repo's relative layout (orchestration/ + scripts/rag-ingest-server.py)

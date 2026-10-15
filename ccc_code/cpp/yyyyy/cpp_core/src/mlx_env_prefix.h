@@ -1,6 +1,8 @@
 #pragma once
 // MLX conda prefix. MLX_ENV_PREFIX, else the env that owns MATRIX_MLX_PYTHON,
-// else $HOME/miniforge3/envs/mlx-env. Shell copy: ccc_scripts/mlx-env.sh.
+// else $HOME plus the prefix in ccc_config/stack-defaults.json.
+#include "stack_defaults_gen.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -23,5 +25,5 @@ inline std::string mlx_env_prefix() {
         std::fprintf(stderr, "mlx: MLX_ENV_PREFIX unset and HOME is empty\n");
         return "";
     }
-    return std::string(home) + "/miniforge3/envs/mlx-env";
+    return std::string(home) + "/" + stack_defaults::kMlxPrefixHomeRelative;
 }

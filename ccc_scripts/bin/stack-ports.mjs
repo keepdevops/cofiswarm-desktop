@@ -1,22 +1,35 @@
-// Desktop stack ports. Same numbers as cpp_core/src/stack_ports.h.
+// Desktop stack ports. Numbers come from ccc_config/stack-defaults.json.
 // Copied next to the launcher by stage-dist.sh; import it as ./stack-ports.mjs.
+import { readFileSync } from 'fs';
 import { homedir } from 'os';
-import { join } from 'path';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
 
-export const STACK_PORTS = [
-  ['MATRIX_UI_PORT', 3000, 'UI server'],
-  ['MATRIX_PROXY_PORT', 3002, 'proxy'],
-  ['ORCH_SIDECAR_PORT', 3003, 'orchestrate sidecar'],
-  ['MATRIX_COORDINATOR_PORT', 8000, 'coordinator'],
-  ['RAG_INGEST_PORT', 8001, 'RAG ingest'],
-  ['FILES_SIDECAR_PORT', 8002, 'files sidecar'],
+const here = dirname(fileURLToPath(import.meta.url));
+const candidates = [
+  join(here, '..', '..', 'ccc_config', 'stack-defaults.json'),
+  join(here, 'config', 'stack-defaults.json'),
 ];
+const defaultsPath = candidates.find((path) => {
+  try {
+    readFileSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+});
+if (!defaultsPath) {
+  console.error(`[stack-ports] stack-defaults.json not found at ${candidates.join(' or ')}`);
+  process.exit(1);
+}
+const defaults = JSON.parse(readFileSync(defaultsPath, 'utf8'));
 
-export const DEFAULT_SLOTS_DIR = join(homedir(), '.matrix', 'slots');
-export const DEFAULT_ACTIVE_CONFIG = '/tmp/matrix-active-config.json';
+export const STACK_PORTS = defaults.ports.map((entry) => [entry.name, entry.default, entry.label]);
+export const DYNAMIC_PORT_BASE = defaults.dynamicPortBase;
+export const DEFAULT_ACTIVE_CONFIG = defaults.activeConfig;
 
 function entry(name) {
-  const found = STACK_PORTS.find(([key]) => key === name);
+  const found = defaults.ports.find((item) => item.name === name);
   if (!found) {
     console.error(`[stack-ports] unknown port ${name}`);
     process.exit(1);
@@ -24,22 +37,33 @@ function entry(name) {
   return found;
 }
 
-export function stackPort(name, explicit) {
-  const [, fallback] = entry(name);
-  const raw = explicit !== undefined && explicit !== null && explicit !== ''
-    ? String(explicit)
-    : process.env[name];
-  if (raw === undefined || raw === '') return fallback;
+function parsePort(raw, fallback, label) {
   const n = Number(raw);
   if (!Number.isInteger(n) || n <= 0 || n >= 65536) {
-    console.error(`[stack-ports] ${name}=${raw} is not a port; using ${fallback}`);
+    console.error(`[stack-ports] ${label}=${raw} is not a port; using ${fallback}`);
     return fallback;
   }
   return n;
 }
 
+export function stackPort(name, explicit) {
+  const found = entry(name);
+  if (explicit !== undefined && explicit !== null && explicit !== '') {
+    return parsePort(explicit, found.default, name);
+  }
+  const keys = [name, ...(found.aliases || [])];
+  for (const key of keys) {
+    const raw = process.env[key];
+    if (raw !== undefined && raw !== '') return parsePort(raw, found.default, key);
+  }
+  return found.default;
+}
+
 export function slotsDir() {
-  return process.env.MATRIX_SLOTS_DIR || DEFAULT_SLOTS_DIR;
+  if (process.env.MATRIX_SLOTS_DIR) return process.env.MATRIX_SLOTS_DIR;
+  const home = homedir();
+  if (home) return join(home, defaults.slotsDir.homeRelative);
+  return defaults.slotsDir.fallback;
 }
 
 export function activeConfigPath() {

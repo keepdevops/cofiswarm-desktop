@@ -15,6 +15,17 @@ const path = require('path');
 const ui = (...p) => path.resolve(__dirname, 'ccc_ui', ...p);
 
 module.exports = {
+  webpack: {
+    configure: (webpackConfig) => {
+      const scope = (webpackConfig.resolve.plugins || []).find(
+        (plugin) => plugin && plugin.constructor && plugin.constructor.name === 'ModuleScopePlugin',
+      );
+      if (scope && scope.allowedFiles && typeof scope.allowedFiles.add === 'function') {
+        scope.allowedFiles.add(path.resolve(__dirname, 'ccc_config', 'stack-defaults.json'));
+      }
+      return webpackConfig;
+    },
+  },
   paths: (paths) => {
     paths.appSrc = ui('src');
     paths.appIndexJs = ui('src', 'index.js');

@@ -7,6 +7,9 @@
 // launchers may use the same flag with their own directory, so the match must
 // include OUR dir.
 
+#include "stack_defaults_gen.h"
+
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -33,9 +36,25 @@ inline std::string sh_single_quote(const std::string& s) {
     return out + "'";
 }
 
-// `( |$)` ends the match at the directory, so /tmp/matrix-slots2 is not ours.
+// Substitute {slots} with the escaped directory. The pattern itself lives in
+// ccc_config/stack-defaults.json. `( |$)` ends the match at the directory.
+inline std::string apply_slots(const char* pattern, const std::string& slots_dir) {
+    const std::string token = "{slots}";
+    std::string out(pattern ? pattern : "");
+    const std::string escaped = ere_escape(slots_dir);
+    bool found = false;
+    for (std::size_t pos = 0; (pos = out.find(token, pos)) != std::string::npos; ) {
+        out.replace(pos, token.size(), escaped);
+        pos += escaped.size();
+        found = true;
+    }
+    if (!found)
+        std::fprintf(stderr, "proxy_reap: ownership pattern missing {slots}\n");
+    return out;
+}
+
 inline std::string owned_llama_pattern(const std::string& slots_dir) {
-    return "llama-server.*--slot-save-path " + ere_escape(slots_dir) + "( |$)";
+    return apply_slots(stack_defaults::kOwnedLlama, slots_dir);
 }
 
 inline std::string owned_llama_reap_cmd(const std::string& slots_dir) {
@@ -52,7 +71,7 @@ inline std::vector<std::string> owner_marker_args(const std::string& slots_dir) 
 }
 
 inline std::string owner_marker_pattern(const std::string& slots_dir) {
-    return "-X matrix_owner=" + ere_escape(slots_dir) + "( |$)";
+    return apply_slots(stack_defaults::kOwnedMarker, slots_dir);
 }
 
 // module_ere empty → every marked server; else only `-m <module_ere>` ones.
