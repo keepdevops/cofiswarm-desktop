@@ -135,6 +135,8 @@ body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
    inert (defaults win); highlighted once the override is switched on. */
 .cf-graph__effmode { font-size: var(--font-size-xs); color: var(--color-text-muted); display: inline-flex; align-items: center; gap: var(--space-xs); }
 .cf-graph__effmode--on { color: var(--cf-blue); }
+.cf-graph__effmode--graph { color: var(--cf-gold); }
+.cf-graph__effmode--graph strong { font-weight: 700; }
 
 /* overflow is hidden, not auto: the graph always scales to fit (scale ≤ 1:1), so
    scrollbars are never needed. With `auto`, sub-pixel rounding at the fit boundary

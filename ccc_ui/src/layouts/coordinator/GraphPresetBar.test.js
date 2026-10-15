@@ -23,8 +23,7 @@ const setup = (props = {}) => {
         savedGraphs={[{ name: 'alpha' }]}
         onSaveGraph={onSaveGraph}
         onLoadGraph={onLoadGraph}
-        baseMode="pipeline"
-        effectiveMode="pipeline"
+        launchTarget={{ mode: 'pipeline', kind: 'builtin', baseMode: 'pipeline', autoGraph: false }}
         {...props}
       />
     </ToastProvider>,
@@ -174,4 +173,25 @@ describe('a failed load is surfaced', () => {
     await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
     expect(screen.getByTitle('Load a saved graph').value).toBe('');
   });
+});
+
+test('label names a built-in mode plainly', () => {
+  setup();
+  expect(screen.getByText('pipeline').closest('.cf-graph__effmode')).toBeTruthy();
+  expect(document.querySelector('.cf-graph__effmode--graph')).toBeNull();
+});
+
+test('label marks a graph mode and its base', () => {
+  setup({ launchTarget: { mode: 'graph-fanout', kind: 'graph', baseMode: 'flat', autoGraph: true } });
+  expect(screen.getByText('graph mode graph-fanout (flat base)')).toBeTruthy();
+  expect(document.querySelector('.cf-graph__effmode--graph')).toBeTruthy();
+});
+
+test('Save As refuses a reserved name and says so', async () => {
+  jest.spyOn(window, 'prompt').mockReturnValue('flat');
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  const { onSaveGraph } = setup();
+  fireEvent.click(screen.getByTitle('Save as a new named graph'));
+  await waitFor(() => expect(screen.getByText(/"flat" is reserved/)).toBeTruthy());
+  expect(onSaveGraph).not.toHaveBeenCalled();
 });

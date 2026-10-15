@@ -27,7 +27,7 @@ export default function ConfigureAgents({
   risk = null, autotune = null, tunedPlan = null, onAutotune, onReloadModels, kvReadings = [],
   showRounds = false, rounds = 2, onRoundsChange,
   savedGraphs = [], loadedGraphName = null, onSaveGraph, onLoadGraph,
-  effectiveMode = '',
+  launchTarget = null,
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -263,7 +263,7 @@ export default function ConfigureAgents({
             <GraphPresetBar
               savedGraphs={savedGraphs} loadedGraphName={loadedGraphName}
               onSaveGraph={onSaveGraph} onLoadGraph={onLoadGraph}
-              effectiveMode={effectiveMode}
+              launchTarget={launchTarget}
             />
           )}
           <ResizableGraph
