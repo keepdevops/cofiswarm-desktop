@@ -12,7 +12,7 @@ dist/
   pubkey.pem       license public key
   bin/        coordinator, proxy            (native C++ executables)
   web/        the built React UI
-  config/     swarm-config presets (default.json, 16gb.json, 32gb.json, 8agents.json)
+  config/     swarm-config (default.json) plus coordinator.json and stack-defaults.json
   python/     orchestration + rag-ingest sidecars + requirements.txt (+ .venv after setup)
   INSTALL.md  this file
 ```
