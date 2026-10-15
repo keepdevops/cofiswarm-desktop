@@ -41,3 +41,9 @@ export function describeLaunchTarget(target) {
     ? `graph mode ${target.mode} (${target.baseMode} base)`
     : target.mode;
 }
+
+/** Save As of a name that is not already loaded and not already in the picker. */
+export function isNewNamedGraph(name, { loadedName = null, presets = [] } = {}) {
+  if (!name || name === loadedName) return false;
+  return !presets.some((g) => g && g.name === name);
+}

@@ -79,6 +79,61 @@ test('workspace header action buttons keep their labels and order', () => {
   expect(container.querySelectorAll('.cf-sessions__item')).toHaveLength(0);
 });
 
+const REPLY = 'The previous reply stays visible on the pathways.';
+
+test('New Prompt on a new named graph drops the previous prompt after an agent add', () => {
+  const onClearSession = jest.fn();
+  const history = [
+    { _session_id: 's1', _run_id: 'r1', prompt: 'kept in history', _final: 'kept answer' },
+  ];
+  const props = {
+    onConfigure: () => {},
+    onClearSession,
+    history,
+    responses: { Lead: REPLY },
+    finalAnswer: REPLY,
+    modes: [
+      { name: 'flat', kind: 'builtin' },
+      { name: 'graph-fanout', kind: 'graph', base_mode: 'flat' },
+      { name: 'prompt-clear-check', kind: 'graph', base_mode: 'cascade' },
+    ],
+  };
+  const { container, rerender } = render(
+    <Workspace patternName="Orchestrator" agents={agents} edges={[]} activeMode="flat" {...props} />,
+  );
+  fireEvent.change(screen.getByPlaceholderText(/Ask the coordinator/i), {
+    target: { value: 'previous prompt about hash maps' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /Send/i }));
+  expect(screen.getByText('previous prompt about hash maps')).toBeTruthy();
+  expect(screen.getByText(REPLY)).toBeTruthy();
+
+  const added = [...agents, { id: 'b', name: 'Scout', model: 'm', role: 'r' }];
+  const edges = [{ id: 'e1', from: 'a', to: 'b' }];
+  // A different, already-saved graph must keep the transcript.
+  rerender(
+    <Workspace patternName="Orchestrator" agents={added} edges={edges}
+      activeMode="graph-fanout" createdGraph={null} {...props} />,
+  );
+  expect(screen.getByText('previous prompt about hash maps')).toBeTruthy();
+  expect(screen.getByText(REPLY)).toBeTruthy();
+
+  rerender(
+    <Workspace patternName="prompt-clear-check" agents={added} edges={edges}
+      activeMode="prompt-clear-check" createdGraph="prompt-clear-check" {...props} />,
+  );
+  expect(screen.queryByText('previous prompt about hash maps')).toBeNull();
+  expect(screen.queryByText(REPLY)).toBeNull();
+  expect(screen.queryByText(/offline demo/)).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: /New Prompt/i }));
+  expect(screen.queryByText('previous prompt about hash maps')).toBeNull();
+  expect(screen.queryByText(REPLY)).toBeNull();
+  expect(bubbles(container)).toHaveLength(1);
+  expect(screen.getByRole('button', { name: /Prompt History/i })).toBeTruthy();
+  expect(onClearSession).toHaveBeenCalled();
+});
+
 test('agents tab shows the auto-tune plan for the workspace roster', () => {
   renderWorkspace({
     autotunePlan: {
