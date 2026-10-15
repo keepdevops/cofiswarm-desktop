@@ -196,6 +196,59 @@ test('Save As refuses a reserved name and says so', async () => {
   expect(onSaveGraph).not.toHaveBeenCalled();
 });
 
+describe('Delete removes only the loaded saved graph', () => {
+  test('Delete calls back with the loaded name and no other', async () => {
+    const onDeleteGraph = jest.fn().mockResolvedValue(true);
+    setup({
+      onDeleteGraph, loadedGraphName: 'alpha',
+      savedGraphs: [{ name: 'alpha' }, { name: 'beta' }],
+    });
+
+    fireEvent.click(screen.getByTitle('Delete saved graph alpha'));
+
+    await waitFor(() => expect(onDeleteGraph).toHaveBeenCalledTimes(1));
+    expect(onDeleteGraph).toHaveBeenCalledWith('alpha');
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  test('Delete is disabled until a saved graph is loaded', () => {
+    setup({ onDeleteGraph: jest.fn(), savedGraphs: [{ name: 'alpha' }] });
+    expect(screen.getByTitle('Delete the loaded saved graph').disabled).toBe(true);
+  });
+
+  test('a disabled Delete does not call the store', () => {
+    const onDeleteGraph = jest.fn();
+    setup({ onDeleteGraph });
+    fireEvent.click(screen.getByTitle('Delete the loaded saved graph'));
+    expect(onDeleteGraph).not.toHaveBeenCalled();
+  });
+
+  test('a failed delete is toasted with the name and does not look saved', async () => {
+    const onDeleteGraph = jest.fn().mockResolvedValue(false);
+    setup({ onDeleteGraph, loadedGraphName: 'alpha' });
+
+    fireEvent.click(screen.getByTitle('Delete saved graph alpha'));
+
+    await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
+    const msg = screen.getByRole('status').textContent;
+    expect(msg).toContain("Couldn't delete");
+    expect(msg).toContain('alpha');
+    expect(msg).not.toContain('beta');
+  });
+
+  test('a thrown delete is caught, logged, and toasted', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const onDeleteGraph = jest.fn().mockRejectedValue(new Error('network down'));
+    setup({ onDeleteGraph, loadedGraphName: 'alpha' });
+
+    fireEvent.click(screen.getByTitle('Delete saved graph alpha'));
+
+    await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
+    expect(screen.getByRole('status').textContent).toContain('network down');
+    expect(error).toHaveBeenCalledWith('GraphPresetBar: delete threw:', expect.any(Error));
+  });
+});
+
 test('Save As refuses the scratch graph- prefix and says so', async () => {
   jest.spyOn(window, 'prompt').mockReturnValue('graph-fanout');
   jest.spyOn(console, 'error').mockImplementation(() => {});

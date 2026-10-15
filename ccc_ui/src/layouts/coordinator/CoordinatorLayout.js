@@ -13,7 +13,7 @@ import { useDeploy } from '../../components/SwarmConfig.deploy';
 import { useCoordinatorWiring } from './useCoordinatorWiring';
 import { useGraphPresets } from './useGraphPresets';
 import { PATTERNS, rolesToAgents } from './coordinatorData';
-import { launchTarget } from './coordinatorLaunchTarget';
+import { isNewNamedGraph, launchTarget } from './coordinatorLaunchTarget';
 import { persistLaunchGraph } from './coordinatorLaunchPersist';
 import { patternTopology, PATTERN_CAPTIONS } from './coordinatorTopology';
 
@@ -41,6 +41,9 @@ export default function CoordinatorLayout(props) {
   const [agents, setAgents] = useState(() => rolesToAgents(null));
   const [edges, setEdges] = useState([]);
   const [rounds, setRounds] = useState(2);
+  // The named graph created this visit. Opening that mode starts a clear prompt.
+  // Switching to some other saved graph does not.
+  const [createdGraph, setCreatedGraph] = useState(null);
   const [launching, setLaunching] = useState(false);
   const [launchError, setLaunchError] = useState(null);
   // Sticky across wizard steps: once a launch succeeds the Launch button stays
@@ -202,8 +205,20 @@ export default function CoordinatorLayout(props) {
   const saveGraphAs = useCallback((name) => {
     const target = name || graphPresets.loadedName;
     if (!target) return Promise.resolve(false);
-    return graphPresets.saveAs(target, payloadFor(target));
-  }, [graphPresets, payloadFor]);
+    const creating = isNewNamedGraph(name, {
+      loadedName: graphPresets.loadedName, presets: graphPresets.presets,
+    });
+    return graphPresets.saveAs(target, payloadFor(target)).then((ok) => {
+      if (ok && creating) {
+        try { onClearSession?.(); }
+        catch (err) {
+          console.error('CoordinatorLayout: clearing the prompt for a new graph failed:', err);
+        }
+        setCreatedGraph(target);
+      }
+      return ok;
+    });
+  }, [graphPresets, payloadFor, onClearSession]);
 
   // A loaded preset replaces the canvas. Chips unselect so they don't claim a
   // topology the saved graph didn't come from. Launch runs this graph as its
@@ -213,6 +228,11 @@ export default function CoordinatorLayout(props) {
     appliedPatternRef.current = null;
     return graphPresets.load(name, agents, brewConfig.roles);
   }, [graphPresets, agents, brewConfig.roles]);
+
+  const deleteGraph = useCallback((name) => {
+    if (!name) return Promise.resolve(false);
+    return graphPresets.remove(name);
+  }, [graphPresets]);
 
   // Built-in mode for an edge-less canvas; a graph mode otherwise.
   // What Launch will run — the same answer the Configure label shows.
@@ -354,6 +374,7 @@ export default function CoordinatorLayout(props) {
           loadedGraphName={graphPresets.loadedName}
           onSaveGraph={saveGraphAs}
           onLoadGraph={loadGraph}
+          onDeleteGraph={deleteGraph}
           launchTarget={target}
           onLaunch={() => setStep(STEPS.WORKSPACE)}
         />
@@ -401,6 +422,7 @@ export default function CoordinatorLayout(props) {
           onDropProposal={dropProposal}
           onAppendProposal={appendProposal}
           onApplyAutotune={applyAutotune}
+          createdGraph={createdGraph}
         />
       )}
     </div>

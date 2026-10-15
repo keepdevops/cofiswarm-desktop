@@ -8,6 +8,7 @@ import { describeLaunchTarget, isReservedGraphName } from './coordinatorLaunchTa
  * graph can be named, reloaded, and reused across patterns. `onSaveGraph(name)`
  * saves under an explicit name (Save As) or, when called with no name, in place
  * under the currently-loaded preset. `onLoadGraph(name)` hydrates a preset.
+ * `onDeleteGraph(name)` removes that one saved name from the store.
  *
  * Both callbacks resolve false rather than throwing when the store is
  * unreachable, so this bar raises an error toast on that path — a save or load
@@ -18,7 +19,8 @@ import { describeLaunchTarget, isReservedGraphName } from './coordinatorLaunchTa
  * base (see coordinatorLaunchTarget).
  */
 export default function GraphPresetBar({
-  savedGraphs = [], loadedGraphName, onSaveGraph, onLoadGraph, launchTarget = null,
+  savedGraphs = [], loadedGraphName, onSaveGraph, onLoadGraph, onDeleteGraph,
+  launchTarget = null,
 }) {
   const [busy, setBusy] = useState(false);
   const showToast = useToast();
@@ -82,6 +84,14 @@ export default function GraphPresetBar({
     else promptSave('');
   }, [loadedGraphName, onSaveGraph, promptSave, runSave]);
 
+  // Only the loaded name. A disabled control with no loaded graph cannot fire,
+  // and the callback is handed that name alone — never the rest of the list.
+  const remove = useCallback(() => {
+    if (!loadedGraphName || !onDeleteGraph) return;
+    runGuarded(() => onDeleteGraph(loadedGraphName), 'delete', loadedGraphName,
+      "the coordinator's graph store is unavailable");
+  }, [loadedGraphName, onDeleteGraph, runGuarded]);
+
   const onPick = useCallback((e) => {
     const name = e.target.value;
     if (!name) return;
@@ -107,6 +117,15 @@ export default function GraphPresetBar({
         title="Save as a new named graph">
         Save As…
       </button>
+      {onDeleteGraph && (
+        <button type="button" className="cf-btn cf-btn--ghost cf-btn--sm"
+          onClick={remove} disabled={busy || !loadedGraphName}
+          title={loadedGraphName
+            ? `Delete saved graph ${loadedGraphName}`
+            : 'Delete the loaded saved graph'}>
+          Delete
+        </button>
+      )}
       {loadedGraphName && (
         <span className="cf-graph__loaded" title="Loaded graph">◆ {loadedGraphName}</span>
       )}

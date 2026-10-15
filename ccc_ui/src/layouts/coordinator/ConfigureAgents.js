@@ -26,7 +26,7 @@ export default function ConfigureAgents({
   launchError = null, caption = '', onResetGraph, onRestoreDefaults,
   risk = null, autotune = null, tunedPlan = null, onAutotune, onReloadModels, kvReadings = [],
   showRounds = false, rounds = 2, onRoundsChange,
-  savedGraphs = [], loadedGraphName = null, onSaveGraph, onLoadGraph,
+  savedGraphs = [], loadedGraphName = null, onSaveGraph, onLoadGraph, onDeleteGraph,
   launchTarget = null,
 }) {
   const [selectedId, setSelectedId] = useState(null);
@@ -263,6 +263,7 @@ export default function ConfigureAgents({
             <GraphPresetBar
               savedGraphs={savedGraphs} loadedGraphName={loadedGraphName}
               onSaveGraph={onSaveGraph} onLoadGraph={onLoadGraph}
+              onDeleteGraph={onDeleteGraph}
               launchTarget={launchTarget}
             />
           )}

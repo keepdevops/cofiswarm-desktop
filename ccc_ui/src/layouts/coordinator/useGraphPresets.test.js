@@ -10,7 +10,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { useGraphPresets } from './useGraphPresets';
 import {
-  fetchGraphPresets, fetchGraphPreset, saveGraphPreset,
+  fetchGraphPresets, fetchGraphPreset, saveGraphPreset, deleteGraphPreset,
 } from '../../api/graphsApi';
 
 jest.mock('../../api/graphsApi', () => ({
@@ -34,6 +34,7 @@ beforeEach(() => {
   fetchGraphPresets.mockResolvedValue([]);
   fetchGraphPreset.mockResolvedValue(null);
   saveGraphPreset.mockResolvedValue({ ok: true });
+  deleteGraphPreset.mockResolvedValue({ deleted: 'x' });
 });
 
 describe('offline — nothing reaches the coordinator', () => {
@@ -119,9 +120,9 @@ describe('load reports its outcome so the picker can surface it', () => {
     expect(result.current.loadedBase).toBe('cascade');
   });
 
-  test('a graph listed but missing from the store returns false and warns', async () => {
+  test('a graph listed but missing from the store returns false and logs', async () => {
     // Deleted by another session since the picker was last refreshed.
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
     fetchGraphPreset.mockResolvedValue(null);
     const { result } = mount(true);
 
@@ -130,8 +131,8 @@ describe('load reports its outcome so the picker can surface it', () => {
 
     expect(ok).toBe(false);
     expect(result.current.loadedName).toBeNull();
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('not found'));
-    warn.mockRestore();
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('not found'));
+    error.mockRestore();
   });
 
   test('a rejected GET returns false and logs', async () => {
@@ -188,5 +189,66 @@ describe('online — the gate is not in the way', () => {
     await act(async () => { ok = await result.current.saveAs('', PAYLOAD); });
     expect(ok).toBe(false);
     expect(saveGraphPreset).not.toHaveBeenCalled();
+  });
+});
+
+describe('delete removes one named preset', () => {
+  test('delete of the loaded name hits only that name and clears the badge', async () => {
+    fetchGraphPreset.mockResolvedValue({ base_mode: 'flat', nodes: [], edges: [] });
+    const { result } = mount(true);
+    await act(async () => { await result.current.load('alpha', []); });
+
+    let ok;
+    await act(async () => { ok = await result.current.remove('alpha'); });
+
+    expect(ok).toBe(true);
+    expect(deleteGraphPreset).toHaveBeenCalledTimes(1);
+    expect(deleteGraphPreset).toHaveBeenCalledWith('alpha');
+    expect(result.current.loadedName).toBeNull();
+    expect(result.current.loadedBase).toBeNull();
+    expect(fetchGraphPresets).toHaveBeenCalled();
+  });
+
+  test('delete of a different name leaves the loaded graph alone', async () => {
+    fetchGraphPreset.mockResolvedValue({ base_mode: 'flat', nodes: [], edges: [] });
+    const { result } = mount(true);
+    await act(async () => { await result.current.load('alpha', []); });
+
+    let ok;
+    await act(async () => { ok = await result.current.remove('beta'); });
+
+    expect(ok).toBe(true);
+    expect(deleteGraphPreset).toHaveBeenCalledWith('beta');
+    expect(result.current.loadedName).toBe('alpha');
+    expect(result.current.loadedBase).toBe('flat');
+  });
+
+  test('an offline delete does not call the store and reports failure', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const { result } = mount(false);
+
+    let ok;
+    await act(async () => { ok = await result.current.remove('alpha'); });
+
+    expect(ok).toBe(false);
+    expect(deleteGraphPreset).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('alpha'));
+    warn.mockRestore();
+  });
+
+  test('a rejected delete logs and reports failure without clearing a loaded name', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    deleteGraphPreset.mockRejectedValue(new Error('boom'));
+    fetchGraphPreset.mockResolvedValue({ base_mode: 'flat', nodes: [], edges: [] });
+    const { result } = mount(true);
+    await act(async () => { await result.current.load('alpha', []); });
+
+    let ok;
+    await act(async () => { ok = await result.current.remove('alpha'); });
+
+    expect(ok).toBe(false);
+    expect(result.current.loadedName).toBe('alpha');
+    expect(error).toHaveBeenCalledWith('useGraphPresets: delete failed:', expect.any(Error));
+    error.mockRestore();
   });
 });
