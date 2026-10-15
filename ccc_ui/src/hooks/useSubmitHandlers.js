@@ -1,21 +1,15 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { splitIntoChunks } from '../api/orchestrateApi';
 import { getModeManifestEntry, PYTHON_ORCHESTRATE_MODES } from '../utils/modeManifest';
-import { buildQualityPassInstruction, buildSendBestContinueOpts, execSaveCode } from './useSubmitHandlers.helpers';
-import { qualityPassContextPolicy } from '../utils/qualityPassContext';
-export { buildCodeExport } from '../utils/codeSave'; // re-export for static audits
 
 export function useSubmitHandlers({
-  submit, loadHistory, currentSession, activeMode, useRag,
-  responses, activeAgents, flatPickAgent,
+  submit, loadHistory, currentSession, activeMode, useRag = false,
+  activeAgents,
   modeWarnings = [], memoryPressure = null, hostMemory = null,
   kvReadings = [],
   agentHealthByName = {},
-  qualityPassTarget = null,
-  onModeWarning, onSaveCodeToast, onMemoryPressureWarning,
+  onModeWarning, onMemoryPressureWarning,
 }) {
-  const [pendingPrompt, setPendingPrompt] = useState(null);
-
   const handleSubmit = useCallback(async (prompt, temperature, opts = {}) => {
     if (PYTHON_ORCHESTRATE_MODES.has(activeMode) && !opts.followup && !opts.qualityPass) {
       let orchestrateParams = opts.modeParams || {};
@@ -29,14 +23,11 @@ export function useSubmitHandlers({
           warnings: [`${activeMode}: only ${freeGb.toFixed(1)} GB free — elevated pressure during multi-agent run`],
         });
       }
-      setPendingPrompt(prompt);
       try {
         await submit(prompt, temperature, { orchestrateMode: activeMode, orchestrateParams, useRag, ragTopK: opts.ragTopK, ragMinScore: opts.ragMinScore, ragSources: opts.ragSources, saveToRag: opts.saveToRag });
         loadHistory();
       } catch (err) {
         console.error(`[useSubmitHandlers] ${activeMode} failed:`, err);
-      } finally {
-        setPendingPrompt(null);
       }
       return;
     }
@@ -52,7 +43,6 @@ export function useSubmitHandlers({
       onMemoryPressureWarning?.(memoryPressure);
     }
 
-    setPendingPrompt(prompt);
     try {
       const autoOpts = { ...opts };
       if (currentSession?.sessionId && !opts.followup && !opts.qualityPass) {
@@ -64,7 +54,6 @@ export function useSubmitHandlers({
           max_context_chars: 5000,
         };
       }
-      // Compute max KV usage ratio to pass to coordinator for adaptive max_select
       const kvPressure = kvReadings.length > 0
         ? Math.max(...kvReadings.filter(r => r.ok && Number.isFinite(r.usage)).map(r => r.usage), 0)
         : 0;
@@ -75,35 +64,8 @@ export function useSubmitHandlers({
       loadHistory();
     } catch (err) {
       console.error('Submission failed:', err);
-    } finally {
-      setPendingPrompt(null);
     }
   }, [submit, loadHistory, currentSession, activeMode, useRag, kvReadings, hostMemory, modeWarnings, memoryPressure, agentHealthByName, activeAgents, onModeWarning, onMemoryPressureWarning]);
 
-  const handleQualityPass = useCallback(async (temperature = 0.2) => {
-    const policy = qualityPassContextPolicy(activeMode || 'pipeline');
-    if (qualityPassTarget) policy.target_agent = qualityPassTarget;
-    await handleSubmit(buildQualityPassInstruction(), temperature, {
-      followup: true, qualityPass: true,
-      contextPolicy: policy,
-    });
-  }, [handleSubmit, activeMode, qualityPassTarget]);
-
-  const handleFollowUp = useCallback(async (text, contextPolicy) => {
-    await handleSubmit(text, 0.5, { followup: true, contextPolicy });
-    loadHistory();
-  }, [handleSubmit, loadHistory]);
-
-  const handleSendBestContinue = async (temperature = 0.2) => {
-    if (!flatPickAgent || !responses[flatPickAgent]) return;
-    await handleSubmit(
-      'Refine and finalize the selected variant. Address gaps, risks, and production readiness.',
-      temperature,
-      buildSendBestContinueOpts(flatPickAgent),
-    );
-  };
-
-  const handleSaveCode = () => execSaveCode(activeAgents, responses, onSaveCodeToast);
-
-  return { pendingPrompt, handleSubmit, handleQualityPass, handleFollowUp, handleSendBestContinue, handleSaveCode };
+  return { handleSubmit };
 }

@@ -11,7 +11,6 @@
  * - Mode change: optimistic update, rapid switches
  * - Agent refresh: list deduplication, stable reference
  * - Dynamic role switching under concurrent operations
- * - flatPickAgent reset on mode change
  */
 import { act, renderHook } from '@testing-library/react';
 import { useCoordinatorState } from './useCoordinatorState';
@@ -250,20 +249,6 @@ describe('useCoordinatorState — mode changes', () => {
     cleanup();
   });
 
-  it('flatPickAgent cleared when mode changes away from flat', async () => {
-    setActiveMode.mockResolvedValue({ mode: 'pipeline' });
-    const { stateRef, cleanup } = mountHook(true);
-    await flush();
-
-    act(() => { stateRef.current.setFlatPickAgent('architect'); });
-    expect(stateRef.current.flatPickAgent).toBe('architect');
-
-    fetchModes.mockResolvedValue(makeModes('pipeline')); // coordinator reports the new mode on refetch
-    await act(async () => { await stateRef.current.handleModeChange('pipeline'); });
-    expect(stateRef.current.flatPickAgent).toBeNull();
-    cleanup();
-  });
-
   it('rapid mode switches converge to last value', async () => {
     const { stateRef, cleanup } = mountHook(true);
     await flush();
@@ -435,15 +420,4 @@ describe('useCoordinatorState — edge cases', () => {
     cleanup();
   });
 
-  it('flatPickAgent independent set/clear', () => {
-    const { stateRef, cleanup } = mountHook(false);
-    expect(stateRef.current.flatPickAgent).toBeNull();
-
-    act(() => { stateRef.current.setFlatPickAgent('programmer'); });
-    expect(stateRef.current.flatPickAgent).toBe('programmer');
-
-    act(() => { stateRef.current.setFlatPickAgent(null); });
-    expect(stateRef.current.flatPickAgent).toBeNull();
-    cleanup();
-  });
 });
