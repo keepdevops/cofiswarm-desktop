@@ -67,6 +67,41 @@ void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_
         }
     });
 
+    // SSE must be forwarded as it arrives. The catch-all below reads the whole
+    // coordinator body first, which holds every token until the agent finishes.
+    auto sse = [&cors](const httplib::Request& req, httplib::Response& res) {
+        cors(res);
+        res.set_header("Cache-Control", "no-cache");
+        res.set_header("X-Accel-Buffering", "no");
+        const std::string path = req.path;
+        const std::string req_body = req.body;
+        const int port = g_env.coordinator_port;
+        res.set_chunked_content_provider("text/event-stream",
+            [path, req_body, port](size_t, httplib::DataSink& sink) {
+                httplib::Client coord("127.0.0.1", port);
+                coord.set_connection_timeout(5);
+                coord.set_read_timeout(300);
+                auto r = coord.Post(path, httplib::Headers{}, req_body,
+                    "application/json",
+                    [&sink](const char* data, size_t len) {
+                        return sink.write(data, len);
+                    });
+                if (!r) {
+                    std::cerr << "[sse] " << path << " coordinator unreachable\n";
+                    const std::string err =
+                        "event: error\ndata: {\"error\":\"Coordinator offline\"}\n\n";
+                    sink.write(err.data(), err.size());
+                } else if (r->status != 200) {
+                    std::cerr << "[sse] " << path << " coordinator status "
+                              << r->status << "\n";
+                }
+                sink.done();
+                return true;
+            });
+    };
+    svr.Post("/api/architect/stream", sse);
+    svr.Post("/api/mlx/stream", sse);
+
     // Catch-all forward to coordinator
     auto fwd = [&cors](const httplib::Request& req, httplib::Response& res) {
         cors(res);

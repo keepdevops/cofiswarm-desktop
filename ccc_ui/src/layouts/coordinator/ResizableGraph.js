@@ -1,7 +1,9 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 
 const KEY_STEP = 24;
-const BODY_FLOOR = 120;
+// Transcript slice kept under the canvas. 120px already filled a short
+// workspace, so the cap equalled the current height and a drag could not grow it.
+const BODY_FLOOR = 72;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -73,6 +75,14 @@ export default function ResizableGraph({
     dragging.current = true;
     origin.current = { y: e.clientY, h: height };
     e.preventDefault();
+    const target = e.currentTarget;
+    if (target && typeof target.setPointerCapture === 'function' && Number.isFinite(e.pointerId)) {
+      try {
+        target.setPointerCapture(e.pointerId);
+      } catch (err) {
+        console.error('ResizableGraph: setPointerCapture failed:', err);
+      }
+    }
     const move = (ev) => {
       if (!dragging.current || !origin.current || !Number.isFinite(ev.clientY)) return;
       const next = origin.current.h + (ev.clientY - origin.current.y);
@@ -81,6 +91,7 @@ export default function ResizableGraph({
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
       if (!dragging.current) return;
       dragging.current = false;
       origin.current = null;
@@ -88,6 +99,7 @@ export default function ResizableGraph({
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   }, [height, min, cap, storageKey]);
 
   const onKeyDown = useCallback((e) => {

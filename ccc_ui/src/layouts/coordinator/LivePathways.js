@@ -1,14 +1,69 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import AgentGraph from './AgentGraph';
 import ResizableGraph from './ResizableGraph';
 
 const CLIP = 72;
+const SIM_MS = 1400;
+const SIM_LINES = [
+  'scope the change',
+  'check the schema',
+  'draft the patch',
+  'review the diff',
+  'run the tests',
+];
+
+/** One hop of the offline demo. A real stream replaces this entirely. */
+export function simulationFrame(agents, edges, tick) {
+  const nameOf = (id) => agents.find((a) => a.id === id)?.name || id;
+  const names = agents.map((a) => a.name || a.id).filter(Boolean);
+  if (!names.length) return { loading: false, responses: {}, stageOutputs: [] };
+  const text = SIM_LINES[tick % SIM_LINES.length];
+  if (!edges.length) {
+    const name = names[tick % names.length];
+    return {
+      loading: true,
+      responses: { [name]: text },
+      stageOutputs: [{ step: 1, agent: name, output: '' }],
+    };
+  }
+  const edge = edges[tick % edges.length];
+  const from = nameOf(edge.from);
+  const to = nameOf(edge.to);
+  return {
+    loading: true,
+    responses: { [from]: text },
+    stageOutputs: [
+      { step: 1, agent: from, output: text },
+      { step: 2, agent: to, output: '' },
+    ],
+  };
+}
+
+/** A diagram cell or fence is not the message. Keep the first sentence. */
+function proseLine(line) {
+  const stripped = line
+    .replace(/```[\w-]*/g, ' ')
+    .replace(/[|+\-=<>*`#]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const words = stripped.split(' ').filter((w) => /[A-Za-z]{3}/.test(w));
+  return words.length >= 3 ? stripped : '';
+}
 
 /** One line of real stream text, short enough to sit on an edge or node. */
 export function clipMessage(text, limit = CLIP) {
-  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  const lines = String(text || '').split('\n').map((line) => line.trim()).filter(Boolean);
+  const sentence = lines.map(proseLine).find(Boolean);
+  const t = sentence || lines.join(' ').replace(/\s+/g, ' ').trim();
   if (!t) return '';
   return t.length <= limit ? t : `${t.slice(0, limit - 1)}…`;
+}
+
+/** The newest tokens, so a live chip moves as the stream grows. */
+export function clipLive(text, limit = CLIP) {
+  const flat = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!flat) return '';
+  return flat.length <= limit ? flat : `…${flat.slice(-(limit - 1))}`;
 }
 
 /**
@@ -29,8 +84,7 @@ function completedText(name, stages, responses) {
   for (let i = stages.length - 1; i >= 0; i -= 1) {
     if (stages[i].agent === name && stages[i].output) return stages[i].output;
   }
-  const open = stages.some((s) => s.agent === name && !s.output);
-  if (open) return '';
+  // An open stage has no final output yet. The token stream is the message.
   return responses?.[name] || '';
 }
 
@@ -45,7 +99,6 @@ function completedText(name, stages, responses) {
  */
 export function pathwayState({ agents = [], edges = [], loading = false, responses, stageOutputs }) {
   const speaking = speakingNames(loading, responses, stageOutputs);
-  if (!loading) return { speaking: [], edgeNotes: {}, nodeNotes: {} };
 
   const nameById = Object.fromEntries(agents.map((a) => [a.id, a.name || a.id]));
   const allowed = new Map();
@@ -63,7 +116,8 @@ export function pathwayState({ agents = [], edges = [], loading = false, respons
     if (!edgeId) return;
     hopMap.set(`${from}->${to}`, {
       edgeId,
-      text: clipMessage(completedText(from, stages, responses)),
+      from,
+      text: completedText(from, stages, responses),
       to,
     });
   };
@@ -86,17 +140,22 @@ export function pathwayState({ agents = [], edges = [], loading = false, respons
   const speakingSet = new Set(speaking);
   const edgeNotes = {};
   hopMap.forEach((hop) => {
-    edgeNotes[hop.edgeId] = { hot: speakingSet.has(hop.to), text: hop.text };
+    const live = speakingSet.has(hop.from);
+    edgeNotes[hop.edgeId] = {
+      hot: speakingSet.has(hop.to),
+      text: live ? clipLive(hop.text) : clipMessage(hop.text),
+    };
   });
 
+  // While an agent is speaking, the chip shows the newest tokens. After the
+  // run, it keeps the first sentence. A swarm has no edge to hang that on.
   const nodeNotes = {};
-  if (edges.length === 0) {
-    agents.forEach((a) => {
-      const name = a.name || a.id;
-      const text = clipMessage(responses?.[name] || completedText(name, stages, responses));
-      if (text) nodeNotes[a.id] = text;
-    });
-  }
+  agents.forEach((a) => {
+    const name = a.name || a.id;
+    const raw = completedText(name, stages, responses) || responses?.[name];
+    const text = speakingSet.has(name) ? clipLive(raw) : clipMessage(raw);
+    if (text) nodeNotes[a.id] = text;
+  });
 
   return { speaking, edgeNotes, nodeNotes };
 }
@@ -108,10 +167,27 @@ export function pathwayState({ agents = [], edges = [], loading = false, respons
  */
 export default function LivePathways({
   agents = [], edges = [], loading = false, responses, stageOutputs, caption = '',
+  simulate = false,
 }) {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!simulate) return undefined;
+    const id = setInterval(() => setTick((n) => n + 1), SIM_MS);
+    return () => clearInterval(id);
+  }, [simulate]);
+  const sim = useMemo(
+    () => (simulate ? simulationFrame(agents, edges, tick) : null),
+    [simulate, agents, edges, tick],
+  );
   const { speaking, edgeNotes, nodeNotes } = useMemo(
-    () => pathwayState({ agents, edges, loading, responses, stageOutputs }),
-    [agents, edges, loading, responses, stageOutputs],
+    () => pathwayState({
+      agents,
+      edges,
+      loading: sim ? sim.loading : loading,
+      responses: sim ? sim.responses : responses,
+      stageOutputs: sim ? sim.stageOutputs : stageOutputs,
+    }),
+    [agents, edges, loading, responses, stageOutputs, sim],
   );
   if (!agents.length) return null;
   return (
@@ -134,7 +210,7 @@ export default function LivePathways({
       </ResizableGraph>
       <p className="cf-graph__legend">
         {speaking.length
-          ? `Speaking: ${speaking.join(', ')}`
+          ? `Speaking: ${speaking.join(', ')}${sim ? ' · simulated' : ''}`
           : (caption || 'Directed pathways show who can send to whom.')}
       </p>
     </section>

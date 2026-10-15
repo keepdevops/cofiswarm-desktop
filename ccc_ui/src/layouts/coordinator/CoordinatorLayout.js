@@ -35,7 +35,7 @@ export default function CoordinatorLayout(props) {
   } = props;
 
   const [step, setStep] = useState(STEPS.CONFIGURE);
-  const [pattern, setPattern] = useState(null);
+  const [pattern, setPattern] = useState('orchestrator');
   const [agents, setAgents] = useState(() => rolesToAgents(null));
   const [edges, setEdges] = useState([]);
   const [rounds, setRounds] = useState(2);
@@ -115,13 +115,24 @@ export default function CoordinatorLayout(props) {
   // Seed the roster from the live swarm roles once they load (exactly once). If
   // a pattern was already applied (user picked it before roles arrived), relay
   // the topology onto the live roster so its relationships aren't lost.
+  // Draw the default pathways once, before roles arrive, so Message pathways is
+  // not an unconnected grid. The seed below re-lays the same pattern on the
+  // live roster. A later template pick or a loaded graph replaces this.
+  useEffect(() => {
+    if (appliedPatternRef.current) return;
+    applyTopology('orchestrator');
+  }, [applyTopology]);
+
   useEffect(() => {
     if (seededRef.current) return;
     if (brewConfig.roles && brewConfig.roles.length > 0) {
       const seeded = rolesToAgents(brewConfig.roles, brewConfig.roleModels);
       setAgents(seeded);
       seededRef.current = true;
-      if (pattern && appliedPatternRef.current === pattern) applyTopology(pattern, seeded);
+      const id = pattern || 'orchestrator';
+      if (!appliedPatternRef.current || appliedPatternRef.current === id) {
+        applyTopology(id, seeded);
+      }
     }
   }, [brewConfig.roles, brewConfig.roleModels, pattern, applyTopology]);
 

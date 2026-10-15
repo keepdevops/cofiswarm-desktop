@@ -157,9 +157,10 @@ body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
 }
 .cf-edge__msg--hot { border-color: var(--cf-blue); }
 .cf-node__note {
-  position: absolute; left: 4px; right: 4px; top: calc(100% + 4px);
+  position: absolute; left: 4px; right: 4px; top: calc(100% + 4px); z-index: 3;
   font-size: 10px; font-weight: 500; line-height: 1.3; color: var(--color-text-body);
-  background: var(--color-bg-elevated); border-radius: 6px; padding: 2px 6px;
+  background: var(--color-bg-elevated); border: 1px solid var(--cf-card-border);
+  border-radius: 6px; padding: 2px 6px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .cf-node--speaking { z-index: 2; box-shadow: 0 0 0 3px #fff, 0 0 18px var(--cf-blue); }
@@ -177,14 +178,28 @@ body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
 .cf-template__icon svg { width: 14px; height: 14px; }
 .cf-live-graph { margin: 0 0 var(--space-md); flex: 0 0 auto; }
 .cf-live-graph .cf-graph-area { height: var(--cf-graph-h, 240px); }
-/* Horizontal twin of .cf-split__bar: same grip, row-resize, under the canvas. */
+/* Horizontal twin of .cf-split__bar. The grip stays visible at rest — the column
+   splitter's border color disappears on the black canvas — and the bar is tall
+   enough to grab without covering the scale-to-fit graph. */
+.cf-graph-resize { position: relative; overflow: visible; }
 .cf-graph-resize__bar {
-  flex: 0 0 auto; height: 14px; width: 100%;
+  position: relative; z-index: 2;
+  flex: 0 0 auto; height: 20px; width: 100%;
   display: flex; align-items: center; justify-content: center;
   cursor: row-resize; background: transparent; border: none; padding: 0;
-  touch-action: none;
+  margin: 0; touch-action: none; user-select: none;
 }
-.cf-graph-resize__bar .cf-split__grip { width: 46px; height: 4px; }
+.cf-graph-resize__bar::before {
+  content: ""; position: absolute; left: 8px; right: 8px; height: 1px;
+  background: var(--color-text-dim); pointer-events: none;
+}
+.cf-graph-resize__bar .cf-split__grip {
+  position: relative; z-index: 1;
+  width: 72px; height: 8px; border-radius: 999px;
+  background: var(--color-text-muted);
+}
+.cf-graph-resize__bar:hover,
+.cf-graph-resize__bar:focus-visible { background: var(--color-white-overlay); }
 .cf-graph-resize__bar:hover .cf-split__grip,
 .cf-graph-resize__bar:focus-visible .cf-split__grip { background: var(--cf-blue); }
 .cf-graph-resize__bar:focus-visible { outline: none; }

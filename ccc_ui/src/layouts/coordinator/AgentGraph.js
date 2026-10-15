@@ -110,11 +110,14 @@ export default function AgentGraph({
       minX = Math.min(minX, x); minY = Math.min(minY, y);
       maxX = Math.max(maxX, x + NODE_W); maxY = Math.max(maxY, y + NODE_H);
     });
+    // Notes hang just under the node. The bottom pad has to include them or
+    // the graph area's overflow:hidden clips the message.
+    const noteExtra = Object.keys(nodeNotes).length ? 28 : 0;
     return {
-      w: (maxX - minX) + PAD * 2, h: (maxY - minY) + PAD * 2,
+      w: (maxX - minX) + PAD * 2, h: (maxY - minY) + PAD * 2 + noteExtra,
       originX: minX - PAD, originY: minY - PAD,
     };
-  }, [agents]);
+  }, [agents, nodeNotes]);
 
   // Track the visible area so the graph can be scaled to fit it.
   useEffect(() => {
@@ -140,6 +143,11 @@ export default function AgentGraph({
   // Shrink-to-fit: never enlarge past 1:1, but scale down so the full graph is
   // visible without scrolling.
   const { scale, offsetX, offsetY } = computeFit(content, area);
+  // The canvas shrinks to fit. Counter-scale the message chip so the words
+  // stay a readable size instead of collapsing with the nodes.
+  const label = 1 / Math.max(scale, 0.2);
+  const msgW = 168 * label;
+  const msgH = 26 * label;
 
   // Map a screen point into node-space (undo centering, scroll, scale, origin).
   const toContent = useCallback((clientX, clientY) => {
@@ -255,8 +263,12 @@ export default function AgentGraph({
                   onClick={(e) => { e.stopPropagation(); if (!readOnly) onDeleteEdge?.(edge.id); }}
                 />
                 {note?.text && (
-                  <foreignObject x={mid.x - 80} y={mid.y - 26} width="160" height="22" className="cf-edge__msgwrap">
-                    <div className={`cf-edge__msg${hotEdge ? ' cf-edge__msg--hot' : ''}`} title={note.text}>{note.text}</div>
+                  <foreignObject x={mid.x - msgW / 2} y={mid.y - msgH - 6} width={msgW} height={msgH} className="cf-edge__msgwrap">
+                    <div
+                      className={`cf-edge__msg${hotEdge ? ' cf-edge__msg--hot' : ''}`}
+                      title={note.text}
+                      style={{ fontSize: 13 * label, lineHeight: `${msgH}px`, height: msgH }}
+                    >{note.text}</div>
                   </foreignObject>
                 )}
                 {/* Hover-revealed delete badge sitting on the edge midpoint. */}
@@ -298,7 +310,18 @@ export default function AgentGraph({
             >
               {agent.name}
               {nodeNotes[agent.id] && (
-                <span className="cf-node__note" title={nodeNotes[agent.id]}>{nodeNotes[agent.id]}</span>
+                <span
+                  className="cf-node__note"
+                  title={nodeNotes[agent.id]}
+                  style={{
+                    fontSize: 13 * label,
+                    lineHeight: `${22 * label}px`,
+                    width: 220 * label,
+                    left: '50%',
+                    right: 'auto',
+                    transform: 'translateX(-50%)',
+                  }}
+                >{nodeNotes[agent.id]}</span>
               )}
               {active && !readOnly && onDeleteNode && (
                 <button

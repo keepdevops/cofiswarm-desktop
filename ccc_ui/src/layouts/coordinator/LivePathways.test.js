@@ -1,6 +1,6 @@
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react';
-import LivePathways, { speakingNames } from './LivePathways';
+import { act, render, fireEvent } from '@testing-library/react';
+import LivePathways, { clipLive, clipMessage, speakingNames } from './LivePathways';
 
 const agents = [
   { id: 'Lead', name: 'Lead', x: 40, y: 40 },
@@ -18,6 +18,65 @@ test('an idle graph keeps every directed pathway and lights nobody', () => {
   expect(edge.classList.contains('cf-edge--dim')).toBe(false);
   expect(container.querySelector('.cf-node--speaking')).toBeNull();
   expect(container.querySelector('.cf-edge--hot')).toBeNull();
+});
+
+test('a diagram is skipped so the pathway shows the first sentence', () => {
+  const raw = [
+    '```',
+    '| Frontend |',
+    '| Microservice API |',
+    '**Architecture Decisions:**',
+    'The system architecture is based on a microservices pattern.',
+  ].join('\n');
+  expect(clipMessage(raw)).toBe('The system architecture is based on a microservices pattern.');
+});
+
+test('an open stage shows the newest tokens, not the start of the buffer', () => {
+  const raw = `${'diagram '.repeat(20)}tail tokens here`;
+  expect(clipLive(raw).endsWith('tail tokens here')).toBe(true);
+  expect(clipLive(raw).startsWith('…')).toBe(true);
+  const { container } = render(
+    <LivePathways
+      agents={agents}
+      edges={edges}
+      loading
+      responses={{ Coder: raw }}
+      stageOutputs={[{ step: 1, agent: 'Coder', output: '' }]}
+    />,
+  );
+  const coder = Array.from(container.querySelectorAll('.cf-node'))
+    .find((n) => n.textContent.includes('Coder'));
+  expect(coder.querySelector('.cf-node__note').textContent).toBe(clipLive(raw));
+  expect(coder.classList.contains('cf-node--speaking')).toBe(true);
+});
+
+test('an open stage shows the tokens already streamed for that agent', () => {
+  const { container } = render(
+    <LivePathways
+      agents={agents}
+      edges={edges}
+      loading
+      responses={{ Coder: 'partial reply' }}
+      stageOutputs={[{ step: 1, agent: 'Coder', output: '' }]}
+    />,
+  );
+  const coder = Array.from(container.querySelectorAll('.cf-node'))
+    .find((n) => n.textContent.includes('Coder'));
+  expect(coder.querySelector('.cf-node__note').textContent).toBe('partial reply');
+  expect(coder.classList.contains('cf-node--speaking')).toBe(true);
+});
+
+test('simulation walks the pathway and labels the hop', () => {
+  jest.useFakeTimers();
+  const { container } = render(
+    <LivePathways agents={agents} edges={edges} simulate />,
+  );
+  expect(container.querySelector('.cf-edge__msg').textContent).toBe('scope the change');
+  expect(container.querySelector('.cf-node--speaking').textContent).toContain('Coder');
+  expect(container.querySelector('.cf-live-graph').textContent).toContain('simulated');
+  act(() => { jest.advanceTimersByTime(1400); });
+  expect(container.querySelector('.cf-edge__msg').textContent).toBe('check the schema');
+  jest.useRealTimers();
 });
 
 test('a stage event lights the speaking node and does not invent an edge traversal', () => {
@@ -57,6 +116,26 @@ test('a finished agent’s text rides the existing edge to the next speaker', ()
   const coder = Array.from(container.querySelectorAll('.cf-node'))
     .find((n) => n.textContent.includes('Coder'));
   expect(coder.classList.contains('cf-node--speaking')).toBe(true);
+});
+
+test('a finished run keeps the sender’s text on the pathway and the node', () => {
+  const { container } = render(
+    <LivePathways
+      agents={agents}
+      edges={edges}
+      loading={false}
+      responses={{ Lead: 'plan the module', Coder: 'done' }}
+      stageOutputs={[
+        { step: 1, agent: 'Lead', output: 'plan the module' },
+        { step: 2, agent: 'Coder', output: 'done' },
+      ]}
+    />,
+  );
+  expect(container.querySelector('.cf-edge__msg').textContent).toBe('plan the module');
+  const lead = Array.from(container.querySelectorAll('.cf-node'))
+    .find((n) => n.textContent.includes('Lead'));
+  expect(lead.querySelector('.cf-node__note').textContent).toBe('plan the module');
+  expect(container.querySelector('.cf-node--speaking')).toBeNull();
 });
 
 test('a hop the pattern does not contain is not drawn', () => {

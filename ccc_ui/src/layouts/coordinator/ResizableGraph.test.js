@@ -80,7 +80,7 @@ test('measureGraphMax keeps a transcript floor and ignores a non-session frame',
   Object.defineProperty(session, 'scrollHeight', { value: 800 });
   Object.defineProperty(area, 'clientHeight', { value: 240 });
   Object.defineProperty(body, 'clientHeight', { value: 400 });
-  expect(measureGraphMax(frame, 1200, 160)).toBe(520);
+  expect(measureGraphMax(frame, 1200, 160)).toBe(568);
   expect(measureGraphMax(frame, 400, 160)).toBe(400);
   expect(measureGraphMax(document.createElement('div'), 1200, 160)).toBe(1200);
 });
