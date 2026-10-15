@@ -5,9 +5,14 @@
 #include "proxy_configure_health.h"
 #include "proxy_reap.h"
 
+#include <cerrno>
 #include <cstdlib>
+#include <cstring>
+#include <dirent.h>
 #include <iostream>
 #include <string>
+#include <sys/stat.h>
+#include <unistd.h>
 
 // Reap every inference backend regardless of which launch spawned it — "Shutdown
 // Agent Swarm" means stop it all — but only OURS. Bare name kills (`llama-server`,
@@ -18,10 +23,13 @@
 // shape proxy_configure_spawn.cpp uses for docker-vllm.
 static void reap_inference_servers() {
     const std::string& slots = g_env.matrix_slots_dir;
+    // SIGKILL. SIGTERM lets llama-server unwind a full KV pool before it
+    // exits, so Shutdown returned while the servers were still resident and
+    // the next Launch waited on those ports.
     const std::string kills[] = {
-        proxy_reap::owned_llama_reap_cmd(slots),
-        proxy_reap::owned_python_reap_cmd(slots),
-        "pkill -f -- 'docker model run .* --backend vllm --port [0-9]+ --gpu-memory-utilization' 2>/dev/null",
+        proxy_reap::owned_llama_reap_cmd(slots, 9),
+        proxy_reap::owned_python_reap_cmd(slots, "", 9),
+        "pkill -9 -f -- 'docker model run .* --backend vllm --port [0-9]+ --gpu-memory-utilization' 2>/dev/null",
     };
     for (const std::string& cmd : kills) {
         // pkill returns 1 when nothing matched — not an error for us. Only a -1
@@ -53,6 +61,38 @@ static void kill_coordinator() {
         std::cerr << "[Shutdown] Warning: failed to run coordinator kill (" << cmd << ")\n";
 }
 
+// Drop saved KV slot files so the next launch does not restore them. Leave
+// the convert-job bookkeeping that shares this directory.
+static int clear_slot_files(const std::string& dir) {
+    if (dir.empty()) return 0;
+    DIR* d = opendir(dir.c_str());
+    if (!d) {
+        if (errno != ENOENT)
+            std::cerr << "[Shutdown] cannot open slots dir " << dir
+                      << ": " << std::strerror(errno) << "\n";
+        return 0;
+    }
+    int removed = 0;
+    while (dirent* ent = readdir(d)) {
+        const std::string name = ent->d_name;
+        if (name == "." || name == ".." || name == "convert-jobs.json") continue;
+        if (name.rfind("convert-", 0) == 0 && name.size() >= 4
+            && name.compare(name.size() - 4, 4, ".log") == 0)
+            continue;
+        const std::string path = dir + "/" + name;
+        struct stat st;
+        if (lstat(path.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) continue;
+        if (unlink(path.c_str()) == 0) {
+            ++removed;
+        } else {
+            std::cerr << "[Shutdown] failed to remove slot file " << path
+                      << ": " << std::strerror(errno) << "\n";
+        }
+    }
+    closedir(d);
+    return removed;
+}
+
 nlohmann::json proxy_shutdown_swarm() {
     std::cout << "[Shutdown] Reaping swarm: inference servers + coordinator (port "
               << g_env.coordinator_port << ")" << std::endl;
@@ -65,6 +105,11 @@ nlohmann::json proxy_shutdown_swarm() {
     const bool coord_was_up = coordinator_is_up();
     reap_inference_servers();
     kill_coordinator();
+    // Give SIGKILL a moment to drop the slot files before we unlink them.
+    usleep(200 * 1000);
+    const int slots_cleared = clear_slot_files(g_env.matrix_slots_dir);
+    std::cout << "[Shutdown] Cleared " << slots_cleared << " slot file(s) from "
+              << g_env.matrix_slots_dir << std::endl;
 
     // No launch is in progress after a full reap — clear stale per-port progress
     // so /api/configure/status doesn't report phantom "ready" ports.
@@ -76,5 +121,6 @@ nlohmann::json proxy_shutdown_swarm() {
     return {
         {"status", "ok"},
         {"coordinator_stopped", coord_was_up},
+        {"slots_cleared", slots_cleared},
     };
 }

@@ -3,6 +3,7 @@ import WorkspaceAgents from './WorkspaceAgents';
 import CoordinatorBody from './CoordinatorBody';
 import SessionSwitcher from './SessionSwitcher';
 import DeployProgress from './DeployProgress';
+import LivePathways from './LivePathways';
 import { updateOrchestrateHistory } from '../../api/orchestrateApi';
 
 const greeting = (session, patternName, count) => ({
@@ -32,8 +33,9 @@ const entryToReply = (entry) => {
  * demo), so the composer always yields visible feedback.
  */
 export default function Workspace({
-  patternName, activeMode = null, agents, online, activeAgents = [], kvReadings = [], kvHistory = new Map(),
-  responses, finalAnswer, loading, error, currentSession,
+  patternName, activeMode = null, agents, edges = [], caption = '', online, activeAgents = [],
+  kvReadings = [], kvHistory = new Map(),
+  responses, finalAnswer, loading, stageOutputs, error, currentSession,
   history = [], onSubmit, onConfigure, onClearSession, onSwitchSession,
   onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
   onShutdown, shuttingDown = false, shutdownError = null,
@@ -240,6 +242,10 @@ export default function Workspace({
             </div>
             <span className="cf-context">🧠 Context: 128k</span>
           </div>
+          <LivePathways
+            agents={agents} edges={edges} loading={loading}
+            responses={responses} stageOutputs={stageOutputs} caption={caption}
+          />
           <div className="cf-session__body" ref={bodyRef} onScroll={onBodyScroll}>
             {messages.map((m) => (
               <div key={m.id} className={`cf-msg cf-msg--${m.from}`}>

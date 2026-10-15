@@ -62,3 +62,18 @@ test('switcher is absent when there is no history', () => {
   renderWorkspace();
   expect(screen.queryByRole('button', { name: /Prompt History/i })).toBeNull();
 });
+
+test('workspace header action buttons are the shared-size cluster', () => {
+  const { container } = renderWorkspace({ history, onLaunch: () => {}, onShutdown: () => {} });
+  const buttons = [...container.querySelectorAll('.cf-workspace__top .cf-configure__actions button')];
+  expect(buttons.map((b) => b.textContent.replace(/\s+/g, ' ').trim())).toEqual([
+    '← Configure Agents',
+    '⟲ Prompt History 2',
+    '🚀 Launch Agent Swarm',
+    '⏹ Shutdown Agent Swarm',
+    '+ New Prompt',
+  ]);
+  buttons.forEach((b) => expect(b.classList.contains('cf-btn')).toBe(true));
+  // Past-session rows live in the menu, not in the equal-size header cluster.
+  expect(container.querySelectorAll('.cf-sessions__item')).toHaveLength(0);
+});

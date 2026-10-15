@@ -34,6 +34,8 @@ int main() {
     // Command shape: quoted, regex-escaped dir, anchored at a word boundary.
     const std::string cmd = proxy_reap::owned_llama_reap_cmd(slots);
     assert(cmd.find("pkill -f") == 0);
+    assert(proxy_reap::owned_llama_reap_cmd(slots, 9).find("pkill -9 -f") == 0);
+    assert(proxy_reap::owned_python_reap_cmd(slots, "", 9).find("pkill -9 -f") == 0);
     assert(cmd.find("matrix-slots\\." + g_tag) != std::string::npos);  // '.' escaped
     assert(proxy_reap::owned_llama_reap_cmd("/tmp/it's").find("it'\\''s") != std::string::npos);
 

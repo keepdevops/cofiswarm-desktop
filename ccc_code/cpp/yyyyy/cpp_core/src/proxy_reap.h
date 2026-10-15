@@ -57,8 +57,13 @@ inline std::string owned_llama_pattern(const std::string& slots_dir) {
     return apply_slots(stack_defaults::kOwnedLlama, slots_dir);
 }
 
-inline std::string owned_llama_reap_cmd(const std::string& slots_dir) {
-    return "pkill -f -- " + sh_single_quote(owned_llama_pattern(slots_dir)) + " 2>/dev/null";
+// signal 0 keeps the historical `pkill -f` (SIGTERM). Shutdown passes 9 so a
+// llama-server cannot linger in a graceful exit while the next launch waits.
+inline std::string owned_llama_reap_cmd(const std::string& slots_dir, int signal = 0) {
+    std::string cmd = "pkill ";
+    if (signal > 0) cmd += "-" + std::to_string(signal) + " ";
+    cmd += "-f -- " + sh_single_quote(owned_llama_pattern(slots_dir)) + " 2>/dev/null";
+    return cmd;
 }
 
 // mlx_lm.server and vLLM are Python servers whose argv takes no free-form flag
@@ -76,10 +81,14 @@ inline std::string owner_marker_pattern(const std::string& slots_dir) {
 
 // module_ere empty → every marked server; else only `-m <module_ere>` ones.
 inline std::string owned_python_reap_cmd(const std::string& slots_dir,
-                                         const std::string& module_ere = "") {
+                                         const std::string& module_ere = "",
+                                         int signal = 0) {
     std::string pattern = owner_marker_pattern(slots_dir);
     if (!module_ere.empty()) pattern += ".*-m " + module_ere + "( |$)";
-    return "pkill -f -- " + sh_single_quote(pattern) + " 2>/dev/null";
+    std::string cmd = "pkill ";
+    if (signal > 0) cmd += "-" + std::to_string(signal) + " ";
+    cmd += "-f -- " + sh_single_quote(pattern) + " 2>/dev/null";
+    return cmd;
 }
 
 // Kill the LISTENER on each port, and only if it is one of ours. A bare

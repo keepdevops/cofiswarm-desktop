@@ -3,12 +3,28 @@
 #include "config/path_expand.h"
 #include "stack_ports.h"
 #include "proxy_models_scan.h"
+#include "httplib.h"
 
+#include <iostream>
 #include <map>
 #include <set>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <unistd.h>
+
+// A pinned port that already answers /v1/models with this file is the
+// pre-running server the pin was meant to keep. Any other listener is not.
+static bool listener_has_model(int port, const std::string& model) {
+    const auto slash = model.rfind('/');
+    const std::string base = slash == std::string::npos ? model : model.substr(slash + 1);
+    if (base.empty()) return false;
+    httplib::Client cli("127.0.0.1", port);
+    cli.set_connection_timeout(1);
+    cli.set_read_timeout(1);
+    auto response = cli.Get("/v1/models");
+    return response && response->status == 200
+        && response->body.find(base) != std::string::npos;
+}
 
 PortBuildResult proxy_configure_build_port_groups(
     nlohmann::json agents,
@@ -106,11 +122,17 @@ PortBuildResult proxy_configure_build_port_groups(
                 // handled
             } else if (bk == "docker") {
                 key_to_port[key] = PROXY_CONFIGURE_DOCKER_PORT;
-            } else if (fixed_port > 0) {
-                // Explicit port in swarm config wins unconditionally for all backends.
-                // Covers pre-running servers (llama/mlx/vllm) already bound to a port,
-                // and lets operators pin servers to specific ports across restarts.
+            } else if (fixed_port > 0 &&
+                       (ports_assign::is_port_available(fixed_port)
+                        || listener_has_model(fixed_port, model))) {
+                // A free pin, or a listener that already serves this model, stays.
                 key_to_port[key] = fixed_port;
+            } else if (fixed_port > 0) {
+                int alt = pick_port(-1);
+                std::cerr << "[Configure] port " << fixed_port
+                          << " is in use and does not serve " << model
+                          << "; assigning :" << alt << "\n";
+                key_to_port[key] = alt;
             } else if (bk == "docker-vllm" || bk == "mlx" || bk == "vllm") {
                 key_to_port[key] = pick_port(-1);
             } else {

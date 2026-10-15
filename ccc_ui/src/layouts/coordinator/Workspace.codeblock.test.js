@@ -28,6 +28,28 @@ test('coordinator code-block reply renders prose as text and code in a CodeMirro
   expect(container.textContent).not.toContain('```');
 });
 
+test('markdown fences and .md files open in the same CodeMirror editor', () => {
+  const md = ['Notes:', '```markdown', '# Title', 'A markdown file body.', '```'].join('\n');
+  const { container } = render(<CoordinatorBody text={md} />);
+  expect(container.querySelector('.cm-editor')).toBeTruthy();
+  expect(container.querySelector('.matrix-editor-toolbar__lang').textContent).toBe('markdown');
+  expect(container.querySelector('.cm-content').textContent).toContain('# Title');
+
+  const file = ['```text filename=README.md', '# Readme', 'Session notes live here.', '```'].join('\n');
+  const view = render(<CoordinatorBody text={file} />);
+  expect(view.container.querySelector('.cm-editor')).toBeTruthy();
+  expect(view.container.querySelector('.matrix-editor-toolbar__lang').textContent).toBe('markdown');
+  expect(view.container.querySelector('.cm-content').textContent).toContain('# Readme');
+});
+
+test('a code file still opens in CodeMirror with its language', () => {
+  const file = ['```python filename=app.py', 'print("ok")', '```'].join('\n');
+  const { container } = render(<CoordinatorBody text={file} />);
+  expect(container.querySelector('.cm-editor')).toBeTruthy();
+  expect(container.querySelector('.matrix-editor-toolbar__lang').textContent).toBe('python');
+  expect(container.querySelector('.cm-content').textContent).toContain('print("ok")');
+});
+
 test('an unterminated fence falls back to prose instead of rendering an editor', () => {
   const { container } = render(<CoordinatorBody text={'start ```python\nnot closed'} />);
   // No closing fence → no editor, tail shown as prose.

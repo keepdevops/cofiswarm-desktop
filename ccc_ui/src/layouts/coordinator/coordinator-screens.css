@@ -111,13 +111,56 @@ body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
 /* overflow is hidden, not auto: the graph always scales to fit (scale ≤ 1:1), so
    scrollbars are never needed. With `auto`, sub-pixel rounding at the fit boundary
    toggles a scrollbar on/off, which changes clientWidth and drives a ResizeObserver
-   feedback loop — seen as the diagram jittering/repainting. */
-.cf-graph-area { position: relative; height: 520px; background: var(--color-bg-void); border: 1px solid var(--cf-card-border); border-radius: 12px; overflow: hidden; }
+   feedback loop — seen as the diagram jittering/repainting.
+   Height is the user-dragged `--cf-graph-h` (ResizableGraph); the px fallback is
+   the unset default. Do not switch this back to overflow:auto. */
+.cf-graph-area { position: relative; height: var(--cf-graph-h, 520px); background: var(--color-bg-void); border: 1px solid var(--cf-card-border); border-radius: 12px; overflow: hidden; }
 .cf-graph-area--linking { cursor: crosshair; }
 .cf-graph-canvas { position: absolute; }
 .cf-graph-svg { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
-.cf-edge { fill: none; stroke: var(--color-text-muted); stroke-width: 2; pointer-events: stroke; cursor: pointer; }
+.cf-edge { fill: none; stroke: var(--cf-blue); stroke-width: 2.5; pointer-events: stroke; cursor: pointer; }
 .cf-edge:hover { stroke: var(--color-error); }
+.cf-edge--dim { opacity: 0.28; }
+.cf-edge--hot { stroke-width: 3.5; opacity: 1; }
+.cf-edge__msgwrap { overflow: visible; pointer-events: none; }
+.cf-edge__msg {
+  font-size: 10px; line-height: 18px; color: var(--color-text-body);
+  background: var(--color-bg-elevated); border: 1px solid var(--cf-card-border);
+  border-radius: 6px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cf-edge__msg--hot { border-color: var(--cf-blue); }
+.cf-node__note {
+  position: absolute; left: 4px; right: 4px; top: calc(100% + 4px);
+  font-size: 10px; font-weight: 500; line-height: 1.3; color: var(--color-text-body);
+  background: var(--color-bg-elevated); border-radius: 6px; padding: 2px 6px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cf-node--speaking { z-index: 2; box-shadow: 0 0 0 3px #fff, 0 0 18px var(--cf-blue); }
+.cf-node--dim { opacity: 0.38; }
+.cf-templates { display: flex; flex-wrap: wrap; gap: 6px; }
+.cf-template {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--cf-card-border); background: transparent;
+  color: var(--color-text-body); font-family: inherit; font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+.cf-template--active { border-color: var(--cf-blue); background: var(--cf-blue); color: #fff; }
+.cf-template__icon { display: inline-flex; }
+.cf-template__icon svg { width: 14px; height: 14px; }
+.cf-live-graph { margin: 0 0 var(--space-md); flex: 0 0 auto; }
+.cf-live-graph .cf-graph-area { height: var(--cf-graph-h, 240px); }
+/* Horizontal twin of .cf-split__bar: same grip, row-resize, under the canvas. */
+.cf-graph-resize__bar {
+  flex: 0 0 auto; height: 14px; width: 100%;
+  display: flex; align-items: center; justify-content: center;
+  cursor: row-resize; background: transparent; border: none; padding: 0;
+  touch-action: none;
+}
+.cf-graph-resize__bar .cf-split__grip { width: 46px; height: 4px; }
+.cf-graph-resize__bar:hover .cf-split__grip,
+.cf-graph-resize__bar:focus-visible .cf-split__grip { background: var(--cf-blue); }
+.cf-graph-resize__bar:focus-visible { outline: none; }
 .cf-edge--preview { stroke: var(--cf-blue); stroke-width: 2.5; stroke-dasharray: 6 5; pointer-events: none; }
 /* Delete badge on each edge — hidden until the edge (or badge) is hovered. */
 .cf-edge__delwrap { overflow: visible; }
@@ -192,6 +235,21 @@ body[data-theme="light"] .cf-modal__title { color: var(--color-text-body); }
   overflow: hidden;
 }
 .cf-workspace__top { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; gap: var(--space-lg); margin-bottom: var(--space-lg); flex-wrap: wrap; }
+/* Header action cluster shares one outer box. 240×36 fits the longest label
+   (Shutdown Agent Swarm) with its icon and the cf-btn padding, so text is not
+   clipped. Configure, graph, roster, and modal buttons are outside this scope. */
+.cf-workspace__top .cf-configure__actions > .cf-btn,
+.cf-workspace__top .cf-configure__actions > .cf-sessions {
+  box-sizing: border-box; width: 240px; height: 36px; flex: none;
+}
+.cf-workspace__top .cf-configure__actions > .cf-btn {
+  justify-content: center; white-space: nowrap;
+}
+.cf-workspace__top .cf-configure__actions > .cf-sessions { display: flex; }
+.cf-workspace__top .cf-configure__actions > .cf-sessions > .cf-btn {
+  box-sizing: border-box; width: 100%; height: 100%;
+  justify-content: center; white-space: nowrap;
+}
 .cf-workspace__title { display: flex; align-items: center; gap: var(--space-md); font-size: 2.4rem; font-weight: 800; color: #fff; margin: 0 0 var(--space-xs); }
 body[data-theme="light"] .cf-workspace__title { color: var(--color-text-body); }
 .cf-workspace__sub { color: var(--color-text-muted); margin: 0; }

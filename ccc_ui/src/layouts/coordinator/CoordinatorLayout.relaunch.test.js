@@ -39,7 +39,6 @@ async function toWorkspace() {
   render(<CoordinatorLayout online activeAgents={[]} hostMemory={{ ok: true, used_gb: 1, total_gb: 64 }} />);
   await waitFor(() => expect(swarmApi.fetchSwarmConfig).toHaveBeenCalled());
   fireEvent.click(screen.getAllByRole('radio')[0]);
-  fireEvent.click(b(/Configure Agents/i));
   await waitFor(() => b(/Workspace Prompt/i));
   fireEvent.click(b(/Workspace Prompt/i));
   await waitFor(() => b(/Launch Agent Swarm/i));
@@ -64,7 +63,6 @@ test('Launch stays usable after shutdown even once the coordinator reads OFFLINE
   const { rerender } = render(<CoordinatorLayout online activeAgents={[]} hostMemory={{ ok: true, used_gb: 1, total_gb: 64 }} />);
   await waitFor(() => expect(swarmApi.fetchSwarmConfig).toHaveBeenCalled());
   fireEvent.click(screen.getAllByRole('radio')[0]);
-  fireEvent.click(b(/Configure Agents/i));
   await waitFor(() => b(/Workspace Prompt/i));
   fireEvent.click(b(/Workspace Prompt/i));
   await waitFor(() => b(/Launch Agent Swarm/i));

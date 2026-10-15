@@ -1,14 +1,13 @@
 import React from 'react';
 
 const STEPS = [
-  ['1. Pattern', 'flat · pipeline · cascade · router'],
-  ['2. Configure Agents', 'roster, models, graph, ctx'],
-  ['3. Workspace Prompt', 'live session + composer'],
-  ['4. Launch Agent Swarm', 'POST /api/configure via proxy :3002'],
-  ['5. Wait for toasts', 'launching → Swarm online (2s poll, 90s cap)'],
-  ['6. Intelligent prompt', 'composer → onSubmit (disabled while awaiting)'],
-  ['7. View results', 'SSE tokens → Coordinator Team'],
-  ['8. Measure KV', 'Live Statistics · GET /api/pressure every 1s'],
+  ['1. Coordinator graph', 'pattern template draws directed pathways on the canvas'],
+  ['2. Workspace Prompt', 'same pathways stay up; the speaking agent lights'],
+  ['3. Launch Agent Swarm', 'POST /api/configure via proxy :3002'],
+  ['4. Wait for toasts', 'launching → Swarm online (2s poll, 90s cap)'],
+  ['5. Intelligent prompt', 'composer → onSubmit (disabled while awaiting)'],
+  ['6. View results', 'SSE tokens → Coordinator Team'],
+  ['7. Measure KV', 'Live Statistics · GET /api/pressure every 1s'],
 ];
 
 const HOPS = [

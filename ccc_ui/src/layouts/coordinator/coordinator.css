@@ -102,82 +102,11 @@ body[data-theme="light"] .cf-wordmark__name { color: var(--color-text-body); }
   max-width: 1400px;
   margin: 0 auto;
   /* border-box, or width:100% + the horizontal padding makes this box exactly
-     2 × --space-lg wider than its parent. The parent clips overflow-x, so the
-     excess is unreachable: the right-hand pattern card column and the absolutely
-     positioned "Configure Agents" CTA both fall outside the visible area. */
+     2 × --space-lg wider than its parent. The parent clips overflow-x. */
   box-sizing: border-box;
   padding: var(--space-xl) var(--space-lg);
   overflow-y: auto;
 }
-
-/* Hero */
-.cf-hero { display: block; text-align: left; margin-bottom: var(--space-lg); }
-.cf-hero__title { font-size: 2.6rem; font-weight: 800; color: #fff; margin: 0 0 var(--space-xs); white-space: nowrap; }
-body[data-theme="light"] .cf-hero__title { color: var(--color-text-body); }
-.cf-hero__sub { display: block; font-size: 1.05rem; color: var(--color-text-muted); margin: 0; white-space: nowrap; }
-.cf-hero__sub strong { color: var(--color-text-body); }
-
-/* Pattern grid */
-.cf-pattern-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-lg);
-}
-@media (max-width: 1024px) { .cf-pattern-grid { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 640px) { .cf-pattern-grid { grid-template-columns: 1fr; } }
-
-.cf-pattern-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  text-align: left;
-  padding: var(--space-lg);
-  background: var(--cf-card);
-  border: 1px solid var(--cf-card-border);
-  border-radius: 14px;
-  cursor: pointer;
-  transition: border-color var(--transition-base), box-shadow var(--transition-base);
-  font-family: inherit;
-}
-.cf-pattern-card:hover { border-color: var(--color-border-emphasis); }
-.cf-pattern-card--active {
-  border-color: var(--cf-blue);
-  box-shadow: 0 0 0 1px var(--cf-blue), 0 0 24px var(--color-accent-dim);
-}
-.cf-pattern-card__head { display: flex; align-items: center; gap: var(--space-md); }
-.cf-pattern-card__icon {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 44px; height: 44px;
-  border-radius: 10px;
-  background: var(--color-bg-elevated);
-  color: var(--cf-blue);
-}
-.cf-pattern-card__name { font-size: 1.3rem; font-weight: 700; color: #fff; }
-body[data-theme="light"] .cf-pattern-card__name { color: var(--color-text-body); }
-.cf-pattern-card__desc { color: var(--color-text-muted); font-size: 0.95rem; line-height: 1.5; }
-.cf-pattern-card__select {
-  display: flex; align-items: center; gap: var(--space-sm);
-  color: var(--color-text-body); font-size: 0.95rem;
-}
-
-/* Radio dot */
-.cf-radio {
-  width: 18px; height: 18px; border-radius: 50%;
-  border: 2px solid var(--color-border-emphasis);
-  display: inline-block; position: relative; flex: none;
-}
-.cf-radio--sm { width: 15px; height: 15px; }
-.cf-radio--on { border-color: var(--cf-blue); }
-.cf-radio--on::after {
-  content: ''; position: absolute; inset: 3px;
-  border-radius: 50%; background: var(--cf-blue);
-}
-
-/* Configure Pattern CTA pinned to the upper-right of the pattern screen; it's
-   absolutely positioned so it doesn't push the title down from the header. */
-.cf-patterns { position: relative; padding-top: var(--space-md); }
-.cf-patterns__top { position: absolute; top: var(--space-md); right: var(--space-lg); margin: 0; }
 
 /* Buttons */
 .cf-btn {
@@ -225,3 +154,53 @@ body[data-theme="light"] .cf-pattern-card__name { color: var(--color-text-body);
   text-transform: lowercase;
 }
 .matrix-editor-toolbar__actions { display: inline-flex; gap: var(--space-xs); }
+
+/* Workspace prompt editor fills the session transcript out to its scrollbar. */
+.cf-session__body > .cf-msg:has(.matrix-editor-wrapper) {
+  flex: 1 1 auto;
+  width: 100%;
+  align-items: stretch;
+}
+.cf-session__body > .cf-msg:has(.matrix-editor-wrapper) .cf-msg__col {
+  max-width: none;
+  width: auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cf-session__body > .cf-msg:has(.matrix-editor-wrapper) .cf-msg__bubble {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.cf-session__body .matrix-editor-wrapper {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  margin: var(--space-sm) 0;
+}
+.cf-session__body .matrix-editor-wrapper > [class*="cm-theme"] {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.cf-session__body .matrix-editor-wrapper .cm-editor {
+  flex: 1 1 auto;
+  width: 100% !important;
+  max-width: none !important;
+  height: 100% !important;
+  max-height: none !important;
+  min-height: 22rem;
+}
+.cf-session__body .matrix-editor-wrapper .cm-scroller {
+  overflow: auto !important;
+}

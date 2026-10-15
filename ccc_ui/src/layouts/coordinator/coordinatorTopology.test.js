@@ -70,6 +70,27 @@ test('debate exchanges both ways with the moderator and rebuts between opponents
   expect(has(edges, 'b', 'c') && has(edges, 'c', 'b')).toBe(true); // bidirectional rebuttal
 });
 
+test('acyclic patterns place each sender toward the start of the canvas', () => {
+  const forward = (pattern, axis) => {
+    const { edges, positions } = topo(pattern);
+    expect(edges.length).toBeGreaterThan(0);
+    edges.forEach((e) => {
+      expect(positions[e.from][axis]).toBeLessThanOrEqual(positions[e.to][axis]);
+    });
+  };
+  forward('pipeline', 'x');
+  forward('fanout', 'x');
+  forward('router', 'x');
+  forward('orchestrator', 'y');
+  forward('hierarchical', 'y');
+  expect(topo('swarm').edges).toHaveLength(0);
+});
+
+test('debate and reflective keep their back-edges', () => {
+  expect(has(topo('debate').edges, 'b', 'a')).toBe(true);
+  expect(has(topo('reflective').edges, 'd', 'a')).toBe(true);
+});
+
 test('degenerate rosters produce no edges', () => {
   expect(patternTopology('pipeline', []).edges).toHaveLength(0);
   expect(patternTopology('swarm', [{ id: 'solo' }]).edges).toHaveLength(0);
