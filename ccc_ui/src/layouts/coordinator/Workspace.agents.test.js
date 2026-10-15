@@ -21,8 +21,9 @@ test('Agents tab shows Active Agents with a row + cache bar per agent', () => {
   openAgents();
   expect(screen.getByText('Active Agents')).toBeTruthy();
   expect(rows(container)).toHaveLength(agents.length);
-  expect(screen.getByText('Lead')).toBeTruthy();
-  expect(screen.getByText('qwen2.5-coder')).toBeTruthy();
+  const list = within(container.querySelector('.cf-agents__list'));
+  expect(list.getByText('Lead')).toBeTruthy();
+  expect(list.getByText('qwen2.5-coder')).toBeTruthy();
   // A colored fill bar renders per row (scoped to the list — the pinned
   // per-backend CacheSummary above the list has its own bars).
   expect(container.querySelectorAll('.cf-agents__list .cf-bar__fill')).toHaveLength(agents.length);
@@ -83,5 +84,5 @@ test('search filters the agent list', () => {
   expect(rows(container)).toHaveLength(2);
   fireEvent.change(screen.getByLabelText(/Search agents/i), { target: { value: 'coder' } });
   expect(rows(container)).toHaveLength(1);
-  expect(screen.getByText('Coder')).toBeTruthy();
+  expect(within(container.querySelector('.cf-agents__list')).getByText('Coder')).toBeTruthy();
 });

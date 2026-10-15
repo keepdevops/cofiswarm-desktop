@@ -8,7 +8,11 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import Workspace from './Workspace';
 
 const agents = [{ id: 'a', name: 'Lead', model: 'm', role: 'r' }];
-const modes = [{ name: 'flat', kind: 'builtin' }, { name: 'critic_debate', backend: 'python' }];
+const modes = [
+  { name: 'flat', kind: 'builtin' },
+  { name: 'critic_debate', backend: 'python' },
+  { name: 'tree_of_thought', backend: 'python' },
+];
 const live = [{ name: 'architect' }, { name: 'reviewer' }, { name: 'tester' }];
 
 function sendPrompt(text = 'hi') {
@@ -29,6 +33,14 @@ test('critic_debate sends the picked roles as modeParams', () => {
   sendPrompt('review this');
   expect(onSubmit).toHaveBeenCalledWith('review this', 0.7,
     { modeParams: { generator: 'architect', critic: 'tester' } });
+});
+
+test('tree_of_thought sends generator and scorer as modeParams', () => {
+  const onSubmit = renderWs({ activeMode: 'tree_of_thought' });
+  fireEvent.change(screen.getByLabelText('Scorer'), { target: { value: 'tester' } });
+  sendPrompt('branch this');
+  expect(onSubmit).toHaveBeenCalledWith('branch this', 0.7,
+    { modeParams: { generator: 'architect', scorer: 'tester' } });
 });
 
 test('a mode without roles sends no options', () => {

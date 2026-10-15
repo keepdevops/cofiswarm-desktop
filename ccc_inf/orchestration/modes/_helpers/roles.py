@@ -1,9 +1,9 @@
 """Two-role agent selection shared by critic_debate, speculative and tree_of_thought.
 
-The UI sends no per-mode params, so a mode that insisted on explicit roles
-failed every run started from the Workspace. An explicit param always wins;
-otherwise the roles fall back to roster order — the first agent, then the
-second (or the first again on a one-agent roster).
+An explicit param always wins. The Workspace bar sends generator/critic,
+drafter/verifier, and generator/scorer for those three modes; a run with no
+live agents (or any other caller) falls back to roster order — the first
+agent, then the second (or the first again on a one-agent roster).
 """
 from __future__ import annotations
 

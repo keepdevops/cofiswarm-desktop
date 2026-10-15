@@ -1,8 +1,8 @@
 /**
  * OrchestrationBar — the Workspace's mode switcher and the role pickers for the
- * two Python modes that take named roles (critic_debate, speculative). Without
- * it the UI had no way to reach a Python mode, and those two always ran on
- * roster order.
+ * Python modes that take named roles (critic_debate, speculative,
+ * tree_of_thought). Without it the UI had no way to reach a Python mode, and
+ * those modes always ran on roster order.
  */
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
@@ -90,6 +90,13 @@ test('no live agents disables the role pickers and sends no roles', () => {
   expect(onParamsChange).toHaveBeenLastCalledWith({});
 });
 
-test('role keys cover exactly the two role-taking modes', () => {
-  expect(Object.keys(ROLE_KEYS).sort()).toEqual(['critic_debate', 'speculative']);
+test('tree_of_thought shows generator/scorer defaulting to roster order', () => {
+  const { onParamsChange } = setup({ activeMode: 'tree_of_thought' });
+  expect(screen.getByLabelText('Generator').value).toBe('architect');
+  expect(screen.getByLabelText('Scorer').value).toBe('reviewer');
+  expect(onParamsChange).toHaveBeenLastCalledWith({ generator: 'architect', scorer: 'reviewer' });
+});
+
+test('role keys cover exactly the role-taking modes', () => {
+  expect(Object.keys(ROLE_KEYS).sort()).toEqual(['critic_debate', 'speculative', 'tree_of_thought']);
 });

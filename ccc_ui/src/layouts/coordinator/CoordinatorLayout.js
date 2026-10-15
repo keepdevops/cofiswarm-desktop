@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react'
 import './coordinator.css';
 import { computeRiskEstimate } from '../../components/SwarmConfig.risk';
 import { useAutotune } from './useAutotune';
+import { memoryMapReady } from './coordinatorAutotuneGate';
 import CoordinatorHeader from './CoordinatorHeader';
 import CoordinatorHelp from './CoordinatorHelp';
 import ConfigureAgents from './ConfigureAgents';
@@ -108,7 +109,10 @@ export default function CoordinatorLayout(props) {
   // Auto-tune: the live plan, the apply, the sticky (and self-invalidating)
   // result table, and the upward auto-fill all live in useAutotune. Its inputs
   // mirror wizardRisk exactly so the advisor can never disagree with the gate.
-  const { autotune, applyAutotune, tunedPlan, clearTunedPlan } = useAutotune({
+  const {
+    autotune, applyAutotune, tunedPlan, clearTunedPlan,
+    editProposal, dropProposal, appendProposal,
+  } = useAutotune({
     agents, setAgents, models: brewConfig.models,
     hostMemory, activeMode, deployedAgents: activeAgents,
   });
@@ -390,6 +394,13 @@ export default function CoordinatorLayout(props) {
           onShutdown={handleShutdown}
           shuttingDown={shuttingDown}
           shutdownError={shutdownError}
+          autotunePlan={autotune}
+          models={modelCatalog}
+          mapReady={memoryMapReady(hostMemory)}
+          onEditProposal={editProposal}
+          onDropProposal={dropProposal}
+          onAppendProposal={appendProposal}
+          onApplyAutotune={applyAutotune}
         />
       )}
     </div>

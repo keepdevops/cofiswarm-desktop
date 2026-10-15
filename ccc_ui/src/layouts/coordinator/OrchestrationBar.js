@@ -4,7 +4,8 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
  * Workspace "Orchestration" row: switch the active mode (built-in, graph, or a
  * Python orchestrate mode) and, for the Python modes that take named roles,
  * pick which live agent plays each role. Before this the UI had no way to reach
- * a Python mode, and critic_debate / speculative always ran on roster order.
+ * a Python mode, and critic_debate / speculative / tree_of_thought always ran
+ * on roster order.
  *
  * The select is controlled by `activeMode`: a switch only shows once the parent
  * confirms it, so a failed switch leaves the real mode on screen plus an alert.
@@ -16,6 +17,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 export const ROLE_KEYS = {
   critic_debate: [['generator', 'Generator'], ['critic', 'Critic']],
   speculative: [['drafter', 'Drafter'], ['verifier', 'Verifier']],
+  tree_of_thought: [['generator', 'Generator'], ['scorer', 'Scorer']],
 };
 
 const agentName = (a) => (typeof a === 'string' ? a : a?.name);

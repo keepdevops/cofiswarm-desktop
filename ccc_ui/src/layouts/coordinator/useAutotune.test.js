@@ -12,21 +12,19 @@
 import { useState } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { useAutotune } from './useAutotune';
+import { REASON_ALREADY_UNDER, REASON_MAP_NOT_IN } from './coordinatorAutotuneGate';
+import { readHostMemoryMap, fittingRoster, growUntilOver, explainPlan } from './autotuneMapFixture';
 
-// A roomy host with a KV-bound roster: 4 agents on one model at a huge context,
-// so the context solver (not the model-downgrade path) produces the plan. Mirrors
-// the fixture in coordinatorAutotune.test.js.
-const HOST = { ok: true, total_gb: 64, used_gb: 4 };
+const MAP = readHostMemoryMap();
+const FIT = fittingRoster();
+const OVER = growUntilOver(MAP);
 const MODELS = [
-  { path: '/m/coder-32b.gguf', name: 'coder-32b', backend: 'llama', size_bytes: 4e9 },
-  { path: '/m/gemma-2b.gguf', name: 'gemma-2b', backend: 'llama', size_bytes: 1e9 },
+  ...FIT.models,
+  { path: '/scan/coder-32b.gguf', name: 'coder-32b', backend: 'llama', size_bytes: 1e9 },
 ];
 const NO_DEPLOYED = [];
 
-const overBudgetRoster = () => [0, 1, 2, 3].map((i) => ({
-  id: `n${i}`, name: `a${i}`, model: '/m/coder-32b.gguf', backend: 'llama',
-  context: 90000, x: i * 100, y: 0, role: 'do work',
-}));
+const overBudgetRoster = () => OVER.agents.map((a) => ({ ...a }));
 
 // Harness: owns `agents` the way CoordinatorLayout does, so setAgents writes are
 // visible to the next render exactly as in the real component.
@@ -38,17 +36,20 @@ function useHarness(initialAgents, models, hostMemory) {
   return { agents, setAgents, ...api };
 }
 
-const render = (agents, models = MODELS, hostMemory = HOST) => renderHook(
+const render = (agents, models = OVER.models, hostMemory = MAP) => renderHook(
   ({ m }) => useHarness(agents, m, hostMemory),
   { initialProps: { m: models } },
 );
 
 describe('tunedPlan is only ever written by an explicit apply', () => {
   test('an over-budget roster produces a plan but does NOT latch it', () => {
-    const { result } = render(overBudgetRoster());
-    // A real, applicable plan exists...
-    expect(result.current.autotune.feasible).toBe(true);
-    expect(Object.keys(result.current.autotune.tuned).length).toBeGreaterThan(0);
+    const { result } = render(overBudgetRoster(), OVER.models, MAP);
+    const plan = result.current.autotune;
+    if (!plan.feasible || Object.keys(plan.tuned || {}).length === 0) {
+      throw new Error(`expected a plan over the live map\n${explainPlan(plan, MAP)}`);
+    }
+    expect(plan.feasible).toBe(true);
+    expect(Object.keys(plan.tuned).length).toBeGreaterThan(0);
     // ...but nothing is stuck to the panel until the user clicks.
     expect(result.current.tunedPlan).toBeNull();
   });
@@ -76,24 +77,47 @@ describe('tunedPlan is only ever written by an explicit apply', () => {
     expect(result.current.tunedPlan).toBe(applied);
   });
 
-  test('applying an empty plan warns and writes nothing', () => {
+  test('a roster that fits the map is alreadyUnder and Apply stays off', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-    const underBudget = [{ id: 'n0', name: 'a', model: '/m/gemma-2b.gguf', backend: 'llama', context: 2048 }];
-    const { result } = render(underBudget);
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const info = jest.spyOn(console, 'info').mockImplementation(() => {});
+    const { result } = render(FIT.agents, FIT.models, MAP);
+    const plan = result.current.autotune;
+    if (!plan.alreadyUnder || plan.reason !== REASON_ALREADY_UNDER) {
+      throw new Error(`expected alreadyUnder\n${explainPlan(plan, MAP)}`);
+    }
     const agentsBefore = result.current.agents;
-
     act(() => { result.current.applyAutotune(); });
-
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('empty plan'));
     expect(result.current.tunedPlan).toBeNull();
     expect(result.current.agents).toBe(agentsBefore);
+    expect(result.current.canApply).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+    info.mock.calls.forEach((call) => expect(String(call[0])).toContain(REASON_ALREADY_UNDER));
     warn.mockRestore();
+    error.mockRestore();
+    info.mockRestore();
+  });
+
+  test('map not in yet produces no plan and refuses edits', () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const { result } = render(FIT.agents, FIT.models, null);
+    const plan = result.current.autotune;
+    expect(plan.reason).toBe(REASON_MAP_NOT_IN);
+    expect(plan.ramTotalGb).toBeNull();
+    expect(Object.keys(plan.tuned)).toHaveLength(0);
+    expect(result.current.canApply).toBe(false);
+    act(() => { result.current.editProposal('n0', 'context', 2048); });
+    act(() => { result.current.appendProposal('n0'); });
+    expect(Object.keys(result.current.autotune.tuned)).toHaveLength(0);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
   });
 });
 
 describe('tunedPlan invalidation', () => {
   const applied = () => {
-    const h = render(overBudgetRoster());
+    const h = render(overBudgetRoster(), OVER.models, MAP);
     act(() => { h.result.current.applyAutotune(); });
     expect(h.result.current.tunedPlan).not.toBeNull();
     return h;
@@ -136,10 +160,10 @@ describe('tunedPlan invalidation', () => {
   });
 
   test('a shrinking model catalogue drops the plan', () => {
-    const { result, rerender } = render(overBudgetRoster());
+    const { result, rerender } = render(overBudgetRoster(), OVER.models, MAP);
     act(() => { result.current.applyAutotune(); });
     expect(result.current.tunedPlan).not.toBeNull();
-    act(() => { rerender({ m: [MODELS[0]] }); });
+    act(() => { rerender({ m: OVER.models.slice(0, -1) }); });
     expect(result.current.tunedPlan).toBeNull();
   });
 
@@ -153,17 +177,17 @@ describe('tunedPlan invalidation', () => {
 describe('auto-fill triggering', () => {
   // A roster with headroom, so autofillContexts has something to hand back.
   const roomy = () => ([
-    { id: 'n0', name: 'a0', model: '/m/gemma-2b.gguf', backend: 'llama', context: 2048, ctx_cap: 16384 },
-    { id: 'n1', name: 'a1', model: '/m/gemma-2b.gguf', backend: 'llama', context: 2048, ctx_cap: 16384 },
+    { ...FIT.agents[0], ctx_cap: 16384 },
+    { id: 'n1', name: 'a1', model: FIT.models[0].path, backend: 'llama', context: 2048, ctx_cap: 16384 },
   ]);
 
   test('fills on mount when there is headroom', () => {
-    const { result } = render(roomy());
+    const { result } = render(roomy(), FIT.models, MAP);
     expect(result.current.agents[0].context).toBeGreaterThan(2048);
   });
 
   test('re-fills when an agent is deleted (more context per survivor)', () => {
-    const { result } = render(roomy());
+    const { result } = render(roomy(), FIT.models, MAP);
     const filled = result.current.agents[0].context;
     act(() => { result.current.setAgents((list) => list.filter((a) => a.id !== 'n1')); });
     expect(result.current.agents[0].context).toBeGreaterThan(filled);
@@ -174,12 +198,12 @@ describe('auto-fill triggering', () => {
     // 65536 clamp: a ceiling-bound agent is already maxed out and a swap could
     // not move it either way, which would prove nothing about the trigger.
     const { result } = render([
-      { id: 'n0', name: 'a0', model: '/m/coder-32b.gguf', backend: 'llama', context: 2048, ctx_cap: 65536 },
-    ], MODELS, { ok: true, total_gb: 24, used_gb: 2 });
+      { id: 'n0', name: 'a0', model: '/scan/coder-32b.gguf', backend: 'llama', context: 2048, ctx_cap: 65536 },
+    ], MODELS, MAP);
     const filled = result.current.agents[0].context;
     expect(filled).toBeGreaterThan(2048); // sanity: the mount fill ran
     act(() => {
-      result.current.setAgents((list) => list.map((a) => ({ ...a, model: '/m/gemma-2b.gguf' })));
+      result.current.setAgents((list) => list.map((a) => ({ ...a, model: FIT.models[0].path })));
     });
     // A 2B model carries a far lower per-token KV rate than a 32B one, so the
     // same budget buys much more context.
@@ -189,7 +213,7 @@ describe('auto-fill triggering', () => {
   test('a manual context edit is NOT clobbered by a re-fill', () => {
     // The invariant: fillSignature excludes `context`, so lowering it by hand
     // cannot re-trigger the solver that would raise it straight back.
-    const { result } = render(roomy());
+    const { result } = render(roomy(), FIT.models, MAP);
     act(() => {
       result.current.setAgents((list) => list.map((a) => (
         a.id === 'n0' ? { ...a, context: 2048 } : a)));
@@ -198,7 +222,7 @@ describe('auto-fill triggering', () => {
   });
 
   test('a node drag does NOT re-trigger the fill', () => {
-    const { result } = render(roomy());
+    const { result } = render(roomy(), FIT.models, MAP);
     act(() => {
       result.current.setAgents((list) => list.map((a) => (
         a.id === 'n0' ? { ...a, context: 2048, x: 42 } : a)));
@@ -211,7 +235,7 @@ describe('auto-fill triggering', () => {
   });
 
   test('an over-budget roster is left to down-tune, not filled', () => {
-    const { result } = render(overBudgetRoster());
-    expect(result.current.agents[0].context).toBe(90000);
+    const { result } = render(overBudgetRoster(), OVER.models, MAP);
+    expect(result.current.agents[0].context).toBe(OVER.agents[0].context);
   });
 });

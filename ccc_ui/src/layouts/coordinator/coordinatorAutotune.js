@@ -1,23 +1,18 @@
-// Auto-tune per-agent context to bring a Coordinator-wizard roster under the
-// projected memory (OOM) budget. Pure and React-free so it is unit-testable and
-// can never drift from the launch gate: it reuses computeRiskEstimate as the
-// oracle for every projection, exactly as CoordinatorLayout's wizardRisk memo
-// and runDeploy's block check do.
-//
-// Tuning order: CONTEXT first, and only when context alone cannot reach the
-// budget (the weight-bound case) does it propose SMALLER MODELS for the heaviest
-// groups — see coordinatorAutotuneModels. Weight-bound used to be a dead end
-// that returned advice and tuned nothing, which is what a 12 GB host hit on
-// every roster. A model swap is never silent: it lands in the same `tuned` map
-// the user applies explicitly, and the advisor table names both models.
+// Auto-tune per-agent context so a roster fits the host memory map. Pure: it
+// reuses computeRiskEstimate, the same oracle as the launch gate. Context is
+// lowered first; a weight-bound roster then proposes smaller models
+// (coordinatorAutotuneModels). No plan is computed until that map is in.
 import {
   computeRiskEstimate, RAM_WARN_RATIO, fixedCostGb,
 } from '../../components/SwarmConfig.risk';
 import { shortName } from '../../components/SwarmConfig.helpers';
 import { planModelDowngrades, buildAdvice } from './coordinatorAutotuneModels';
+import {
+  memoryMapReady, mapNotInPlan, REASON_MAP_NOT_IN, REASON_ALREADY_UNDER, REASON_NO_SMALLER,
+} from './coordinatorAutotuneGate';
 
-const MIN_CONTEXT = 1024;   // never tune an agent below this
-const CTX_STEP = 256;       // round context down to this granularity
+export const MIN_CONTEXT = 1024;   // never tune an agent below this
+export const CTX_STEP = 256;       // round context down to this granularity
 const TARGET_RATIO = RAM_WARN_RATIO; // ~0.78 → land just under the WARN band
 const MAX_ITERS = 12;       // solver iteration bound (loop guard)
 const DEFAULT_CTX_CAP = 65536; // matches PortGroup.ctx_cap default in the proxy
@@ -64,18 +59,22 @@ function kvAtMinContext(est) {
  *   perGroupChanges:Array, advice:string[]}}
  */
 export function autotuneContexts({ agents, models, hostMemory, activeMode, deployedAgents = [] }) {
+  if (!memoryMapReady(hostMemory)) return mapNotInPlan();
   const ctx = { models, hostMemory, activeMode, deployedAgents };
   const before = project(agents, ctx);
   const ramTotalGb = before.ramTotalGb;
   const targetGb = ramTotalGb * TARGET_RATIO;
   const empty = {
-    tuned: {}, beforeGb: before.totalRamGb, targetGb, ramTotalGb,
+    tuned: {}, from: {}, errors: {}, beforeGb: before.totalRamGb, targetGb, ramTotalGb,
     perGroupChanges: [], modelSwapCount: 0,
   };
 
-  // Already within budget → nothing to do.
+  // Already within budget → nothing to do. Empty tuned is success, not a failure.
   if (before.totalRamGb <= targetGb) {
-    return { feasible: true, alreadyUnder: true, afterGb: before.totalRamGb, advice: [], ...empty };
+    return {
+      feasible: true, alreadyUnder: true, afterGb: before.totalRamGb,
+      advice: [], reason: REASON_ALREADY_UNDER, ...empty,
+    };
   }
 
   const fixedGb = fixedCostGb(before);
@@ -99,7 +98,7 @@ export function autotuneContexts({ agents, models, hostMemory, activeMode, deplo
     // Still weight-bound after every available downgrade → genuinely infeasible.
     if (plan.swaps.size === 0 || targetGb - swappedFixed <= kvAtMinContext(swapped)) {
       return {
-        feasible: false, alreadyUnder: false, afterGb: null,
+        feasible: false, alreadyUnder: false, afterGb: null, reason: REASON_NO_SMALLER,
         advice: buildAdvice(swapped, targetGb, { swapsExhausted: true }), ...empty,
       };
     }
@@ -135,6 +134,7 @@ export function autotuneContexts({ agents, models, hostMemory, activeMode, deplo
 
   const after = project(work, ctx);
   const tuned = {};
+  const from = {};
   const perGroupByModel = new Map();
   for (const w of work) {
     const orig = byName.get(w.name);
@@ -142,7 +142,10 @@ export function autotuneContexts({ agents, models, hostMemory, activeMode, deplo
     const change = {};
     if (w.context !== orig.context) change.context = w.context;
     if (w.model !== orig.model) change.model = w.model;
-    if (Object.keys(change).length > 0) tuned[w.id] = change;
+    if (Object.keys(change).length > 0) {
+      tuned[w.id] = change;
+      from[w.id] = { name: orig.name, context: orig.context, model: orig.model };
+    }
   }
   for (const g of after.groups) {
     // Key the row off an agent that ACTUALLY changed, not g.agents[0]: agents in
@@ -175,25 +178,21 @@ export function autotuneContexts({ agents, models, hostMemory, activeMode, deplo
 
   if (after.totalRamGb <= targetGb) {
     return {
-      feasible: true, alreadyUnder: false, tuned,
+      feasible: true, alreadyUnder: false, tuned, from, errors: {},
       beforeGb: before.totalRamGb, afterGb: after.totalRamGb, targetGb, ramTotalGb,
       perGroupChanges, modelSwapCount, advice: [],
     };
   }
-  // Hit the MIN_CONTEXT floors and still over → weight-bound after all.
+  // Hit the MIN_CONTEXT floors and still over → nothing smaller left to try.
   return {
-    feasible: false, alreadyUnder: false, tuned,
+    feasible: false, alreadyUnder: false, tuned, from, errors: {}, reason: REASON_NO_SMALLER,
     beforeGb: before.totalRamGb, afterGb: after.totalRamGb, targetGb, ramTotalGb,
     perGroupChanges, modelSwapCount,
     advice: buildAdvice(after, targetGb, { swapsExhausted: modelSwapCount > 0 }),
   };
 }
 
-// Per-group ceiling on per-agent context so the proxy never truncates. The proxy
-// boots each model server with `-c = context * slots` clamped to the group's
-// ctx_cap (min ctx_cap across the folded agents, default 65536). Growing an
-// agent's context past ctx_cap / slots would silently get chopped back down, so
-// that ratio is the hard upper bound for the fill.
+// Per-agent ceiling: proxy `-c` is context × slots clamped to ctx_cap (default 65536).
 function ceilingForGroup(g, byName) {
   const slots = Math.max(1, g.parallel);
   let cap = DEFAULT_CTX_CAP;
@@ -219,6 +218,12 @@ function ceilingForGroup(g, byName) {
  *   ramTotalGb:number, perGroupChanges:Array}}
  */
 export function autofillContexts({ agents, models, hostMemory, activeMode, deployedAgents = [] }) {
+  if (!memoryMapReady(hostMemory)) {
+    return {
+      tuned: {}, reason: REASON_MAP_NOT_IN, beforeGb: null, afterGb: null,
+      targetGb: null, ramTotalGb: null, perGroupChanges: [],
+    };
+  }
   const ctx = { models, hostMemory, activeMode, deployedAgents };
   const before = project(agents, ctx);
   const ramTotalGb = before.ramTotalGb;
