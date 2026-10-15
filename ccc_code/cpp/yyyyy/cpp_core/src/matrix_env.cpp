@@ -36,7 +36,12 @@ void matrix_env_init(const std::string& project_root) {
     g_env.model_dir = getenv_or("MATRIX_MODEL_DIR", def_model);
     g_env.llama_server_bin = getenv_or("MATRIX_LLAMA_SERVER", platform_default_llama_server());
     g_env.active_config_path = getenv_or("MATRIX_ACTIVE_CONFIG", "/tmp/matrix-active-config.json");
-    g_env.matrix_slots_dir = getenv_or("MATRIX_SLOTS_DIR", "/tmp/matrix-slots");
+    // Same default as cofiswarm-desktop, stack-ports.sh, and lifecycle/_owned.py.
+    const char* home = std::getenv("HOME");
+    const std::string slots_default = (home && home[0])
+        ? std::string(home) + "/.matrix/slots"
+        : "/tmp/matrix-slots";
+    g_env.matrix_slots_dir = getenv_or("MATRIX_SLOTS_DIR", slots_default);
 
     std::string mlx_from_env = getenv_or("MATRIX_MLX_PYTHON", "");
     if (!mlx_from_env.empty()) {

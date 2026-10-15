@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { fetchKvPressure } from '../api/swarmApi';
 
-const KV_POLL_MS = 250;
+const KV_POLL_MS = 1000;
 
-/** Polls /api/pressure on the given interval while online. */
+/** Polls /api/pressure once a second while online and the tab is visible. */
 export function useKvPoller(online) {
   const [kvReadings, setKvReadings]       = useState([]);
   const [kvFetchFailed, setKvFetchFailed] = useState(false);
@@ -15,6 +15,7 @@ export function useKvPoller(online) {
       return undefined;
     }
     let cancelled = false;
+    let id = 0;
     const tick = async () => {
       try {
         const data = await fetchKvPressure();
@@ -26,9 +27,23 @@ export function useKvPoller(online) {
         if (!cancelled) setKvFetchFailed(true);
       }
     };
-    tick();
-    const id = setInterval(tick, KV_POLL_MS);
-    return () => { cancelled = true; clearInterval(id); };
+    const stop = () => { clearInterval(id); id = 0; };
+    const start = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      tick();
+      id = setInterval(tick, KV_POLL_MS);
+    };
+    const onVisibility = () => {
+      stop();
+      if (typeof document === 'undefined' || !document.hidden) start();
+    };
+    start();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      cancelled = true;
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [online]);
 
   return { kvReadings, kvFetchFailed };

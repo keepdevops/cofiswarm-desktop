@@ -31,7 +31,7 @@ export function submitOrchestrateStream(mode, prompt, params = {}, opts = {}, ca
   (async () => {
     try {
       const streamBody = await fetchSseStream(
-        `${API_BASE}/api/orchestrate/stream`, body, controller.signal, '[orchestrate/stream]');
+        `${API_BASE}/orchestrate/stream`, body, controller.signal, '[orchestrate/stream]');
       await readSseStream(streamBody, {
         logPrefix: '[orchestrate/stream]',
         onDone: (dataStr) => {

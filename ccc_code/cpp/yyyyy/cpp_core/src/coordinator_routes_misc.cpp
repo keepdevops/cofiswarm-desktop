@@ -9,7 +9,6 @@
 
 void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st) {
     svr.Post("/api/clear-cache", [&st](const httplib::Request&, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         std::cout << "\n🗑️  [Swarm Matrix] Clearing KV cache on all agents..." << std::endl;
 
         auto port_results = coordinator_kv_ops::clear_kv_on_ports(
@@ -29,7 +28,6 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
     });
 
     svr.Get("/api/memory", [](const httplib::Request&, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         res.set_content(host_memory_snapshot().dump(), "application/json");
     });
 
@@ -37,7 +35,6 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
     // package.json (see build_cpp_binaries.sh); a runtime MATRIX_VERSION env
     // var overrides it for local testing. Falls back to "dev" for ad-hoc builds.
     svr.Get("/api/version", [](const httplib::Request&, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
 #ifndef MATRIX_VERSION
 #define MATRIX_VERSION "dev"
 #endif
@@ -54,7 +51,6 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
     // the { breakers:[...], alerts:[...] } envelope the Workspace "Circuit &
     // Alerts" dashboard expects. Tripped breakers also emit a synthetic alert.
     svr.Get("/api/circuit-breakers", [&st](const httplib::Request&, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         // Shape of snapshot(): { name: { recent_failures, tripped, cooldown_remaining_ms } }
         json health = agent_health::snapshot();
         std::map<std::string, int> name_to_port;
@@ -104,7 +100,6 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
     apply_startup_response_cache_config(st.startup_config);
 
     svr.Get("/api/metrics", [&st](const httplib::Request&, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         json out = agent_metrics::snapshot();
         std::map<std::string, int> name_to_port;
         for (const auto& a : st.agents) name_to_port[a.name] = a.port;
@@ -115,7 +110,6 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
     });
 
     svr.Post("/api/slots/evict", [&st](const httplib::Request&, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         json prior = agent_metrics::snapshot();
         agent_metrics::reset();
         json ports_out = coordinator_kv_ops::evict_slots_on_ports(
@@ -129,7 +123,6 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
     });
 
     svr.Post("/api/history/entry", [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         try {
             auto body = json::parse(req.body);
             std::string prompt     = body.value("prompt", "");
@@ -168,7 +161,6 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
     });
 
     svr.Options(R"(/api/.*)", [](const httplib::Request&, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         res.set_header("Access-Control-Allow-Methods", "POST, GET, PUT, OPTIONS");
         res.set_header("Access-Control-Allow-Headers", "Content-Type");
         res.status = 204;

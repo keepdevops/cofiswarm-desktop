@@ -10,7 +10,6 @@ void register_coordinator_routes_presets(httplib::Server& svr, CoordinatorState&
 
     svr.Put(R"(/api/presets/([^/]+))",
             [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         const std::string name = presets_url::decode(req.matches[1]);
         try {
             auto body = json::parse(req.body);
@@ -54,7 +53,6 @@ void register_coordinator_routes_presets(httplib::Server& svr, CoordinatorState&
 
     svr.Post(R"(/api/presets/([^/]+)/apply)",
              [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         const std::string name = presets_url::decode(req.matches[1]);
         json bundle;
         {

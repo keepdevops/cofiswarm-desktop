@@ -72,15 +72,44 @@ JOBS="${MATRIX_BUILD_JOBS:-$( (command -v nproc >/dev/null 2>&1 && nproc) \
        || (command -v sysctl >/dev/null 2>&1 && sysctl -n hw.ncpu) || echo 2 )}"
 echo "parallel compile jobs: $JOBS"
 
-# compile_all <out-dir> — compiles every path in SRCS with CXX_FLAGS into
-# <out-dir>, at most $JOBS at once; sets OBJS. Exits on any failed compile.
+# compile_all <out-dir> — compiles paths in SRCS with CXX_FLAGS into <out-dir>,
+# at most $JOBS at once; sets OBJS. Skips a unit whose object is newer than its
+# source and every header. A flag change wipes that object dir. Exits on failure.
 compile_all() {
-  local out="$1" f obj pids=() fail=0
-  rm -rf "$out"; mkdir -p "$out"
+  local out="$1" f obj pids=() fail=0 stamp flags_now newest_h
+  mkdir -p "$out"
+  stamp="$out/.cxxflags"
+  flags_now="$(printf '%s\n' "${CXX_FLAGS[@]}")"
+  if [ ! -f "$stamp" ] || [ "$(cat "$stamp")" != "$flags_now" ]; then
+    rm -rf "$out"
+    mkdir -p "$out"
+    printf '%s\n' "$flags_now" > "$stamp"
+  fi
+  newest_h="$(python3 - "$CPP_SRC" <<'PY'
+import os, sys
+root = sys.argv[1]
+newest = ""
+newest_m = -1.0
+for dirpath, _, files in os.walk(root):
+    for name in files:
+        if not name.endswith(".h"):
+            continue
+        path = os.path.join(dirpath, name)
+        m = os.stat(path).st_mtime
+        if m > newest_m:
+            newest_m = m
+            newest = path
+print(newest)
+PY
+)"
   OBJS=()
   for f in "${SRCS[@]}"; do
     obj="$out/$(printf '%s' "${f#"$CPP_SRC"/}" | tr '/' '_' | sed 's/\.cpp$/.o/')"
     OBJS+=("$obj")
+    if [ -f "$obj" ] && [ ! "$f" -nt "$obj" ] && { [ -z "$newest_h" ] || [ ! "$newest_h" -nt "$obj" ]; }; then
+      continue
+    fi
+    echo "compile $(basename "$f")"
     "$CXX_BIN" "${CXX_FLAGS[@]}" -c -o "$obj" "$f" &
     pids+=($!)
     if [ "${#pids[@]}" -ge "$JOBS" ]; then

@@ -4,13 +4,11 @@
 void register_coordinator_routes_core(httplib::Server& svr, CoordinatorState& st) {
     // 1. Health
     svr.Get("/api/health", [&st](const httplib::Request&, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         res.set_content("{\"status\":\"ok\",\"engine\":\"swarm-matrix\"}", "application/json");
     });
 
     // 2. Agent list
     svr.Get("/api/agents", [&st](const httplib::Request&, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         json list = json::array();
         for (const auto& a : st.agents) {
             json obj = {{"name", a.name}, {"port", a.port}, {"engine", a.engine},
@@ -28,7 +26,6 @@ void register_coordinator_routes_core(httplib::Server& svr, CoordinatorState& st
 
     // 3. History
     svr.Get("/api/history", [&st](const httplib::Request&, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         std::lock_guard<std::mutex> lock(st.history_mutex);
         res.set_content(json(st.history).dump(), "application/json");
     });

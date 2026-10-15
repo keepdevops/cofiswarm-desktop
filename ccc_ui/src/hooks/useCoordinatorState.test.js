@@ -170,12 +170,12 @@ describe('useCoordinatorState — KV polling', () => {
     cleanup();
   });
 
-  it('poll interval fires again after 250ms', async () => {
+  it('poll interval fires again after 1s', async () => {
     fetchKvPressure.mockResolvedValue([]);
     const { cleanup } = mountHook(true);
     await flush();
     const c1 = fetchKvPressure.mock.calls.length;
-    await flush(250);
+    await flush(1000);
     expect(fetchKvPressure.mock.calls.length).toBeGreaterThan(c1);
     cleanup();
   });
@@ -204,7 +204,7 @@ describe('useCoordinatorState — KV polling', () => {
     await flush();
     expect(stateRef.current.kvFetchFailed).toBe(true);
 
-    await flush(250);
+    await flush(1000);
     expect(stateRef.current.kvFetchFailed).toBe(false);
     consoleSpy.mockRestore();
     cleanup();

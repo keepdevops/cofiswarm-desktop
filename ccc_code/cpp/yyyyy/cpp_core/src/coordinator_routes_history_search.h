@@ -37,7 +37,6 @@ inline void register_coordinator_routes_history_search(httplib::Server& svr,
                                                         CoordinatorState& st) {
     svr.Get("/api/history/search", [&st](const httplib::Request& req,
                                          httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         const std::string q     = req.has_param("q")     ? req.get_param_value("q")     : "";
         int limit = 20;
         if (req.has_param("limit")) {

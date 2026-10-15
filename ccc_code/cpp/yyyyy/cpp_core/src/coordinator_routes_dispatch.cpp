@@ -28,7 +28,6 @@
 void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState& st) {
     // 5. Swarm dispatch — delegate to active mode
     svr.Post("/api/architect", [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         std::cout << "\n🚀 [Swarm Matrix] Incoming broadcast" << std::endl;
         if (req.body.empty()) {
             res.status = 400;

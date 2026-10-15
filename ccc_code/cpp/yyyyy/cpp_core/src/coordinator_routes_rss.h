@@ -12,7 +12,6 @@ inline void register_routes(httplib::Server& svr) {
 
     auto feed = [](rss_generator::Category cat) {
         return [cat](const httplib::Request&, httplib::Response& res) {
-            res.set_header("Access-Control-Allow-Origin", "*");
             const std::string link = stack_ports::loopback(
                 stack_ports::coordinator(), "/api/rss/")
                 + std::string(rss_generator::category_path(cat));

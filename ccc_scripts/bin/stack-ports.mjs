@@ -1,5 +1,7 @@
 // Desktop stack ports. Same numbers as cpp_core/src/stack_ports.h.
 // Copied next to the launcher by stage-dist.sh; import it as ./stack-ports.mjs.
+import { homedir } from 'os';
+import { join } from 'path';
 
 export const STACK_PORTS = [
   ['MATRIX_UI_PORT', 3000, 'UI server'],
@@ -10,7 +12,7 @@ export const STACK_PORTS = [
   ['FILES_SIDECAR_PORT', 8002, 'files sidecar'],
 ];
 
-export const DEFAULT_SLOTS_DIR = '/tmp/matrix-slots';
+export const DEFAULT_SLOTS_DIR = join(homedir(), '.matrix', 'slots');
 export const DEFAULT_ACTIVE_CONFIG = '/tmp/matrix-active-config.json';
 
 function entry(name) {

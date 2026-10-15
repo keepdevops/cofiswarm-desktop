@@ -76,7 +76,6 @@ inline void register_coordinator_routes_session_export(httplib::Server& svr,
                                                         CoordinatorState& st) {
     svr.Get(R"(/api/sessions/([^/]+)/export\.md)",
             [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         const std::string sid = req.matches[1];
         std::vector<nlohmann::json> entries;
         {
@@ -96,7 +95,6 @@ inline void register_coordinator_routes_session_export(httplib::Server& svr,
 
     svr.Get(R"(/api/sessions/([^/]+)/export\.json)",
             [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         const std::string sid = req.matches[1];
         nlohmann::json arr = nlohmann::json::array();
         {

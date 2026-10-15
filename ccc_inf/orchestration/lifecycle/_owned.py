@@ -34,7 +34,15 @@ BIN_DIR = (os.environ.get("MATRIX_BIN_DIR", "").strip() or str(REPO / "dist" / "
 # same marker the proxy's Shutdown (cpp_core/src/proxy_reap.h) and
 # matrix-kill.sh match. `( |$)` stops the match at the directory so
 # /tmp/matrix-slots2 is not ours.
-SLOTS_DIR = os.environ.get("MATRIX_SLOTS_DIR", "").strip() or "/tmp/matrix-slots"
+def _default_slots_dir() -> str:
+    """Same directory cofiswarm-desktop creates under ~/.matrix/slots."""
+    home = os.environ.get("HOME", "").strip()
+    if home:
+        return os.path.join(home, ".matrix", "slots")
+    return "/tmp/matrix-slots"
+
+
+SLOTS_DIR = os.environ.get("MATRIX_SLOTS_DIR", "").strip() or _default_slots_dir()
 
 
 def ere_escape(text: str) -> str:

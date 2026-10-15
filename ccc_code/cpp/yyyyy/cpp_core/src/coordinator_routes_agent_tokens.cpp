@@ -5,7 +5,6 @@
 void register_coordinator_routes_agent_tokens(httplib::Server& svr, CoordinatorState& st) {
     svr.Put(R"(/api/agents/([A-Za-z0-9_\-]+)/tokens)",
             [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         const std::string name = req.matches[1];
         if (!agent_name_in_persisted_roster(st.swarm_paths(), name)) {
             res.status = 404;

@@ -37,5 +37,9 @@ default_slots_dir() {
     printf '%s\n' "$MATRIX_SLOTS_DIR"
     return
   fi
+  if [ -n "${HOME:-}" ]; then
+    printf '%s\n' "${HOME}/.matrix/slots"
+    return
+  fi
   printf '%s\n' "/tmp/matrix-slots"
 }

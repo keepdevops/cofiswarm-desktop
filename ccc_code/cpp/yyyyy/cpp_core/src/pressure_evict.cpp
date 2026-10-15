@@ -15,7 +15,6 @@ void register_eviction_routes(httplib::Server& svr,
 
     svr.Post("/api/pressure/evict", [llama_ports](const httplib::Request& req,
                                                   httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         double threshold    = 0.85;
         long min_kv_tokens  = 256;
         int specific_port   = -1;

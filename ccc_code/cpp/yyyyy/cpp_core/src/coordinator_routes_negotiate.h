@@ -22,7 +22,6 @@ inline void register_coordinator_routes_negotiate(httplib::Server& svr,
                                                    CoordinatorState& st) {
     svr.Post("/api/negotiate", [&st](const httplib::Request& req,
                                      httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         nlohmann::json body;
         try { body = nlohmann::json::parse(req.body); }
         catch (...) {
@@ -64,7 +63,6 @@ inline void register_coordinator_routes_negotiate(httplib::Server& svr,
     // GET /api/negotiate/swarms — list active swarm IDs
     svr.Get("/api/negotiate/swarms", [](const httplib::Request&,
                                         httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         std::lock_guard<std::mutex> lk(negotiate_server::mu());
         auto arr = nlohmann::json::array();
         for (const auto& s : negotiate_server::active_swarms()) arr.push_back(s);

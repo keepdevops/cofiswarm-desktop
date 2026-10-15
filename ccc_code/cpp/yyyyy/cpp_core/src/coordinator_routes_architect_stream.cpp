@@ -20,7 +20,6 @@
 
 void register_coordinator_routes_architect_stream(httplib::Server& svr, CoordinatorState& st) {
     svr.Post("/api/architect/stream", [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
 
         auto sreq = stream_parse::parse(req.body);
         if (sreq.user_prompt.empty()) {

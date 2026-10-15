@@ -1,5 +1,5 @@
 // Pure ring-buffer helpers for the Workspace "Agents" running-history charts.
-// The Agents tab already polls GET /api/pressure every 250ms (useKvPoller) and
+// The Agents tab polls GET /api/pressure every 1s (useKvPoller) and
 // throws every prior reading away. Here we accumulate those readings — coalesced
 // to a 1s cadence and capped — into a per-engine (per-port) time series so the
 // expandable charts can plot cache usage % and tokens/sec over time. Kept
@@ -118,7 +118,7 @@ export function historyForAgent(buffer, agent, kvReadings = []) {
 /**
  * Merge the histories of several ports (all engines of one backend family) into
  * one series for a per-engine card: average usage %, sum throughput, per index.
- * Ports sampled on the same 250ms poll share a `now`, so the series stay
+ * Ports sampled on the same poll share a `now`, so the series stay
  * index-aligned; we zip from the tail (most recent) so a late-joining port
  * doesn't skew older points. Returns [] when no port has history yet.
  */

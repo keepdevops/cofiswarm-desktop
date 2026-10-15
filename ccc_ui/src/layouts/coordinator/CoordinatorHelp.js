@@ -8,7 +8,7 @@ const STEPS = [
   ['5. Wait for toasts', 'launching → Swarm online (2s poll, 90s cap)'],
   ['6. Intelligent prompt', 'composer → onSubmit (disabled while awaiting)'],
   ['7. View results', 'SSE tokens → Coordinator Team'],
-  ['8. Measure KV', 'Live Statistics · GET /api/pressure every 250ms'],
+  ['8. Measure KV', 'Live Statistics · GET /api/pressure every 1s'],
 ];
 
 const HOPS = [

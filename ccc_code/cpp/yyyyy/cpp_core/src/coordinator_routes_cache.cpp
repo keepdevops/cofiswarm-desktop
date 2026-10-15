@@ -42,11 +42,9 @@ void apply_startup_response_cache_config(const nlohmann::json& startup_config) {
 
 void register_coordinator_routes_cache(httplib::Server& svr, CoordinatorState& /*st*/) {
     svr.Get("/api/cache", [](const httplib::Request&, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         res.set_content(cache_stats_json().dump(), "application/json");
     });
     svr.Post("/api/cache/config", [](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         try {
             auto j = nlohmann::json::parse(req.body);
             if (j.contains("enabled") && j["enabled"].is_boolean()) {
@@ -65,7 +63,6 @@ void register_coordinator_routes_cache(httplib::Server& svr, CoordinatorState& /
         res.set_content(cache_stats_json().dump(), "application/json");
     });
     svr.Post("/api/cache/clear", [](const httplib::Request&, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         response_cache::clear();
         res.set_content(cache_stats_json().dump(), "application/json");
     });

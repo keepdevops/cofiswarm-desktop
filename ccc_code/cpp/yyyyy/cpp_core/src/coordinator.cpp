@@ -81,6 +81,7 @@ int main(int argc, char* argv[]) {
         res.set_content(telemetry::Registry::instance().render(),
                         "text/plain; version=0.0.4");
     });
+    svr.set_default_headers({{"Access-Control-Allow-Origin", "*"}});
     svr.set_pre_routing_handler(
         [](const httplib::Request& req, httplib::Response&) {
             telemetry::Registry::instance()
