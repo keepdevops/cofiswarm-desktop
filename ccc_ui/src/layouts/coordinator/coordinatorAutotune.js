@@ -45,10 +45,12 @@ function project(agents, ctx) {
 
 // KV floor: projected KV GB if every group were pinned at MIN_CONTEXT. Used to
 // detect the weight-bound case (context alone can't reach the budget).
+// Uses the group's own per-1k rate: kvGb is charged on the ctx_cap-clamped
+// window, so dividing it by the unclamped context × slots would understate it.
 function kvAtMinContext(est) {
   return est.groups.reduce((sum, g) => {
-    const rate = g.perAgentCtx > 0 ? g.kvGb / ((g.perAgentCtx * g.parallel) / 1024) : 0;
-    return sum + (MIN_CONTEXT * g.parallel / 1024) * rate;
+    const floorTokens = Math.min(MIN_CONTEXT * g.parallel, g.ctxCap || Infinity);
+    return sum + (floorTokens / 1024) * (g.kvRate || 0);
   }, 0);
 }
 
@@ -115,7 +117,11 @@ export function autotuneContexts({ agents, models, hostMemory, activeMode, deplo
     const f = cur.totalKvGb > 0 ? Math.min(1, Math.max(0, curKvBudget / cur.totalKvGb)) : 0;
     let changed = false;
     for (const g of cur.groups) {
-      const next = Math.max(MIN_CONTEXT, floorToStep(g.perAgentCtx * f));
+      // Scale from the context the server actually gets: above ctx_cap / slots
+      // the cap already hides the excess, so shrinking from the nominal value
+      // would burn iterations without moving KV.
+      const effCtx = Math.min(g.perAgentCtx, Math.floor(g.rawCtx / Math.max(1, g.parallel)));
+      const next = Math.max(MIN_CONTEXT, floorToStep(effCtx * f));
       if (next < g.perAgentCtx) {
         for (const name of g.agents) {
           const wa = workByName.get(name);

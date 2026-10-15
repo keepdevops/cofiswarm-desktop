@@ -13,6 +13,9 @@ import sys
 import time
 from pathlib import Path
 
+from orchestration.model_dir import default_model_dir
+
+from ._owned import owned_pids_on_port, stack_port
 from ._proc import kill_pids, lsof_pids_on_port
 from .launch import _source_env_file, run_launch
 from .shutdown import run_shutdown
@@ -20,7 +23,7 @@ from .shutdown import run_shutdown
 logger = logging.getLogger(__name__)
 
 REPO = Path(__file__).resolve().parents[3]
-SIDECAR_PORT = 8001
+SIDECAR_PORT = stack_port("RAG_INGEST_PORT")  # the sidecar reads the same var
 RAG_WRAPPER = REPO / "ccc_scripts" / "rag-docker-compose.sh"
 SIDECAR_SCRIPT = REPO / "ccc_scripts" / "rag-ingest-server.py"
 COORD_CONFIG = REPO / "ccc_config" / "coordinator.json"
@@ -96,8 +99,9 @@ def rag_embedder() -> str:
         emb = (cfg.get("rag") or {}).get("embedder")
         if emb in VALID_EMBEDDERS:
             return emb
-        logger.error("rag: %s rag.embedder=%r invalid; falling back to %r",
-                     COORD_CONFIG, emb, fallback)
+        if emb is not None:
+            logger.error("rag: %s rag.embedder=%r invalid; falling back to %r",
+                         COORD_CONFIG, emb, fallback)
     except Exception as exc:
         logger.error("rag: could not read embedder from %s: %s; using %r",
                      COORD_CONFIG, exc, fallback)
@@ -164,7 +168,7 @@ def _embed_server_up() -> int:
         print("  ccc_config/coordinator.json rag.embedder to 'hash', or rag.enabled=false.")
         return 4
 
-    model_dir = os.environ.get("MATRIX_MODEL_DIR", "/opt/matrix/models")
+    model_dir = os.environ.get("MATRIX_MODEL_DIR") or default_model_dir()
     model = os.environ.get("RAG_EMBED_MODEL",
                            f"{model_dir}/embed/bge-base-en-v1.5-f16.gguf")
     if not os.path.isfile(model):
@@ -302,7 +306,7 @@ def run_up(no_rag: bool = False, no_index: bool = False, index_path: Path | None
 
 
 def _sidecar_down() -> None:
-    pids = lsof_pids_on_port(SIDECAR_PORT)
+    pids = owned_pids_on_port(SIDECAR_PORT)
     if not pids:
         print(f"  no sidecar on :{SIDECAR_PORT}")
         return

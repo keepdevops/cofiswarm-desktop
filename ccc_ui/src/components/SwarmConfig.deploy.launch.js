@@ -77,8 +77,11 @@ export async function runDeploy({
       //  - the model/backend changed, which would otherwise force a different
       //    model onto the same fixed port ("Port N assigned to incompatible
       //    servers").
+      //  Exception: server-only agents (swarm:false, e.g. OpenHands) keep their
+      //  pin — an external tool addresses them by that fixed port.
       const backendChanged = backend && backend !== (r.backend || r.engine);
-      if (stripPorts || model !== r.model || backendChanged) {
+      const serverOnly = r.swarm === false;
+      if (!serverOnly && (stripPorts || model !== r.model || backendChanged)) {
         delete agent.port;
         delete agent.server_group;
       }

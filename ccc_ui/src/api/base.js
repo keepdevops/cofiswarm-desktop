@@ -2,11 +2,12 @@
  * Shared API infrastructure: base URLs, request coalescing, models cache,
  * and response normalization helpers used by all swarm API modules.
  */
+import { devProxyUrl } from './stackPorts';
 
 function normalizeApiBase() {
   const raw = process.env.REACT_APP_API_BASE;
   if (raw === undefined || raw === '') {
-    return 'http://127.0.0.1:3002/api';
+    return devProxyUrl('/api');
   }
   const trimmed = raw.trim().replace(/\/+$/, '');
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
@@ -28,7 +29,7 @@ function normalizeMlxApiBase() {
     return raw.trim().replace(/\/+$/, '');
   }
   if (process.env.NODE_ENV === 'development') {
-    return 'http://127.0.0.1:3002/api/mlx';
+    return devProxyUrl('/api/mlx');
   }
   return '/api/mlx';
 }

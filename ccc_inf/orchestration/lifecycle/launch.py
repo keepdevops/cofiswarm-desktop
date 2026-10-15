@@ -12,6 +12,9 @@ import subprocess
 import time
 from pathlib import Path
 
+from ._owned import owned_pids_on_port, stack_port
+from ._proc import kill_pids
+
 logger = logging.getLogger(__name__)
 
 REPO = Path(__file__).resolve().parents[3]
@@ -52,64 +55,6 @@ def _spawn(cmd: list[str], log_path: Path, env: dict[str, str]) -> int:
     return proc.pid
 
 
-def _bus_enabled(env: dict[str, str]) -> bool:
-    return env.get("MATRIX_ZMQ_BUS", "").strip().lower() in ("1", "true", "yes", "on")
-
-
-def _find_or_build_broker(repo: Path, bin_dir: Path, env: dict[str, str]) -> Path | None:
-    """Locate the zmq_broker binary; build the zmq-bridge component if absent.
-
-    Search order: MATRIX_BIN_DIR/zmq_broker (deployed), then the zmq-bridge
-    CMake build tree. Returns the path, or None if it can't be produced.
-    """
-    src = repo / "ccc_code" / "cpp" / "zmq-bridge"
-    candidates = [bin_dir / "zmq_broker", src / "build" / "zmq_broker"]
-    for c in candidates:
-        if c.is_file() and os.access(c, os.X_OK):
-            return c
-    if not (src / "CMakeLists.txt").is_file():
-        logger.error("zmq-bridge sources not found at %s — cannot build broker", src)
-        return None
-    build = src / "build"
-    print("Building zmq_broker (bus enabled, binary missing) ...")
-    for cmd in (["cmake", "-S", str(src), "-B", str(build)],
-                ["cmake", "--build", str(build), "--target", "zmq_broker", "-j"]):
-        if subprocess.run(cmd, cwd=repo, env=env).returncode != 0:
-            logger.error("zmq_broker build step failed: %s", " ".join(cmd))
-            print("FATAL: zmq_broker build failed — run brew install zeromq cppzmq pkgconf")
-            return None
-    broker = build / "zmq_broker"
-    return broker if broker.is_file() else None
-
-
-def _start_zmq_broker(repo: Path, bin_dir: Path, logs: Path,
-                      env: dict[str, str], pid_file: Path) -> None:
-    """Start the ZMQ bus broker (XSUB:5560 / XPUB:5561) when the bus is on.
-
-    Must come up before the coordinator so the publisher's first frames aren't
-    dropped. Stale brokers on 5560/5561 are cleared first; the pid is recorded
-    in matrix.pids so brewctl shutdown tears it down.
-    """
-    from ._proc import lsof_pids_on_port, kill_pids
-
-    broker_bin = _find_or_build_broker(repo, bin_dir, env)
-    if broker_bin is None:
-        print("WARNING: bus enabled but zmq_broker unavailable — coordinator will "
-              "fall back to SSE-only (reducer WARNs, join() backstops).")
-        return
-    for port in (5560, 5561):
-        stale = lsof_pids_on_port(port)
-        if stale:
-            print(f"Stopping stale zmq_broker on :{port} (pid={stale}) ...")
-            kill_pids(stale)
-    time.sleep(0.2)
-    print("Starting zmq_broker (XSUB:5560 / XPUB:5561) ...")
-    broker_pid = _spawn([str(broker_bin)], logs / "zmq_broker.log", env)
-    with pid_file.open("a") as f:
-        f.write(f"{broker_pid}\n")
-    time.sleep(0.3)  # let the broker bind before the coordinator publishes
-
-
 def _already_running(pid_file: Path) -> list[int]:
     """Return live PIDs from a previous launch, or empty list if none."""
     if not pid_file.is_file():
@@ -146,17 +91,16 @@ def run_launch() -> int:
     # pin it there unless the operator has set it explicitly.
     env.setdefault("MATRIX_PROJECT_ROOT", str(REPO))
 
-    # Directory holding the coordinator/proxy binaries. Defaults to the repo
-    # root; MATRIX_BIN_DIR (e.g. exported from matrix-env.sh) overrides it so
-    # the stack can run a parked build such as zzzzzz/. Relative paths resolve
-    # against REPO.
+    # Coordinator/proxy binaries: dist/bin, the shipped layout `npm run build:bin`
+    # installs to, so dev runs what ships. MATRIX_BIN_DIR (e.g. matrix-env.sh)
+    # overrides it for a parked build such as zzzzzz/; relative resolves to REPO.
     _bin = env.get("MATRIX_BIN_DIR", "").strip()
     if _bin:
         bin_dir = Path(_bin).expanduser()
         if not bin_dir.is_absolute():
             bin_dir = REPO / bin_dir
     else:
-        bin_dir = REPO
+        bin_dir = REPO / "dist" / "bin"
     print(f"Binary dir: {bin_dir}")
 
     logs = REPO / "logs"
@@ -186,10 +130,9 @@ def run_launch() -> int:
     if rc != 0:
         return rc
 
-    # Kill any stale proxy on port 3002 so the freshest binary always runs.
+    # Kill any stale proxy on the proxy port so the freshest binary always runs.
     # This also handles the case where the binary was rebuilt after last launch.
-    from ._proc import lsof_pids_on_port, kill_pids
-    stale = lsof_pids_on_port(3002)
+    stale = owned_pids_on_port(stack_port("MATRIX_PROXY_PORT", env))
     if stale:
         print(f"Stopping stale proxy (pid={stale}) ...")
         survivors = kill_pids(stale)
@@ -197,11 +140,6 @@ def run_launch() -> int:
             logger.error("stale proxy pids still alive after kill: %s", survivors)
         else:
             time.sleep(0.5)  # let port unbind
-
-    # Sprint 60: start the ZMQ bus broker before the coordinator so the
-    # publisher's first frames land. Gated on MATRIX_ZMQ_BUS (matrix-env.sh).
-    if _bus_enabled(env):
-        _start_zmq_broker(REPO, bin_dir, logs, env, pid_file)
 
     # The coordinator is spawned exclusively by /api/configure
     # (proxy_configure_spawn_coordinator), which binds it to the active config and
@@ -213,7 +151,7 @@ def run_launch() -> int:
     # clean, and warn early if the binary is missing.
     coord_bin = bin_dir / "coordinator"
     if coord_bin.is_file() and os.access(coord_bin, os.X_OK):
-        stale_coord = lsof_pids_on_port(int(env.get("MATRIX_COORDINATOR_PORT", "8000")))
+        stale_coord = owned_pids_on_port(stack_port("MATRIX_COORDINATOR_PORT", env))
         if stale_coord:
             print(f"Stopping stale coordinator (pid={stale_coord}) ...")
             survivors = kill_pids(stale_coord)
@@ -241,8 +179,8 @@ def run_launch() -> int:
     # MS-144: Python mlx-coordinator (:3003) decommissioned for /api/mlx/*.
     # MS-142: thin orchestrate sidecar still needed for /api/orchestrate*.
     # Kill any stale :3003 process before starting the fresh sidecar.
-    orch_port = int(env.get("ORCH_SIDECAR_PORT", "3003"))
-    stale_mlx = lsof_pids_on_port(orch_port)
+    orch_port = stack_port("ORCH_SIDECAR_PORT", env)
+    stale_mlx = owned_pids_on_port(orch_port)
     if stale_mlx:
         print(f"Stopping stale process on :{orch_port} ...")
         survivors = kill_pids(stale_mlx)
@@ -265,8 +203,8 @@ def run_launch() -> int:
     # Session file workspace sidecar (:8002) — backs the CodeMirror editor's
     # open/save/copy against per-session sandboxed directories. Browser-direct
     # loopback (like RAG :8001), so no proxy forwarding needed.
-    files_port = int(env.get("FILES_SIDECAR_PORT", "8002"))
-    stale_files = lsof_pids_on_port(files_port)
+    files_port = stack_port("FILES_SIDECAR_PORT", env)
+    stale_files = owned_pids_on_port(files_port)
     if stale_files:
         print(f"Stopping stale process on :{files_port} ...")
         if kill_pids(stale_files):
@@ -285,7 +223,10 @@ def run_launch() -> int:
     # Bring up the model engines now so a headless `brewctl up` is fully usable
     # without the UI. Idempotent + non-fatal: see _configure.configure_engines.
     from ._configure import configure_engines
-    proxy_port = int(env.get("MATRIX_PROXY_PORT", "3002"))
+    proxy_port = stack_port("MATRIX_PROXY_PORT", env)
+    env.setdefault("REACT_APP_PROXY_PORT", str(proxy_port))
+    env.setdefault("REACT_APP_API_BASE", f"http://127.0.0.1:{proxy_port}/api")
+    env.setdefault("REACT_APP_MLX_API_BASE", f"http://127.0.0.1:{proxy_port}/api/mlx")
     configure_engines(REPO, proxy_port)
 
     print("Starting UI (npm start) ...")
@@ -295,6 +236,7 @@ def run_launch() -> int:
         f.write(f"{ui_pid}\n")
 
     print(f"proxy pid={proxy_pid}  ui pid={ui_pid}")
-    print("SWARM MATRIX started -> http://localhost:3000")
+    ui_port = stack_port("MATRIX_UI_PORT", env)
+    print(f"SWARM MATRIX started -> http://localhost:{ui_port}")
     print("=" * 60)
     return 0

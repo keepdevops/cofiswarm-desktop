@@ -14,9 +14,18 @@ KV pressure support: set `.kv` to a KvState instance to serve realistic
 import json
 import threading
 from dataclasses import dataclass, field
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from typing import List
 
+
+
+class _MockHTTPServer(ThreadingHTTPServer):
+    """Threaded, with a deeper accept queue. The plain HTTPServer handled one
+    request at a time with a listen backlog of 5, so 10 concurrent clients (the
+    chaos KV test) got "connection reset" from the mock itself — real
+    llama-servers handle requests concurrently."""
+    daemon_threads = True
+    request_queue_size = 64
 
 @dataclass
 class SlotState:
@@ -225,7 +234,7 @@ class MockAgent:
                 self.end_headers()
                 self.wfile.write(json.dumps(resp).encode('utf-8'))
 
-        self._server = HTTPServer(('127.0.0.1', self.port), Handler)
+        self._server = _MockHTTPServer(('127.0.0.1', self.port), Handler)
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
         self._thread.start()
 

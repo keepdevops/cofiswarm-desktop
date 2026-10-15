@@ -61,7 +61,6 @@ json sanitize_graph(const json& body) {
 void register_coordinator_routes_graphs(httplib::Server& svr, CoordinatorState& st) {
     // GET /api/graphs — list saved presets (name + summary counts).
     svr.Get("/api/graphs", [&st](const httplib::Request&, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         json out = json::array();
         std::lock_guard<std::mutex> lock(st.modes_config_mutex);
         if (st.modes_config.contains(GRAPHS_KEY) && st.modes_config[GRAPHS_KEY].is_object()) {
@@ -85,7 +84,6 @@ void register_coordinator_routes_graphs(httplib::Server& svr, CoordinatorState& 
     // GET /api/graphs/<name> — read one preset.
     svr.Get(R"(/api/graphs/([^/]+))",
             [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         const std::string name = req.matches[1];
         std::lock_guard<std::mutex> lock(st.modes_config_mutex);
         if (!st.modes_config.contains(GRAPHS_KEY)
@@ -103,7 +101,6 @@ void register_coordinator_routes_graphs(httplib::Server& svr, CoordinatorState& 
     // PUT /api/graphs/<name> — upsert. Body: {base_mode?, nodes, edges, rounds?}.
     svr.Put(R"(/api/graphs/([^/]+))",
             [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         const std::string name = req.matches[1];
         try {
             auto body = json::parse(req.body);
@@ -141,7 +138,6 @@ void register_coordinator_routes_graphs(httplib::Server& svr, CoordinatorState& 
     // DELETE /api/graphs/<name> — remove a preset.
     svr.Delete(R"(/api/graphs/([^/]+))",
                [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         const std::string name = req.matches[1];
         {
             std::lock_guard<std::mutex> lock(st.modes_config_mutex);

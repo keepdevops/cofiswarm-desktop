@@ -36,6 +36,21 @@ def _agents_with_tokens(events):
     return seen
 
 
+def _graph_mode(matrix, name, edges, rounds=None, roster=None, base_mode='flat'):
+    """Register a named graph mode via the preset store and activate it.
+
+    Built-in modes no longer carry edges; a drawn topology runs as its own
+    graph mode (custom_modes::apply), which is what the UI launches."""
+    body = {'base_mode': base_mode, 'nodes': [], 'edges': edges}
+    if rounds is not None:
+        body['rounds'] = rounds
+    s, j = matrix.put(f'/api/graphs/{name}', body)
+    assert s == 200, f"graph preset {name} failed: {j}"
+    if roster:
+        matrix.set_roster(name, roster)
+    matrix.set_mode(name)
+
+
 def test_stream_flat(matrix):
     matrix.set_mode('flat')
     matrix.set_roster('flat', ['architect', 'reviewer'])
@@ -104,16 +119,14 @@ def test_stream_router_emits_selected_then_streams_chosen(matrix):
 
 
 def test_stream_graph_runs_dag_with_fanin(matrix):
-    # A diamond over the 4 agents: architect -> {foreman, programmer} -> reviewer.
-    # Edges on the active mode trigger the topology executor regardless of base
-    # mode; flat is used so no synthesizer step muddies the assertions.
-    matrix.set_mode('flat')
-    matrix.put('/api/modes/flat/agents', {'edges': [
+    # A diamond over the 4 agents: architect -> {foreman, programmer} -> reviewer,
+    # run as a graph mode on a flat base so no synthesizer muddies the assertions.
+    _graph_mode(matrix, 'diamond', [
         {'from': 'architect', 'to': 'foreman'},
         {'from': 'architect', 'to': 'programmer'},
         {'from': 'foreman', 'to': 'reviewer'},
         {'from': 'programmer', 'to': 'reviewer'},
-    ]})
+    ])
     events = _stream(matrix, 'build a diamond')
     assert _by_event(events, 'done')
     # All four nodes execute; graph mode emits pipeline-style stage events.
@@ -126,7 +139,6 @@ def test_stream_graph_runs_dag_with_fanin(matrix):
     # The sink's prompt fans in BOTH predecessors' outputs.
     sink_prompt = matrix.mocks['reviewer'].prompts_received[-1]
     assert 'foreman' in sink_prompt and 'programmer' in sink_prompt
-    # Every node finished.
     done_agents = sorted(e['data']['agent'] for e in _by_event(events, 'agent_done'))
     assert done_agents == ['architect', 'foreman', 'programmer', 'reviewer']
 
@@ -134,22 +146,16 @@ def test_stream_graph_runs_dag_with_fanin(matrix):
 def test_stream_graph_cycle_runs_bounded_iteration(matrix):
     # A 2-cycle (architect <-> reviewer) is executed as bounded iteration: the
     # feedback edge is peeled, and the graph replays `rounds` times.
-    matrix.set_mode('flat')
-    matrix.set_roster('flat', ['architect', 'reviewer'])
-    matrix.put('/api/modes/flat/agents', {
-        'edges': [
-            {'from': 'architect', 'to': 'reviewer'},
-            {'from': 'reviewer', 'to': 'architect'},
-        ],
-        'rounds': 3,
-    })
+    _graph_mode(matrix, 'debate2', [
+        {'from': 'architect', 'to': 'reviewer'},
+        {'from': 'reviewer', 'to': 'architect'},
+    ], rounds=3, roster=['architect', 'reviewer'])
     events = _stream(matrix, 'debate this')
     stage = _by_event(events, 'stage')
     # 2 nodes × 3 rounds = 6 stage events, spanning rounds 0..2.
     assert len(stage) == 6
     assert all(e['data']['total'] == 6 for e in stage)
     assert sorted({e['data']['round'] for e in stage}) == [0, 1, 2]
-    # Each node runs once per round → 3 agent_done apiece.
     done = [e['data']['agent'] for e in _by_event(events, 'agent_done')]
     assert done.count('architect') == 3 and done.count('reviewer') == 3
     assert _by_event(events, 'done')
@@ -157,24 +163,18 @@ def test_stream_graph_cycle_runs_bounded_iteration(matrix):
 
 def test_stream_graph_rounds_default_two(matrix):
     # Cyclic graph without an explicit rounds → default of 2.
-    matrix.set_mode('flat')
-    matrix.set_roster('flat', ['architect', 'reviewer'])
-    matrix.put('/api/modes/flat/agents', {'edges': [
+    _graph_mode(matrix, 'cycle-default', [
         {'from': 'architect', 'to': 'reviewer'},
         {'from': 'reviewer', 'to': 'architect'},
-    ]})
+    ], roster=['architect', 'reviewer'])
     events = _stream(matrix)
     assert len(_by_event(events, 'stage')) == 4  # 2 nodes × 2 rounds
 
 
 def test_stream_graph_acyclic_runs_single_pass(matrix):
     # An acyclic graph ignores rounds entirely — exactly one pass.
-    matrix.set_mode('flat')
-    matrix.set_roster('flat', ['architect', 'reviewer'])
-    matrix.put('/api/modes/flat/agents', {
-        'edges': [{'from': 'architect', 'to': 'reviewer'}],
-        'rounds': 5,
-    })
+    _graph_mode(matrix, 'acyclic', [{'from': 'architect', 'to': 'reviewer'}],
+                rounds=5, roster=['architect', 'reviewer'])
     events = _stream(matrix)
     stage = _by_event(events, 'stage')
     assert len(stage) == 2  # 2 nodes × 1 round despite rounds=5

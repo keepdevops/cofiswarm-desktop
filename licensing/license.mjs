@@ -3,7 +3,7 @@
 // The private key used by signLicense lives only on the licensing-server.
 import crypto from 'node:crypto';
 
-export { verifyLicense, deviceFingerprint } from '../bin/license.mjs';
+export { verifyLicense, deviceFingerprint } from '../ccc_scripts/bin/license.mjs';
 
 const b64url = (buf) => Buffer.from(buf).toString('base64url');
 const REQUIRED = ['id', 'email', 'type', 'edition', 'issued', 'v'];

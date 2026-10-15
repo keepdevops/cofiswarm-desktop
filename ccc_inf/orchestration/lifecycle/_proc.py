@@ -12,12 +12,15 @@ logger = logging.getLogger(__name__)
 
 
 def lsof_pids_on_port(port: int) -> list[int]:
-    """PIDs holding a TCP port. lsof ships with macOS but is not guaranteed on
-    a minimal Linux install, so fall back to ss (iproute2) then fuser — with
-    none of them available, shutdown would silently leave ports bound."""
+    """PIDs LISTENING on a TCP port — not clients connected to it, which a bare
+    `lsof -ti :PORT` also returns (a browser tab on the UI). lsof ships with
+    macOS but is not guaranteed on a minimal Linux install, so fall back to ss
+    (iproute2) then fuser — with none of them available, shutdown would
+    silently leave ports bound. Callers that kill must filter the result
+    through _owned.owned_pids_on_port."""
     try:
         out = subprocess.run(
-            ["lsof", "-ti", f":{port}"],
+            ["lsof", "-nP", "-t", f"-iTCP:{port}", "-sTCP:LISTEN"],
             capture_output=True, text=True, check=False,
         )
     except FileNotFoundError:
@@ -28,7 +31,7 @@ def lsof_pids_on_port(port: int) -> list[int]:
 def _ss_pids_on_port(port: int) -> list[int]:
     try:
         out = subprocess.run(
-            ["ss", "-tanp", f"sport = :{port}"],
+            ["ss", "-Htlnp", f"sport = :{port}"],
             capture_output=True, text=True, check=False,
         )
     except FileNotFoundError:
@@ -38,6 +41,8 @@ def _ss_pids_on_port(port: int) -> list[int]:
 
 
 def _fuser_pids_on_port(port: int) -> list[int]:
+    # fuser cannot tell listeners from clients; the ownership filter in
+    # _owned.owned_pids_on_port is what keeps foreign pids safe here.
     try:
         out = subprocess.run(
             ["fuser", "-n", "tcp", str(port)],
@@ -81,7 +86,7 @@ def ps_rss_mb(pid: int) -> int:
 def pgrep_pids(pattern: str) -> list[int]:
     try:
         out = subprocess.run(
-            ["pgrep", "-f", pattern],
+            ["pgrep", "-f", "--", pattern],  # patterns may start with '-'
             capture_output=True, text=True, check=False,
         )
     except FileNotFoundError as exc:

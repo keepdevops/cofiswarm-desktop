@@ -1,8 +1,15 @@
-# cofiswarmdev — Matrix Swarm
+# cofiswarmdev — Cofiswarm Desktop
 
-Local-first multi-agent LLM workbench, shipped as the npm package **`@keepdevops/matrix`**
-(bin: `matrix` → `ccc_scripts/bin/matrix.mjs`). Targets a **single local PC**: Apple Silicon
+Local-first multi-agent LLM workbench, sold as **Cofiswarm Desktop** and shipped as the npm
+package **`@keepdevops/cofiswarm-desktop`** (bin: `cofiswarm-desktop` →
+`ccc_scripts/bin/cofiswarm-desktop.mjs`). Targets a **single local PC**: Apple Silicon
 macOS, or Linux x64/arm64. Intel macOS is unsupported — the CLI refuses to run.
+
+**Product split.** This repo is **Cofiswarm Desktop**; the Go lineage in `~/cofiswarm/repos` is
+**Cofiswarm Server**, a separate product. The rename is **customer-facing only**: package, CLI,
+UI titles, docs, `legal/LICENSE-DESKTOP.md`. Internal identifiers keep the `matrix` name on
+purpose — `MATRIX_*` env vars, `matrix_env.*`, `matrix.*` messages, `/opt/matrix`, `~/.matrix`.
+Do not rename them: it is ~1,900 hits of churn and would collide with Go's `COFISWARM_*` names.
 
 This is a **commercial, licensed product**, not just a repo. Treat `legal/`, `licensing/`,
 and `licensing-server/` as production code.
@@ -19,7 +26,7 @@ Separate codebases with unrelated git roots — they do not merge. `cofiswarm-de
 names this repo as the `monorepo` the Go components were extracted from; that is **provenance,
 not a sync target**. A newer commit date on one lineage does not make another stale.
 
-**But they are bridged at runtime** (Sprint 14 cutover) — see below.
+**They are not connected at runtime either** — see "No link to the Go lineage" below.
 
 ## Layout
 
@@ -28,8 +35,8 @@ ccc_code/cpp/       C++ coordinator + proxy source (cpp_core/)
 ccc_config/         agents/, coordinator.json, system_cluster.yaml
 ccc_docker/         Dockerfiles (dev, metal, vllm-metal), pgvector/, production/
 ccc_inf/            backends/ + orchestration/ (Python: lifecycle, rag/store.py)
-ccc_scripts/        brewctl, bin/matrix.mjs, build + launch scripts, bench/
-ccc_test/           assert-layout.sh, standalone/ FHS mirror
+ccc_scripts/        brewctl, bin/cofiswarm-desktop.mjs, build + launch scripts, bench/
+ccc_test/           repo-level tests (launcher/) — node --test ccc_test/launcher/*.test.mjs
 ccc_ui/             React app (src/, public/, splash/)
 coordinator/ proxy/ built C++ services
 licensing/ legal/ licensing-server/   license issue + verify + activation server
@@ -61,7 +68,9 @@ Zero `sqlite-vec` references in this repo. It runs as a **Docker container** (`c
 The `~/cofiswarm` Go lineage went serverless sqlite-vec and purged pgvector; **that migration
 did not happen here.** Do not "fix" this repo to sqlite-vec.
 
-RAG ops go through `brewctl rag`: `index` · `query` · `sources` · `delete` · `purge-files` · `health`.
+RAG ops go through `brewctl rag`: `index` · `query` · `sources` · `delete` · `purge-files` · `health` · `export`.
+`brewctl rag export <session> -o FILE` writes one swarm session's agent notes as Markdown (read-only)
+for OpenHands to build from; see `docs/rag-history-only.md`.
 Embedders are `hash` or `mlx` (**not** `nomic` — that is the Go lineage's embedder).
 `brewctl rag index` additionally requires `RAG_ALLOW_FILE_INGEST=1`.
 
@@ -116,6 +125,14 @@ crawled so application source never leaks into the vector store. RAG is fed only
 deliberately: `./brewctl up --index-path DIR`.
 
 Dev UI only: `npm start` (craco, :3000). C++ binaries: `npm run build:bin`.
+
+**Dev builds what ships.** `build-dist.sh` is the reference build; `npm run build:bin`,
+`build:bin:cmake` and `brewctl up`'s auto-rebuild produce the same binaries
+(native MLX coordinator routes on — `MATRIX_MLX_NATIVE_COORD` defaults to 1)
+into the same `dist/bin/`, which is where `brewctl` and `cofiswarm-desktop` both run
+them from (`MATRIX_BIN_DIR` overrides for brewctl). The proxy respawns the
+coordinator from its own directory, not the project root.
+
 `npm publish` is deliberately blocked by `prepublishOnly`.
 
 ## Roster profiles
@@ -348,7 +365,7 @@ existing pre-rename install keeps working.
 ## Licensing — enforcement removed
 
 The runtime **no longer enforces a licence**. `resolveLicense()` is gone from
-`bin/matrix.mjs`, the stack starts unconditionally, and `matrix activate` is a
+`bin/cofiswarm-desktop.mjs`, the stack starts unconditionally, and `cofiswarm-desktop activate` is a
 no-op that says so. The *terms* in `legal/` are unchanged — this is still
 proprietary software; only the technical gate went away.
 
@@ -357,43 +374,33 @@ delete it casually: `bin/license.mjs` is the **single verify implementation**,
 imported by `licensing/license.mjs`, `licensing/issue.mjs`, and
 `licensing-server/smoke.mjs`.
 
-**Bind host no longer comes from the licence.** It is `127.0.0.1` in both supported
-paths — `matrix.mjs` defaults to it, and `ccc_scripts/matrix-env.sh` (which `brewctl`
+**Bind host no longer comes from the licence.** It is `127.0.0.1` in both paths —
+`cofiswarm-desktop.mjs` defaults to it, and `ccc_scripts/matrix-env.sh` (which `brewctl`
 sources) exports it. Neither the proxy nor the coordinator has any auth in front
 of it, so `0.0.0.0` is an explicit `MATRIX_BIND_HOST` opt-in. A "why can't
 anything reach it from another machine" report is usually this, working correctly.
 
-**The binary's own default is the opposite.** `proxy.cpp:35` falls back to `0.0.0.0`
+**The binary's own default is the opposite.** `proxy.cpp` falls back to `0.0.0.0`
 when `MATRIX_BIND_HOST` is unset, so running `./proxy` directly — bypassing both
-`brewctl` and `matrix.mjs` — publishes an unauthenticated proxy on every interface.
-Export `MATRIX_BIND_HOST=127.0.0.1` for any ad-hoc launch. Bare `./proxy` also
-defaults `MATRIX_LLAMA_SERVER` to `/usr/local/bin/llama-server`, which exists on
+`brewctl` and `cofiswarm-desktop` — publishes an unauthenticated proxy on every
+interface. Export `MATRIX_BIND_HOST=127.0.0.1` for any ad-hoc launch. Bare `./proxy`
+also defaults `MATRIX_LLAMA_SERVER` to `/usr/local/bin/llama-server`, which exists on
 neither supported OS layout.
 
-## The cutover to cofiswarm-deploy
+## No link to the Go lineage
 
-`matrix up` / `matrix down` **do not run this repo's stack**. They delegate to
-`~/cofiswarm/repos/cofiswarm-deploy/scripts/stack-up.sh` (or `stack-down.sh`), located via
-`COFISWARM_REPOS_ROOT`. If that repo is absent the CLI exits 2.
+This repo and `~/cofiswarm/repos` are **separate products** (Cofiswarm Desktop and
+Cofiswarm Server) and are deliberately disconnected. Do not reconnect them.
 
-Escape hatches: `--legacy` or `MATRIX_LEGACY=1` restores the in-repo path.
-`COFISWARM_CUTOVER=1` makes even a bare `matrix` delegate.
+- The CLI runs **only this repo's stack**, in the foreground; Ctrl-C stops it. The Sprint 14
+  delegation to `cofiswarm-deploy/scripts/stack-up.sh` — the `up`/`down` subcommands,
+  `--legacy`, `MATRIX_LEGACY`, `COFISWARM_CUTOVER`, `COFISWARM_REPOS_ROOT` — was removed on
+  2026-10-02. Positional arguments now fail with "unknown argument".
+- `scaffold-all-repos.sh` (the generator for the Go repos) was removed from here.
+- The cutover/migration history docs that described the bridge were removed on 2026-10-14.
 
-So "the two lineages are separate" is true of the **code**, not the **lifecycle** — since
-Sprint 14 this CLI's bring-up path runs the Go stack. Check which one you are actually
-starting before debugging a bring-up. Editing this repo and then running `matrix up` will
-**not** exercise your changes.
-
-Two further couplings, so the full picture is on record:
-
-- `ccc_scripts/scaffold-all-repos.sh` scaffolds `~/cofiswarm/repos/cofiswarm-*` and the FHS
-  host layout — the generator for the Go lineage lives *here*.
-- Going the other way, ~18 signoff/release gates in `cofiswarm-deploy/test/scripts/` read
-  `MONO="${MONOREPO:-$HOME/cofiswarmdev}"`; `test-release-tag-gate.sh` requires this repo to
-  carry tag `v1.1.0-migration`. Their everyday `make test` does not touch us.
-
-Everything else is severed: no shared git history, no code imports either way, different RAG
-stores. Independent at development and test time; coupled at bring-up and release time.
+Some Go-side release gates in `cofiswarm-deploy/test/scripts/` may still read
+`$HOME/cofiswarmdev` or expect tag `v1.1.0-migration`; those are fixed in the Go repos, not here.
 
 ## Gotchas
 
@@ -414,7 +421,11 @@ stores. Independent at development and test time; coupled at bring-up and releas
     `matrix-env.local.sh` (gitignored, sourced later by `brewctl`) — that is where a
     non-default build belongs. A missing binary only warns: the UI and proxy come up
     without it, and only the model-serving agents fail.
-- `matrix` exits 1 if `bin/proxy` or `bin/coordinator` are missing — run `npm run build:bin`.
+- `cofiswarm-desktop` exits 1 if `dist/bin/proxy` or `dist/bin/coordinator` are missing — run `npm run build:bin`.
+  Binaries at the repo root (`./proxy`, `./coordinator`) are from the old dev layout and are no longer used.
+- There is no `Makefile`; build/test logic is in `ccc_scripts/`. Do not look for `make test` here.
+- **No ZeroMQ.** The Sprint 60 bus (`zmq-bridge`, `observer`, `zmq_broker`, `MATRIX_ZMQ_*`)
+  was removed on 2026-10-14; streaming is HTTP/SSE only. Do not reintroduce it.
 - **Backend ids are `llama` · `mlx` · `vllm` (+ `docker`, `docker-vllm`) — never
   `llamacpp`.** `/api/configure` now **rejects an unknown or wrong-typed backend with
   HTTP 400** and a `[Configure] REJECTED:` line, before anything spawns
@@ -428,6 +439,16 @@ stores. Independent at development and test time; coupled at bring-up and releas
   prints `[Configure] BUG:` if a non-llama backend ever reaches it. `normalizeBackend()`
   in `coordinatorData.js` maps the legacy spellings on the UI side, so saved graphs
   migrate instead of 400-ing.
+- **Built-in modes never run as graphs.** `flat`/`pipeline`/`cascade`/`router` reject
+  `edges`/`rounds` on `PUT /api/modes/<m>/agents` (HTTP 400; `edges:null` still clears),
+  and edges left on one by an older `swarm-config.json` are ignored at dispatch with an
+  `⚠️ ignoring N saved edges` line. A drawn topology runs as its own graph mode — a
+  named `/api/graphs` preset, or the scratch `graph-<pattern>` the UI saves on Launch.
+  `/api/modes` reports `kind: builtin|graph` and `base_mode`. Before this, the UI
+  stamped the Fan-out card's edges onto `flat`, which then ran as a 3-layer DAG.
+  Every wizard card except Swarm draws default edges, so those cards launch as
+  `graph-<pattern>` (e.g. Router runs as a DAG, not the classifier) — pick Swarm or
+  clear the edges to run a built-in mode.
 - **An agent with no backend defaults to `llama`** (`DEFAULT_BACKEND`). It used to default
   to `mlx`, which is Apple-Silicon-only — on a Linux/CUDA host every backend-less agent
   became an MLX agent that could never start.
@@ -438,8 +459,9 @@ stores. Independent at development and test time; coupled at bring-up and releas
   `shutdown.py` derives from it.** Add a new backend there and `brewctl down`, `shutdown`
   and `reap` all pick it up. They were once two hand-maintained lists that drifted: vLLM
   was added to `reap` only, so `brewctl down` left an engine holding the entire 12 GB card
-  and the next launch could not allocate.
-- The `Makefile` has exactly one target (`observer-zmq-parity`); real build/test logic is in
-  `ccc_scripts/`. Do not look for `make test` here.
-- Layout gate: `./ccc_test/scripts/assert-layout.sh [role]`.
+  and the next launch could not allocate. Kills stay ownership-gated
+  (`lifecycle/_owned.py`, `proxy_reap.h`, `matrix-kill.sh` listener-only plus the owner
+  marker): a pattern nominates candidates, and only this stack's processes are signalled.
+  The retitled `VLLM::` worker has no owner marker, so it is named explicitly. Do not go
+  back to a blanket `pkill` by engine name or port.
 - 250–300 LOC per file; no silent failures — every error path logs explicitly.

@@ -7,18 +7,11 @@ export { fetchHostMemory, fetchKvPressure, clearKvCache, checkHealth, setCacheCo
 
 /**
  * Fetch available model files from the models directory.
- *
- * The live proxy scan is AUTHORITATIVE whenever it answers with anything: it is
- * disk truth, and /models.json is a fallback, not a supplement. This used to be
- * a union, which meant a model deleted from disk could never leave the catalogue
- * — and that catalogue is where planModelDowngrades (coordinatorAutotuneModels)
- * picks its swap targets, so auto-tune would happily propose moving an agent to
- * a .gguf that no longer exists, which then fails as `unresolved` in
- * buildDeployRoster at launch.
- *
- * A live response of [] is ambiguous — an empty models dir, or a misconfigured
- * MATRIX_MODELS_DIR — so that one case still falls back to the static list, but
- * loudly. Falls back entirely to /models.json when the proxy is unreachable.
+ * The proxy's scan of the model directory is the only source when it answers,
+ * including an empty list: that scan is the catalogue. The /models.json static
+ * list used to be merged in on every call, so models that were not on disk
+ * showed up in the picker. The static list is now used only when the proxy is
+ * unreachable or errors, and that is logged.
  */
 export async function fetchModels() {
   const now = Date.now();
@@ -27,33 +20,27 @@ export async function fetchModels() {
   }
 
   return coalesce('models', async () => {
-    let liveModels = null;
     try {
       const response = await fetch(`${API_BASE}/models`);
-      if (response.ok) liveModels = await response.json();
-    } catch {
-      // proxy not running — fall through to static fallback
+      if (response.ok) {
+        const liveModels = await response.json();
+        setModelsCache(liveModels);
+        return liveModels;
+      }
+      console.error(`[configApi] GET ${API_BASE}/models failed: HTTP ${response.status}`);
+    } catch (e) {
+      console.error(`[configApi] GET ${API_BASE}/models failed — is the proxy running?`, e);
     }
 
-    // The scanner answered with real entries — that IS the catalogue. Anything
-    // in /models.json but not here has been removed from disk, and must not be
-    // resurrected.
-    if (liveModels && liveModels.length > 0) {
-      setModelsCache(liveModels);
-      return liveModels;
-    }
-
+    // Proxy unavailable or the scan failed: show the bundled list so the UI is
+    // not empty. A successful scan, including [], already returned above and
+    // is the catalogue. These entries are not verified against the disk.
     const staticRes = await fetch('/models.json');
     const staticModels = staticRes.ok ? await staticRes.json() : [];
-
-    if (liveModels) {
-      console.warn('[fetchModels] proxy scan returned 0 models — falling back to '
-        + '/models.json; check MATRIX_MODELS_DIR if models are installed');
-    }
-
     if (!staticModels.length) {
       throw new Error('Failed to fetch models (proxy and static fallback both unavailable)');
     }
+    console.warn(`[configApi] proxy unavailable — showing ${staticModels.length} models from /models.json (not verified on disk)`);
     setModelsCache(staticModels);
     return staticModels;
   });

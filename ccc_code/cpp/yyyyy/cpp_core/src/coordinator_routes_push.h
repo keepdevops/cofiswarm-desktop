@@ -43,7 +43,6 @@ inline void register_coordinator_routes_push(httplib::Server& svr,
                                               CoordinatorState& st) {
     svr.Post("/api/export/push", [&st](const httplib::Request& req,
                                        httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         nlohmann::json body;
         try { body = nlohmann::json::parse(req.body); }
         catch (...) {

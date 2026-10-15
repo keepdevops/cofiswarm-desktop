@@ -28,30 +28,20 @@ import argparse
 import json
 import logging
 import os
-import platform
 import shutil
 import sys
 from pathlib import Path
 
+_REPO = Path(__file__).resolve().parent.parent
+if str(_REPO / "ccc_inf") not in sys.path:
+    sys.path.insert(0, str(_REPO / "ccc_inf"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from orchestration.model_dir import default_model_dir as _default_model_dir  # noqa: E402
 from swarm_profiles import (  # noqa: E402
     ENGINES, MIXED, ROSTERS_SUBDIR, list_profiles, profile_engine,
     read_default_profile, resolve_engine, safe_profile as _safe_profile,
     write_default_profile,
 )
-
-
-def _default_model_dir() -> str:
-    """Fallback for MATRIX_MODEL_DIR, mirroring the C++ matrix_env.cpp defaults.
-
-    Both branches must match cpp_core/src/matrix_env.cpp — the coordinator and
-    these sidecars resolve model paths independently, so a disagreement sends
-    them to different directories and the sidecars silently find no models.
-    """
-    if platform.system() == "Darwin":
-        return "/Users/Shared/llama/models"
-    return "/opt/matrix/models"
-
 
 os.environ.setdefault("MATRIX_MODEL_DIR", _default_model_dir())
 

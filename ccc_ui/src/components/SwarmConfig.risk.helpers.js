@@ -71,6 +71,10 @@ export function kvGbPer1kTokens(modelSizeB, engine, flashAttn = false) {
 export const SERVER_BASE_GB     = 0.35; // runtime + compute graph
 export const SERVER_PER_SLOT_GB = 0.10; // per --parallel slot batch buffers
 
+// Proxy default for PortGroup.ctx_cap (proxy_configure_internal.h). A server's
+// total window is context × slots clamped to the MIN ctx_cap across its agents.
+export const DEFAULT_CTX_CAP = 65536;
+
 export function serverOverheadGb(parallel) {
   return SERVER_BASE_GB + SERVER_PER_SLOT_GB * Math.max(1, parallel);
 }
@@ -91,8 +95,10 @@ export function buildRiskGroups(roles, selected, roleModels, models) {
     if (!groups[key]) {
       groups[key] = { key, engine: agentEngine, modelPath,
         modelLabel: shortName(modelPath), agents: [], maxContext: roleContext,
-        flashAttn: false };
+        flashAttn: false, ctxCap: DEFAULT_CTX_CAP };
     }
+    const roleCap = Number(role.ctx_cap);
+    if (roleCap > 0) groups[key].ctxCap = Math.min(groups[key].ctxCap, roleCap);
     groups[key].agents.push(role.name);
     groups[key].maxContext = Math.max(groups[key].maxContext, roleContext);
     // One server per group, one --flash-attn flag: the proxy turns it on for the
@@ -108,7 +114,9 @@ export function scoreGroups(groups, models) {
   return Object.values(groups).map(g => {
     const parallel    = g.agents.length;
     const perAgentCtx = g.maxContext;
-    const rawCtx      = perAgentCtx * parallel;
+    // Charge the window the proxy actually allocates, not the raw product.
+    const ctxCap      = g.ctxCap > 0 ? g.ctxCap : DEFAULT_CTX_CAP;
+    const rawCtx      = Math.min(perAgentCtx * parallel, ctxCap);
     const modelSizeB  = parseModelSizeBillions(g.modelPath);
     const kvRate      = kvGbPer1kTokens(modelSizeB, g.engine, g.flashAttn);
     const kvGb        = (rawCtx / 1024) * kvRate;
@@ -127,9 +135,9 @@ export function scoreGroups(groups, models) {
       warnings.push('vLLM 14B+ high parallel');
       riskLevel = 'block';
     }
-    return { ...g, parallel, perAgentCtx, effectiveCtx: rawCtx, rawCtx,
-             modelSizeB, kvGb, weightGb, reclaimGb,
-             overheadGb: serverOverheadGb(parallel),
+    return { ...g, parallel, perAgentCtx, effectiveCtx: rawCtx, rawCtx, ctxCap,
+             capped: perAgentCtx * parallel > ctxCap, modelSizeB, kvRate, kvGb,
+             weightGb, reclaimGb, overheadGb: serverOverheadGb(parallel),
              score: kvGb, warnings, riskLevel };
   });
 }

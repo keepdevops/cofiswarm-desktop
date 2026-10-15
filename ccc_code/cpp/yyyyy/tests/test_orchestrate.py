@@ -1,6 +1,7 @@
 """Tests for /api/orchestrate and /api/orchestrate/stream handlers."""
 from __future__ import annotations
 
+import asyncio
 import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -11,6 +12,15 @@ from backends.base import TokenChunk
 from orchestration.manager import AgentConfig
 from orchestration.orchestrate.backend import MlxBackend
 from orchestration.orchestrate.service_orchestrate import _fetch_rag_chunks
+
+
+def _run_async(fn):
+    """Run an async test body with asyncio.run, so no pytest-asyncio plugin is
+    needed (it is not in mlx-env, and @pytest.mark.asyncio failed without it)."""
+    def wrapper():
+        return asyncio.run(fn())
+    wrapper.__name__, wrapper.__doc__ = fn.__name__, fn.__doc__
+    return wrapper
 
 
 @pytest.fixture(autouse=True)
@@ -90,7 +100,7 @@ def _make_orchestrate_app(tokens=("ok",)):
 # _fetch_rag_chunks
 # ---------------------------------------------------------------------------
 
-@pytest.mark.asyncio
+@_run_async
 async def test_fetch_rag_chunks_returns_chunks_on_200():
     mock_resp = AsyncMock()
     mock_resp.status = 200
@@ -109,7 +119,7 @@ async def test_fetch_rag_chunks_returns_chunks_on_200():
     assert chunks == [{"content": "hit"}]
 
 
-@pytest.mark.asyncio
+@_run_async
 async def test_fetch_rag_chunks_returns_empty_on_http_error():
     mock_resp = AsyncMock()
     mock_resp.status = 503
@@ -127,7 +137,7 @@ async def test_fetch_rag_chunks_returns_empty_on_http_error():
     assert chunks == []
 
 
-@pytest.mark.asyncio
+@_run_async
 async def test_fetch_rag_chunks_returns_empty_on_network_error():
     with patch("orchestration.orchestrate.service_orchestrate.aiohttp.ClientSession",
                side_effect=OSError("connection refused")):

@@ -9,7 +9,6 @@
 #include "token_budget_hierarchy.h"
 #include "session_store.h"
 #include "backend_router.h"
-#include "zmq_event_publisher.h"
 #ifdef MATRIX_MLX_NATIVE_COORD
 #include "mlx_session_store.h"
 #endif
@@ -21,7 +20,6 @@
 
 void register_coordinator_routes_architect_stream(httplib::Server& svr, CoordinatorState& st) {
     svr.Post("/api/architect/stream", [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
 
         auto sreq = stream_parse::parse(req.body);
         if (sreq.user_prompt.empty()) {
@@ -144,12 +142,6 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
                     q_cv.notify_one();
                 };
 
-                // Sprint 60 step 2: when MATRIX_ZMQ_BUS=1, re-target the seam to
-                // also PUB each frame onto the ZMQ bus. No caller changes — the
-                // SSE deque above stays the source of truth until parity (step 5)
-                // is signed off; with the flag off this is the identity wrap.
-                write_event = matrix::zmqbus::tee_to_bus(write_event, *run_id_snap);
-
                 std::thread sink_writer([&]() {
                     for (;;) {
                         std::string frame;
@@ -220,12 +212,11 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
 #endif
 
                 // Topology-driven execution takes precedence: when the active
-                // mode carries ANY non-empty `edges` graph, run the graph
-                // executor regardless of the base mode — acyclic in one pass,
-                // cyclic as bounded iteration. Only an edge-less mode falls
-                // through to the legacy per-mode paths below, which is what the
-                // swarm pattern (0 edges, every agent independent) relies on.
-                if (graph_mode_active(*cfg_snap, *agents_snap, synth_name)) {
+                // mode is a graph mode with a non-empty `edges` graph, run the
+                // graph executor; built-in modes ignore stored edges (logged).
+                // An edge-less mode falls through to the legacy per-mode paths
+                // below, which is what the swarm pattern (0 edges) relies on.
+                if (graph_mode_active(*cfg_snap, *agents_snap, synth_name, *mode_snap)) {
                     run_stream_graph_mode(*agents_snap, *cfg_snap, synth_name,
                         synth_agent, *prompt_snap, cancel.get(), write_event,
                         outputs, participants, *session_id_snap);

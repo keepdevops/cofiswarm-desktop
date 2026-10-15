@@ -10,7 +10,7 @@ Stripe-driven backend that sells the executable and issues signed license keys.
 | POST | `/webhook` | Stripe events: issue key on payment, extend on renewal, revoke on cancel/non-payment |
 | GET | `/key?session_id=…` | Fetch the issued key for a completed session (the success page polls this) |
 | GET | `/success` | Minimal post-purchase page showing the key + download link |
-| GET | `/download?session_id=…[&platform=…]` | Gated download of `matrix-<platform>.tar.gz` |
+| GET | `/download?session_id=…[&platform=…]` | Gated download of `cofiswarm-desktop-<platform>.tar.gz` |
 | POST | `/activate` `{id, fingerprint}` | Desktop device binding (one device/license) → re-signed key |
 | POST | `/validate` `{id}` | Server-license heartbeat → `active`/`expired`/`revoked`/`unknown` |
 
@@ -42,11 +42,11 @@ curl -s localhost:8787/checkout -H 'content-type: application/json' \
 
 ## Build the download artifact
 `bash scripts/build-dist.sh --release-tarball` (repo root) produces
-`dist/matrix-<platform>.tar.gz` that `/download` serves.
+`dist/cofiswarm-desktop-<platform>.tar.gz` that `/download` serves.
 
 ## Deploy
-Deploy this directory **together with the repo's `licensing/` and `bin/license.mjs`**
-(the server imports `../licensing/license.mjs`, which imports `../bin/license.mjs`),
+Deploy this directory **together with the repo's `licensing/` and `ccc_scripts/bin/license.mjs`**
+(the server imports `../licensing/license.mjs`, which imports `../ccc_scripts/bin/license.mjs`),
 plus the `licensing/keys/privkey.pem` secret provided via `LICENSE_PRIVATE_KEY_PATH`
 (e.g. a mounted secret). Works on any Node host (Fly/Render/VPS); for serverless,
 vendor those files into the function. Put `STRIPE_*`, `PRICE_*`, and the private key

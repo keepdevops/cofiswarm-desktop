@@ -1,5 +1,9 @@
 # Post-migration Sprint 60 — observer + ZMQ conversion
 
+> **Removed 2026-10-14.** The ZMQ bus, `zmq-bridge`, `observer` and `zmq_broker`
+> described here were taken out of Cofiswarm Desktop; streaming is HTTP/SSE only.
+> This page is history.
+
 **After operator handoff (Sprint 59).** Opens a new track: replace the
 coordinator's in-process HTTP/SSE token fan-out with a ZeroMQ Subject→Observer
 bus. Builds the unbuilt `observer` + `zmq-bridge` components from the original

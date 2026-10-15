@@ -14,8 +14,9 @@ inline std::vector<std::string> build_llama_args(const PortGroup& g,
                                                    const std::string& ps,
                                                    int& ctx_out) {
     // Slots = explicit per-server override, else one slot per agent. Total ctx
-    // scales with slots (KV is allocated per slot), so capping slots below the
-    // agent count also shrinks KV memory — extra agents queue on shared slots.
+    // scales with slots so the shared KV pool can hold every slot's context at
+    // once; capping slots below the agent count also shrinks KV memory — extra
+    // agents queue on shared slots.
     const int slots = g.parallel > 0 ? g.parallel : (int)g.names.size();
     int ctx = g.context * slots;
     if (ctx > g.ctx_cap) {
@@ -29,10 +30,14 @@ inline std::vector<std::string> build_llama_args(const PortGroup& g,
     ctx_out = ctx;
     // --fit off: llama.cpp b8763 has a contiguity assert bug in the
     // automatic param-fitting path (ggml_reshape_2d); disable it.
+    // --kv-unified: with an explicit --parallel, llama.cpp otherwise splits -c
+    // into fixed per-slot shares (ctx / slots — 1024 tokens on a port whose
+    // agents ask for 1024), and pipeline/synthesis prompts of 2.5k+ tokens
+    // fail. A shared pool lets any one slot use the whole context.
     std::vector<std::string> args = {
         "-m", g.model, "-c", std::to_string(ctx), "--port", ps,
         "--n-gpu-layers", std::to_string(g.gpu_layers),
-        "--parallel", std::to_string(slots),
+        "--parallel", std::to_string(slots), "--kv-unified",
         "--metrics", "--slot-save-path", g_env.matrix_slots_dir,
         "--fit", "off"
     };

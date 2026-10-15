@@ -59,4 +59,9 @@ struct Agent {
     /// native default, so an unset agent behaves exactly as it did pre-feature
     /// (when temperature was never sent and the server used its own default).
     double temperature = 0.8;
+
+    /// false = server-only: the proxy still spawns this agent's server, but no
+    /// mode dispatches to it (filter_agents_for_mode drops it). For backends an
+    /// external tool calls directly, e.g. OpenHands. Set via agents[].swarm.
+    bool swarm = true;
 };

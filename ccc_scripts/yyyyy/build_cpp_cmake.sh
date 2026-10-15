@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # build_cpp_cmake.sh — CMake front-end for the Matrix native binaries.
 #
-# The CMake replacement for build_cpp_binaries.sh. Configures + builds in
+# CMake alternative to build_cpp_binaries.sh (the shipped build, which
+# `npm run build:bin` and build-dist.sh use). Configures + builds in
 # parallel, then stages coordinator / proxy / matrix_config_service into the
-# yyyyy tree root, which is where install_cpp_binaries.sh (and therefore
-# `npm run build:bin`) expects to find them.
+# yyyyy tree root, which is where install_cpp_binaries.sh expects to find them.
+# Run via `npm run build:bin:cmake`.
 #
 # Usage:
 #   bash ccc_scripts/yyyyy/build_cpp_cmake.sh [flags] [-- <extra cmake args>]
@@ -28,6 +29,9 @@ ROOT="$(cd "$(dirname "$0")" && while [ ! -f package.json ] && [ "$PWD" != / ]; 
 CPP_TREE="$ROOT/ccc_code/cpp/yyyyy"
 [ -f "$CPP_TREE/CMakeLists.txt" ] || { err "missing $CPP_TREE/CMakeLists.txt — incomplete checkout?"; exit 1; }
 
+python3 "$ROOT/ccc_scripts/gen_stack_defaults.py" \
+  || { err "gen_stack_defaults.py failed"; exit 1; }
+
 BUILD_DIR="$CPP_TREE/build-cmake"
 BUILD_TYPE=Release
 DO_CLEAN=0
@@ -43,7 +47,7 @@ while [ $# -gt 0 ]; do
     --no-fetch)  FETCH_PROM=OFF ;;
     --build-dir) shift; BUILD_DIR="${1:?--build-dir needs a directory}" ;;
     --)          shift; EXTRA_ARGS=("$@"); break ;;
-    -h|--help)   sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)   sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) err "unknown flag: $1"; exit 2 ;;
   esac
   shift
@@ -73,15 +77,31 @@ fi
 
 [ "$DO_CLEAN" -eq 1 ] && { log "removing $BUILD_DIR"; rm -rf "$BUILD_DIR"; }
 
-log "configuring: $BUILD_TYPE, version $MATRIX_VERSION"
+# Same compiler rule as build_cpp_binaries.sh (the shipped build): MATRIX_CC /
+# MATRIX_CXX when set, else plain cc / c++ on PATH — never CC/CXX from the
+# environment (conda's mlx-env sets CC=Homebrew clang, so a CMake build in that
+# shell compiled C with a different compiler than the shipped build). Changing
+# compiler on an existing build dir needs --clean.
+CC_PATH="$(command -v "${MATRIX_CC:-cc}")"   || { err "C compiler not found: ${MATRIX_CC:-cc}"; exit 1; }
+CXX_PATH="$(command -v "${MATRIX_CXX:-c++}")" || { err "C++ compiler not found: ${MATRIX_CXX:-c++}"; exit 1; }
+log "compilers: $CXX_PATH — $("$CXX_PATH" --version 2>&1 | head -1)"
+
+# Same switch, same default as build_cpp_binaries.sh (the shipped build).
+NATIVE_COORD=ON
+[ "${MATRIX_MLX_NATIVE_COORD:-1}" = "1" ] || NATIVE_COORD=OFF
+
+log "configuring: $BUILD_TYPE, version $MATRIX_VERSION, native MLX coord $NATIVE_COORD"
 # The ${arr[@]+"${arr[@]}"} form is required, not decorative: macOS ships bash
 # 3.2, where `set -u` treats an EMPTY array expansion as an unbound variable and
 # aborts. Plain "${EXTRA_ARGS[@]}" works on bash 5 (Linux) and dies on macOS.
 cmake -S "$CPP_TREE" -B "$BUILD_DIR" ${GEN_ARGS[@]+"${GEN_ARGS[@]}"} \
   -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
+  -DCMAKE_C_COMPILER="$CC_PATH" \
+  -DCMAKE_CXX_COMPILER="$CXX_PATH" \
   -DMATRIX_VERSION="$MATRIX_VERSION" \
   -DMATRIX_SANITIZE_ADDRESS="$SANITIZE" \
   -DMATRIX_FETCH_PROMETHEUS="$FETCH_PROM" \
+  -DMATRIX_MLX_NATIVE_COORD="$NATIVE_COORD" \
   ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} \
   || { err "cmake configure failed — see the output above for the missing dependency."; exit 1; }
 

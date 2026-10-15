@@ -117,6 +117,9 @@ export function rolesToAgents(roles, roleModels = {}) {
     // the OOM gate can be brought under budget without leaving the Coordinator.
     context: Number(r.context) > 0 ? Number(r.context) : undefined,
     ctx_cap: Number(r.ctx_cap) > 0 ? Number(r.ctx_cap) : undefined,
+    // Read-only: an existing role deploys with its own flash_attn (q8_0 KV), so
+    // the OOM gate must see it to charge the right KV rate.
+    flash_attn: r.flash_attn === true ? true : undefined,
     // Per-agent sampling temperature. 0 is valid (deterministic), so guard on
     // finiteness rather than > 0.
     temperature: Number.isFinite(Number(r.temperature)) && r.temperature != null
@@ -175,6 +178,9 @@ export function nodesToAgents(nodes, liveRoles = []) {
       backend: normalizeBackend(n.backend) || DEFAULT_BACKEND,
       context: pickNum(live?.context) ?? pickNum(n.context),
       ctx_cap: pickNum(live?.ctx_cap) ?? pickNum(n.ctx_cap), 
+      // Live role only: a drawn-only node deploys without flash_attn
+      // (buildDeployRoster doesn't set it), so it must be charged f16 KV.
+      flash_attn: live?.flash_attn === true ? true : undefined,
       temperature: pickTemp(live?.temperature) ?? pickTemp(n.temperature),
       x: Number.isFinite(n.x) ? n.x : 40 + (i % 4) * 260,
       y: Number.isFinite(n.y) ? n.y : 40 + Math.floor(i / 4) * 190,

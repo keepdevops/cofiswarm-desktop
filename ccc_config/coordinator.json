@@ -61,7 +61,6 @@
     }
   },
   "rag": {
-    "embedder": "llama",
     "enabled": true,
     "min_score": 1.0,
     "top_k": 3

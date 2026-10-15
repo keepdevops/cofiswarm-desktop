@@ -6,6 +6,7 @@
 #include "coordinator_presets_dir.h"
 #include "coordinator_custom_modes.h"
 #include "modes/mode.h"
+#include "stack_ports.h"
 #include <iostream>
 #include <string>
 
@@ -14,6 +15,16 @@ namespace setup_wire {
 inline std::string normalize_dispatch(std::string d) {
     if (d == "inprocess") return "inproc";
     return d;
+}
+
+// `swarm` must be a boolean. A malformed value fails closed (server-only):
+// a typo like "false" must not leak swarm traffic onto a dedicated backend.
+inline bool parse_swarm_flag(const nlohmann::json& a, const std::string& name) {
+    if (!a.contains("swarm")) return true;
+    if (a["swarm"].is_boolean()) return a["swarm"].get<bool>();
+    std::cerr << "❌ agent '" << name << "': 'swarm' must be a boolean, got "
+              << a["swarm"].dump() << "; treating as server-only (swarm=false)" << std::endl;
+    return false;
 }
 
 inline void wire_agents(CoordinatorState& state, const nlohmann::json& config) {
@@ -32,7 +43,7 @@ inline void wire_agents(CoordinatorState& state, const nlohmann::json& config) {
                        : (engine == "mlx" ? 1 : 0);
         Agent ag;
         ag.name              = a["name"].get<std::string>();
-        ag.port              = a.value("port", 8080);
+        ag.port              = a.value("port", stack_ports::kDynamicPortBase);
         ag.read_timeout_secs = a.value("read_timeout_secs", 120);
         ag.max_tokens        = a.value("max_tokens", 1024);
         ag.system_prompt     = a.value("system_prompt", std::string(""));
@@ -56,6 +67,7 @@ inline void wire_agents(CoordinatorState& state, const nlohmann::json& config) {
         ag.kv_token_budget   = a.value("kv_token_budget", 0);
         ag.inference_backend = a.value("inference_backend", std::string(""));
         ag.temperature       = a.value("temperature", 0.8);
+        ag.swarm             = parse_swarm_flag(a, ag.name);
         state.agents.push_back(ag);
     }
     init_port_concurrency(state.agents);

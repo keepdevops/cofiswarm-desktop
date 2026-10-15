@@ -15,7 +15,6 @@ inline void register_coordinator_routes_annotations(httplib::Server& svr,
                                                      CoordinatorState& st) {
     svr.Post("/api/annotations", [&st](const httplib::Request& req,
                                        httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         nlohmann::json body;
         try { body = nlohmann::json::parse(req.body); }
         catch (...) {
@@ -53,7 +52,6 @@ inline void register_coordinator_routes_annotations(httplib::Server& svr,
 
     svr.Get(R"(/api/annotations/([^/]+))",
             [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         const std::string run_id = req.matches[1];
         std::lock_guard<std::mutex> lk(st.annotations_mutex);
         auto it = st.annotations.find(run_id);
@@ -67,7 +65,6 @@ inline void register_coordinator_routes_annotations(httplib::Server& svr,
 
     svr.Get("/api/annotations", [&st](const httplib::Request&,
                                       httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         auto arr = nlohmann::json::array();
         std::lock_guard<std::mutex> lk(st.annotations_mutex);
         for (auto it = st.annotations.rbegin(); it != st.annotations.rend(); ++it)

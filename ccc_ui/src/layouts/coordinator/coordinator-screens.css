@@ -5,7 +5,8 @@
 /* Title + actions on one row (caption moved to its own line below) so the
    Back / Launch buttons stay pinned at the top above the graph for every
    pattern, regardless of the pattern name or caption length. */
-.cf-configure { padding-top: var(--space-md); }
+/* Beat .cf-screen's 40px top padding, same as Workspace. */
+.cf-screen.cf-configure { padding-top: 0; }
 .cf-configure__top { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md) var(--space-lg); margin-bottom: var(--space-sm); flex-wrap: wrap; }
 .cf-configure__title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-sm) var(--space-md); font-size: 2.4rem; font-weight: 800; color: #fff; margin: 0; flex: 1 1 auto; min-width: 0; }
 body[data-theme="light"] .cf-configure__title { color: var(--color-text-body); }
@@ -14,15 +15,16 @@ body[data-theme="light"] .cf-configure__title { color: var(--color-text-body); }
 /* Stack-wide inference engine picker. Sits above the roster because it governs
    every agent: the engines each reserve their own VRAM and cannot share a GPU. */
 .cf-stack-engine {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm);
-  margin: 0 0 var(--space-md);
+  display: flex; flex-direction: column; align-items: flex-start;
+  gap: var(--space-xs); margin: 0 0 var(--space-md);
 }
 .cf-stack-engine__label {
-  font-weight: 600; color: var(--color-text); margin-right: var(--space-xs);
+  font-weight: 600; color: var(--color-text);
 }
-.cf-stack-engine__row { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.cf-stack-engine__row { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: var(--space-xs); }
 .cf-stack-engine__note {
-  color: var(--color-text-muted); font-size: 0.85rem; flex: 1 1 24ch; min-width: 24ch;
+  color: var(--color-text-muted); font-size: 0.85rem; text-align: left;
+  max-width: 80ch;
 }
 .cf-btn--seg {
   padding: 0.3rem 0.7rem; border: 1px solid var(--color-border);
@@ -133,17 +135,77 @@ body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
    inert (defaults win); highlighted once the override is switched on. */
 .cf-graph__effmode { font-size: var(--font-size-xs); color: var(--color-text-muted); display: inline-flex; align-items: center; gap: var(--space-xs); }
 .cf-graph__effmode--on { color: var(--cf-blue); }
+.cf-graph__effmode--graph { color: var(--cf-gold); }
+.cf-graph__effmode--graph strong { font-weight: 700; }
 
 /* overflow is hidden, not auto: the graph always scales to fit (scale ≤ 1:1), so
    scrollbars are never needed. With `auto`, sub-pixel rounding at the fit boundary
    toggles a scrollbar on/off, which changes clientWidth and drives a ResizeObserver
-   feedback loop — seen as the diagram jittering/repainting. */
-.cf-graph-area { position: relative; height: 520px; background: var(--color-bg-void); border: 1px solid var(--cf-card-border); border-radius: 12px; overflow: hidden; }
+   feedback loop — seen as the diagram jittering/repainting.
+   Height is the user-dragged `--cf-graph-h` (ResizableGraph); the px fallback is
+   the unset default. Do not switch this back to overflow:auto. */
+.cf-graph-area { position: relative; height: var(--cf-graph-h, 520px); background: var(--color-bg-void); border: 1px solid var(--cf-card-border); border-radius: 12px; overflow: hidden; }
 .cf-graph-area--linking { cursor: crosshair; }
 .cf-graph-canvas { position: absolute; }
 .cf-graph-svg { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
-.cf-edge { fill: none; stroke: var(--color-text-muted); stroke-width: 2; pointer-events: stroke; cursor: pointer; }
+.cf-edge { fill: none; stroke: var(--cf-blue); stroke-width: 2.5; pointer-events: stroke; cursor: pointer; }
 .cf-edge:hover { stroke: var(--color-error); }
+.cf-edge--dim { opacity: 0.28; }
+.cf-edge--hot { stroke-width: 3.5; opacity: 1; }
+.cf-edge__msgwrap { overflow: visible; pointer-events: none; }
+.cf-edge__msg {
+  font-size: 10px; line-height: 18px; color: var(--color-text-body);
+  background: var(--color-bg-elevated); border: 1px solid var(--cf-card-border);
+  border-radius: 6px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cf-edge__msg--hot { border-color: var(--cf-blue); }
+.cf-node__note {
+  position: absolute; left: 4px; right: 4px; top: calc(100% + 4px); z-index: 3;
+  font-size: 10px; font-weight: 500; line-height: 1.3; color: var(--color-text-body);
+  background: var(--color-bg-elevated); border: 1px solid var(--cf-card-border);
+  border-radius: 6px; padding: 2px 6px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cf-node--speaking { z-index: 2; box-shadow: 0 0 0 3px #fff, 0 0 18px var(--cf-blue); }
+.cf-node--dim { opacity: 0.38; }
+.cf-templates { display: flex; flex-wrap: wrap; gap: 6px; }
+.cf-template {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--cf-card-border); background: transparent;
+  color: var(--color-text-body); font-family: inherit; font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+.cf-template--active { border-color: var(--cf-blue); background: var(--cf-blue); color: #fff; }
+.cf-template__icon { display: inline-flex; }
+.cf-template__icon svg { width: 14px; height: 14px; }
+.cf-live-graph { margin: 0 0 var(--space-md); flex: 0 0 auto; }
+.cf-live-graph .cf-graph-area { height: var(--cf-graph-h, 240px); }
+/* Horizontal twin of .cf-split__bar. The grip stays visible at rest — the column
+   splitter's border color disappears on the black canvas — and the bar is tall
+   enough to grab without covering the scale-to-fit graph. */
+.cf-graph-resize { position: relative; overflow: visible; }
+.cf-graph-resize__bar {
+  position: relative; z-index: 2;
+  flex: 0 0 auto; height: 20px; width: 100%;
+  display: flex; align-items: center; justify-content: center;
+  cursor: row-resize; background: transparent; border: none; padding: 0;
+  margin: 0; touch-action: none; user-select: none;
+}
+.cf-graph-resize__bar::before {
+  content: ""; position: absolute; left: 8px; right: 8px; height: 1px;
+  background: var(--color-text-dim); pointer-events: none;
+}
+.cf-graph-resize__bar .cf-split__grip {
+  position: relative; z-index: 1;
+  width: 72px; height: 8px; border-radius: 999px;
+  background: var(--color-text-muted);
+}
+.cf-graph-resize__bar:hover,
+.cf-graph-resize__bar:focus-visible { background: var(--color-white-overlay); }
+.cf-graph-resize__bar:hover .cf-split__grip,
+.cf-graph-resize__bar:focus-visible .cf-split__grip { background: var(--cf-blue); }
+.cf-graph-resize__bar:focus-visible { outline: none; }
 .cf-edge--preview { stroke: var(--cf-blue); stroke-width: 2.5; stroke-dasharray: 6 5; pointer-events: none; }
 /* Delete badge on each edge — hidden until the edge (or badge) is hovered. */
 .cf-edge__delwrap { overflow: visible; }
@@ -212,17 +274,49 @@ body[data-theme="light"] .cf-modal__title { color: var(--color-text-body); }
    composer footer stays pinned, no matter how much output is posted. Override
    the .cf-screen scroll — the transcript owns scrolling here. */
 .cf-workspace {
-  padding-top: var(--space-md);
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
-.cf-workspace__top { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; gap: var(--space-lg); margin-bottom: var(--space-lg); flex-wrap: wrap; }
-.cf-workspace__title { display: flex; align-items: center; gap: var(--space-md); font-size: 2.4rem; font-weight: 800; color: #fff; margin: 0 0 var(--space-xs); }
+/* Beat .cf-screen's 40px top padding. That gap sat empty under the app header. */
+.cf-screen.cf-workspace { padding-top: 0; }
+.cf-workspace__top {
+  flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center;
+  gap: var(--space-md) var(--space-lg); margin-bottom: var(--space-xs); flex-wrap: wrap;
+}
+.cf-workspace__back {
+  box-sizing: border-box; width: auto; min-width: 11.75rem; height: 36px; flex: none;
+  margin-left: auto; justify-content: center; white-space: nowrap;
+}
+.cf-workspace__actions {
+  flex: 0 0 auto; flex-wrap: wrap; max-width: 100%; justify-content: flex-start;
+  margin: 0 0 var(--space-lg);
+}
+.cf-workspace__actions > .cf-btn,
+.cf-workspace__actions > .cf-sessions {
+  box-sizing: border-box; width: auto; height: 36px; flex: none;
+}
+.cf-workspace__actions > .cf-btn {
+  justify-content: center; white-space: nowrap;
+}
+.cf-workspace__actions > .cf-sessions { display: flex; }
+.cf-workspace__actions > .cf-sessions > .cf-btn {
+  box-sizing: border-box; width: auto; height: 100%;
+  justify-content: center; white-space: nowrap;
+}
+.cf-workspace__title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-sm) var(--space-md); font-size: 2.4rem; font-weight: 800; color: #fff; margin: 0 0 var(--space-xs); flex: 1 1 auto; min-width: 0; }
 body[data-theme="light"] .cf-workspace__title { color: var(--color-text-body); }
 .cf-workspace__sub { color: var(--color-text-muted); margin: 0; }
-.cf-live { display: inline-flex; align-items: center; gap: 6px; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; color: var(--cf-blue); padding: 4px 12px; border: 1px solid var(--cf-card-border); border-radius: 999px; }
-.cf-live--off { color: var(--color-text-dim); }
+.cf-workspace__graph { color: var(--cf-gold); margin-left: var(--space-sm); }
+.cf-live {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  box-sizing: border-box; min-width: 11.75rem; height: 36px; padding: var(--btn-pad-md);
+  font-size: var(--font-size-sm); font-weight: 600; letter-spacing: 0.08em;
+  color: var(--cf-blue); white-space: nowrap;
+  border: 1px solid var(--cf-card-border); border-radius: 999px;
+}
+.cf-live--off { color: #fff; font-weight: 800; }
+body[data-theme="light"] .cf-live--off { color: var(--color-text-body); }
 .cf-typing { letter-spacing: 2px; color: var(--color-text-muted); animation: cf-pulse 1.2s ease-in-out infinite; }
 @keyframes cf-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 

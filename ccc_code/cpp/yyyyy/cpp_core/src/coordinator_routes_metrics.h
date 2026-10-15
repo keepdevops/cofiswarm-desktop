@@ -14,7 +14,6 @@
 
 inline void register_coordinator_routes_metrics(httplib::Server& svr, CoordinatorState& st) {
     svr.Get("/api/metrics", [&st](const httplib::Request& /*req*/, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         auto sessions = token_ledger::all_sessions_snapshot();
 
         std::ostringstream out;
@@ -135,7 +134,6 @@ inline void register_coordinator_routes_metrics(httplib::Server& svr, Coordinato
 
     // JSON version of session snapshots — used by TokenBudgetDashboard
     svr.Get("/api/metrics-json", [](const httplib::Request& /*req*/, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         res.set_content(token_ledger::all_sessions_snapshot().dump(), "application/json");
     });
 }

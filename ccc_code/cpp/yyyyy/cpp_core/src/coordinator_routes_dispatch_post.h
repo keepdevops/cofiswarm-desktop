@@ -6,6 +6,7 @@
 #include "rag_embed.h"
 #include "kv_auto_clear.h"
 #include "rl_trajectory_logger.h"
+#include "stack_ports.h"
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -174,8 +175,8 @@ inline void ingest_agent_responses(const json& envelope,
 
     static const std::string url = []() {
         const char* env = std::getenv("RAG_INGEST_AGENT_URL");
-        return std::string((env && *env) ? env
-                                         : "http://127.0.0.1:8001/ingest-agent");
+        if (env && *env) return std::string(env);
+        return stack_ports::loopback(stack_ports::rag(), "/ingest-agent");
     }();
 
     for (const auto& [agent_id, val] : envelope["agents"].items()) {

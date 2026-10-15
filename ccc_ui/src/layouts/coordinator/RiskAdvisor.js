@@ -126,7 +126,7 @@ export default function RiskAdvisor({ risk, autotune, tunedPlan, onAutotune, onR
           {rows.map((g) => (
             <li key={g.key}>
               <strong>{g.modelLabel}</strong> <span className="cf-risk__eng">[{g.engine}]</span>
-              {' — '}ctx {g.perAgentCtx} × {g.parallel} = {g.rawCtx} tok, KV ≈{g.kvGb.toFixed(2)} GB
+              {' — '}ctx {g.perAgentCtx} × {g.parallel}{g.capped ? ` → capped at ${g.ctxCap}` : ''} = {g.rawCtx} tok, KV ≈{g.kvGb.toFixed(2)} GB
             </li>
           ))}
         </ul>

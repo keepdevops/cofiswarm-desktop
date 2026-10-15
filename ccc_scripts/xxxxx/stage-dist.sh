@@ -1,7 +1,8 @@
 #!/bin/bash
 # Stages the publishable dist/ tree before `npm pack` / `npm publish`.
-# Binaries are NOT staged here — they are downloaded by postinstall from the
-# matching GitHub Release. This script only stages the web build + configs.
+# Binaries are NOT staged here — build-dist.sh (or `npm run build:bin`) installs
+# them into dist/bin/. This script stages everything else: web, configs, python,
+# launcher, installer, docs.
 set -euo pipefail
 
 # Resolve the repo root by walking up to the package.json — robust to where this
@@ -33,6 +34,7 @@ cp "$ROOT/swarm-config-8agents-text-image.json" "$DIST/config/8agents.json"
 # coordinator.json — the launcher stages this into the run dir so the proxy's
 # configure + port-write paths (config/coordinator.json) resolve.
 cp "$ROOT/ccc_config/coordinator.json"              "$DIST/config/coordinator.json"
+cp "$ROOT/ccc_config/stack-defaults.json"           "$DIST/config/stack-defaults.json"
 
 # ── Python sidecars: orchestrate (:3003) + rag-ingest (:8001) ─────────────────
 # Mirror the repo's relative layout (orchestration/ + scripts/rag-ingest-server.py)
@@ -53,12 +55,13 @@ find "$DIST/python" -type d -name 'tests'        -prune -exec rm -rf {} +
 find "$DIST/python" -type f \( -name 'test_*.py' -o -name '*_test.py' \) -delete
 
 # ── Node launcher + its deps ─────────────────────────────────────────────────
-# matrix.mjs resolves pkgRoot = <its dir>/..  then loads <pkgRoot>/dist/*, so it
+# cofiswarm-desktop.mjs resolves pkgRoot = <its dir>/..  then loads <pkgRoot>/dist/*, so it
 # must sit at the ROOT of dist/ (NOT dist/bin/) for the standalone tree to run.
 # license.mjs (imported) + pubkey.pem (read at <here>/pubkey.pem) travel with it.
-cp "$ROOT/ccc_scripts/bin/matrix.mjs"           "$DIST/matrix.mjs"
+cp "$ROOT/ccc_scripts/bin/cofiswarm-desktop.mjs"           "$DIST/cofiswarm-desktop.mjs"
+cp "$ROOT/ccc_scripts/bin/stack-ports.mjs"                 "$DIST/stack-ports.mjs"
 cp "$ROOT/ccc_scripts/bin/license.mjs"          "$DIST/license.mjs"
-cp "$ROOT/ccc_scripts/bin/matrix-uninstall.mjs" "$DIST/matrix-uninstall.mjs"
+cp "$ROOT/ccc_scripts/bin/cofiswarm-desktop-uninstall.mjs" "$DIST/cofiswarm-desktop-uninstall.mjs"
 cp "$ROOT/ccc_scripts/bin/pubkey.pem"           "$DIST/pubkey.pem"
 
 # One-command installer for the standalone dist/ (chmod + venv + preflight).

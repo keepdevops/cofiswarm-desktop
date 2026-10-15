@@ -24,14 +24,12 @@ inline std::string decode(const std::string& s) {
 
 inline void register_get_delete_routes(httplib::Server& svr, CoordinatorState& st) {
     svr.Get("/api/presets", [&st](const httplib::Request&, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         std::lock_guard<std::mutex> lk(st.presets_mutex);
         res.set_content(st.presets.dump(), "application/json");
     });
 
     svr.Get(R"(/api/presets/([^/]+)/export)",
             [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         const std::string name = decode(req.matches[1]);
         std::lock_guard<std::mutex> lk(st.presets_mutex);
         if (!st.presets.contains(name)) {
@@ -46,7 +44,6 @@ inline void register_get_delete_routes(httplib::Server& svr, CoordinatorState& s
 
     svr.Delete(R"(/api/presets/([^/]+))",
                [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         const std::string name = decode(req.matches[1]);
         bool removed = false;
         { std::lock_guard<std::mutex> lk(st.presets_mutex);

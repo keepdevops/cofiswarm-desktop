@@ -25,7 +25,7 @@ detect_pkg_mgr() {
   elif command -v zypper  >/dev/null 2>&1; then PKG_MGR=zypper; PKG_INSTALL="zypper install -y"
   else
     err "no supported package manager found (apt-get / dnf / pacman / zypper)."
-    err "install these by hand: C++17 toolchain, cmake, git, curl, pkg-config, libpq, libzmq, cppzmq (zmq.hpp), python3-venv."
+    err "install these by hand: C++17 toolchain, cmake, git, curl, pkg-config, libpq, python3-venv."
     return 1
   fi
   log "package manager: $PKG_MGR"
@@ -44,20 +44,6 @@ pkgs_for() {
     dnf:libpq)        echo "libpq-devel" ;;
     pacman:libpq)     echo "postgresql-libs" ;;
     zypper:libpq)     echo "postgresql-devel" ;;
-
-    apt:libzmq)       echo "libzmq3-dev" ;;
-    dnf:libzmq)       echo "zeromq-devel" ;;
-    pacman:libzmq)    echo "zeromq" ;;
-    zypper:libzmq)    echo "zeromq-devel" ;;
-
-    # cppzmq (zmq.hpp) is a SEPARATE package from libzmq and is required by
-    # zmq_event_publisher.cpp / zmq_synthesis_reducer.cpp. On Debian/Ubuntu it is
-    # only a Recommends of libzmq3-dev, so --no-install-recommends installs skip
-    # it and the coordinator build fails at #include <zmq.hpp>.
-    apt:cppzmq)       echo "cppzmq-dev" ;;
-    dnf:cppzmq)       echo "cppzmq-devel" ;;
-    pacman:cppzmq)    echo "cppzmq" ;;
-    zypper:cppzmq)    echo "cppzmq-devel" ;;
 
     apt:pkgconfig)    echo "pkg-config" ;;
     *:pkgconfig)      echo "pkgconf" ;;

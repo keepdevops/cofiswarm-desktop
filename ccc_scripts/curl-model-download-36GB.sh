@@ -1,7 +1,8 @@
 #!/bin/bash
 # ================================================
 # Cofiswarm 13-Agent Model Downloader for M3 36GB
-# Target: $MATRIX_MODEL_DIR, organized by size
+# Target: $MATRIX_MODEL_DIR, else the per-OS default (model-dir.sh).
+# Organized by size
 # ================================================
 #
 # Sized for a 36 GB M3; on a smaller Linux box prefer ccc_scripts/models_hf.sh,
@@ -13,12 +14,10 @@
 # (/opt/matrix/models by default), so honour that here as models_hf.sh does.
 set -e  # Exit on error
 
-if [ "$(uname -s)" = "Darwin" ]; then
-    _default_model_dir="/Users/Shared/llama/models"
-else
-    _default_model_dir="/opt/matrix/models"
-fi
-TARGET_DIR="${MATRIX_MODEL_DIR:-$_default_model_dir}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=model-dir.sh
+. "$SCRIPT_DIR/model-dir.sh"
+TARGET_DIR="$(default_model_dir)"
 mkdir -p "$TARGET_DIR"/{small,medium,large}
 cd "$TARGET_DIR"
 

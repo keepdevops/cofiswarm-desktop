@@ -41,7 +41,18 @@ export function buildStreamCallbacks({
         ...(prev || {}),
         stage_outputs: [
           ...(prev?.stage_outputs || []),
-          { step: data.step, agent: data.agent, output: '' },
+          {
+            step: data.step,
+            agent: data.agent,
+            output: '',
+            // Kept when a stream names both ends of a handoff. Today's stage
+            // events only send `agent`; these stay unset and the canvas derives
+            // the hop from the drawn edges instead.
+            ...(data.from || data.sender || data.source || data.prev
+              ? { from: data.from || data.sender || data.source || data.prev }
+              : {}),
+            ...(data.to || data.receiver ? { to: data.to || data.receiver } : {}),
+          },
         ],
       }));
     },

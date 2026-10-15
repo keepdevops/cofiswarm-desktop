@@ -92,6 +92,10 @@ const highlightStyle = HighlightStyle.define([
   { tag: [t.propertyName, t.attributeName], color: 'var(--color-primary)' },
   { tag: [t.operator, t.punctuation, t.bracket], color: 'var(--color-text-dim)' },
   { tag: [t.variableName, t.name], color: 'var(--color-text-body)' },
+  { tag: [t.heading, t.heading1, t.heading2, t.heading3, t.heading4], color: 'var(--color-accent)', fontWeight: '700' },
+  { tag: t.emphasis, fontStyle: 'italic' },
+  { tag: t.strong, fontWeight: '700' },
+  { tag: [t.link, t.url], color: 'var(--color-cyan)' },
   { tag: t.invalid, color: 'var(--color-error)' }
 ]);
 
@@ -113,7 +117,8 @@ const SwarmEditor = ({
   language = 'text',
   editable = false,
   onChange,
-  height = '400px'
+  height = '100%',
+  width = '100%'
 }) => {
 
   // Local editing state: the toolbar's Edit button toggles read-only even when
@@ -205,6 +210,7 @@ const SwarmEditor = ({
       <CodeMirror
         value={draft}
         height={height}
+        width={width}
         extensions={extensions}
         readOnly={!isEditing}
         onChange={handleChange}

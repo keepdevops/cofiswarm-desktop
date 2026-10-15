@@ -5,6 +5,7 @@
 #include "coordinator_config_validate.h"
 #include "../modes/mode.h"
 #include <iostream>
+#include <string>
 
 namespace coordinator_config { namespace impl {
 
@@ -22,6 +23,13 @@ inline void validate_string_option(const std::string& mode_name,
     if (!cfg.contains(key)) return;
     if (!cfg[key].is_string())
         warn("coordinator.modes[\"" + mode_name + "\"]." + key + " must be a string");
+}
+
+// The four built-in modes never run as graphs (see custom_modes::is_reserved_mode_name,
+// which this mirrors — that header pulls in CoordinatorState, which the validator
+// must not depend on). Keep the two lists identical.
+inline bool is_builtin_mode_name(const std::string& name) {
+    return name == "flat" || name == "pipeline" || name == "cascade" || name == "router";
 }
 
 inline void validate_mode_entry(const std::string& mode_name, const json& cfg,
@@ -93,6 +101,13 @@ inline void validate_mode_entry(const std::string& mode_name, const json& cfg,
                     warn("coordinator.modes[\"" + mode_name + "\"].edges entries must be {from:str,to:str}");
                     r.ok = false; break;
                 }
+            }
+            if (is_builtin_mode_name(mode_name) && !cfg["edges"].empty()) {
+                // A warning, not a failure: the edges are ignored at dispatch,
+                // and refusing to start over a stale config would be worse.
+                warn("coordinator.modes[\"" + mode_name + "\"].edges: built-in modes "
+                     "never run as graphs; " + std::to_string(cfg["edges"].size())
+                     + " edge(s) will be ignored");
             }
         }
     }

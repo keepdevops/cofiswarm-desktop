@@ -9,7 +9,7 @@ Endpoints (all JSON, all CORS *):
 
 A browser cannot touch the filesystem, so this sidecar is the editor's hands.
 Each request is Pydantic-validated (models.py) then executed against a
-SessionWorkspace (session.py) confined to <COFISWARM_SESSIONS_DIR>/<id>/workspace.
+SessionWorkspace (session.py) confined to <MATRIX_SESSIONS_DIR>/<id>/workspace.
 
 Pattern lifted from orchestration/rag/service.py: CORS middleware, loud errors,
 app-factory + main(). CLAUDE.md §1: keep this file under 300 LOC. §2: no silent
@@ -19,10 +19,13 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import Any, Callable
+from typing import Callable
 
 from aiohttp import web
 from pydantic import BaseModel, ValidationError
+
+from ..http_cors import cors_middleware
+from ..stack_ports import stack_port
 
 from .models import (
     CopyRequest,
@@ -33,29 +36,8 @@ from .models import (
 from .session import MAX_FILE_BYTES, SessionWorkspace, _workspace_root
 
 logger = logging.getLogger(__name__)
-
-_DEFAULT_PORT = int(os.environ.get("FILES_SIDECAR_PORT", "8002"))
 # Headroom over MAX_FILE_BYTES for JSON envelope + escaping.
 _CLIENT_MAX = MAX_FILE_BYTES + 1024 * 1024
-
-
-def _cors(resp: web.StreamResponse) -> web.StreamResponse:
-    resp.headers["Access-Control-Allow-Origin"] = "*"
-    resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-    resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
-    return resp
-
-
-@web.middleware
-async def cors_mw(request: web.Request, handler: Any) -> web.StreamResponse:
-    if request.method == "OPTIONS":
-        return _cors(web.Response(status=204))
-    try:
-        resp = await handler(request)
-    except web.HTTPException as exc:
-        _cors(exc)
-        raise
-    return _cors(resp)
 
 
 async def _parse(request: web.Request, model: type[BaseModel]) -> BaseModel:
@@ -127,7 +109,7 @@ async def handle_copy(request: web.Request) -> web.Response:
 
 
 def make_files_app() -> web.Application:
-    app = web.Application(middlewares=[cors_mw], client_max_size=_CLIENT_MAX)
+    app = web.Application(middlewares=[cors_middleware()], client_max_size=_CLIENT_MAX)
     register_files_routes(app)
     return app
 
@@ -149,7 +131,7 @@ def main() -> None:
     )
     p = argparse.ArgumentParser(prog="files-sidecar")
     p.add_argument("--host", default=os.environ.get("FILES_SIDECAR_HOST", "127.0.0.1"))
-    p.add_argument("--port", type=int, default=_DEFAULT_PORT)
+    p.add_argument("--port", type=int, default=stack_port("FILES_SIDECAR_PORT"))
     args = p.parse_args()
     logger.info("files-sidecar: starting on %s:%d (root=%s)",
                 args.host, args.port, _workspace_root())

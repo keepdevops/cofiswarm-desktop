@@ -2,57 +2,30 @@ import React from 'react';
 import { PATTERNS, PATTERN_ICONS } from './coordinatorData';
 
 /**
- * Step 1 — "Choose Coordinator". A responsive grid of selectable
- * pattern cards (single-select radio) and a Configure Pattern CTA that is
- * disabled until one is chosen.
+ * Coordinator templates on the execution-graph canvas. Choosing one applies
+ * that pattern's message pathways (patternTopology) to the roster in place.
  */
-export default function PatternPicker({ selected, onSelect, onNext }) {
+export default function PatternPicker({ selected, onSelect }) {
   return (
-    <div className="cf-screen cf-patterns">
-      <div className="cf-patterns__top">
-        <button
-          type="button"
-          className="cf-btn cf-btn--primary"
-          disabled={!selected}
-          onClick={onNext}
-        >
-          Configure Agents <span aria-hidden="true">→</span>
-        </button>
-      </div>
-
-      <header className="cf-hero">
-        <h1 className="cf-hero__title">Choose Coordinator</h1>
-        <p className="cf-hero__sub">
-          It defines how agents will collaborate.
-        </p>
-      </header>
-
-      <div className="cf-pattern-grid" role="radiogroup" aria-label="Coordinator pattern">
-        {PATTERNS.map((p) => {
-          const Icon = PATTERN_ICONS[p.id];
-          const active = selected === p.id;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              className={`cf-pattern-card${active ? ' cf-pattern-card--active' : ''}`}
-              onClick={() => onSelect(p.id)}
-            >
-              <span className="cf-pattern-card__head">
-                <span className="cf-pattern-card__icon">{Icon ? <Icon /> : null}</span>
-                <span className="cf-pattern-card__name">{p.name}</span>
-              </span>
-              <span className="cf-pattern-card__desc">{p.desc}</span>
-              <span className="cf-pattern-card__select">
-                <span className={`cf-radio${active ? ' cf-radio--on' : ''}`} />
-                Select
-              </span>
-            </button>
-          );
-        })}
-      </div>
+    <div className="cf-templates" role="radiogroup" aria-label="Coordinator pattern">
+      {PATTERNS.map((p) => {
+        const Icon = PATTERN_ICONS[p.id];
+        const active = selected === p.id;
+        return (
+          <button
+            key={p.id}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            title={p.desc}
+            className={`cf-template${active ? ' cf-template--active' : ''}`}
+            onClick={() => onSelect(p.id)}
+          >
+            <span className="cf-template__icon" aria-hidden="true">{Icon ? <Icon /> : null}</span>
+            {p.name}
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -91,6 +91,10 @@ export function useCoordinatorRefresh({
       .catch(err => console.error('useCoordinatorState: refreshAgents failed:', err)),
   [mountedRef, activeAgentsRef, agentMeta, setActiveAgents, refreshModeReadiness]);
 
+  // Resolves true once the coordinator (or the client-side Python registry) is
+  // on `name`, false on failure — Launch reports a false to the user. A mode
+  // created moments ago (a graph mode saved on Launch) is not yet in `modes`,
+  // so the list is refetched rather than only re-flagged.
   const handleModeChange = useCallback(async (name) => {
     try {
       // Python orchestrate modes aren't known to the coordinator (set_active would
@@ -102,10 +106,13 @@ export function useCoordinatorRefresh({
       activeModeRef.current = name;
       setModes(prev => prev.map(m => ({ ...m, active: m.name === name })));
       refreshModeReadiness(name, null);
+      refreshModes();
+      return true;
     } catch (err) {
       console.error('Failed to change mode:', err);
+      return false;
     }
-  }, [activeModeRef, setActiveModeState, setModes, refreshModeReadiness]);
+  }, [activeModeRef, setActiveModeState, setModes, refreshModeReadiness, refreshModes]);
 
   return { refreshModeReadiness, refreshModes, refreshAgents, handleModeChange };
 }

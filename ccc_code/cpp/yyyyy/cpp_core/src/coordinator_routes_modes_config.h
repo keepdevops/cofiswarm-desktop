@@ -21,7 +21,10 @@ inline json build_agents_response(CoordinatorState& st, const std::string& mode_
     }
     json all = json::array();
     std::set<std::string> active_set;
-    for (const auto& a : st.agents) { all.push_back(a.name); active_set.insert(a.name); }
+    for (const auto& a : st.agents) {
+        if (!a.swarm) continue;  // server-only agents are not roster candidates
+        all.push_back(a.name); active_set.insert(a.name);
+    }
 
     json effective_agents = json::array();
     json stale = json::array();

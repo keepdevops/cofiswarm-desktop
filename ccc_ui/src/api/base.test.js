@@ -17,15 +17,19 @@ describe('API_BASE defaults', () => {
 
   afterEach(() => {
     process.env.REACT_APP_API_BASE = ORIG === undefined ? '' : ORIG;
+    delete process.env.REACT_APP_PROXY_PORT;
     jest.resetModules();
   });
 
   // Asserts the invariant (loopback host, :3002, /api) rather than the exact
   // host spelling — localhost and 127.0.0.1 are interchangeable here.
-  test('dev default resolves to the loopback :3002/api when env unset', () => {
+  test('dev default resolves to the loopback proxy /api when env unset', () => {
     delete process.env.REACT_APP_API_BASE;
+    delete process.env.REACT_APP_PROXY_PORT;
+    jest.resetModules();
     const { API_BASE } = require('./base');
-    expect(API_BASE).toMatch(/^http:\/\/(localhost|127\.0\.0\.1):3002\/api$/);
+    const { devProxyUrl } = require('./stackPorts');
+    expect(API_BASE).toBe(devProxyUrl('/api'));
     expect(API_BASE).not.toContain('3003');
   });
 
@@ -46,15 +50,19 @@ describe('MLX_API_BASE defaults', () => {
 
   afterEach(() => {
     process.env.REACT_APP_MLX_API_BASE = ORIG_MLX === undefined ? '' : ORIG_MLX;
+    delete process.env.REACT_APP_PROXY_PORT;
     process.env.NODE_ENV = ORIG_ENV;
     jest.resetModules();
   });
 
-  test('dev default resolves to the loopback :3002/api/mlx (not :3003)', () => {
+  test('dev default resolves to the loopback proxy /api/mlx (not :3003)', () => {
     delete process.env.REACT_APP_MLX_API_BASE;
+    delete process.env.REACT_APP_PROXY_PORT;
     process.env.NODE_ENV = 'development';
+    jest.resetModules();
     const { MLX_API_BASE } = require('./base');
-    expect(MLX_API_BASE).toMatch(/^http:\/\/(localhost|127\.0\.0\.1):3002\/api\/mlx$/);
+    const { devProxyUrl } = require('./stackPorts');
+    expect(MLX_API_BASE).toBe(devProxyUrl('/api/mlx'));
     expect(MLX_API_BASE).not.toContain('3003');
   });
 

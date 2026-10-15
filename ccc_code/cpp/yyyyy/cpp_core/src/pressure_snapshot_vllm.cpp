@@ -1,6 +1,6 @@
 #include "pressure_snapshot_llama.h"
 #include "pressure_snapshot_llama_parse.h"  // reuse inline pressure_parse_metric()
-#include "httplib.h"
+#include "http_client_pool.h"
 #include <cmath>
 
 // Query a vLLM (OpenAI-compatible) server's Prometheus /metrics endpoint and
@@ -72,16 +72,17 @@ nlohmann::json pressure_query_vllm_port(const PortInfo& info) {
         {"slots_busy", 0}, {"slots_total", 0},
     };
 
-    httplib::Client cli("127.0.0.1", info.port);
-    cli.set_connection_timeout(2);
-    cli.set_read_timeout(3);
+    static HttpClientPool pool(4);
+    auto cli = pool.checkout(info.port, 3);
 
-    auto r = cli.Get("/metrics");
+    auto r = cli->Get("/metrics");
     if (!r || r->status != 200) {
         out["error"] = "vLLM /metrics unavailable; is the server up on this port?";
+        if (r) pool.checkin(info.port, std::move(cli));
         return out;
     }
-    const std::string& body = r->body;
+    const std::string body = r->body;
+    pool.checkin(info.port, std::move(cli));
 
     // Fraction of GPU KV-cache blocks currently allocated (0..1).
     double usage = pressure_parse_metric(body, "vllm:kv_cache_usage_perc");

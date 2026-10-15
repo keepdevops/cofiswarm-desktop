@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signLicense } from './license.mjs';
-import { deviceFingerprint } from '../bin/license.mjs';
+import { deviceFingerprint } from '../ccc_scripts/bin/license.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 

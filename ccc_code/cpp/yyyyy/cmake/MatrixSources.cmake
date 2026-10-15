@@ -1,13 +1,14 @@
 # Source lists for the Matrix native binaries.
 #
-# These mirror ccc_scripts/yyyyy/build_cpp_binaries.sh exactly. They are explicit
-# rather than globbed on purpose: cpp_core/src holds 98 .cpp files, but the
-# coordinator links ~75 and the proxy ~24, and mlx_embed.cpp must never be linked
-# into either (it is the only source that includes real MLX headers and it is
-# Darwin-arm64 only). A glob would silently pull it in and break the Linux build.
+# The paths live in ccc_scripts/yyyyy/native-sources.list, which the bash
+# build reads as well. They are explicit rather than globbed on purpose:
+# cpp_core/src holds sources the coordinator and the proxy must not both
+# link, and mlx_embed.cpp must never be linked into either (it is the only
+# source that includes real MLX headers and it is Darwin-arm64 only). A glob
+# would silently pull it in and break the Linux build.
 #
 # The modes/ directory IS globbed, matching the bash build, so a newly added
-# orchestration mode is picked up without editing this file.
+# orchestration mode is picked up without editing the list.
 
 set(MATRIX_CORE "${CMAKE_CURRENT_SOURCE_DIR}/cpp_core/src")
 
@@ -16,112 +17,31 @@ if(NOT MATRIX_MODES_SOURCES)
   message(FATAL_ERROR "No sources under cpp_core/src/modes/*.cpp")
 endif()
 
-set(MATRIX_COORDINATOR_SOURCES
-  "${MATRIX_CORE}/coordinator.cpp"
-  "${MATRIX_CORE}/coordinator_setup.cpp"
-  "${MATRIX_CORE}/config/swarm_config_resolve.cpp"
-  "${MATRIX_CORE}/config/coordinator_config_validate.cpp"
-  "${MATRIX_CORE}/config/swarm_config_dir_load.cpp"
-  "${MATRIX_CORE}/config/path_expand.cpp"
-  "${MATRIX_CORE}/telemetry.cpp"
-  "${MATRIX_CORE}/coordinator_context.cpp"
-  "${MATRIX_CORE}/mode_module.cpp"
-  "${MATRIX_CORE}/session_store.cpp"
-  "${MATRIX_CORE}/session_store_text.cpp"
-  "${MATRIX_CORE}/token_ledger.cpp"
-  "${MATRIX_CORE}/rss_generator.cpp"
-  "${MATRIX_CORE}/synthesis_budget.cpp"
-  "${MATRIX_CORE}/synthesis_budget_assemble.cpp"
-  "${MATRIX_CORE}/synthesis_tiered.cpp"
-  "${MATRIX_CORE}/coordinator_routes.cpp"
-  "${MATRIX_CORE}/coordinator_routes_mlx.cpp"
-  "${MATRIX_CORE}/mlx_session_store.cpp"
-  "${MATRIX_CORE}/coordinator_routes_agents_meta.cpp"
-  "${MATRIX_CORE}/coordinator_routes_agent_tokens.cpp"
-  "${MATRIX_CORE}/coordinator_routes_core.cpp"
-  "${MATRIX_CORE}/coordinator_routes_dispatch.cpp"
-  "${MATRIX_CORE}/coordinator_routes_dispatch_prepare.cpp"
-  "${MATRIX_CORE}/coordinator_routes_architect_stream.cpp"
-  "${MATRIX_CORE}/zmq_event_publisher.cpp"
-  "${MATRIX_CORE}/zmq_synthesis_reducer.cpp"
-  "${MATRIX_CORE}/coordinator_routes_architect_stream_modes.cpp"
-  "${MATRIX_CORE}/coordinator_routes_architect_stream_graph.cpp"
-  "${MATRIX_CORE}/coordinator_routes_architect_stream_pipeline.cpp"
-  "${MATRIX_CORE}/coordinator_routes_architect_stream_router.cpp"
-  "${MATRIX_CORE}/coordinator_routes_architect_synthesis.cpp"
-  "${MATRIX_CORE}/coordinator_routes_architect_persist.cpp"
-  "${MATRIX_CORE}/coordinator_routes_filters.cpp"
-  "${MATRIX_CORE}/coordinator_routes_health_agents.cpp"
-  "${MATRIX_CORE}/coordinator_routes_misc.cpp"
-  "${MATRIX_CORE}/coordinator_kv_ops.cpp"
-  "${MATRIX_CORE}/coordinator_routes_cache.cpp"
-  "${MATRIX_CORE}/coordinator_routes_modes.cpp"
-  "${MATRIX_CORE}/coordinator_routes_modes_put.cpp"
-  "${MATRIX_CORE}/coordinator_routes_graphs.cpp"
-  "${MATRIX_CORE}/coordinator_custom_modes.cpp"
-  "${MATRIX_CORE}/coordinator_routes_presets.cpp"
-  "${MATRIX_CORE}/coordinator_routes_rag_health.cpp"
-  "${MATRIX_CORE}/swarm_config_store.cpp"
-  "${MATRIX_CORE}/swarm_config_roster.cpp"
-  "${MATRIX_CORE}/agent_client.cpp"
-  "${MATRIX_CORE}/agent_client_http.cpp"
-  "${MATRIX_CORE}/inference_backend.cpp"
-  "${MATRIX_CORE}/inference_backend_http.cpp"
-  "${MATRIX_CORE}/backend_router.cpp"
-  "${MATRIX_CORE}/agent_client_pool.cpp"
-  "${MATRIX_CORE}/agent_health.cpp"
-  "${MATRIX_CORE}/agent_metrics.cpp"
-  "${MATRIX_CORE}/agent_stream.cpp"
-  "${MATRIX_CORE}/agent_stream_pool.cpp"
-  "${MATRIX_CORE}/agent_stream_sse.cpp"
-  "${MATRIX_CORE}/pressure_snapshot.cpp"
-  "${MATRIX_CORE}/pressure_snapshot_llama.cpp"
-  "${MATRIX_CORE}/pressure_snapshot_vllm.cpp"
-  "${MATRIX_CORE}/pressure_snapshot_mlx.cpp"
-  "${MATRIX_CORE}/host_memory.cpp"
-  "${MATRIX_CORE}/pressure.cpp"
-  "${MATRIX_CORE}/pressure_evict.cpp"
-  "${MATRIX_CORE}/pressure_evict_score.cpp"
-  "${MATRIX_CORE}/response_cache.cpp"
-  "${MATRIX_CORE}/agent_inflight.cpp"
-  "${MATRIX_CORE}/kv_router.cpp"
-  "${MATRIX_CORE}/code_fence_normalize.cpp"
-  "${MATRIX_CORE}/rag_config.cpp"
-  "${MATRIX_CORE}/rag_embed.cpp"
-  "${MATRIX_CORE}/rag_client.cpp"
-  "${MATRIX_CORE}/rag_client_http.cpp"
-)
-
-set(MATRIX_PROXY_SOURCES
-  "${MATRIX_CORE}/proxy.cpp"
-  "${MATRIX_CORE}/proxy_routes.cpp"
-  "${MATRIX_CORE}/proxy_routes_system.cpp"
-  "${MATRIX_CORE}/proxy_routes_convert.cpp"
-  "${MATRIX_CORE}/proxy_routes_convert_jobs.cpp"
-  "${MATRIX_CORE}/proxy_routes_orchestrate.cpp"
-  "${MATRIX_CORE}/proxy_file_io.cpp"
-  "${MATRIX_CORE}/proxy_models_scan.cpp"
-  "${MATRIX_CORE}/proxy_configure.cpp"
-  "${MATRIX_CORE}/proxy_configure_idempotent.cpp"
-  "${MATRIX_CORE}/proxy_configure_diff.cpp"
-  "${MATRIX_CORE}/proxy_configure_ports_build.cpp"
-  "${MATRIX_CORE}/proxy_configure_ports_write.cpp"
-  "${MATRIX_CORE}/proxy_configure_spawn.cpp"
-  "${MATRIX_CORE}/config/path_expand.cpp"
-  "${MATRIX_CORE}/proxy_configure_health.cpp"
-  "${MATRIX_CORE}/host_memory.cpp"
-  "${MATRIX_CORE}/proxy_configure_kill_prepare.cpp"
-  "${MATRIX_CORE}/proxy_configure_coordinator_startup.cpp"
-  "${MATRIX_CORE}/proxy_shutdown_swarm.cpp"
-  "${MATRIX_CORE}/proxy_validate.cpp"
-  "${MATRIX_CORE}/proxy_validate_vllm.cpp"
-  "${MATRIX_CORE}/proxy_validate_gguf.cpp"
-  "${MATRIX_CORE}/matrix_env.cpp"
-)
-
-set(MATRIX_CONFIG_SERVICE_SOURCES
-  "${MATRIX_CORE}/config_service_main.cpp"
-)
+set(_NATIVE_LIST "${CMAKE_CURRENT_LIST_DIR}/../../../../ccc_scripts/yyyyy/native-sources.list")
+if(NOT EXISTS "${_NATIVE_LIST}")
+  message(FATAL_ERROR "native source list missing: ${_NATIVE_LIST}")
+endif()
+file(STRINGS "${_NATIVE_LIST}" _NATIVE_LINES)
+foreach(_line IN LISTS _NATIVE_LINES)
+  if(_line MATCHES "^[ \t]*#" OR _line MATCHES "^[ \t]*$")
+    continue()
+  endif()
+  if(NOT _line MATCHES "^([a-z-]+)[ \t]+([^ \t]+)$")
+    message(FATAL_ERROR "bad native source line: ${_line}")
+  endif()
+  set(_path "${MATRIX_CORE}/${CMAKE_MATCH_2}")
+  if(CMAKE_MATCH_1 STREQUAL "coordinator")
+    list(APPEND MATRIX_COORDINATOR_SOURCES "${_path}")
+  elseif(CMAKE_MATCH_1 STREQUAL "proxy")
+    list(APPEND MATRIX_PROXY_SOURCES "${_path}")
+  elseif(CMAKE_MATCH_1 STREQUAL "mlx-native")
+    list(APPEND MATRIX_MLX_NATIVE_SOURCES "${_path}")
+  elseif(CMAKE_MATCH_1 STREQUAL "config-service")
+    list(APPEND MATRIX_CONFIG_SERVICE_SOURCES "${_path}")
+  else()
+    message(FATAL_ERROR "unknown native source role '${CMAKE_MATCH_1}' in: ${_line}")
+  endif()
+endforeach()
 
 # Vendored BLAKE2b. Compiled as C99 — the header wraps its declarations in
 # extern "C" for the C++ callers.

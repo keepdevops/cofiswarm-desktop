@@ -1,12 +1,15 @@
 #!/bin/bash
 # Compile a complete, runnable distribution into dist/:
 #   web UI  +  native C++ binaries  +  Python sidecars  +  config  +  INSTALL.md
-# One command; the result runs via `node bin/matrix.mjs` (see dist/INSTALL.md).
+# One command; the result runs via `node dist/cofiswarm-desktop.mjs` (see dist/INSTALL.md).
+# This is the reference build: `npm run build:bin` produces the same binaries into
+# the same dist/bin/, so dev runs what ships.
 #
 # Usage:
-#   bash scripts/build-dist.sh                  # build dist/
-#   bash scripts/build-dist.sh --dist-tarball   # also emit matrix-<plat>-dist.tar.gz (the shippable distribution)
-#   bash scripts/build-dist.sh --release-tarball # also emit dist/matrix-<plat>.tar.gz (binaries only; legacy)
+#   bash ccc_scripts/build-dist.sh                  # build dist/
+#   bash ccc_scripts/build-dist.sh --dist-tarball   # also emit cofiswarm-desktop-<plat>-dist-<stamp>.tar.gz (the shippable distribution)
+#   bash ccc_scripts/build-dist.sh --release-tarball # also emit dist/cofiswarm-desktop-<plat>-<stamp>.tar.gz (binaries only; legacy)
+# <stamp> is the build's UTC date+time, YYYYMMDD-HHMMSSZ — one per run, shared by both.
 # Both flags may be combined.
 set -euo pipefail
 
@@ -15,7 +18,7 @@ ROOT="$(cd "$(dirname "$0")" && while [ ! -f package.json ] && [ "$PWD" != / ]; 
 cd "$ROOT"
 
 # ── options ──────────────────────────────────────────────────────────────────
-RELEASE_TARBALL=0   # binaries-only matrix-<plat>.tar.gz (legacy postinstall fetch)
+RELEASE_TARBALL=0   # binaries-only cofiswarm-desktop-<plat>-<stamp>.tar.gz (legacy)
 DIST_TARBALL=0      # self-contained tarball of the whole dist/ tree (the deliverable)
 for arg in "$@"; do
   case "$arg" in
@@ -26,6 +29,8 @@ for arg in "$@"; do
 done
 
 VERSION="$(node -p "require('./package.json').version" 2>/dev/null || echo dev)"
+# Taken once, at start, so every tarball from this run carries the same stamp.
+STAMP="$(date -u +%Y%m%d-%H%M%SZ)"
 echo "[build-dist] Cofiswarm/Matrix v${VERSION} — compiling distribution into dist/"
 
 # ── 1/4  Web UI ──────────────────────────────────────────────────────────────
@@ -53,11 +58,9 @@ bash "$ROOT/ccc_scripts/xxxxx/stage-dist.sh"
 
 # ── 4/4  Place the native binaries into dist/bin/ ────────────────────────────
 echo "[build-dist] 4/4  placing binaries into dist/bin/…"
-mkdir -p "$ROOT/dist/bin"
-for b in coordinator proxy matrix_config_service; do
-  [ -f "$CPP_TREE/$b" ] && cp "$CPP_TREE/$b" "$ROOT/dist/bin/$b"
-done
-chmod +x "$ROOT/dist/bin/"* 2>/dev/null || true
+# Same installer as `npm run build:bin`: exits non-zero if any binary is missing,
+# and ad-hoc codesigns on macOS. Pinned to dist/bin regardless of the caller's env.
+MATRIX_BIN_DIR="$ROOT/dist/bin" bash "$ROOT/ccc_scripts/yyyyy/install_cpp_binaries.sh"
 
 # Optional: emit the self-contained distribution tarball — the actual deliverable.
 # Packs the whole dist/ tree so it extracts to dist/ (matching dist/INSTALL.md's
@@ -65,29 +68,30 @@ chmod +x "$ROOT/dist/bin/"* 2>/dev/null || true
 # sibling tarballs left in dist/ from a previous run.
 if [ "$DIST_TARBALL" = 1 ]; then
   PLAT="$(node -p 'process.platform + "-" + process.arch')"
-  TAR="$ROOT/matrix-${PLAT}-dist.tar.gz"
+  TAR="$ROOT/cofiswarm-desktop-${PLAT}-dist-${STAMP}.tar.gz"
   tar -czf "$TAR" -C "$ROOT" \
     --exclude='dist/python/.venv' \
-    --exclude='dist/matrix-*.tar.gz' \
-    --exclude='dist/matrix-*.tar.gz.sha256' \
+    --exclude='dist/cofiswarm-desktop-*.tar.gz' \
+    --exclude='dist/cofiswarm-desktop-*.tar.gz.sha256' \
     dist
   ( cd "$(dirname "$TAR")" && shasum -a 256 "$(basename "$TAR")" > "$(basename "$TAR").sha256" )
   echo "[build-dist] dist tarball: $TAR (+ .sha256)"
 fi
 
-# Optional: emit the binary tarball that scripts/postinstall.mjs expects (for a
-# GitHub release). Extracted with --strip-components=1, so wrap in a top dir.
+# Optional, legacy: a binaries-only tarball. postinstall.mjs no longer downloads
+# release assets (the dist tarball is the deliverable); kept for manual use.
+# Wrapped in a top dir so it extracts with --strip-components=1.
 if [ "$RELEASE_TARBALL" = 1 ]; then
   PLAT="$(node -p 'process.platform + "-" + process.arch')"
-  TAR="$ROOT/dist/matrix-${PLAT}.tar.gz"
-  TMP="$(mktemp -d)"; mkdir -p "$TMP/matrix-${PLAT}/bin"
-  cp "$ROOT/dist/bin/"* "$TMP/matrix-${PLAT}/bin/"
-  tar -czf "$TAR" -C "$TMP" "matrix-${PLAT}"
+  TAR="$ROOT/dist/cofiswarm-desktop-${PLAT}-${STAMP}.tar.gz"
+  TMP="$(mktemp -d)"; mkdir -p "$TMP/cofiswarm-desktop-${PLAT}/bin"
+  cp "$ROOT/dist/bin/"* "$TMP/cofiswarm-desktop-${PLAT}/bin/"
+  tar -czf "$TAR" -C "$TMP" "cofiswarm-desktop-${PLAT}"
   ( cd "$(dirname "$TAR")" && shasum -a 256 "$(basename "$TAR")" > "$(basename "$TAR").sha256" )
   rm -rf "$TMP"
   echo "[build-dist] release tarball: $TAR (+ .sha256)"
 fi
 
-echo "[build-dist] done — dist/ is ready.  Set up + run:  cd dist && bash install.sh && node matrix.mjs"
+echo "[build-dist] done — dist/ is ready.  Set up + run:  cd dist && bash install.sh && node cofiswarm-desktop.mjs"
 echo "[build-dist] (install.sh handles chmod + the optional Python venv; use --no-python to skip it)"
-echo "[build-dist] (re-run with --dist-tarball to emit the shippable matrix-<plat>-dist.tar.gz)"
+echo "[build-dist] (re-run with --dist-tarball to emit the shippable cofiswarm-desktop-<plat>-dist-<stamp>.tar.gz)"

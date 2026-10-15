@@ -21,9 +21,11 @@ import hashlib
 import logging
 import os
 import re
-from typing import Any
 
 from aiohttp import web
+
+from ..http_cors import cors_middleware
+from ..stack_ports import stack_port
 
 from orchestration.rag import chunk_text
 from orchestration.rag.embed import HashEmbedder, LlamaEmbedder, MLXEmbedder
@@ -69,25 +71,6 @@ def _safe_segment(raw: str, *, field: str) -> str:
     if not cleaned:
         raise web.HTTPBadRequest(reason=f"'{field}' is empty after sanitizing")
     return cleaned
-
-
-def _cors(resp: web.StreamResponse) -> web.StreamResponse:
-    resp.headers["Access-Control-Allow-Origin"] = "*"
-    resp.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
-    resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
-    return resp
-
-
-@web.middleware
-async def cors_mw(request: web.Request, handler: Any) -> web.StreamResponse:
-    if request.method == "OPTIONS":
-        return _cors(web.Response(status=204))
-    try:
-        resp = await handler(request)
-    except web.HTTPException as exc:
-        _cors(exc)
-        raise
-    return _cors(resp)
 
 
 async def _embed_and_upsert(
@@ -282,7 +265,7 @@ async def handle_documents_batch_delete(request: web.Request) -> web.Response:
 
 
 def make_app(embedder_name: str = "hash") -> web.Application:
-    app = web.Application(middlewares=[cors_mw], client_max_size=MAX_BODY_BYTES)
+    app = web.Application(middlewares=[cors_middleware("GET, POST, DELETE, OPTIONS")], client_max_size=MAX_BODY_BYTES)
     app["store"] = PgVectorStore()
     app["embedder"] = _pick_embedder(embedder_name)
     app["embedder_name"] = embedder_name
@@ -314,8 +297,7 @@ def main() -> None:
     )
     p = argparse.ArgumentParser(prog="rag-ingest-server")
     p.add_argument("--host", default=os.environ.get("RAG_INGEST_HOST", "127.0.0.1"))
-    p.add_argument("--port", type=int,
-                   default=int(os.environ.get("RAG_INGEST_PORT", "8001")))
+    p.add_argument("--port", type=int, default=stack_port("RAG_INGEST_PORT"))
     p.add_argument("--embedder", choices=["hash", "mlx", "llama"],
                    default=os.environ.get("RAG_INGEST_EMBEDDER", "hash"))
     args = p.parse_args()

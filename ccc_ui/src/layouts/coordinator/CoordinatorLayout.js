@@ -3,25 +3,25 @@ import './coordinator.css';
 import { computeRiskEstimate } from '../../components/SwarmConfig.risk';
 import { useAutotune } from './useAutotune';
 import CoordinatorHeader from './CoordinatorHeader';
-import PatternPicker from './PatternPicker';
+import CoordinatorHelp from './CoordinatorHelp';
 import ConfigureAgents from './ConfigureAgents';
 import Workspace from './Workspace';
-import { setModeEdges } from '../../api/modesApi';
 import { shutdownSwarm } from '../../api/configureApi';
 import { useBrewConfig } from '../useBrewConfig';
 import { useDeploy } from '../../components/SwarmConfig.deploy';
 import { useCoordinatorWiring } from './useCoordinatorWiring';
 import { useGraphPresets } from './useGraphPresets';
-import { PATTERNS, PATTERN_TO_MODE, rolesToAgents } from './coordinatorData';
+import { PATTERNS, rolesToAgents } from './coordinatorData';
+import { launchTarget } from './coordinatorLaunchTarget';
+import { persistLaunchGraph } from './coordinatorLaunchPersist';
 import { patternTopology, PATTERN_CAPTIONS } from './coordinatorTopology';
 
-const STEPS = { PATTERN: 'pattern', CONFIGURE: 'configure', WORKSPACE: 'workspace' };
+const STEPS = { CONFIGURE: 'configure', WORKSPACE: 'workspace' };
 
 /**
- * CofiSwarm Coordinator — a three-step wizard wired to the live coordinator:
- *   1. Choose a coordination pattern (mapped to a real coordinator mode)
- *   2. Configure the agent roster (seeded from the live swarm config) + graph
- *   3. Launch the swarm and drive it from the live Workspace session
+ * CofiSwarm Coordinator — one canvas, then the live workspace:
+ *   1. Pick a pattern template; its message pathways draw on the execution graph
+ *   2. Launch the swarm and drive it from the Workspace, with the same pathways live
  *
  * Registered as the `coordinator` layout (activate with ?layout=coordinator);
  * consumes the app-wide prop bag (see useAppLayoutProps). Degrades to a
@@ -29,14 +29,14 @@ const STEPS = { PATTERN: 'pattern', CONFIGURE: 'configure', WORKSPACE: 'workspac
  */
 export default function CoordinatorLayout(props) {
   const {
-    online, activeAgents = [], hostMemory, activeMode, onModeChange, onDeployed,
+    online, activeAgents = [], hostMemory, activeMode, modes = [], onModeChange, onDeployed,
     kvReadings, kvHistory, responses, finalAnswer, loading, error, currentSession, lastMeta,
     stageOutputs, history, onSubmit, onClearSession, onSwitchSession,
-    theme, onSetTheme,
+    theme, onSetTheme, showHelp, onOpenHelp, onCloseHelp,
   } = props;
 
-  const [step, setStep] = useState(STEPS.PATTERN);
-  const [pattern, setPattern] = useState(null);
+  const [step, setStep] = useState(STEPS.CONFIGURE);
+  const [pattern, setPattern] = useState('orchestrator');
   const [agents, setAgents] = useState(() => rolesToAgents(null));
   const [edges, setEdges] = useState([]);
   const [rounds, setRounds] = useState(2);
@@ -99,17 +99,10 @@ export default function CoordinatorLayout(props) {
   // saves IN PLACE while a name is loaded) silently overwrites it with the reset
   // topology. Stable useState setter, so callbacks that depend on it keep their
   // identity.
-  const { setLoadedName } = graphPresets;
+  const { setLoadedName, refresh: refreshGraphs } = graphPresets;
 
-  // Does the LOADED named graph override the coordinator's defaults at launch?
-  // Off by default and session-local (never persisted with the preset): loading a
-  // graph draws it into the wizard, but the coordinator keeps running the
-  // pattern's base mode with its stored edges untouched until this is switched on
-  // explicitly. Cleared alongside loadedName — an unloaded preset can't override.
-  const [overrideMode, setOverrideMode] = useState(false);
   const clearLoadedGraph = useCallback(() => {
     setLoadedName(null);
-    setOverrideMode(false);
   }, [setLoadedName]);
 
   // Auto-tune: the live plan, the apply, the sticky (and self-invalidating)
@@ -123,13 +116,24 @@ export default function CoordinatorLayout(props) {
   // Seed the roster from the live swarm roles once they load (exactly once). If
   // a pattern was already applied (user picked it before roles arrived), relay
   // the topology onto the live roster so its relationships aren't lost.
+  // Draw the default pathways once, before roles arrive, so Message pathways is
+  // not an unconnected grid. The seed below re-lays the same pattern on the
+  // live roster. A later template pick or a loaded graph replaces this.
+  useEffect(() => {
+    if (appliedPatternRef.current) return;
+    applyTopology('orchestrator');
+  }, [applyTopology]);
+
   useEffect(() => {
     if (seededRef.current) return;
     if (brewConfig.roles && brewConfig.roles.length > 0) {
       const seeded = rolesToAgents(brewConfig.roles, brewConfig.roleModels);
       setAgents(seeded);
       seededRef.current = true;
-      if (pattern && appliedPatternRef.current === pattern) applyTopology(pattern, seeded);
+      const id = pattern || 'orchestrator';
+      if (!appliedPatternRef.current || appliedPatternRef.current === id) {
+        applyTopology(id, seeded);
+      }
     }
   }, [brewConfig.roles, brewConfig.roleModels, pattern, applyTopology]);
 
@@ -155,10 +159,11 @@ export default function CoordinatorLayout(props) {
     return cyclic;
   }, [edges]);
 
-  const patternName = PATTERNS.find((p) => p.id === pattern)?.name ?? 'Orchestrator';
-  // Pass the full scanned catalogue ({ name, path, backend }) — not just names —
-  // so the wizard sends absolute model paths + the matching backend at launch.
-  // Bare names fail MLX/llama validation (must be an absolute local path).
+  const patternName = graphPresets.loadedName
+    || PATTERNS.find((p) => p.id === pattern)?.name
+    || 'Custom';
+  // Catalogue entries include path + backend. Configure also accepts a bare
+  // catalogue name in JSON; the proxy resolves it against this same scan.
   const modelCatalog = (brewConfig.models || []).filter((m) => m && (m.path || m.name));
 
   // Full reset: rebuild the default roster (live swarm roles, or the built-in
@@ -169,7 +174,8 @@ export default function CoordinatorLayout(props) {
     const roster = rolesToAgents(brewConfig.roles, brewConfig.roleModels);
     clearLoadedGraph();
     setAgents(roster);
-    applyTopology(pattern, roster);
+    if (pattern) applyTopology(pattern, roster);
+    else setEdges([]);
     clearTunedPlan(); // drop the sticky Auto-tune table — roster is back to defaults
   }, [brewConfig.roles, brewConfig.roleModels, applyTopology, pattern, clearLoadedGraph,
     clearTunedPlan]);
@@ -195,40 +201,37 @@ export default function CoordinatorLayout(props) {
     return graphPresets.saveAs(target, payloadFor(target));
   }, [graphPresets, payloadFor]);
 
-  // Loading a graph never carries the previous selection's override with it —
-  // each newly loaded preset starts inert until explicitly switched on.
+  // A loaded preset replaces the canvas. Chips unselect so they don't claim a
+  // topology the saved graph didn't come from. Launch runs this graph as its
+  // own mode — there is no separate override switch.
   const loadGraph = useCallback((name) => {
-    setOverrideMode(false);
+    setPattern(null);
+    appliedPatternRef.current = null;
     return graphPresets.load(name, agents, brewConfig.roles);
   }, [graphPresets, agents, brewConfig.roles]);
 
-  // The coordinator mode this launch will actually run: the pattern's base mode,
-  // or the loaded graph's own mode when the override is on. Surfaced on Configure
-  // so the choice is visible BEFORE leaving for the Workspace Prompt.
-  const baseMode = PATTERN_TO_MODE[pattern] || pattern || '';
-  const overrideActive = Boolean(graphPresets.loadedName) && overrideMode;
-  const effectiveMode = overrideActive ? graphPresets.loadedName : baseMode;
+  // Built-in mode for an edge-less canvas; a graph mode otherwise.
+  // What Launch will run — the same answer the Configure label shows.
+  const target = launchTarget({
+    namedGraph: graphPresets.loadedName, pattern,
+    edgeCount: edges.length, loadedBase: graphPresets.loadedBase,
+  });
 
-  // Entering Configure lays out the pattern's relationships — but only when the
-  // pattern changed since the last apply, so returning to an already-configured
-  // graph preserves any edges the user drew or deleted.
-  const goConfigure = useCallback(async () => {
-    if (!pattern) return;
-    // Configure is the screen where the model catalogue matters — re-read it on
-    // the way in (throttled) so a model added or deleted on disk since mount is
-    // visible before the user edits anything or auto-tune proposes a swap.
-    reloadConfig();
-    if (appliedPatternRef.current !== pattern) {
-      clearLoadedGraph();    // new pattern → the loaded preset's graph is gone
-      applyTopology(pattern);
-      // Rehydrate the per-pattern auto-saved graph (added nodes + positions +
-      // edges) over the default topology, and refresh the saved-graph picker.
-      await graphPresets.restore(pattern, agents, brewConfig.roles);
-    }
-    graphPresets.refresh();
-    setStep(STEPS.CONFIGURE);
-  }, [pattern, applyTopology, graphPresets, agents, brewConfig.roles, reloadConfig,
-    clearLoadedGraph]);
+  // Picking a template draws that pattern's pathways over the current roster.
+  // The same template again leaves hand-drawn edges alone. A different template
+  // replaces them, then rehydrates that pattern's auto-saved graph if one exists.
+  const selectPattern = useCallback(async (id) => {
+    if (!id) return;
+    setPattern(id);
+    if (appliedPatternRef.current === id) return;
+    clearLoadedGraph();
+    applyTopology(id);
+    await graphPresets.restore(id, agents, brewConfig.roles);
+  }, [clearLoadedGraph, applyTopology, graphPresets, agents, brewConfig.roles]);
+
+  useEffect(() => {
+    if (online) refreshGraphs();
+  }, [online, refreshGraphs]);
 
   const handleLaunch = useCallback(async () => {
     setLaunching(true);
@@ -244,54 +247,26 @@ export default function CoordinatorLayout(props) {
         setLaunchError(result.error.message || 'Launch failed. Check the CONFIGURE logs.');
         return;
       }
-      // Persist the drawn graph so it survives a reload and the coordinator runs
-      // it. Two writes, both best-effort (a failed persist must not fail an
-      // otherwise-successful launch):
-      //   1. edges + rounds → the resolved backend MODE, where the graph executor
-      //      reads them for the now-active mode (this endpoint is gated to the 4
-      //      real modes, so it must use the mode name, not the pattern id).
-      //   2. the full graph snapshot (nodes + positions + edges + rounds) → the
-      //      ungated per-pattern preset, so added nodes rehydrate on return.
-      //
-      // Write 1 is SKIPPED when a named graph is loaded with the override off:
-      // that combination means "leave the coordinator's defaults alone", and this
-      // write would otherwise stamp the loaded graph's edges onto the shared base
-      // mode. With no preset loaded the drawn graph IS the intent, so it persists
-      // as before. Write 2 is the wizard's own store — always safe.
-      if (online) {
-        const roundsOpt = graphHasCycle ? { rounds } : {};
-        const touchesDefaults = !graphPresets.loadedName || overrideMode;
-        if (touchesDefaults) {
-          const nameById = Object.fromEntries(agents.map((a) => [a.id, a.name]));
-          const wire = edges
-            .map((e) => ({ from: nameById[e.from], to: nameById[e.to] }))
-            .filter((e) => e.from && e.to);
-          try {
-            await setModeEdges(baseMode, wire, roundsOpt);
-          } catch (err) {
-            console.error('CoordinatorLayout: persist mode edges failed:', err);
-          }
-        }
-        await graphPresets.autosave(
-          pattern, graphPresets.payload(pattern, agents, edges, rounds, graphHasCycle));
-
-        // Phase 4: when a named graph is loaded AND the user switched the override
-        // on, run it as its OWN coordinator mode — re-save the preset (registers/
-        // refreshes the custom mode + its edges), then activate that mode so the
-        // coordinator executes this exact graph instead of the shared base mode.
-        // Best-effort. Override off → the pattern's base mode (already set by
-        // launch()) stands.
-        if (overrideActive) {
-          try {
-            await graphPresets.saveAs(
-              graphPresets.loadedName, payloadFor(graphPresets.loadedName));
-            await onModeChange?.(graphPresets.loadedName);
-          } catch (err) {
-            console.error('CoordinatorLayout: activate custom graph mode failed:', err);
-          }
-        }
-      }
+      // Built-in modes never receive edges: a canvas with edges launches as a
+      // graph mode (named, or the scratch graph-<pattern>). Failures here are
+      // shown but do not fail an otherwise-successful deploy.
+      const persistError = await persistLaunchGraph({
+        deployed: !!result?.deployed, pattern, agents, edges, rounds, graphHasCycle,
+        graphPresets, payloadFor, onModeChange,
+      });
+      if (persistError) setLaunchError(persistError);
       reset();
+      // Latch the button ONLY when a deploy actually reached the proxy.
+      // launch() also returns success-with-no-deploy — the offline/demo path (no
+      // roles in swarm-config) and a risk-gate confirm the user cancelled both
+      // come back as { deployed:false, error:null }. Graying the button on those
+      // is a silent failure: nothing was started, yet the only control that
+      // could start it is dead for the rest of the session.
+      if (!result?.deployed) {
+        console.error('CoordinatorLayout: launch completed without deploying — ' +
+          'no roles in swarm-config, or the risk gate was declined.');
+        return;
+      }
       setLaunched(true);       // launch succeeded → keep the Launch button grayed
       onClearSession?.();      // start every launch on a fresh coordinator session
       // No navigation here: launching runs from the Workspace page's "Launch
@@ -305,7 +280,7 @@ export default function CoordinatorLayout(props) {
       setLaunching(false);
     }
   }, [launch, pattern, agents, edges, online, rounds, graphHasCycle, reset, graphPresets,
-      onModeChange, onClearSession, baseMode, overrideMode, overrideActive, payloadFor]);
+      onModeChange, onClearSession, payloadFor]);
 
   // Hard-stop the running swarm. Reaps every inference server + the coordinator
   // via the proxy, then re-enables Launch (setLaunched(false)) and drops the live
@@ -319,12 +294,20 @@ export default function CoordinatorLayout(props) {
     setShutdownError(null);
     try {
       await shutdownSwarm();
-      setLaunched(false);      // swarm is down → allow launching again
-      onClearSession?.();      // coordinator is gone → drop the live session
     } catch (err) {
       console.error('CoordinatorLayout: shutdown failed:', err);
       setShutdownError(err.message || 'Shutdown failed unexpectedly.');
     } finally {
+      // Re-enable Launch UNCONDITIONALLY — outside the try, so a failed (or
+      // only partly-successful) reap can't strand the user. `launched` is a
+      // UI latch meaning "a launch is standing", not a claim about the
+      // backend: once Shutdown is pressed that latch must drop, or the Launch
+      // button stays grayed for the rest of the session with no way back
+      // short of a page reload. A real reap failure still shows inline via
+      // shutdownError, and re-launching a swarm that never died is safe
+      // (/api/configure respawns idempotently).
+      setLaunched(false);
+      onClearSession?.();      // coordinator is gone → drop the live session
       shuttingDownRef.current = false;
       setShuttingDown(false);
     }
@@ -335,15 +318,15 @@ export default function CoordinatorLayout(props) {
       <CoordinatorHeader
         theme={theme}
         onSetTheme={onSetTheme}
+        onOpenHelp={onOpenHelp}
       />
-
-      {step === STEPS.PATTERN && (
-        <PatternPicker selected={pattern} onSelect={setPattern} onNext={goConfigure} />
-      )}
+      <CoordinatorHelp open={!!showHelp} onClose={onCloseHelp} />
 
       {step === STEPS.CONFIGURE && (
         <ConfigureAgents
           patternName={patternName}
+          patternId={pattern}
+          onSelectPattern={selectPattern}
           agents={agents} edges={edges}
           setAgents={setAgents} setEdges={setEdges}
           models={modelCatalog}
@@ -357,7 +340,7 @@ export default function CoordinatorLayout(props) {
           tunedPlan={tunedPlan}
           onAutotune={applyAutotune}
           kvReadings={kvReadings}
-          onResetGraph={() => { clearLoadedGraph(); applyTopology(pattern); }}
+          onResetGraph={() => { if (!pattern) return; clearLoadedGraph(); applyTopology(pattern); }}
           onRestoreDefaults={restoreDefaults}
           onReloadModels={() => reloadConfig(true)}
           showRounds={graphHasCycle}
@@ -367,11 +350,7 @@ export default function CoordinatorLayout(props) {
           loadedGraphName={graphPresets.loadedName}
           onSaveGraph={saveGraphAs}
           onLoadGraph={loadGraph}
-          overrideMode={overrideMode}
-          onToggleOverride={setOverrideMode}
-          baseMode={baseMode}
-          effectiveMode={effectiveMode}
-          onBack={() => setStep(STEPS.PATTERN)}
+          launchTarget={target}
           onLaunch={() => setStep(STEPS.WORKSPACE)}
         />
       )}
@@ -380,7 +359,10 @@ export default function CoordinatorLayout(props) {
         <Workspace
           patternName={patternName}
           activeMode={activeMode}
+          modes={modes}
           agents={agents}
+          edges={edges}
+          caption={PATTERN_CAPTIONS[pattern] || ''}
           online={online}
           activeAgents={activeAgents}
           kvReadings={kvReadings}

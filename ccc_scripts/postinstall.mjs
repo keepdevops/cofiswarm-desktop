@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 if (process.env.MATRIX_SKIP_POSTINSTALL === '1') {
-  console.log('[matrix postinstall] skipped (MATRIX_SKIP_POSTINSTALL=1)');
+  console.log('[cofiswarm-desktop postinstall] skipped (MATRIX_SKIP_POSTINSTALL=1)');
   process.exit(0);
 }
 
@@ -25,7 +25,7 @@ const SUPPORTED = { darwin: ['arm64'], linux: ['arm64', 'x64'] };
 const { platform, arch } = process;
 if (!SUPPORTED[platform]?.includes(arch)) {
   console.warn(
-    `[matrix postinstall] Unsupported platform ${platform}-${arch}. ` +
+    `[cofiswarm-desktop postinstall] Unsupported platform ${platform}-${arch}. ` +
     `The CLI will refuse to run.`
   );
   process.exit(0);
@@ -41,7 +41,7 @@ const coordPath = join(distBin, 'coordinator');
 
 if (!existsSync(proxyPath) || !existsSync(coordPath)) {
   console.warn(
-    `[matrix postinstall] C++ binaries not found under dist/bin/ (${target}).\n` +
+    `[cofiswarm-desktop postinstall] C++ binaries not found under dist/bin/ (${target}).\n` +
     `  This product ships prebuilt in the distributive tarball (ccc_scripts/build-dist.sh).\n` +
     `  From a source checkout, build them with: npm run build:bin\n` +
     `  Set MATRIX_SKIP_POSTINSTALL=1 to silence this message.`
@@ -52,7 +52,7 @@ if (!existsSync(proxyPath) || !existsSync(coordPath)) {
 // Binaries present (from the tarball or a local build) — ensure they are
 // executable, then set up the Python sidecar venv.
 for (const p of [proxyPath, coordPath]) chmodSync(p, 0o755);
-console.log(`[matrix postinstall] binaries present for ${target}`);
+console.log(`[cofiswarm-desktop postinstall] binaries present for ${target}`);
 setupPythonVenv(pkgRoot);
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -68,17 +68,17 @@ function setupPythonVenv(root) {
   const venvPy = join(venv, 'bin', 'python');
   try {
     if (!existsSync(venvPy)) {
-      console.log('[matrix postinstall] creating Python venv for sidecars…');
+      console.log('[cofiswarm-desktop postinstall] creating Python venv for sidecars…');
       const v = spawnSync('python3', ['-m', 'venv', venv], { stdio: 'inherit' });
       if (v.status !== 0) throw new Error('python3 -m venv failed (is Python 3 installed?)');
     }
-    console.log('[matrix postinstall] installing Python sidecar deps (mlx, aiohttp, …)…');
+    console.log('[cofiswarm-desktop postinstall] installing Python sidecar deps (mlx, aiohttp, …)…');
     const pip = spawnSync(venvPy, ['-m', 'pip', 'install', '-q', '-r', reqs], { stdio: 'inherit' });
     if (pip.status !== 0) throw new Error('pip install failed');
-    console.log('[matrix postinstall] Python sidecars ready');
+    console.log('[cofiswarm-desktop postinstall] Python sidecars ready');
   } catch (err) {
     console.warn(
-      `[matrix postinstall] Python sidecar setup skipped: ${err.message}\n` +
+      `[cofiswarm-desktop postinstall] Python sidecar setup skipped: ${err.message}\n` +
       `  Orchestrate modes + RAG will be disabled (they need macOS/arm64 + Python 3).\n` +
       `  Retry: cd dist/python && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`
     );

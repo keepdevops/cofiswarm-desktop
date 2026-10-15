@@ -9,7 +9,6 @@ void register_coordinator_routes_rag_health(httplib::Server& svr, CoordinatorSta
     // the coordinator can actually reach.
     svr.Get("/api/rag/health",
             [&st](const httplib::Request&, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         rag::Settings s = rag::settings_from_config(st.startup_config);
         json out = {
             {"enabled", s.enabled},
@@ -33,7 +32,6 @@ void register_coordinator_routes_rag_health(httplib::Server& svr, CoordinatorSta
     // ingest sidecar reports it.
     svr.Get("/api/rag/embeddings",
             [&st](const httplib::Request&, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         rag::Settings s = rag::settings_from_config(st.startup_config);
         std::string err;
         bool ok = rag::health_check(s, &err);

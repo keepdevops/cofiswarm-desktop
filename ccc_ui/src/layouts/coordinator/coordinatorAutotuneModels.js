@@ -15,6 +15,10 @@ import { fixedCostGb } from '../../components/SwarmConfig.risk';
 
 const MAX_SWAP_ITERS = 8;   // one group downgraded per pass (loop guard)
 const MIN_SAVING_GB = 0.05; // ignore "smaller" models that aren't meaningfully so
+// Embedding models (RAG's nomic-embed-text, bge-*, e5-*, …) share the llama
+// engine and look like the cheapest rung, but cannot serve a chat agent.
+const EMBEDDING_MODEL_RE = /(^|[/_.-])(embed|embedding|bge|e5|gte|minilm)([/_.-]|$)/i;
+export const isEmbeddingModel = (path) => EMBEDDING_MODEL_RE.test(path || '');
 
 /**
  * Weight (GB) the estimator charges for a single model file. Runs the real
@@ -35,6 +39,7 @@ export function modelGb(modelPath, models) {
 export function smallerModelsFor(group, models, currentGb) {
   return (models || [])
     .filter((m) => m && m.path && (m.backend || 'llama') === group.engine)
+    .filter((m) => !isEmbeddingModel(m.path))
     .map((m) => ({ path: m.path, gb: modelGb(m.path, models) }))
     .filter((c) => c.path !== group.modelPath && c.gb < currentGb - MIN_SAVING_GB)
     .sort((a, b) => (b.gb - a.gb) || (a.path < b.path ? -1 : 1));

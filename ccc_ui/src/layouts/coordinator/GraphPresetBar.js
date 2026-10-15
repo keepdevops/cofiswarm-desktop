@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { useToast } from '../../components/ToastManager';
+import { describeLaunchTarget, isReservedGraphName } from './coordinatorLaunchTarget';
 
 /**
  * Save / Save As / Load controls for the Agent Execution Graph. Presets persist
@@ -13,15 +14,11 @@ import { useToast } from '../../components/ToastManager';
  * the user clicked must never look like it worked when nothing happened.
  * Requires a <ToastProvider> above it (mounted at the app root in index.js).
  *
- * The ⚡ Override toggle decides what the LOADED graph does to the coordinator at
- * launch. Off (the default): the coordinator's stored defaults are left alone —
- * the pattern's base mode runs and its saved edges stay untouched. On: the graph
- * is registered as its own coordinator mode and activated, and its edges are
- * written through. Only meaningful while a named preset is loaded.
+ * The label shows what Launch will run: a built-in mode, or a graph mode and its
+ * base (see coordinatorLaunchTarget).
  */
 export default function GraphPresetBar({
-  savedGraphs = [], loadedGraphName, onSaveGraph, onLoadGraph,
-  overrideMode = false, onToggleOverride, baseMode = '', effectiveMode = '',
+  savedGraphs = [], loadedGraphName, onSaveGraph, onLoadGraph, launchTarget = null,
 }) {
   const [busy, setBusy] = useState(false);
   const showToast = useToast();
@@ -60,8 +57,22 @@ export default function GraphPresetBar({
   const promptSave = useCallback((seed) => {
     const name = window.prompt('Save Agent Execution Graph as:', seed || '');
     const trimmed = name && name.trim();
-    if (trimmed) runSave(() => onSaveGraph(trimmed), trimmed);
-  }, [onSaveGraph, runSave]);
+    if (!trimmed) return;
+    // The coordinator never promotes these to a mode, so the graph would launch
+    // as the plain base mode with its edges dropped. Refuse at save time.
+    if (isReservedGraphName(trimmed)) {
+      console.error(`GraphPresetBar: refused reserved graph name "${trimmed}"`);
+      showToast(`"${trimmed}" is reserved — pick another name for this graph.`, 'error');
+      return;
+    }
+    // Launch overwrites the scratch graph-<pattern> on every unsaved launch.
+    if (trimmed.startsWith('graph-')) {
+      console.error(`GraphPresetBar: refused scratch-prefixed graph name "${trimmed}"`);
+      showToast(`"${trimmed}" is reserved for unsaved launches — pick another name for this graph.`, 'error');
+      return;
+    }
+    runSave(() => onSaveGraph(trimmed), trimmed);
+  }, [onSaveGraph, runSave, showToast]);
 
   // Save in place when a named preset is loaded; otherwise prompt for a name.
   // The in-place call stays argument-less so CoordinatorLayout's payloadFor can
@@ -97,24 +108,16 @@ export default function GraphPresetBar({
         Save As…
       </button>
       {loadedGraphName && (
-        <>
-          <span className="cf-graph__loaded" title="Loaded graph">◆ {loadedGraphName}</span>
-          <button type="button"
-            className={`cf-btn cf-btn--ghost cf-btn--sm${overrideMode ? ' cf-btn--on' : ''}`}
-            onClick={() => onToggleOverride?.(!overrideMode)}
-            disabled={busy || !onToggleOverride}
-            aria-pressed={overrideMode}
-            title={overrideMode
-              ? `Override ON — this graph runs as its own coordinator mode, replacing the "${baseMode}" default`
-              : `Override OFF — the coordinator's "${baseMode}" defaults run unchanged`}>
-            ⚡ Override Coordinator: {overrideMode ? 'ON' : 'OFF'}
-          </button>
-          {/* Say what will actually run BEFORE the user leaves for Workspace
-              Prompt — the coordinator's active mode is only visible after launch. */}
-          <span className={`cf-graph__effmode${overrideMode ? ' cf-graph__effmode--on' : ''}`}>
-            → launches as <strong>{effectiveMode || baseMode}</strong>
-          </span>
-        </>
+        <span className="cf-graph__loaded" title="Loaded graph">◆ {loadedGraphName}</span>
+      )}
+      {launchTarget && (
+        <span className={'cf-graph__effmode cf-graph__effmode--on'
+          + (launchTarget.kind === 'graph' ? ' cf-graph__effmode--graph' : '')}
+          title={launchTarget.kind === 'graph'
+            ? 'Runs the drawn graph as its own mode'
+            : 'Runs the built-in mode; no graph edges are sent'}>
+          → launches as <strong>{describeLaunchTarget(launchTarget)}</strong>
+        </span>
       )}
     </div>
   );

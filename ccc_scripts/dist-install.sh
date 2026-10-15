@@ -63,7 +63,13 @@ if [ "$WITH_PYTHON" -eq 1 ]; then
       && .venv/bin/pip install --upgrade pip >/dev/null \
       && .venv/bin/pip install -r requirements.txt ) \
       || fail "venv setup failed — re-run with --no-python to skip, or fix the error above."
-    echo "[install] Python sidecars ready ✓"
+    # Precompile the sidecar sources to bytecode with the venv's own interpreter
+    # (.pyc is version-specific). stage-dist.sh ships no __pycache__, and an install
+    # dir the user cannot write to would otherwise recompile on every start.
+    # pip already compiled the venv's site-packages, so skip .venv.
+    ( cd "$DIST/python" && .venv/bin/python -m compileall -q -j 0 -x '(^|/)\.venv/' . ) \
+      || fail "bytecode compile failed — a sidecar source file has an error (see above)."
+    echo "[install] Python sidecars ready ✓ (bytecode precompiled)"
   else
     echo "[install]   '$PY' not found — skipping Python venv (orchestrate modes + RAG disabled)."
     echo "[install]   enable later: cd python && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt"
@@ -76,7 +82,7 @@ fi
 cat <<EOF
 
 [install] done. Next steps:
-  1. Activate your license:   node matrix.mjs activate <your-license-key>
-  2. Launch:                  node matrix.mjs
+  1. Activate your license:   node cofiswarm-desktop.mjs activate <your-license-key>
+  2. Launch:                  node cofiswarm-desktop.mjs
   3. Open:                    http://localhost:3000
 EOF

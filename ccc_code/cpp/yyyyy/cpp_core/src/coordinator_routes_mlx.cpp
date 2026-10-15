@@ -39,9 +39,8 @@ void write_mode(const std::string& m) {
 }
 
 // ── Response helpers ─────────────────────────────────────────────────────────
-void cors(httplib::Response& res) {
-    res.set_header("Access-Control-Allow-Origin", "*");
-}
+// Origin is set once on the server (coordinator.cpp set_default_headers).
+void cors(httplib::Response&) {}
 
 void err(httplib::Response& res, int status, const std::string& msg) {
     cors(res);

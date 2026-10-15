@@ -37,14 +37,12 @@ inline std::string substitute(const std::string& text,
 inline void register_coordinator_routes_templates(httplib::Server& svr,
                                                    CoordinatorState& st) {
     svr.Get("/api/templates", [&st](const httplib::Request&, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         std::lock_guard<std::mutex> lk(st.templates_mutex);
         res.set_content(st.templates.dump(), "application/json");
     });
 
     svr.Put(R"(/api/templates/([^/]+))",
             [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         const std::string name = req.matches[1];
         nlohmann::json body;
         try { body = nlohmann::json::parse(req.body); }
@@ -66,7 +64,6 @@ inline void register_coordinator_routes_templates(httplib::Server& svr,
 
     svr.Delete(R"(/api/templates/([^/]+))",
                [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         const std::string name = req.matches[1];
         bool removed = false;
         { std::lock_guard<std::mutex> lk(st.templates_mutex);
@@ -77,7 +74,6 @@ inline void register_coordinator_routes_templates(httplib::Server& svr,
 
     svr.Post(R"(/api/templates/([^/]+)/render)",
              [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         const std::string name = req.matches[1];
         nlohmann::json tmpl;
         { std::lock_guard<std::mutex> lk(st.templates_mutex);

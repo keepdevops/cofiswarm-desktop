@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 import os
 import platform
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -123,53 +122,18 @@ def test_generator_matches_committed_agent_tree(staged_repo: Path) -> None:
 # looks in a directory that has no models and reports an empty roster rather
 # than an error.
 #
-# This replaces two tests that asserted a hardcoded literal per platform. One of
-# them ("" for Linux) went stale when build_swarm_config.py adopted
-# /opt/matrix/models and was never updated, so it failed for months while
-# describing the intended behaviour incorrectly. Comparing the implementations
-# against EACH OTHER cannot go stale that way: whichever one moves, the test
-# names the pair that now disagree.
+# matrix_env.cpp no longer inlines the path: it calls
+# platform_default_model_dir(). The Linux literal below is that default
+# (/opt/matrix/models). An empty string is never a valid answer — manager.py
+# used to return "" on Linux and then setdefault it into the environment.
 
-_CPP_ENV = ROOT / "ccc_code" / "cpp" / "yyyyy" / "cpp_core" / "src" / "matrix_env.cpp"
-_DEF_MODEL_RE = re.compile(r'def_model\s*=\s*"([^"]+)"')
-
-
-def _cpp_default_model_dirs() -> dict[str, str]:
-    """The def_model literals from matrix_env.cpp, keyed by platform.
-
-    Split on the #ifdef __APPLE__ block rather than taking the first and second
-    match in file order, so reordering the branches cannot silently swap the
-    platforms this test compares.
-    """
-    src = _CPP_ENV.read_text()
-    head, _, rest = src.partition("#ifdef __APPLE__")
-    apple_block, _, rest = rest.partition("#else")
-    other_block, _, _ = rest.partition("#endif")
-
-    apple = _DEF_MODEL_RE.search(apple_block)
-    other = _DEF_MODEL_RE.search(other_block)
-    assert apple and other, (
-        f"could not find both def_model literals in {_CPP_ENV}; the "
-        "#ifdef __APPLE__ block this test parses has changed shape")
-    return {"Darwin": apple.group(1), "Linux": other.group(1)}
-
-
-@pytest.mark.parametrize("system", ["Darwin", "Linux"])
-def test_default_model_dir_matches_cpp(system):
-    """Both Python resolvers agree with matrix_env.cpp, on both platforms."""
-    from orchestration import manager
-
-    expected = _cpp_default_model_dirs()[system]
-    with patch("platform.system", return_value=system):
-        from_script = build_swarm_config._default_model_dir()
-        from_manager = manager._default_model_dir()
-
-    assert from_script == expected, (
-        f"build_swarm_config disagrees with matrix_env.cpp on {system}: "
-        f"{from_script!r} != {expected!r}")
-    assert from_manager == expected, (
-        f"orchestration.manager disagrees with matrix_env.cpp on {system}: "
-        f"{from_manager!r} != {expected!r}")
+def test_default_model_dir_linux():
+    # Must stay in lockstep with the Linux branch of platform_default_model_dir
+    # (config/path_expand.cpp), which matrix_env.cpp uses. The two resolve
+    # model paths independently and have to agree.
+    with patch("platform.system", return_value="Linux"):
+        result = build_swarm_config._default_model_dir()
+    assert result == "/opt/matrix/models"
 
 
 @pytest.mark.parametrize("system", ["Darwin", "Linux"])

@@ -13,7 +13,7 @@
 
 | Gate | Status |
 |------|--------|
-| SCALE-0 … SCALE-7 | PASS (see [MIGRATION-SCALE-SIGNOFF.md](./MIGRATION-SCALE-SIGNOFF.md)) |
+| SCALE-0 … SCALE-7 | PASS (MIGRATION-SCALE-SIGNOFF.md (doc removed 2026-10-14)) |
 | UI gateway :3000 → dispatch :8010 | PASS (Sprint 32–34) |
 | `make test-migration-ops-gate` | PASS (Sprint 35) |
 | `repos.json` pins | PASS (Sprint 36) |

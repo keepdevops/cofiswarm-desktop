@@ -3,9 +3,16 @@ set -e
 
 # Builds the C++ unit-test binaries. Split out of build_cpp_binaries.sh (which now
 # builds only the production coordinator/proxy/config_service) so rebuilding those
-# no longer recompiles the tests. Self-contained: invoke from inside the yyyyy tree
-# so ROOT resolves to the cpp_core parent, e.g. scripts/yyyyy/build_cpp_tests.sh.
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# no longer recompiles the tests. Runnable from anywhere: like build_cpp_cmake.sh,
+# locate the repo root by walking up to package.json, then build in the C++ tree.
+# (The old `dirname $0/..` resolved to ccc_scripts/ once this script moved there,
+# so every compile failed on a nonexistent ccc_scripts/cpp_core/src.)
+REPO="$(cd "$(dirname "$0")" && while [ ! -f package.json ] && [ "$PWD" != / ]; do cd ..; done && pwd)"
+ROOT="$REPO/ccc_code/cpp/yyyyy"
+if [ ! -d "$ROOT/cpp_core/src" ]; then
+  echo "build_cpp_tests: C++ tree not found at $ROOT (repo root: $REPO)" >&2
+  exit 1
+fi
 echo "ROOT=${ROOT}"
 
 CPP_SRC="$ROOT/cpp_core/src"
@@ -49,6 +56,33 @@ c++ -std=c++17 -O0 -g -o "$ROOT/swarm_config_store_test" \
   -I"$CPP_SRC"
 ls -lart "$ROOT/swarm_config_store_test"
 
+echo "Building test_catalog_resolve..."
+c++ -std=c++17 -O0 -g -o "$ROOT/test_catalog_resolve" \
+  "$ROOT/tests/cpp/test_catalog_resolve.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_catalog_resolve"
+echo "Building test_path_expand..."
+c++ -std=c++17 -O0 -g -o "$ROOT/test_path_expand" \
+  "$ROOT/tests/cpp/test_path_expand.cpp" \
+  "$CPP_SRC/config/path_expand.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_path_expand"
+echo "Building test_owned_reap..."
+c++ -std=c++17 -O0 -g -o "$ROOT/test_owned_reap" \
+  "$ROOT/tests/cpp/test_owned_reap.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_owned_reap"
+echo "Building test_owned_python_reap..."  # mlx/vllm marker + owned port kill
+c++ -std=c++17 -O0 -g -o "$ROOT/test_owned_python_reap" \
+  "$ROOT/tests/cpp/test_owned_python_reap.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_owned_python_reap"
+echo "Building test_kv_erase_all_slots..."  # erase every server slot, not one per agent
+c++ -std=c++17 -O0 -g -o "$ROOT/test_kv_erase_all_slots" \
+  "$ROOT/tests/cpp/test_kv_erase_all_slots.cpp" \
+  "$CPP_SRC/coordinator_kv_ops.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_kv_erase_all_slots"
 echo "Building code_fence_normalize_test..."
 c++ -std=c++17 -O0 -g -o "$ROOT/code_fence_normalize_test" \
   "$ROOT/tests/cpp/code_fence_normalize_test.cpp" \
@@ -159,6 +193,12 @@ c++ -std=c++17 -O0 -g -o "$ROOT/test_port_assign" \
   "$ROOT/tests/cpp/test_port_assign.cpp" \
   -I"$CPP_SRC"
 ls -lart "$ROOT/test_port_assign"
+
+echo "Building test_llama_spawn_args..."  # llama-server gets a unified KV pool
+c++ -std=c++17 -O0 -g -o "$ROOT/test_llama_spawn_args" \
+  "$ROOT/tests/cpp/test_llama_spawn_args.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_llama_spawn_args"
 
 echo "Building test_gpu_layers_default..."  # fix 4: --n-gpu-layers default follows the host
 c++ -std=c++17 -O0 -g -o "$ROOT/test_gpu_layers_default" \

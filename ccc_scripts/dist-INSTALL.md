@@ -2,13 +2,13 @@
 
 This `dist/` tree is a self-contained build: native C++ binaries, the web UI, the
 Python orchestration sidecars, and config. Run `bash install.sh` once, then launch
-it with `node matrix.mjs` from inside this directory.
+it with `node cofiswarm-desktop.mjs` from inside this directory.
 
 ```
 dist/
-  matrix.mjs       the Node launcher — `node matrix.mjs` starts everything
+  cofiswarm-desktop.mjs       the Node launcher — `node cofiswarm-desktop.mjs` starts everything
   install.sh       one-command setup (chmod + Python venv + preflight)
-  license.mjs      license verification (used by matrix.mjs)
+  license.mjs      license verification (used by cofiswarm-desktop.mjs)
   pubkey.pem       license public key
   bin/        coordinator, proxy            (native C++ executables)
   web/        the built React UI
@@ -21,9 +21,9 @@ dist/
 
 | Component | Needed for | Notes |
 |---|---|---|
-| **Node ≥ 18** | running `matrix.mjs` + serving the UI | required |
+| **Node ≥ 18** | running `cofiswarm-desktop.mjs` + serving the UI | required |
 | **C++ binaries** | coordinator + proxy | shipped in `dist/bin/` — macOS **arm64** or Linux **x64/arm64** |
-| **`libpq`, `zeromq`, `prometheus-cpp`** | the coordinator dynamically links all three | macOS: `brew install libpq zeromq prometheus-cpp`. **Linux (Debian/Ubuntu):** `sudo apt install libpq5 libzmq5 libprometheus-cpp-core1.0`, or the Fedora/RHEL equivalents (`libpq`, `zeromq`, `prometheus-cpp`). These are the **runtime** libs, not the `-dev` packages. All required at coordinator **load time** even if RAG/metrics are unused — a missing one fails with *"dyld: Library not loaded"* (macOS) or *"error while loading shared libraries"* (Linux). (`proxy` + `matrix_config_service` link only system libs.) |
+| **`libpq`, `prometheus-cpp`** | the coordinator dynamically links both | macOS: `brew install libpq prometheus-cpp`. **Linux (Debian/Ubuntu):** `sudo apt install libpq5 libprometheus-cpp-core1.0`, or the Fedora/RHEL equivalents (`libpq`, `prometheus-cpp`). These are the **runtime** libs, not the `-dev` packages. All required at coordinator **load time** even if RAG/metrics are unused — a missing one fails with *"dyld: Library not loaded"* (macOS) or *"error while loading shared libraries"* (Linux). (`proxy` + `matrix_config_service` link only system libs.) |
 | **`llama-server`** (llama.cpp) on `PATH` | LLAMA agents | required for GGUF model agents |
 | **GGUF / MLX model files** on disk | the agents | set `MATRIX_MODEL_DIR` (default `/Users/Shared/llama/models` on macOS, `/opt/matrix/models` on Linux) |
 | **Python ≥ 3.10** | orchestrate modes (map_reduce/speculative/critic_debate/tree_of_thought) + RAG | optional; `mlx` requires macOS/arm64 |
@@ -35,14 +35,14 @@ embedding are simply disabled.
 
 ## Network binding
 
-No license or activation step is required — `matrix` starts unconditionally.
+No license or activation step is required — `cofiswarm-desktop` starts unconditionally.
 
 The coordinator and proxy bind to **`127.0.0.1`** (loopback only) by default. They
 have **no authentication in front of them**, so exposing them beyond the local
 machine is an explicit opt-in:
 
 ```bash
-MATRIX_BIND_HOST=0.0.0.0 node matrix.mjs   # reachable on the LAN — put auth in front
+MATRIX_BIND_HOST=0.0.0.0 node cofiswarm-desktop.mjs   # reachable on the LAN — put auth in front
 ```
 
 Support: **bret@coficube.com**.
@@ -59,7 +59,7 @@ cd dist
 bash install.sh
 
 # 2. Launch.
-node matrix.mjs
+node cofiswarm-desktop.mjs
 ```
 Then open **http://localhost:3000**.
 
@@ -67,7 +67,7 @@ Then open **http://localhost:3000**.
 
 ## Run-time flags (all optional)
 ```
-node matrix.mjs \
+node cofiswarm-desktop.mjs \
   --port 3002              # proxy port
   --coordinator-port 8000  # C++ coordinator
   --ui-port 3000           # web UI
@@ -94,4 +94,5 @@ Press `Ctrl-C` to stop all of them.
 ## Rebuilding this distribution
 From a source checkout: `bash ccc_scripts/build-dist.sh` recompiles `dist/` (web + C++ +
 Python + config + this file). Add `--dist-tarball` to also emit the shippable
-`matrix-<plat>-dist.tar.gz` (+ `.sha256`). See that script for details.
+`cofiswarm-desktop-<plat>-dist-<YYYYMMDD-HHMMSSZ>.tar.gz` (+ `.sha256`), stamped with the
+build's UTC date and time. See that script for details.

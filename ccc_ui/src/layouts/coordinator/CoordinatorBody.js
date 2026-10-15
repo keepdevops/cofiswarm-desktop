@@ -1,5 +1,18 @@
 import React, { useMemo, useCallback } from 'react';
 import SwarmEditor from '../../components/SwarmEditor';
+import { parseFenceInfo } from '../../utils/codeExtractorFence.parse';
+import { normalizeLanguage } from '../../utils/codeExtractorDetect';
+
+// Session-workspace files use the same extension map as the files sidecar
+// (orchestration/files/session.py). .md / .markdown open in this editor.
+const MARKDOWN_FILE = /\.(md|markdown)$/i;
+
+function editorLanguage(infoLine) {
+  const { lang, filename } = parseFenceInfo(infoLine);
+  if (MARKDOWN_FILE.test(filename || '')) return 'markdown';
+  const normalized = normalizeLanguage(lang || 'text');
+  return normalized === 'markdown' ? 'markdown' : normalized;
+}
 
 /**
  * Renders a coordinator-team reply, splitting it on ``` fences so that fenced
@@ -52,9 +65,12 @@ function CoordinatorBody({ text, messageId, onEdit }) {
             <span key={i} className="cf-msg__prose">{seg}</span>
           ) : null;
         }
-        // Odd index → fenced code. First line is an optional language hint.
+        // Odd index → fenced file. First line is an optional language hint
+        // (```python, ```markdown, ```md filename=README.md). Markdown files
+        // use the same CodeMirror surface as code, with the markdown mode.
         const nl = seg.indexOf('\n');
-        const lang = (nl >= 0 ? seg.slice(0, nl) : '').trim() || 'text';
+        const info = (nl >= 0 ? seg.slice(0, nl) : '').trim();
+        const lang = editorLanguage(info);
         const code = (nl >= 0 ? seg.slice(nl + 1) : seg).replace(/\s+$/, '');
         return (
           <SwarmEditor
@@ -63,7 +79,8 @@ function CoordinatorBody({ text, messageId, onEdit }) {
             language={lang}
             editable={false}
             onChange={onEdit ? (val) => handleBlockEdit(i, val) : undefined}
-            height="auto"
+            height="100%"
+            width="100%"
           />
         );
       })}

@@ -9,7 +9,10 @@
 #include "rss_generator.h"
 
 #include <Python.h>
+#include "py_embed_run.h"
+#include "py_source_escape.h"
 
+#include <cstdlib>
 #include <sys/stat.h>
 
 #include <atomic>
@@ -57,6 +60,8 @@ std::string resolve_home() {
 
     const char* home = std::getenv("HOME");
     if (!home) return "";
+    // vllm-env is the control plane and ships mlx-lm; the older names stay
+    // so a pre-rename install still resolves.
     for (const char* name : {"vllm-env", "matrix-mlx", "mlx-env", "mlx"}) {
         std::string p = std::string(home) + "/miniforge3/envs/" + name;
         if (is_dir(p)) return p;
@@ -88,30 +93,11 @@ void ensure_interp() {
 
 // Run code, return str(result_var). MUST hold the GIL.
 std::string py_run_read(const char* code, const char* result_var) {
-    PyObject* m = PyImport_AddModule("__main__");
-    PyObject* d = PyModule_GetDict(m);
-    PyObject* ret = PyRun_String(code, Py_file_input, d, d);
-    if (!ret) { PyErr_Print(); return ""; }
-    Py_DECREF(ret);
-    PyObject* v = PyDict_GetItemString(d, result_var);
-    if (!v) return "";
-    PyObject* sv = PyObject_Str(v);
-    if (!sv) return "";
-    const char* s = PyUnicode_AsUTF8(sv);
-    std::string out = s ? s : "";
-    Py_DECREF(sv);
-    return out;
+    return py_embed_run(code, result_var);
 }
 
 std::string esc(const std::string& s) {
-    std::string o; o.reserve(s.size() + 8);
-    for (char c : s) {
-        if      (c == '\\') o += "\\\\";
-        else if (c == '\'') o += "\\'";
-        else if (c == '\n') o += "\\n";
-        else                o += c;
-    }
-    return o;
+    return py_source_escape(s);
 }
 
 }  // namespace

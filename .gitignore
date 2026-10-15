@@ -3,15 +3,16 @@ node_modules/
 build/
 dist/
 # Shippable distribution tarball emitted at repo root by build-dist.sh --dist-tarball
-matrix-*-dist.tar.gz
-matrix-*-dist.tar.gz.sha256
+# (named cofiswarm-desktop-<plat>-dist-<UTC stamp>.tar.gz)
+cofiswarm-desktop-*-dist*.tar.gz
+cofiswarm-desktop-*-dist*.tar.gz.sha256
 _unused/
 unused/
 bkup*
 _bin/
 bin/*
-!bin/matrix.mjs
-!bin/matrix-uninstall.mjs
+!bin/cofiswarm-desktop.mjs
+!bin/cofiswarm-desktop-uninstall.mjs
 !bin/license.mjs
 !bin/pubkey.pem
 archive
@@ -53,9 +54,9 @@ ccc_code/cpp/yyyyy/cpp_core/.clangd
 
 # Build artifacts / cruft
 ccc_code/cpp/yyyyy/_buildtmp/
-# Scratch copy of build_cpp_binaries.sh that lifecycle/_build.py drops here to
-# run the C++ rebuild with a correct ROOT. Regenerated on every stale-source
-# launch, so a tracked copy just drifts from ccc_scripts/yyyyy/ — the real one.
+# Scratch copy of build_cpp_binaries.sh used by build:bin + build-dist.sh (left on a failed build).
+# lifecycle/_build.py also drops a copy here to run the C++ rebuild with a correct ROOT.
+# Regenerated on every stale-source launch, so a tracked copy just drifts from ccc_scripts/yyyyy/ — the real one.
 ccc_code/cpp/yyyyy/_distbuild/
 **/a.out
 **/a.out.txt
@@ -119,16 +120,29 @@ ccc_code/cpp/yyyyy/cpp_core/build/
 # Holds the object files and the FetchContent copy of prometheus-cpp under _deps/.
 ccc_code/cpp/yyyyy/build-cmake/
 
+# Keep the build scripts — source, not output. These must never be caught by a
+# broad rule above. (Generated cmake_install.cmake / CTestTestfile.cmake inside
+# an ignored build dir stay ignored: git can't re-include under one.)
+#
+# Shared C++ compile (dev `npm run build:bin` and dist build-dist.sh both run it)
+!ccc_scripts/yyyyy/build_cpp_binaries.sh
+!ccc_scripts/yyyyy/install_cpp_binaries.sh
+!ccc_scripts/yyyyy/build_cpp_tests.sh
+# CMake compile (`npm run build:bin:cmake`)
+!CMakeLists.txt
+!ccc_code/cpp/yyyyy/cmake/
+!ccc_code/cpp/yyyyy/cmake/*.cmake
+!ccc_scripts/yyyyy/build_cpp_cmake.sh
+# Dist packaging (build-dist.sh → dist/ + tarball)
+!ccc_scripts/build-dist.sh
+!ccc_scripts/xxxxx/stage-dist.sh
+!ccc_scripts/dist-install.sh
+!ccc_scripts/dist-INSTALL.md
+!ccc_scripts/build_swarm_config.py
+
 # license signing private key (backend-only secret)
 licensing/keys/
 
 # Local machine-specific stack env overrides (absolute paths)
 ccc_scripts/matrix-env.local.sh
 
-# Sprint 60 zmq-bridge build output
-ccc_code/cpp/zmq-bridge/build/
-ccc_code/cpp/zmq-bridge/compile_commands.json
-ccc_code/cpp/zmq-bridge/.cache/
-ccc_code/cpp/observer/build/
-ccc_code/cpp/observer/.cache/
-ccc_code/cpp/observer/compile_commands.json

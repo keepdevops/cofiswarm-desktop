@@ -13,14 +13,14 @@
 | Track | Doc | Sign-off |
 |-------|-----|----------|
 | Migration | [MIGRATION-SIGNOFF.md](./MIGRATION-SIGNOFF.md) | v1.1.0 |
-| SCALE 0–7 | [MIGRATION-SCALE-SIGNOFF.md](./MIGRATION-SCALE-SIGNOFF.md) | v1.1.0 |
+| SCALE 0–7 | MIGRATION-SCALE-SIGNOFF.md (doc removed 2026-10-14) | v1.1.0 |
 | Observability | [OBSERVABILITY-SIGNOFF.md](./OBSERVABILITY-SIGNOFF.md) | v1.1.0 |
 | Device release | [DEVICE-RELEASE-SIGNOFF.md](./DEVICE-RELEASE-SIGNOFF.md) | v1.1.0 |
 | Device ops | [DEVICE-OPS-SIGNOFF.md](./DEVICE-OPS-SIGNOFF.md) | v1.1.0 |
 | Security | [SECURITY-SIGNOFF.md](./SECURITY-SIGNOFF.md) | v1.1.0 |
 | CI | [CI-SIGNOFF.md](./CI-SIGNOFF.md) | v1.1.0 |
 | Sidecars | [SIDECARS-SIGNOFF.md](./SIDECARS-SIGNOFF.md) | v1.1.0 |
-| Repo layout | [REPO-LAYOUT-SIGNOFF.md](./REPO-LAYOUT-SIGNOFF.md) | v1.1.0 |
+| Repo layout | REPO-LAYOUT-SIGNOFF.md (doc removed 2026-10-14) | v1.1.0 |
 | Go modules | [GO-MODULES-SIGNOFF.md](./GO-MODULES-SIGNOFF.md) | v1.1.0 |
 | Per-repo CI | [REPO-CI-SIGNOFF.md](./REPO-CI-SIGNOFF.md) | v1.1.0 |
 | Go CI | [GO-CI-SIGNOFF.md](./GO-CI-SIGNOFF.md) | v1.1.0 |

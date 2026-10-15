@@ -1,4 +1,6 @@
 // shortName defined locally to avoid circular dep with SwarmConfig.helpers
+import { DYNAMIC_PORT_BASE } from '../api/stackPorts';
+
 const shortName = p => p.replace(/\.gguf$/, '').split('/').pop();
 
 export function parseModelSizeBillions(modelPath) {
@@ -21,7 +23,7 @@ export function agentGroupKey(engine, modelPath, serverGroup) {
 
 export function computeLayout(roles, selected, roleModels, models) {
   const keyToPort = {};
-  let nextPort = 8080;
+  let nextPort = DYNAMIC_PORT_BASE;
   const groups = {};
 
   for (const role of (Array.isArray(roles) ? roles : [])) {

@@ -36,8 +36,10 @@ export function useCoordinatorState(online) {
   });
 
   // Host unified-memory polling (proxy /api/memory — works before coordinator routes).
+  // Deliberately NOT gated on `online` (coordinator health): the pre-launch risk
+  // gate needs the real host total, and the coordinator only exists after launch.
+  // Gating it made every first launch band against the 12 GB fallback.
   useEffect(() => {
-    if (!online) { setHostMemory(null); return undefined; }
     let cancelled = false;
     const tick = async () => {
       try {
@@ -51,7 +53,7 @@ export function useCoordinatorState(online) {
     tick();
     const id = setInterval(tick, MEMORY_POLL_MS);
     return () => { cancelled = true; clearInterval(id); };
-  }, [online]);
+  }, []);
 
   // Refresh agent metadata from swarm config whenever coordinator comes online.
   useEffect(() => {

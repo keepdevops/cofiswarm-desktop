@@ -37,13 +37,12 @@ test('a non-empty live scan wins outright — a deleted model does NOT come back
   });
 });
 
-test('an empty live scan falls back to /models.json, loudly', () => {
-  // Ambiguous: an empty models dir, or a misconfigured MATRIX_MODELS_DIR.
-  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+test('an empty live scan is the catalogue — static /models.json is not merged back', () => {
   mockCatalogue({ live: [], static: [A] });
   return fetchModels().then((models) => {
-    expect(models.map((m) => m.path)).toEqual(['/m/a.gguf']);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('0 models'));
+    expect(models).toEqual([]);
+    const urls = global.fetch.mock.calls.map((c) => String(c[0]));
+    expect(urls.some((u) => u.endsWith('/models.json'))).toBe(false);
   });
 });
 

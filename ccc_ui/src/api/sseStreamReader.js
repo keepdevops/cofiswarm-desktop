@@ -29,7 +29,7 @@ export async function readSseStream(body, { dispatchEvent, onDone, onTes, onRead
   const decoder = new TextDecoder();
   let buf = '';
   let doneFired = false;
-  const fireOnce = () => { if (!doneFired) { doneFired = true; onDone?.(); } };
+  const fireOnce = (dataStr) => { if (!doneFired) { doneFired = true; onDone?.(dataStr); } };
 
   try {
     while (true) {
@@ -46,7 +46,7 @@ export async function readSseStream(body, { dispatchEvent, onDone, onTes, onRead
           if (line.startsWith('event: ')) eventName = line.slice(7).trim();
           else if (line.startsWith('data: ')) dataStr = line.slice(6);
         }
-        if (eventName === 'done') { fireOnce(); continue; }
+        if (eventName === 'done') { fireOnce(dataStr); continue; }
         // MS-72: extract meta.tes from session/metrics events and emit via onTes
         if (onTes && (eventName === 'session' || eventName === 'metrics')) {
           try {

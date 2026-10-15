@@ -14,7 +14,6 @@ inline void register_coordinator_routes_history_fork(httplib::Server& svr,
                                                       CoordinatorState& st) {
     svr.Post(R"(/api/history/([^/]+)/fork)",
              [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         const std::string run_id = req.matches[1];
 
         // Find the history entry

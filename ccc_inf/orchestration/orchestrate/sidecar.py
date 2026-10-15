@@ -18,45 +18,29 @@ from __future__ import annotations
 import argparse
 import logging
 import os
-from typing import Any
 
 from aiohttp import web
 
+from orchestration.http_cors import cors_middleware
+from orchestration.stack_ports import stack_port
 from orchestration.manager import load_deployed_swarm
 from orchestration.orchestrate.backend import MlxBackend
 from orchestration.orchestrate.service_orchestrate import register_orchestrate_routes
 
 logger = logging.getLogger(__name__)
 
-_DEFAULT_PORT = int(os.environ.get("ORCH_SIDECAR_PORT", "3003"))
-
-
-# ---------------------------------------------------------------------------
-# CORS middleware (same policy as service.py)
-# ---------------------------------------------------------------------------
-
-def _cors(resp: web.StreamResponse) -> web.StreamResponse:
-    resp.headers["Access-Control-Allow-Origin"] = "*"
-    resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-    resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
-    return resp
-
-
-@web.middleware
-async def cors_mw(request: web.Request, handler: Any) -> web.StreamResponse:
-    if request.method == "OPTIONS":
-        return _cors(web.Response(status=204))
-    try:
-        resp = await handler(request)
-    except web.HTTPException as exc:
-        _cors(exc)
-        raise
-    return _cors(resp)
-
 
 # ---------------------------------------------------------------------------
 # App factory
 # ---------------------------------------------------------------------------
+
+def _agent_port(agent_id: str, port: int) -> int:
+    """Port from the swarm config. A missing port is a config error, not 8083."""
+    if port:
+        return port
+    logger.error("agent %s has no port in swarm config", agent_id)
+    raise RuntimeError(f"agent {agent_id} has no port in swarm config")
+
 
 def _build_backends(swarm: dict) -> dict:
     """One MlxBackend per agent — works for any engine (llama/mlx speak same API).
@@ -71,7 +55,7 @@ def _build_backends(swarm: dict) -> dict:
     backends: dict[str, MlxBackend] = {}
     for agent_id, cfg in swarm.items():
         backends[agent_id] = MlxBackend(
-            port=cfg.port or 8083,
+            port=_agent_port(agent_id, cfg.port),
             agent_id=agent_id,
             system_prompt=cfg.system_prompt,
             max_tokens=cfg.max_tokens,
@@ -80,7 +64,7 @@ def _build_backends(swarm: dict) -> dict:
 
 
 def make_sidecar_app() -> web.Application:
-    app = web.Application(middlewares=[cors_mw])
+    app = web.Application(middlewares=[cors_middleware()])
 
     async def on_startup(a: web.Application) -> None:
         # The DEPLOYED roster, not the stock ccc_config/agents/ one: those
@@ -115,7 +99,7 @@ def main() -> None:
     )
     p = argparse.ArgumentParser(prog="orch-sidecar")
     p.add_argument("--host", default=os.environ.get("ORCH_SIDECAR_HOST", "127.0.0.1"))
-    p.add_argument("--port", type=int, default=_DEFAULT_PORT)
+    p.add_argument("--port", type=int, default=stack_port("ORCH_SIDECAR_PORT"))
     args = p.parse_args()
     logger.info("orch-sidecar: starting on %s:%d", args.host, args.port)
     web.run_app(make_sidecar_app(), host=args.host, port=args.port, print=None)

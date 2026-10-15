@@ -2,10 +2,12 @@ import React, { useState, useCallback, useRef, useMemo, useEffect } from 'react'
 import AgentGraph from './AgentGraph';
 import EditAgentModal from './EditAgentModal';
 import ResizableColumns from './ResizableColumns';
+import ResizableGraph from './ResizableGraph';
 import RiskAdvisor from './RiskAdvisor';
 import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
 import DeployProgress from './DeployProgress';
 import GraphPresetBar from './GraphPresetBar';
+import PatternPicker from './PatternPicker';
 import { shortModel, normalizeBackend, DEFAULT_BACKEND } from './coordinatorData';
 import StackEngineSelect from './StackEngineSelect';
 import { unknownModels } from './coordinatorAutotuneKeys';
@@ -14,19 +16,18 @@ let seq = 100;
 const nextId = () => `n${seq++}`;
 
 /**
- * Step 2 — "Configure Agents". Left: synced roster list with edit/delete.
- * Right: the draggable execution graph with add-node / add-edge / reset. Owns
- * the transient interaction state (selection, edge-linking, edit draft); the
- * agents + edges themselves live in the parent so the Workspace can read them.
+ * Coordinator canvas. Left: synced roster. Right: pattern templates plus the
+ * directed execution graph. Owns selection, edge-linking, and the edit draft;
+ * agents and edges live in the parent so the Workspace can read them.
  */
 export default function ConfigureAgents({
-  patternName, agents, edges, setAgents, setEdges, onBack, onLaunch,
+  patternName, patternId = null, onSelectPattern, agents, edges, setAgents, setEdges, onLaunch,
   models, launching = false, deployStatus = 'idle', deployMsg = '',
   launchError = null, caption = '', onResetGraph, onRestoreDefaults,
   risk = null, autotune = null, tunedPlan = null, onAutotune, onReloadModels, kvReadings = [],
   showRounds = false, rounds = 2, onRoundsChange,
   savedGraphs = [], loadedGraphName = null, onSaveGraph, onLoadGraph,
-  overrideMode = false, onToggleOverride, baseMode = '', effectiveMode = '',
+  launchTarget = null,
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -153,9 +154,6 @@ export default function ConfigureAgents({
           Configure Agents <span className="cf-pill">{patternName}</span>
         </h1>
         <div className="cf-configure__actions">
-          <button type="button" className="cf-btn cf-btn--ghost" onClick={onBack}>
-            <span aria-hidden="true">←</span> Choose Coordinator
-          </button>
           <button type="button" className="cf-btn cf-btn--light" onClick={onLaunch}
             disabled={launching || agents.length === 0}>
             {launching || deployStatus === 'deploying'
@@ -226,6 +224,9 @@ export default function ConfigureAgents({
         <section className="cf-graph">
           <div className="cf-graph__head">
             <h2 className="cf-graph__title">🕸 Agent Execution Graph</h2>
+            {onSelectPattern && (
+              <PatternPicker selected={patternId} onSelect={onSelectPattern} />
+            )}
             <div className="cf-graph__tools">
               <button type="button"
                 className={`cf-btn cf-btn--ghost cf-btn--sm${addEdgeMode ? ' cf-btn--on' : ''}`}
@@ -233,6 +234,7 @@ export default function ConfigureAgents({
               <button type="button" className="cf-btn cf-btn--ghost cf-btn--sm" onClick={addNode}>
                 + Add Node</button>
               <button type="button" className="cf-btn cf-btn--warn cf-btn--sm" onClick={resetGraph}
+                disabled={!patternId}
                 title="Re-apply the pattern's default relationships over the current agents">
                 ↺ Reset to Pattern</button>
               <button type="button" className="cf-btn cf-btn--warn cf-btn--sm" onClick={restoreDefaults}
@@ -261,17 +263,23 @@ export default function ConfigureAgents({
             <GraphPresetBar
               savedGraphs={savedGraphs} loadedGraphName={loadedGraphName}
               onSaveGraph={onSaveGraph} onLoadGraph={onLoadGraph}
-              overrideMode={overrideMode} onToggleOverride={onToggleOverride}
-              baseMode={baseMode} effectiveMode={effectiveMode}
+              launchTarget={launchTarget}
             />
           )}
-          <AgentGraph
-            agents={agents} edges={edges} selectedId={selectedId}
-            onSelect={setSelectedId} onMove={moveNode} onDeleteEdge={deleteEdge}
-            addEdgeMode={addEdgeMode} pendingEdgeFrom={pendingEdgeFrom}
-            onNodeEdgeClick={onNodeEdgeClick} onAreaClick={onAreaClick}
-            onConnect={connect} onDeleteNode={deleteAgent}
-          />
+          <ResizableGraph
+            initial={520}
+            min={280}
+            storageKey="cf-graph-height"
+            label="Resize execution graph"
+          >
+            <AgentGraph
+              agents={agents} edges={edges} selectedId={selectedId}
+              onSelect={setSelectedId} onMove={moveNode} onDeleteEdge={deleteEdge}
+              addEdgeMode={addEdgeMode} pendingEdgeFrom={pendingEdgeFrom}
+              onNodeEdgeClick={onNodeEdgeClick} onAreaClick={onAreaClick}
+              onConnect={connect} onDeleteNode={deleteAgent}
+            />
+          </ResizableGraph>
           {addEdgeMode ? (
             <p className="cf-graph__hint">
               {pendingEdgeFrom

@@ -1,5 +1,5 @@
 // Shipped, VERIFY-ONLY license helpers (no signing — the private key never ships).
-// Used by bin/matrix.mjs to gate startup. The signing side lives in the
+// Used by bin/cofiswarm-desktop.mjs to gate startup. The signing side lives in the
 // backend-only licensing/ module.
 import crypto from 'node:crypto';
 import os from 'node:os';

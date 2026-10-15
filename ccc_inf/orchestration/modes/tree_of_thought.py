@@ -13,6 +13,7 @@ from typing import AsyncIterator
 from backends.base import GenerateRequest
 from .base import Event, ModeContext, OrchestrationMode
 from ._helpers import clamp_text, estimate_tokens, prompt_budget, rag_xml
+from ._helpers.roles import pick_roles
 
 logger = logging.getLogger(__name__)
 
@@ -21,14 +22,7 @@ class TreeOfThoughtMode(OrchestrationMode):
     mode_id = "tree_of_thought"
 
     async def execute(self, ctx: ModeContext, query: str) -> AsyncIterator[Event]:
-        gen_id = ctx.params.get("generator") or (ctx.agents[0] if ctx.agents else None)
-        scorer_id = ctx.params.get("scorer") or (
-            ctx.agents[1] if len(ctx.agents) > 1 else gen_id
-        )
-        if not gen_id or not scorer_id:
-            logger.error("tree_of_thought: need generator+scorer (params=%s agents=%s)",
-                         ctx.params, ctx.agents)
-            raise ValueError("tree_of_thought: generator and scorer required")
+        gen_id, scorer_id = pick_roles(ctx, self.mode_id, "generator", "scorer")
         depth = int(ctx.params.get("depth", 2))
         branching = int(ctx.params.get("branching", 3))
         prune_below = float(ctx.params.get("prune_below", 4.0))

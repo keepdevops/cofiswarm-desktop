@@ -21,34 +21,74 @@ std::map<int, std::string> agent_port_engines(const std::vector<Agent>& agents) 
     return port_engines;
 }
 
+namespace {
+
+struct EraseResult { int attempted = 0; int cleared = 0; };
+
+// The server's own slot count. Agents per port is NOT the slot count: an
+// agent's `parallel` override gives one agent several slots (scout: 1 agent,
+// 3 slots), and erasing only slot 0 left the rest full. `fallback` (the agent
+// count) is used only when /props cannot be read, and that is logged.
+int server_slot_count(httplib::Client& cli, int port, int fallback) {
+    if (auto r = cli.Get("/props"); r && r->status == 200) {
+        try {
+            int n = json::parse(r->body).value("total_slots", 0);
+            if (n > 0) return n;
+        } catch (const std::exception& e) {
+            std::cerr << "⚠️  [kv] port " << port << " /props parse: " << e.what() << std::endl;
+        }
+    }
+    std::cerr << "⚠️  [kv] port " << port << ": no total_slots from /props; erasing "
+              << fallback << " slot(s) by agent count" << std::endl;
+    return fallback;
+}
+
+EraseResult erase_all_slots(httplib::Client& cli, int port, int fallback) {
+    EraseResult r;
+    r.attempted = server_slot_count(cli, port, fallback);
+    for (int s = 0; s < r.attempted; ++s) {
+        auto resp = cli.Post("/slots/" + std::to_string(s) + "?action=erase",
+                             "", "application/json");
+        if (resp && resp->status == 200) ++r.cleared;
+        else std::cerr << "⚠️  [kv] port " << port << " slot " << s << " erase failed ("
+                       << (resp ? std::to_string(resp->status) : "no response") << ")" << std::endl;
+    }
+    return r;
+}
+
+httplib::Client make_client(int port) {
+    httplib::Client cli("127.0.0.1", port);
+    cli.set_connection_timeout(5);
+    cli.set_read_timeout(10);
+    return cli;
+}
+
+}  // namespace
+
 std::map<int, std::string> clear_kv_on_ports(
     const std::map<int, int>& port_slots,
     const std::map<int, std::string>& port_engines) {
     std::vector<std::future<std::pair<int, std::string>>> futures;
     for (const auto& kv : port_slots) {
-        int port = kv.first;
-        int slot_count = kv.second;
+        const int port = kv.first, agent_count = kv.second;  // C++17: no capturing bindings
         auto eit = port_engines.find(port);
-        bool is_vllm = eit != port_engines.end() && eit->second == "vllm";
-        futures.push_back(std::async(std::launch::async, [port, slot_count, is_vllm]() {
+        const std::string engine = eit != port_engines.end() ? eit->second : "";
+        futures.push_back(std::async(std::launch::async, [port, agent_count, engine]() {
             std::string result;
             try {
-                httplib::Client cli("127.0.0.1", port);
-                cli.set_connection_timeout(5);
-                cli.set_read_timeout(10);
-                if (is_vllm) {
+                auto cli = make_client(port);
+                if (engine == "vllm") {
                     // vLLM has no per-slot erase; reset its automatic prefix cache.
                     auto r = cli.Post("/reset_prefix_cache", "", "application/json");
                     result = (r && r->status == 200) ? "cleared" : "partial";
-                    return std::make_pair(port, result);
+                } else if (engine == "mlx") {
+                    // mlx_lm.server has no slot API; the proxy's /api/clear-cache
+                    // restarts it instead (proxy_mlx_restart.h).
+                    result = "skipped: mlx has no slot API";
+                } else {
+                    auto er = erase_all_slots(cli, port, agent_count);
+                    result = (er.cleared == er.attempted) ? "cleared" : "partial";
                 }
-                bool all_ok = true;
-                for (int s = 0; s < slot_count; ++s) {
-                    auto r = cli.Post("/slots/" + std::to_string(s) + "?action=erase",
-                                     "", "application/json");
-                    if (!r || r->status != 200) all_ok = false;
-                }
-                result = all_ok ? "cleared" : "partial";
             } catch (const std::exception& e) {
                 std::cerr << "❌ KV clear error on port " << port
                           << ": " << e.what() << std::endl;
@@ -57,7 +97,6 @@ std::map<int, std::string> clear_kv_on_ports(
             return std::make_pair(port, result);
         }));
     }
-
     std::map<int, std::string> port_results;
     for (auto& fut : futures) {
         auto pr = fut.get();
@@ -70,31 +109,23 @@ std::map<int, std::string> clear_kv_on_ports(
 json evict_slots_on_ports(const std::map<int, int>& port_slots) {
     std::vector<std::future<std::pair<int, json>>> futures;
     for (const auto& kv : port_slots) {
-        int port = kv.first, slot_count = kv.second;
-        futures.push_back(std::async(std::launch::async, [port, slot_count]() {
+        const int port = kv.first, agent_count = kv.second;
+        futures.push_back(std::async(std::launch::async, [port, agent_count]() {
             json result;
-            result["slots_attempted"] = slot_count;
-            int ok = 0;
             try {
-                httplib::Client cli("127.0.0.1", port);
-                cli.set_connection_timeout(5);
-                cli.set_read_timeout(10);
-                for (int s = 0; s < slot_count; ++s) {
-                    auto r = cli.Post("/slots/" + std::to_string(s) + "?action=erase",
-                                     "", "application/json");
-                    if (r && r->status == 200) ++ok;
-                }
-                result["slots_cleared"] = ok;
-                result["status"] = (ok == slot_count) ? "ok" : "partial";
+                auto cli = make_client(port);
+                auto er = erase_all_slots(cli, port, agent_count);
+                result["slots_attempted"] = er.attempted;
+                result["slots_cleared"] = er.cleared;
+                result["status"] = (er.cleared == er.attempted) ? "ok" : "partial";
             } catch (const std::exception& e) {
                 std::cerr << "❌ [evict] port " << port << ": " << e.what() << std::endl;
                 result["status"] = std::string("error: ") + e.what();
-                result["slots_cleared"] = ok;
+                result["slots_cleared"] = 0;
             }
             return std::make_pair(port, result);
         }));
     }
-
     json ports_out = json::object();
     for (auto& fut : futures) {
         auto pr = fut.get();

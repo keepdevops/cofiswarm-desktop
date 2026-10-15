@@ -79,25 +79,18 @@ elif [ -s ../ccc_config/rosters/.default ]; then
     }
 fi
 
-# Point the proxy at the freshly-built llama-server. The path differs per OS,
-# so pick it from `uname -s` rather than hardcoding the macOS one:
-#
-#   Darwin — /Users/Shared/llama/llama-server (Apr 2026) has a dangling @rpath
-#            to llama.cpp/build/bin/libmtmd.0.dylib and crashes on load. The
-#            build under llama.cpp-master ships its dylibs alongside the binary,
-#            so it loads cleanly.
-#   Linux  — install-linux-tree.sh builds llama.cpp under MATRIX_PREFIX
-#            (default /opt/matrix) and writes the same path into the profile.
-#
-# An existing MATRIX_LLAMA_SERVER always wins; so does matrix-env.local.sh,
-# which brewctl sources later and which is where a non-default build belongs.
+# Point the proxy at llama-server. default_llama_server (llama-bin.sh) is the
+# one per-OS path: Darwin uses the cpp-master build (the short llama-server
+# binary has a dangling @rpath), Linux uses $MATRIX_PREFIX/llama.cpp/... which
+# install-linux-tree.sh writes. An existing MATRIX_LLAMA_SERVER always wins;
+# so does matrix-env.local.sh, which brewctl sources later.
+# shellcheck source=llama-bin.sh
+. "$(dirname "${BASH_SOURCE[0]}")/llama-bin.sh"
 case "$(uname -s)" in
-    Darwin) _default_llama=/Users/Shared/llama/llama.cpp-master/build/bin/llama-server ;;
-    Linux)  _default_llama="${MATRIX_PREFIX:-/opt/matrix}/llama.cpp/build/bin/llama-server" ;;
-    *)      echo "Unsupported OS: $(uname -s) (need Darwin or Linux)"; exit 1 ;;
+    Darwin|Linux) ;;
+    *) echo "Unsupported OS: $(uname -s) (need Darwin or Linux)"; exit 1 ;;
 esac
-export MATRIX_LLAMA_SERVER="${MATRIX_LLAMA_SERVER:-$_default_llama}"
-unset _default_llama
+export MATRIX_LLAMA_SERVER="$(default_llama_server)"
 
 # Missing binary is a warning, not a hard stop: matrix-env.local.sh may still
 # redirect it, and only the model-serving agents need it — the UI/proxy come up

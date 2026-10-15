@@ -1,6 +1,7 @@
 """C++ binary (re)build helper for the launcher.
 
-The production build entry point is ``npm run build:bin``, which copies
+The production build entry point is ``npm run build:bin`` (and build-dist.sh
+for the shipped tarball), which copies
 ``ccc_scripts/yyyyy/build_cpp_binaries.sh`` into the C++ source tree and runs it
 there so the script's ``ROOT=$(dirname)/..`` resolves to
 ``ccc_code/cpp/yyyyy`` (where ``cpp_core/src`` lives). Running the script from

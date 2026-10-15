@@ -1,7 +1,7 @@
 {
-  "name": "@keepdevops/matrix",
+  "name": "@keepdevops/cofiswarm-desktop",
   "version": "2.1.4",
-  "description": "Matrix UI + proxy + coordinator stack — npx-installable on macOS and Linux.",
+  "description": "Cofiswarm Desktop — UI + proxy + coordinator stack — npx-installable on macOS and Linux.",
   "license": "LicenseRef-Coficube-Proprietary",
   "author": "Bret Kuhne <keepdevops@gmail.com> (Coficube)",
   "repository": {
@@ -13,7 +13,7 @@
     "url": "https://github.com/keepdevops/cofiswarmdev/issues"
   },
   "keywords": [
-    "matrix",
+    "cofiswarm",
     "llm",
     "proxy",
     "coordinator",
@@ -21,7 +21,7 @@
     "agents"
   ],
   "bin": {
-    "matrix": "ccc_scripts/bin/matrix.mjs"
+    "cofiswarm-desktop": "ccc_scripts/bin/cofiswarm-desktop.mjs"
   },
   "files": [
     "ccc_scripts/bin/",
@@ -47,11 +47,11 @@
   },
   "scripts": {
     "prestart": "node ccc_scripts/ensure-react-scripts-patch.mjs",
-    "start": "NODE_NO_WARNINGS=1 REACT_APP_VERSION=$npm_package_version craco start",
-    "build": "REACT_APP_VERSION=$npm_package_version craco build",
+    "start": "NODE_NO_WARNINGS=1 REACT_APP_VERSION=$npm_package_version REACT_APP_PROXY_PORT=${MATRIX_PROXY_PORT:-} craco start",
+    "build": "REACT_APP_VERSION=$npm_package_version REACT_APP_PROXY_PORT=${MATRIX_PROXY_PORT:-} craco build",
     "test": "craco test --watchAll=false",
-    "build:bin": "bash ccc_scripts/yyyyy/build_cpp_cmake.sh && bash ccc_scripts/yyyyy/install_cpp_binaries.sh",
-    "build:bin:legacy": "d=ccc_code/cpp/yyyyy/_distbuild && mkdir -p \"$d\" && cp ccc_scripts/yyyyy/build_cpp_binaries.sh \"$d/\" && ( cd \"$d\" && bash build_cpp_binaries.sh ) && rm -rf \"$d\" && bash ccc_scripts/yyyyy/install_cpp_binaries.sh",
+    "build:bin": "d=ccc_code/cpp/yyyyy/_distbuild && mkdir -p \"$d\" && cp ccc_scripts/yyyyy/build_cpp_binaries.sh \"$d/\" && ( cd \"$d\" && MATRIX_MLX_NATIVE_COORD=1 bash build_cpp_binaries.sh ) && rm -rf \"$d\" && bash ccc_scripts/yyyyy/install_cpp_binaries.sh",
+    "build:bin:cmake": "bash ccc_scripts/yyyyy/build_cpp_cmake.sh && bash ccc_scripts/yyyyy/install_cpp_binaries.sh",
     "stage:dist": "bash ccc_scripts/xxxxx/stage-dist.sh",
     "prepack": "npm run build && npm run stage:dist",
     "prepublishOnly": "echo 'Publishing to npm is disabled for this project.' && exit 1",

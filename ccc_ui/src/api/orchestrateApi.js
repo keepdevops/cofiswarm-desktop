@@ -7,7 +7,7 @@ export { submitOrchestrateStream, splitIntoChunks } from './orchestrateApi.strea
  */
 export async function saveOrchestrateHistory({ prompt, result, mode, sessionId, temperature = 0.2 }) {
   try {
-    const res = await fetch(`${API_BASE}/api/history/entry`, {
+    const res = await fetch(`${API_BASE}/history/entry`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ prompt, result, mode, session_id: sessionId, temperature }),
@@ -32,7 +32,7 @@ export async function updateOrchestrateHistory({ runId, result }) {
     return;
   }
   try {
-    const res = await fetch(`${API_BASE}/api/history/${encodeURIComponent(runId)}`, {
+    const res = await fetch(`${API_BASE}/history/${encodeURIComponent(runId)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ result }),
@@ -62,7 +62,7 @@ export async function submitOrchestrate(mode, prompt, params = {}, opts = {}) {
   }
   let res;
   try {
-    res = await fetch(`${API_BASE}/api/orchestrate`, {
+    res = await fetch(`${API_BASE}/orchestrate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

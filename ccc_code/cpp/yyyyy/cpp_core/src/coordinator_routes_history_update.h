@@ -15,7 +15,6 @@ inline void register_coordinator_routes_history_update(httplib::Server& svr,
                                                         CoordinatorState& st) {
     svr.Put(R"(/api/history/([^/]+))",
             [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         const std::string run_id = req.matches[1];
         try {
             auto body = nlohmann::json::parse(req.body);

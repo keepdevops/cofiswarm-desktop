@@ -35,13 +35,14 @@ while [[ $# -gt 0 ]]; do
 done
 
 # ── Resolve MLX prefix ────────────────────────────────────────────────────────
+# shellcheck source=mlx-env.sh
+. "$(dirname "$0")/mlx-env.sh"
 if [[ -z "${MLX_PREFIX:-}" ]]; then
-  CANDIDATES=(
-    "${CONDA_PREFIX:-__none__}"
-    "$HOME/miniforge3/envs/mlx-env"
-    "$HOME/miniconda3/envs/mlx-env"
-    "$HOME/opt/miniconda3/envs/mlx-env"
-  )
+  CANDIDATES=()
+  while IFS= read -r _cand; do
+    [ -n "$_cand" ] && CANDIDATES+=("$_cand")
+  done < <(mlx_env_candidates)
+  unset _cand
   MLX_PREFIX=""
   for c in "${CANDIDATES[@]}"; do
     if [[ -f "$c/include/mlx/mlx.h" ]]; then

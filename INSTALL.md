@@ -38,14 +38,11 @@ Install these first. The exact versions matter for the binaries to load.
 | **C++17 toolchain** | — | **Path B only** — builds `coordinator` + `proxy` | `xcode-select --install` (macOS) / `apt install build-essential` (Linux) |
 | **CMake** | ≥ 3.20 | **Path B only** — the native build is CMake-driven | `brew install cmake` / `apt install cmake` |
 | **Ninja** | any | **Path B only**, optional — much faster builds (falls back to Make) | `brew install ninja` / `apt install ninja-build` |
-| **libpq, libzmq, cppzmq** | — | **Path B only** — the coordinator links all three | macOS: `brew install libpq zeromq cppzmq`<br>Linux: `apt install libpq-dev libzmq3-dev cppzmq-dev` |
+| **libpq** | — | **Path B only** — the coordinator links it (RAG retrieval) | macOS: `brew install libpq`<br>Linux: `apt install libpq-dev` |
 | **prometheus-cpp** | — | **Path B only** — coordinator `/metrics`; built in-tree if absent | macOS: `brew install prometheus-cpp`<br>Linux: `apt install prometheus-cpp-dev` (optional) |
 | **MLX** (`mlx-lm`) | — | **Apple Silicon only**, optional — MLX inference backends | `pip install mlx-lm` |
 
-> **Linux note:** `cppzmq-dev` is a *separate* package from `libzmq3-dev` and is
-> only a `Recommends` of it — so `--no-install-recommends` installs (containers,
-> CI) silently lack `zmq.hpp` and the coordinator will not compile. Install it
-> explicitly. If `prometheus-cpp` is unavailable for your distro, the build
+> **Linux note:** if `prometheus-cpp` is unavailable for your distro, the build
 > fetches and compiles it in-tree automatically; no action needed.
 
 Verify the basics:
@@ -67,13 +64,13 @@ on disk before the swarm can answer prompts — see
 
 ### 1. Get the distribution
 
-You receive a self-contained `matrix-<platform>-dist.tar.gz` (built via
+You receive a self-contained `cofiswarm-desktop-<platform>-dist-<stamp>.tar.gz` (built via
 `ccc_scripts/build-dist.sh --dist-tarball`). It bundles the C++ binaries
 (`proxy`, `coordinator`), the web UI, the Python sidecars, config, and its own
 `INSTALL.md`. Extract it and `cd` into the `dist/` tree:
 
 ```bash
-tar -xzf matrix-darwin-arm64-dist.tar.gz   # or matrix-linux-x64-dist / matrix-linux-arm64-dist
+tar -xzf cofiswarm-desktop-darwin-arm64-dist-20261002-141530Z.tar.gz   # or the linux-x64 / linux-arm64 tarball; the suffix is the build's UTC date+time
 cd dist
 ```
 
@@ -90,7 +87,7 @@ orchestration + RAG sidecars from the bundled `requirements.txt`. Add
 ### 3. Launch
 
 ```bash
-node matrix.mjs
+node cofiswarm-desktop.mjs
 ```
 
 No license or activation step is required. This starts the proxy (`:3002`),
@@ -102,7 +99,7 @@ authentication in front of the proxy or coordinator, so reaching them from
 another machine is an explicit opt-in:
 
 ```bash
-MATRIX_BIND_HOST=0.0.0.0 node matrix.mjs
+MATRIX_BIND_HOST=0.0.0.0 node cofiswarm-desktop.mjs
 ```
 
 ### 4. Open the UI
@@ -116,7 +113,7 @@ CONFIGURE → choose engine + agents → LAUNCH SWARM
 
 ### 5. Stop
 
-`Ctrl+C` in the terminal running `node matrix.mjs`.
+`Ctrl+C` in the terminal running `node cofiswarm-desktop.mjs`.
 
 Skip ahead to [Step 5: Models & inference server](#step-5-models--inference-server)
 if the swarm reports no model.
@@ -150,11 +147,14 @@ Builds `coordinator` + `proxy` (and the modes static lib + config service):
 npm run build:bin
 ```
 
-This runs `ccc_scripts/yyyyy/build_cpp_cmake.sh` (CMake + Ninja, parallel and
-incremental), then installs the binaries via `install_cpp_binaries.sh`. Requires
-the C++ toolchain, CMake, and the libraries from the prerequisites.
+This runs `ccc_scripts/yyyyy/build_cpp_binaries.sh` — the same build
+`build-dist.sh` ships, with native MLX coordinator routes on — then installs the
+binaries into `dist/bin/` via `install_cpp_binaries.sh`. Dev and shipped use the
+same binaries in the same place. Requires the C++ toolchain and the libraries
+from the prerequisites.
 
-Useful flags — pass them to the script directly:
+`npm run build:bin:cmake` builds the same binaries with CMake + Ninja (parallel,
+incremental). Useful flags — pass them to the script directly:
 
 ```bash
 bash ccc_scripts/yyyyy/build_cpp_cmake.sh --clean      # full rebuild
@@ -163,9 +163,7 @@ bash ccc_scripts/yyyyy/build_cpp_cmake.sh --sanitize   # AddressSanitizer
 bash ccc_scripts/yyyyy/build_cpp_cmake.sh --no-fetch   # fail if prometheus-cpp is missing
 ```
 
-The previous hand-rolled compile pipeline is still available as
-`npm run build:bin:legacy`. C++ **unit-test** binaries are built separately and
-only when needed.
+C++ **unit-test** binaries are built separately and only when needed.
 
 > **macOS gotcha:** if `proxy` dies on launch with *"Code Signature Invalid"*,
 > ad-hoc sign it: `codesign --force --sign - dist/bin/proxy` (same for
@@ -273,7 +271,7 @@ first request loads the model, so it can take ~30s on a cold start.
 
 | Symptom | Fix |
 |---|---|
-| `matrix` / proxy refuses to run on Intel mac | Unsupported platform — use Apple Silicon or Linux. |
+| `cofiswarm-desktop` / proxy refuses to run on Intel mac | Unsupported platform — use Apple Silicon or Linux. |
 | Proxy exits *"Code Signature Invalid"* (macOS) | `codesign --force --sign - dist/bin/proxy` |
 | `/api/architect` hangs | Too many stale llama/RAG procs overloading the box — `brewctl down` then `brewctl up`; keep router `max_select` low. |
 | RAG / pgvector errors | Ensure Docker is running; `python3 ccc_scripts/brewctl rag health`. |

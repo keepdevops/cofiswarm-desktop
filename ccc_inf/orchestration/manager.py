@@ -9,34 +9,12 @@ import glob
 import json
 import logging
 import os
-import platform
 from pathlib import Path
 from typing import Any
 
+from .model_dir import default_model_dir
 
-def _default_model_dir() -> str:
-    """Fallback for MATRIX_MODEL_DIR, mirroring cpp_core/src/matrix_env.cpp.
-
-    The C++ coordinator, build_swarm_config.py and this factory each resolve
-    model paths independently, so all three defaults must agree — a disagreement
-    sends them to different directories and the loser silently finds no models.
-
-    The Linux branch used to return "", which `setdefault` then wrote into the
-    environment as an *empty but present* value. That is worse than no default:
-    every later `os.environ.get("MATRIX_MODEL_DIR", "<some fallback>")` in any
-    process that imported this module got "" instead of its own fallback, so
-    absolute model paths silently collapsed to bare "/embed/model.gguf". (The
-    C++ side is immune only because matrix_env.cpp's getenv_or treats empty as
-    unset.) A non-default MATRIX_PREFIX is not consulted here on purpose:
-    install-linux-tree.sh writes MATRIX_MODEL_DIR explicitly in that case, so
-    the default only ever has to cover the stock /opt/matrix layout.
-    """
-    if platform.system() == "Darwin":
-        return "/Users/Shared/llama/models"
-    return "/opt/matrix/models"
-
-
-os.environ.setdefault("MATRIX_MODEL_DIR", _default_model_dir())
+os.environ.setdefault("MATRIX_MODEL_DIR", default_model_dir())
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
@@ -68,6 +46,10 @@ class AgentConfig(BaseModel):
     # Routing barrier: "mlx" means this agent is owned by the Python MLX coordinator,
     # not the C++ coordinator. The C++ side skips these agents at configure time.
     coordinator: str | None = None
+
+    # false = server-only: the proxy spawns its server, but no swarm mode
+    # dispatches to it (external tools such as OpenHands call it directly).
+    swarm: bool = True
 
     # Future fields (Phase 4): RAG config.
     rag: dict[str, Any] | None = None

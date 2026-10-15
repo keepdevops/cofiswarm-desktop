@@ -6,7 +6,6 @@
 void register_coordinator_routes_agents_meta(httplib::Server& svr, CoordinatorState& st) {
     svr.Put(R"(/api/agents/([A-Za-z0-9_\-]+)/prompt)",
             [&st](const httplib::Request& req, httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
         const std::string name = req.matches[1];
         try {
             auto body = json::parse(req.body);

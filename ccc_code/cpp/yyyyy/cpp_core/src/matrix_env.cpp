@@ -1,9 +1,13 @@
+#include "config/path_expand.h"
 #include "matrix_env.h"
+#include "stack_defaults_gen.h"
+
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <unistd.h>
 #include <vector>
-#include <string>
 
 MatrixEnv g_env;
 
@@ -13,87 +17,87 @@ static std::string getenv_or(const char* key, std::string def) {
     return def;
 }
 
-static int getenv_int(const char* key, int def) {
-    const char* v = std::getenv(key);
-    if (!v || !v[0]) return def;
-    char* end = nullptr;
-    long n = std::strtol(v, &end, 10);
-    if (end == v || *end) return def;
-    return static_cast<int>(n);
+static std::string platform_default_llama_server() {
+#ifdef __APPLE__
+    return stack_defaults::kLlamaServerDarwin;
+#else
+    const char* prefix = std::getenv("MATRIX_PREFIX");
+    std::string root = (prefix && prefix[0]) ? prefix : stack_defaults::kLlamaServerLinuxPrefix;
+    return root + stack_defaults::kLlamaServerLinuxSuffix;
+#endif
 }
 
 static bool file_exists(const std::string& p) {
     return access(p.c_str(), F_OK) == 0;
 }
 
+static std::string expand_root(const char* root, const std::string& home) {
+    std::string path(root);
+    if (path.size() >= 2 && path[0] == '~' && path[1] == '/') {
+        if (home.empty()) {
+            std::fprintf(stderr, "matrix_env: %s needs HOME\n", root);
+            return "";
+        }
+        return home + path.substr(1);
+    }
+    return path;
+}
+
+// Root-major: every env name under the first root, then the next root.
+static std::string find_conda_python(const std::string& home,
+                                     const std::vector<std::string>& env_names) {
+    for (int i = 0; i < stack_defaults::kMlxSearchRootCount; ++i) {
+        std::string root = expand_root(stack_defaults::kMlxSearchRoots[i], home);
+        if (root.empty()) continue;
+        for (const auto& env : env_names) {
+            std::string path = root + "/envs/" + env + "/bin/python3";
+            if (file_exists(path)) return path;
+        }
+    }
+    return "";
+}
+
 void matrix_env_init(const std::string& project_root) {
-#ifdef __APPLE__
-    const char* def_model = "/Users/Shared/llama/models";
-    const char* def_llama = "/Users/Shared/llama/llama-server";
-#else
-    const char* def_model = "/opt/matrix/models";
-    const char* def_llama = "/usr/local/bin/llama-server";
-#endif
+    // Model root shared with config/path_expand so rewriting and pre-flight agree.
+    const char* def_model = coordinator_config::platform_default_model_dir();
 
     g_env.model_dir = getenv_or("MATRIX_MODEL_DIR", def_model);
-    g_env.llama_server_bin = getenv_or("MATRIX_LLAMA_SERVER", def_llama);
-    g_env.active_config_path = getenv_or("MATRIX_ACTIVE_CONFIG", "/tmp/matrix-active-config.json");
-    g_env.matrix_slots_dir = getenv_or("MATRIX_SLOTS_DIR", "/tmp/matrix-slots");
+    g_env.llama_server_bin = getenv_or("MATRIX_LLAMA_SERVER", platform_default_llama_server());
+    g_env.active_config_path = getenv_or("MATRIX_ACTIVE_CONFIG", stack_defaults::kActiveConfig);
+    const char* home_env = std::getenv("HOME");
+    const std::string slots_default = (home_env && home_env[0])
+        ? std::string(home_env) + "/" + stack_defaults::kSlotsHomeRelative
+        : stack_defaults::kSlotsFallback;
+    g_env.matrix_slots_dir = getenv_or("MATRIX_SLOTS_DIR", slots_default);
 
+    const std::string home = getenv_or("HOME", "/root");
     std::string mlx_from_env = getenv_or("MATRIX_MLX_PYTHON", "");
     if (!mlx_from_env.empty()) {
         g_env.mlx_python = mlx_from_env;
     } else {
-        // Search common conda roots for any env containing mlx_lm.
-        // Priority: matrix-mlx > mlx-env > mlx > vllm-env, across all roots.
-        //
-        // vllm-env is the control-plane env and comes LAST on purpose: on
-        // Apple Silicon it carries mlx / mlx-lm from environment.yml's pip
-        // block, so it is a valid fallback once the dedicated MLX envs are
-        // absent — but a real matrix-mlx/mlx-env must always win. On Linux it
-        // has no mlx (environment-linux.yml drops that block), which costs
+        // matrix-mlx > mlx-env > mlx, then vllm-env last. The control-plane
+        // env carries mlx-lm on Apple Silicon, so it is a valid fallback, but
+        // a dedicated MLX env must win. On Linux it has no mlx, which costs
         // nothing: MLX agents cannot run there either way.
-        std::string home = getenv_or("HOME", "/root");
-        std::vector<std::string> roots = {
-            home + "/miniforge3", home + "/mambaforge",
-            home + "/miniconda3", home + "/anaconda3",
-            "/opt/homebrew/Caskroom/miniforge/base", "/opt/conda",
-        };
-        std::vector<std::string> env_names = {"matrix-mlx", "mlx-env", "mlx", "vllm-env"};
-        bool found = false;
-        for (const auto& root : roots) {
-            for (const auto& env : env_names) {
-                std::string p = root + "/envs/" + env + "/bin/python3";
-                if (file_exists(p)) { g_env.mlx_python = p; found = true; break; }
-            }
-            if (found) break;
-        }
-        if (!found)
+        std::vector<std::string> env_names;
+        for (int i = 0; i < stack_defaults::kMlxEnvNameCount; ++i)
+            env_names.emplace_back(stack_defaults::kMlxEnvNames[i]);
+        env_names.emplace_back("vllm-env");
+        g_env.mlx_python = find_conda_python(home, env_names);
+        if (g_env.mlx_python.empty())
             g_env.mlx_python = getenv_or("PYTHON3", "/usr/bin/python3");
     }
 
-    // vLLM python: prefer explicit env var, then conda env, then system python3
     std::string vllm_from_env = getenv_or("MATRIX_VLLM_PYTHON", "");
     if (!vllm_from_env.empty()) {
         g_env.vllm_python = vllm_from_env;
     } else {
-        // Check common conda env locations
-        std::vector<std::string> conda_roots = {
-            getenv_or("HOME", "/root") + "/miniforge3/envs/matrix-vllm/bin/python3",
-            getenv_or("HOME", "/root") + "/mambaforge/envs/matrix-vllm/bin/python3",
-            getenv_or("HOME", "/root") + "/miniconda3/envs/matrix-vllm/bin/python3",
-            getenv_or("HOME", "/root") + "/anaconda3/envs/matrix-vllm/bin/python3",
-            "/opt/conda/envs/matrix-vllm/bin/python3",
-        };
-        bool found = false;
-        for (const auto& p : conda_roots) {
-            if (file_exists(p)) { g_env.vllm_python = p; found = true; break; }
-        }
-        if (!found)
+        g_env.vllm_python = find_conda_python(home, {stack_defaults::kVllmEnvName});
+        if (g_env.vllm_python.empty())
             g_env.vllm_python = getenv_or("PYTHON3", "/usr/bin/python3");
     }
 
-    g_env.proxy_port = getenv_int("MATRIX_PROXY_PORT", 3002);
-    g_env.coordinator_port = getenv_int("MATRIX_COORDINATOR_PORT", 8000);
-    g_env.python_coord_port = getenv_int("MLX_COORD_PORT", 3003);
+    g_env.proxy_port = stack_ports::proxy();
+    g_env.coordinator_port = stack_ports::coordinator();
+    g_env.python_coord_port = stack_ports::orchestrate();
 }

@@ -83,6 +83,7 @@ function edgeGeom(a, b) {
 export default function AgentGraph({
   agents, edges, selectedId, onSelect, onMove, onDeleteEdge, onDeleteNode,
   addEdgeMode, pendingEdgeFrom, onNodeEdgeClick, onAreaClick, onConnect,
+  readOnly = false, activeNames = [], edgeNotes = {}, nodeNotes = {},
 }) {
   const areaRef = useRef(null);
   const drag = useRef(null);
@@ -92,6 +93,8 @@ export default function AgentGraph({
   // content coords for the preview line; null when not connecting.
   const [connecting, setConnecting] = useState(null);
   const byId = useMemo(() => Object.fromEntries(agents.map((a) => [a.id, a])), [agents]);
+  const speaking = useMemo(() => new Set(activeNames), [activeNames]);
+  const dimIdle = speaking.size > 0;
 
   // Content bounding box anchored to the actual node extent (min→max, not 0→max)
   // and padded on all sides. `origin` is the top-left of that box in node-space;
@@ -102,14 +105,19 @@ export default function AgentGraph({
     if (agents.length === 0) return { w: 0, h: 0, originX: 0, originY: 0 };
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     agents.forEach((a) => {
-      minX = Math.min(minX, a.x); minY = Math.min(minY, a.y);
-      maxX = Math.max(maxX, a.x + NODE_W); maxY = Math.max(maxY, a.y + NODE_H);
+      const x = Number.isFinite(a.x) ? a.x : 0;
+      const y = Number.isFinite(a.y) ? a.y : 0;
+      minX = Math.min(minX, x); minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x + NODE_W); maxY = Math.max(maxY, y + NODE_H);
     });
+    // Notes hang just under the node. The bottom pad has to include them or
+    // the graph area's overflow:hidden clips the message.
+    const noteExtra = Object.keys(nodeNotes).length ? 28 : 0;
     return {
-      w: (maxX - minX) + PAD * 2, h: (maxY - minY) + PAD * 2,
+      w: (maxX - minX) + PAD * 2, h: (maxY - minY) + PAD * 2 + noteExtra,
       originX: minX - PAD, originY: minY - PAD,
     };
-  }, [agents]);
+  }, [agents, nodeNotes]);
 
   // Track the visible area so the graph can be scaled to fit it.
   useEffect(() => {
@@ -135,6 +143,11 @@ export default function AgentGraph({
   // Shrink-to-fit: never enlarge past 1:1, but scale down so the full graph is
   // visible without scrolling.
   const { scale, offsetX, offsetY } = computeFit(content, area);
+  // The canvas shrinks to fit. Counter-scale the message chip so the words
+  // stay a readable size instead of collapsing with the nodes.
+  const label = 1 / Math.max(scale, 0.2);
+  const msgW = 168 * label;
+  const msgH = 26 * label;
 
   // Map a screen point into node-space (undo centering, scroll, scale, origin).
   const toContent = useCallback((clientX, clientY) => {
@@ -147,6 +160,7 @@ export default function AgentGraph({
   }, [offsetX, offsetY, scale, content.originX, content.originY]);
 
   const onPointerDown = useCallback((e, agent) => {
+    if (readOnly) return;
     if (addEdgeMode) { onNodeEdgeClick(agent.id); return; }
     e.stopPropagation();
     onSelect(agent.id);
@@ -161,7 +175,7 @@ export default function AgentGraph({
         console.error('AgentGraph: setPointerCapture failed:', err);
       }
     }
-  }, [addEdgeMode, onNodeEdgeClick, onSelect, toContent]);
+  }, [readOnly, addEdgeMode, onNodeEdgeClick, onSelect, toContent]);
 
   // Start a drag-to-connect from a node's connection handle (bottom-center dot).
   const onHandleDown = useCallback((e, agent) => {
@@ -229,8 +243,8 @@ export default function AgentGraph({
         <svg className="cf-graph-svg" width={content.w} height={content.h}
           viewBox={`${content.originX} ${content.originY} ${content.w} ${content.h}`} aria-hidden="true">
           <defs>
-            <marker id="cf-arrow" viewBox="0 0 10 10" refX="8.5" refY="5"
-              markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+            <marker id="cf-arrow" viewBox="0 0 10 10" refX="9" refY="5"
+              markerWidth="12" markerHeight="12" orient="auto">
               <path d="M0 0 L10 5 L0 10 z" fill="var(--cf-blue)" />
             </marker>
           </defs>
@@ -238,15 +252,27 @@ export default function AgentGraph({
             const a = byId[edge.from], b = byId[edge.to];
             if (!a || !b) return null;
             const { d, mid } = edgeGeom(a, b);
+            const note = edgeNotes[edge.id];
+            const hotEdge = !!note?.hot;
             return (
               <g key={edge.id} className="cf-edge-group">
                 <path
-                  className="cf-edge"
+                  className={`cf-edge${hotEdge ? ' cf-edge--hot' : ''}${dimIdle && !hotEdge ? ' cf-edge--dim' : ''}`}
                   d={d}
                   markerEnd="url(#cf-arrow)"
-                  onClick={(e) => { e.stopPropagation(); onDeleteEdge(edge.id); }}
+                  onClick={(e) => { e.stopPropagation(); if (!readOnly) onDeleteEdge?.(edge.id); }}
                 />
+                {note?.text && (
+                  <foreignObject x={mid.x - msgW / 2} y={mid.y - msgH - 6} width={msgW} height={msgH} className="cf-edge__msgwrap">
+                    <div
+                      className={`cf-edge__msg${hotEdge ? ' cf-edge__msg--hot' : ''}`}
+                      title={note.text}
+                      style={{ fontSize: 13 * label, lineHeight: `${msgH}px`, height: msgH }}
+                    >{note.text}</div>
+                  </foreignObject>
+                )}
                 {/* Hover-revealed delete badge sitting on the edge midpoint. */}
+                {!readOnly && (
                 <foreignObject x={mid.x - 10} y={mid.y - 10} width="20" height="20"
                   className="cf-edge__delwrap">
                   <button
@@ -258,6 +284,7 @@ export default function AgentGraph({
                     onClick={(e) => { e.stopPropagation(); onDeleteEdge(edge.id); }}
                   >✕</button>
                 </foreignObject>
+                )}
               </g>
             );
           })}
@@ -272,16 +299,31 @@ export default function AgentGraph({
         {agents.map((agent) => {
           const active = selectedId === agent.id;
           const linkSource = pendingEdgeFrom === agent.id || connecting?.from === agent.id;
+          const hot = speaking.has(agent.name) || speaking.has(agent.id);
           return (
             <div
               key={agent.id}
-              className={`cf-node${active ? ' cf-node--active' : ''}${linkSource ? ' cf-node--linking' : ''}`}
-              style={{ left: agent.x - content.originX, top: agent.y - content.originY, width: NODE_W, height: NODE_H }}
+              className={`cf-node${active ? ' cf-node--active' : ''}${hot ? ' cf-node--speaking' : ''}${dimIdle && !hot ? ' cf-node--dim' : ''}${linkSource ? ' cf-node--linking' : ''}`}
+              style={{ left: (Number.isFinite(agent.x) ? agent.x : 0) - content.originX, top: (Number.isFinite(agent.y) ? agent.y : 0) - content.originY, width: NODE_W, height: NODE_H }}
               onPointerDown={(e) => onPointerDown(e, agent)}
               onClick={(e) => e.stopPropagation()}
             >
               {agent.name}
-              {active && onDeleteNode && (
+              {nodeNotes[agent.id] && (
+                <span
+                  className="cf-node__note"
+                  title={nodeNotes[agent.id]}
+                  style={{
+                    fontSize: 13 * label,
+                    lineHeight: `${22 * label}px`,
+                    width: 220 * label,
+                    left: '50%',
+                    right: 'auto',
+                    transform: 'translateX(-50%)',
+                  }}
+                >{nodeNotes[agent.id]}</span>
+              )}
+              {active && !readOnly && onDeleteNode && (
                 <button
                   type="button"
                   className="cf-node__del"
@@ -291,12 +333,14 @@ export default function AgentGraph({
                   onClick={(e) => { e.stopPropagation(); onDeleteNode(agent.id); }}
                 >✕</button>
               )}
+              {!readOnly && (
               <span
                 className="cf-node__handle"
                 title="Drag to another node to connect"
                 onPointerDown={(e) => onHandleDown(e, agent)}
                 onClick={(e) => e.stopPropagation()}
               />
+              )}
             </div>
           );
         })}
