@@ -1,27 +1,12 @@
 import React, { useState, useRef, useCallback } from 'react';
+import { clamp, readStoredNumber, writeStoredNumber } from './resizableStorage';
 
 const STORAGE_KEY = 'cf-roster-width';
 const KEY_STEP = 24;
+const LABEL = 'ResizableColumns';
 
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-
-function readStored(fallback) {
-  try {
-    const v = parseInt(localStorage.getItem(STORAGE_KEY), 10);
-    return Number.isFinite(v) ? v : fallback;
-  } catch (err) {
-    console.error('ResizableColumns: localStorage read failed:', err);
-    return fallback;
-  }
-}
-
-function persist(v) {
-  try {
-    localStorage.setItem(STORAGE_KEY, String(v));
-  } catch (err) {
-    console.error('ResizableColumns: localStorage write failed:', err);
-  }
-}
+const readStored = (fallback) => readStoredNumber(STORAGE_KEY, fallback, LABEL);
+const persist = (v) => writeStoredNumber(STORAGE_KEY, v, LABEL);
 
 /**
  * Two columns with a draggable vertical divider between them. The left column's
