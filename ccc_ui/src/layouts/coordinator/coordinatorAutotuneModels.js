@@ -17,7 +17,7 @@ const MAX_SWAP_ITERS = 8;   // one group downgraded per pass (loop guard)
 const MIN_SAVING_GB = 0.05; // ignore "smaller" models that aren't meaningfully so
 // Embedding models (RAG's nomic-embed-text, bge-*, e5-*, …) share the llama
 // engine and look like the cheapest rung, but cannot serve a chat agent.
-const EMBEDDING_MODEL_RE = /(^|[\/_.-])(embed|embedding|bge|e5|gte|minilm)([\/_.-]|$)/i;
+const EMBEDDING_MODEL_RE = /(^|[/_.-])(embed|embedding|bge|e5|gte|minilm)([/_.-]|$)/i;
 export const isEmbeddingModel = (path) => EMBEDDING_MODEL_RE.test(path || '');
 
 /**

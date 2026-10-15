@@ -98,7 +98,7 @@ export default function CoordinatorLayout(props) {
   // saves IN PLACE while a name is loaded) silently overwrites it with the reset
   // topology. Stable useState setter, so callbacks that depend on it keep their
   // identity.
-  const { setLoadedName } = graphPresets;
+  const { setLoadedName, refresh: refreshGraphs } = graphPresets;
 
   const clearLoadedGraph = useCallback(() => {
     setLoadedName(null);
@@ -229,8 +229,8 @@ export default function CoordinatorLayout(props) {
   }, [clearLoadedGraph, applyTopology, graphPresets, agents, brewConfig.roles]);
 
   useEffect(() => {
-    if (online) graphPresets.refresh();
-  }, [online, graphPresets.refresh]);
+    if (online) refreshGraphs();
+  }, [online, refreshGraphs]);
 
   const handleLaunch = useCallback(async () => {
     setLaunching(true);
