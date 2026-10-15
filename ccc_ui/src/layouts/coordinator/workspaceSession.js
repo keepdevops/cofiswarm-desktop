@@ -10,12 +10,18 @@ export function greeting(session, patternName, count) {
   };
 }
 
-export function entryToReply(entry) {
-  if (entry._final) return entry._final;
-  const names = Object.keys(entry).filter((k) => !META_KEYS.has(k) && entry[k]);
+/** One agent is plain text. Several are labelled blocks. History metadata is skipped. */
+export function joinAgentReplies(record) {
+  const names = Object.keys(record || {}).filter((k) => !META_KEYS.has(k) && record[k]);
   if (names.length === 0) return '';
-  if (names.length === 1) return entry[names[0]];
-  return names.map((n) => `**${n}**\n${entry[n]}`).join('\n\n');
+  if (names.length === 1) return record[names[0]];
+  return names.map((n) => `**${n}**\n${record[n]}`).join('\n\n');
+}
+
+export function entryToReply(entry) {
+  if (!entry) return '';
+  if (entry._final) return entry._final;
+  return joinAgentReplies(entry);
 }
 
 /**

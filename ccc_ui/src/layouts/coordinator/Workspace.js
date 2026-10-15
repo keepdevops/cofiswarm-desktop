@@ -9,7 +9,7 @@ import WorkspaceModeBadge from './WorkspaceModeBadge';
 import OrchestrationBar, { modeParamsOpts } from './OrchestrationBar';
 import LivePathways from './LivePathways';
 import { updateOrchestrateHistory } from '../../api/orchestrateApi';
-import { entryToReply, greeting, useCreatedGraphReset } from './workspaceSession';
+import { entryToReply, greeting, joinAgentReplies, useCreatedGraphReset } from './workspaceSession';
 
 /**
  * Step 3 — "Workspace". A live coordinator session. Prompts are sent through
@@ -55,13 +55,10 @@ export default function Workspace({
   const viewFinal = hiddenLive ? null : finalAnswer;
   const viewResponses = hiddenLive ? {} : responses;
   const viewStages = hiddenLive ? [] : stageOutputs;
-  const liveText = useMemo(() => {
-    if (viewFinal) return viewFinal;
-    const entries = Object.entries(viewResponses || {}).filter(([, t]) => t);
-    if (entries.length === 0) return '';
-    if (entries.length === 1) return entries[0][1];
-    return entries.map(([name, t]) => `**${name}**\n${t}`).join('\n\n');
-  }, [viewFinal, viewResponses]);
+  const liveText = useMemo(
+    () => (viewFinal ? viewFinal : joinAgentReplies(viewResponses)),
+    [viewFinal, viewResponses],
+  );
 
   const onBodyScroll = useCallback(() => {
     const el = bodyRef.current;
