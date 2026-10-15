@@ -3,7 +3,7 @@ import { API_BASE, coalesce, modelsCacheValue, modelsCacheAt, setModelsCache, in
 const MODELS_CACHE_TTL_MS = 20000;
 
 export { invalidateModelsCache };
-export { fetchHostMemory, fetchKvPressure, clearKvCache, checkHealth, setCacheConfig, checkRagHealth } from './configApi.health';
+export { fetchHostMemory, fetchKvPressure, clearKvCache, checkHealth } from './configApi.health';
 
 /**
  * Fetch available model files from the models directory.

@@ -1,5 +1,5 @@
 /**
- * swarmApi.js stress tests — fetch mocking, normalizeArchitectResponse,
+ * swarmApi.js stress tests — fetch mocking,
  * coalesce deduplication, models cache TTL, and all API surface functions.
  */
 import {
