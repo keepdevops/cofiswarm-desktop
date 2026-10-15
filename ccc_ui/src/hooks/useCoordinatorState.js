@@ -18,17 +18,12 @@ export function useCoordinatorState(online) {
   const { kvReadings, kvFetchFailed }   = useKvPoller(online);
   const kvHistory                       = useKvHistory(kvReadings);
   const [hostMemory, setHostMemory]     = useState(null);
-  const [flatPickAgent, setFlatPickAgent] = useState(null);
   const [modeWarnings, setModeWarnings] = useState([]);
 
   const activeModeRef   = useRef(null);
   const activeAgentsRef = useRef([]);
   const mountedRef      = useRef(true);
   useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
-
-  useEffect(() => {
-    if (activeMode !== 'flat') setFlatPickAgent(null);
-  }, [activeMode]);
 
   const { refreshModes, refreshAgents, handleModeChange } = useCoordinatorRefresh({
     mountedRef, activeModeRef, activeAgentsRef, agentMeta,
@@ -82,7 +77,7 @@ export function useCoordinatorState(online) {
   return {
     activeAgents, agentMeta, modes, activeMode,
     kvReadings, kvFetchFailed, kvHistory,
-    hostMemory, flatPickAgent, setFlatPickAgent,
+    hostMemory,
     modeWarnings, refreshModes, refreshAgents, handleModeChange,
   };
 }

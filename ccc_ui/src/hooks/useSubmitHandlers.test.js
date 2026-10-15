@@ -5,11 +5,6 @@
  * - handleSubmit: basic submission, context policy injection for sessions
  * - handleSubmit: pipeline/cascade modes include 'final' in context
  * - handleSubmit: errors are caught and logged without throwing
- * - handleQualityPass: correct instruction and context policy
- * - handleFollowUp: followup flag + contextPolicy forwarded
- * - handleSendBestContinue: no-op when no flatPickAgent
- * - handleSaveCode: assembles code from agent responses
- * - pendingPrompt lifecycle (set on entry, cleared on exit)
  * - Stress: 50 random mode × session × opt combinations
  */
 import { renderHook, act } from '@testing-library/react';
@@ -28,9 +23,7 @@ function makeHook(overrides = {}) {
     currentSession: null,
     activeMode: 'flat',
     useRag: false,
-    responses: {},
     activeAgents: [],
-    flatPickAgent: null,
     ...overrides,
   };
   return { submit, loadHistory, opts };
@@ -47,15 +40,6 @@ test('handleSubmit calls submit with prompt and temperature', async () => {
     await result.current.handleSubmit('hello', 0.3);
   });
   expect(submit).toHaveBeenCalledWith('hello', 0.3, expect.objectContaining({ useRag: false }));
-});
-
-test('handleSubmit clears pendingPrompt after completion', async () => {
-  const { submit, opts } = makeHook();
-  const { result } = renderHook(() => useSubmitHandlers(opts));
-  await act(async () => {
-    await result.current.handleSubmit('x', 0.2);
-  });
-  expect(result.current.pendingPrompt).toBeNull();
 });
 
 test('handleSubmit does not throw on submit error', async () => {
@@ -117,111 +101,6 @@ test('handleSubmit does NOT inject followup when no currentSession', async () =>
   expect(callOpts.followup).toBeUndefined();
 });
 
-// ---------------------------------------------------------------------------
-// handleQualityPass
-// ---------------------------------------------------------------------------
-
-test('handleQualityPass sends correct instruction with qualityPass flag', async () => {
-  const { submit, opts } = makeHook({ activeMode: 'pipeline' });
-  const { result } = renderHook(() => useSubmitHandlers(opts));
-  await act(async () => { await result.current.handleQualityPass(0.2); });
-  const [prompt, , callOpts] = submit.mock.calls[0];
-  expect(prompt).toMatch(/compile errors/);
-  expect(callOpts.qualityPass).toBe(true);
-  expect(callOpts.followup).toBe(true);
-});
-
-// ---------------------------------------------------------------------------
-// handleFollowUp
-// ---------------------------------------------------------------------------
-
-test('handleFollowUp calls submit with followup=true and contextPolicy', async () => {
-  const { submit, opts } = makeHook();
-  const policy = { include: ['original_prompt'] };
-  const { result } = renderHook(() => useSubmitHandlers(opts));
-  await act(async () => { await result.current.handleFollowUp('continue', policy); });
-  const callOpts = submit.mock.calls[0][2];
-  expect(callOpts.followup).toBe(true);
-  expect(callOpts.contextPolicy).toBe(policy);
-});
-
-// ---------------------------------------------------------------------------
-// handleSendBestContinue
-// ---------------------------------------------------------------------------
-
-test('handleSendBestContinue is no-op when flatPickAgent is null', async () => {
-  const { submit, opts } = makeHook({ flatPickAgent: null });
-  const { result } = renderHook(() => useSubmitHandlers(opts));
-  await act(async () => { await result.current.handleSendBestContinue(); });
-  expect(submit).not.toHaveBeenCalled();
-});
-
-test('handleSendBestContinue is no-op when flatPickAgent response missing', async () => {
-  const { submit, opts } = makeHook({ flatPickAgent: 'programmer', responses: {} });
-  const { result } = renderHook(() => useSubmitHandlers(opts));
-  await act(async () => { await result.current.handleSendBestContinue(); });
-  expect(submit).not.toHaveBeenCalled();
-});
-
-test('handleSendBestContinue submits refine prompt with correct context policy', async () => {
-  const { submit, opts } = makeHook({
-    flatPickAgent: 'programmer',
-    responses: { programmer: 'some code' },
-  });
-  const { result } = renderHook(() => useSubmitHandlers(opts));
-  await act(async () => { await result.current.handleSendBestContinue(0.2); });
-  const [, , callOpts] = submit.mock.calls[0];
-  expect(callOpts.contextPolicy.target_agent).toBe('programmer');
-  expect(callOpts.contextPolicy.include).toContain('programmer');
-});
-
-// ---------------------------------------------------------------------------
-// handleSaveCode
-// ---------------------------------------------------------------------------
-
-test('handleSaveCode does nothing when no agents have responses', () => {
-  const onSaveCodeToast = jest.fn();
-  const { opts } = makeHook({
-    activeAgents: [{ name: 'architect' }],
-    responses: {},
-    onSaveCodeToast,
-  });
-  const { result } = renderHook(() => useSubmitHandlers(opts));
-  act(() => result.current.handleSaveCode());
-  expect(onSaveCodeToast).toHaveBeenCalledWith(expect.stringContaining('No fenced'), 'warn');
-});
-
-test('handleSaveCode downloads combined code from programmer fence', () => {
-  const origCreateElement = document.createElement.bind(document);
-  const createObjectURL = jest.fn(() => 'blob:mock');
-  const revokeObjectURL = jest.fn();
-  global.URL.createObjectURL = createObjectURL;
-  global.URL.revokeObjectURL = revokeObjectURL;
-
-  const click = jest.fn();
-  const spy = jest.spyOn(document, 'createElement').mockImplementation((tag) => {
-    if (tag === 'a') return { click, download: '', href: '' };
-    return origCreateElement(tag);
-  });
-
-  const { opts } = makeHook({
-    activeAgents: [{ name: 'programmer' }],
-    responses: { programmer: '```python\nprint("ok")\n```' },
-    onSaveCodeToast: jest.fn(),
-  });
-  const { result } = renderHook(() => useSubmitHandlers(opts));
-  act(() => result.current.handleSaveCode());
-
-  expect(createObjectURL).toHaveBeenCalled();
-  const blob = createObjectURL.mock.calls[0][0];
-  expect(blob.type).toBe('text/plain');
-  expect(click).toHaveBeenCalled();
-  expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock');
-  expect(opts.onSaveCodeToast).toHaveBeenCalledWith(expect.stringContaining('Saved'), 'success');
-
-  spy.mockRestore();
-});
-
 test('handleSubmit forwards useRag and rag opts from PromptInput merge', async () => {
   const { submit, opts } = makeHook({ useRag: true });
   const { result } = renderHook(() => useSubmitHandlers(opts));
@@ -253,14 +132,6 @@ test('handleSubmit passes whitespace-only prompt through to submit', async () =>
   expect(submit).toHaveBeenCalledWith('   ', 0.3, expect.any(Object));
 });
 
-test('handleFollowUp passes empty string through without throwing', async () => {
-  const { submit, opts } = makeHook();
-  const { result } = renderHook(() => useSubmitHandlers(opts));
-  const policy = { include: ['original_prompt'] };
-  await act(async () => { await result.current.handleFollowUp('', policy); });
-  expect(submit).toHaveBeenCalledWith('', expect.any(Number), expect.objectContaining({ followup: true }));
-});
-
 // ---------------------------------------------------------------------------
 // Special characters in prompts
 // ---------------------------------------------------------------------------
@@ -287,14 +158,6 @@ test.each(SPECIAL_PROMPTS)(
     expect(submit).toHaveBeenCalledWith(prompt, 0.3, expect.any(Object));
   }
 );
-
-test('handleSubmit with special chars still clears pendingPrompt', async () => {
-  const { submit, opts } = makeHook();
-  const { result } = renderHook(() => useSubmitHandlers(opts));
-  await act(async () => { await result.current.handleSubmit('<b>bold</b>', 0.2); });
-  expect(submit).toHaveBeenCalled();
-  expect(result.current.pendingPrompt).toBeNull();
-});
 
 // ---------------------------------------------------------------------------
 // Stress: 50 random mode × session combinations

@@ -13,7 +13,5 @@ export function useAppCallbacks({ showToast }) {
     showToast(`${msg}${hint}`, 'warn');
   }, [showToast]);
 
-  const onSaveCodeToast = showToast;
-
-  return { onModeWarning, onMemoryPressureWarning, onSaveCodeToast };
+  return { onModeWarning, onMemoryPressureWarning };
 }

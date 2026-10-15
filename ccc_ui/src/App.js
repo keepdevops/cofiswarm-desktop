@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import './App.css';
 import './styles/responsive.css';
 import './themes/light.css';
@@ -21,7 +21,6 @@ import { useSessionHandlers } from './hooks/useSessionHandlers';
 import { useAppLayoutProps } from './hooks/useAppLayoutProps';
 import { useAppHandlers } from './hooks/useAppHandlers';
 import { useAppCallbacks } from './hooks/useAppCallbacks';
-import { useTokenBudget } from './hooks/useTokenBudget';
 import { useAgentHealth } from './hooks/useAgentHealth';
 
 import { LAYOUTS } from './layouts/registry';
@@ -31,85 +30,46 @@ function App() {
   const showToast = useToast();
 
   const {
-    responses, agentErrors, finalAnswer, loading, error, history, online,
+    responses, finalAnswer, loading, error, history, online,
     submit, loadHistory, checkStatus,
     setResponses, setFinalAnswer, lastMeta, setLastMeta,
-    currentSession, setCurrentSession, backend, switchBackend,
-    activeAgents, modes, activeMode, kvReadings, kvFetchFailed, kvHistory, hostMemory,
-    flatPickAgent, setFlatPickAgent, modeWarnings, refreshModes, refreshAgents, handleModeChange,
+    currentSession, setCurrentSession,
+    activeAgents, modes, activeMode, kvReadings, kvHistory, hostMemory,
+    modeWarnings, refreshModes, refreshAgents, handleModeChange,
     memoryPressure,
-    showConfig, setShowConfig, deployPending, setDeployPending,
-    showHelp, setShowHelp, useRag, setUseRag, warningsByModeWithMemory,
+    showHelp, setShowHelp,
   } = useAppCoreState({ showToast });
 
-  const { layout, theme, setLayout, setTheme } = useLayoutPreference();
+  const { layout, theme, setTheme } = useLayoutPreference();
 
   useSwarmPolling({ checkStatus, loadHistory, refreshAgents, refreshModes, online });
 
-  const {
-    showHistory, setShowHistory,
-    selectedPrompt, setSelectedPrompt,
-    selectedTemperature,
-    handleHistorySelect, handleSwitchSession, handleClearSession,
-  } = useSessionHandlers({ setResponses, setFinalAnswer, setLastMeta, setCurrentSession, history });
+  const { handleSwitchSession, handleClearSession } = useSessionHandlers({
+    setResponses, setFinalAnswer, setLastMeta, setCurrentSession, history,
+  });
 
-  const { onModeWarning, onMemoryPressureWarning, onSaveCodeToast } = useAppCallbacks({ showToast });
-
-  const handleForked = ({ fork_session_id }) => {
-    if (fork_session_id) setCurrentSession({ sessionId: fork_session_id });
-  };
+  const { onModeWarning, onMemoryPressureWarning } = useAppCallbacks({ showToast });
 
   const { byName: agentHealthByName } = useAgentHealth({ online });
-  const [qualityPassTarget, setQualityPassTarget] = useState(null);
 
-  const {
-    pendingPrompt, handleSubmit, handleQualityPass,
-    handleFollowUp, handleSendBestContinue, handleSaveCode,
-  } = useSubmitHandlers({
-    submit, loadHistory, currentSession, activeMode, useRag,
-    responses, activeAgents, flatPickAgent, modeWarnings, memoryPressure, hostMemory,
-    kvReadings,
-    agentHealthByName,
-    qualityPassTarget,
-    onModeWarning, onSaveCodeToast, onMemoryPressureWarning,
+  const { handleSubmit } = useSubmitHandlers({
+    submit, loadHistory, currentSession, activeMode,
+    activeAgents, modeWarnings, memoryPressure, hostMemory,
+    kvReadings, agentHealthByName,
+    onModeWarning, onMemoryPressureWarning,
   });
 
-  const {
-    handleToggleConfig, handleToggleHistory, handleOpenHelp,
-    handleDeployed, handleExpandProgrammer,
-  } = useAppHandlers({
-    checkStatus, refreshAgents, loadHistory, showToast,
-    setShowConfig, setShowHistory, setShowHelp, setDeployPending, handleSubmit,
+  const { handleOpenHelp, handleDeployed } = useAppHandlers({
+    checkStatus, refreshAgents, loadHistory, showToast, setShowHelp,
   });
 
-  const { overrun: budgetExhausted } = useTokenBudget({
-    sessionId: currentSession?.sessionId,
-    online,
-  });
-
-  const showConfigPanel = showConfig || (!online && !deployPending && activeAgents.length === 0);
-  const excludedBreaker = lastMeta?.excluded_unhealthy || [];
   const stageOutputs = Array.isArray(lastMeta?.stage_outputs) ? lastMeta.stage_outputs : [];
 
   const layoutProps = useAppLayoutProps({
-    online, activeAgents, modes, activeMode, kvReadings, kvFetchFailed, kvHistory, hostMemory,
-    responses, agentErrors, finalAnswer, loading, error, history, lastMeta,
-    currentSession, backend, switchBackend,
-    showConfig, showHistory, showConfigPanel, deployPending,
-    showHelp, useRag,
-    flatPickAgent, excludedBreaker, stageOutputs,
-    warningsByModeWithMemory, memoryPressure, theme, layout,
-    pendingPrompt, selectedPrompt, selectedTemperature,
-    handleModeChange,
-    handleToggleConfig, handleToggleHistory, handleOpenHelp,
-    setTheme, setLayout, handleDeployed,
-    handleHistorySelect, handleSubmit, handleQualityPass,
-    setSelectedPrompt, handleFollowUp, handleClearSession, handleSwitchSession, handleForked,
-    handleSaveCode, setFlatPickAgent, handleSendBestContinue, setUseRag,
-    handleExpandProgrammer,
-    setShowHelp,
-    budgetExhausted,
-    qualityPassTarget, setQualityPassTarget,
+    online, activeAgents, hostMemory, activeMode, modes, handleModeChange, handleDeployed,
+    kvReadings, kvHistory, responses, finalAnswer, loading, error, currentSession, lastMeta,
+    stageOutputs, history, handleSubmit, handleClearSession, handleSwitchSession,
+    theme, setTheme, showHelp, handleOpenHelp, setShowHelp,
   });
 
   const Layout = LAYOUTS[layout]?.component ?? LAYOUTS.coordinator.component;

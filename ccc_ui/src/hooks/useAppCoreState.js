@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { useSwarm } from './useSwarm';
 import { useCoordinatorState } from './useCoordinatorState';
 import { useMemoryPressure } from './useMemoryPressure';
@@ -16,16 +15,12 @@ export function useAppCoreState({ showToast }) {
   const coordinator = useCoordinatorState(online);
   const {
     activeAgents, modes, activeMode, kvReadings, kvFetchFailed, kvHistory, hostMemory,
-    flatPickAgent, setFlatPickAgent, modeWarnings, refreshModes, refreshAgents, handleModeChange,
+    modeWarnings, refreshModes, refreshAgents, handleModeChange,
   } = coordinator;
 
-  const warningsByMode = useMemo(
-    () => (activeMode && modeWarnings.length > 0 ? { [activeMode]: modeWarnings } : {}),
-    [activeMode, modeWarnings]
-  );
   const memoryPressure = useMemoryPressure({ online, activeAgents, activeMode, kvReadings, hostMemory });
 
-  const appState = useAppState({ error, showToast, activeMode, modeWarnings, memoryPressure, warningsByMode });
+  const appState = useAppState({ error, showToast });
 
   return {
     responses, agentErrors, finalAnswer, loading, error, history, online,
@@ -33,7 +28,7 @@ export function useAppCoreState({ showToast }) {
     setResponses, setFinalAnswer, lastMeta, setLastMeta,
     currentSession, setCurrentSession, backend, switchBackend,
     activeAgents, modes, activeMode, kvReadings, kvFetchFailed, kvHistory, hostMemory,
-    flatPickAgent, setFlatPickAgent, modeWarnings, refreshModes, refreshAgents, handleModeChange,
+    modeWarnings, refreshModes, refreshAgents, handleModeChange,
     memoryPressure,
     ...appState,
   };
