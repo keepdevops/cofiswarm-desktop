@@ -1,6 +1,7 @@
 #pragma once
 #include "session_store.h"
 #include "session_store_text.h"
+#include "run_entry_keys.h"
 #include <sstream>
 
 namespace session_ctx {
@@ -48,7 +49,10 @@ inline SessionContinuation build(
         }
         std::ostringstream summary;
         for (auto it = agents.begin(); it != agents.end(); ++it) {
-            if (it.key() == target_agent || !it.value().is_string()) continue;
+            // Bookkeeping keys are not agent notes. Runs saved before the
+            // streaming writer was fixed still carry them (prompt, _run_id, ...).
+            if (it.key() == target_agent || !it.value().is_string()
+                || is_entry_bookkeeping_key(it.key())) continue;
             compacted = compacted || it.value().get<std::string>().size() > 900;
             summary << "- " << it.key() << ": "
                     << first_lines(it.value().get<std::string>(), 3, 900) << "\n";

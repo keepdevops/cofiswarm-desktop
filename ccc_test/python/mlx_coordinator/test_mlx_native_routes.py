@@ -167,14 +167,20 @@ def test_ms69b_publish_on_eviction():
 # ---------------------------------------------------------------------------
 
 def test_ms70_dispatch_history_persists_meta():
-    """MS-70: dispatch_write_history must save envelope['meta'] as entry['_meta']."""
+    """MS-70: dispatch_write_history must save envelope['meta'] as entry['_meta'].
+
+    The entry is built by coordinator_run_record.h (shared with the streaming
+    path); test_run_record.cpp asserts the behaviour (meta set -> "_meta" in the
+    history entry). This checks the dispatch side still hands meta over."""
     import pathlib
-    src = (_paths.YYYYY
-           / "cpp_core/src/coordinator_routes_dispatch_history.h").read_text()
-    assert '"_meta"' in src and 'envelope["meta"]' in src, (
-        "dispatch_write_history must copy envelope['meta'] → entry['_meta'] "
+    src_dir = _paths.YYYYY / "cpp_core/src"
+    dispatch = (src_dir / "coordinator_routes_dispatch_history.h").read_text()
+    record = (src_dir / "coordinator_run_record.h").read_text()
+    assert 'r.meta = envelope["meta"]' in dispatch, (
+        "dispatch_write_history must pass envelope['meta'] to the run record "
         "so TES and token_budget survive history reload"
     )
+    assert 'entry["_meta"]' in record, "run_history_entry must write _meta"
 
 
 def test_ms70_tes_stamped_in_dispatch_meta():

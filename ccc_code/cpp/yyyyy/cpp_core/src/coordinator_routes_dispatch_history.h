@@ -1,7 +1,7 @@
 #pragma once
 #include "coordinator_routes_dispatch_prepare.h"
 #include "coordinator_routes_internal.h"
-#include "code_fence_normalize.h"
+#include "coordinator_run_record.h"
 #include <string>
 
 inline void dispatch_write_history(
@@ -18,41 +18,24 @@ inline void dispatch_write_history(
         bool quality_pass,
         const std::string& mode_name,
         const json& compaction) {
-    json entry = envelope.value("agents", json::object());
-    entry["prompt"]      = user_prompt;
-    entry["temperature"] = temperature;
-    entry["timestamp"]   = timestamp_ms;
-    if (!envelope.value("final", json()).is_null()) entry["_final"] = envelope["final"];
-    if (envelope.contains("mode"))  entry["_mode"]   = envelope["mode"];
-    if (envelope.contains("meta"))  entry["_meta"]   = envelope["meta"];
-    entry["_session_id"] = session_id;
-    entry["_run_id"]     = run_id;
-    code_fence::normalize_agents_in_entry(entry);
-    {
-        std::lock_guard<std::mutex> lock(st.history_mutex);
-        st.history.push_back(entry);
-        coordinator_save_history(st);
-    }
-    {
-        std::lock_guard<std::mutex> lock(st.sessions_mutex);
-        json run = {
-            {"run_id",           run_id},
-            {"parent_run_id",    parent_run_id},
-            {"prompt",           user_prompt},
-            {"effective_prompt", effective_prompt},
-            {"followup",         followup},
-            {"quality_pass",     quality_pass},
-            {"mode",             mode_name},
-            {"agents", [&]() {
-                json agents = envelope.value("agents", json::object());
-                code_fence::normalize_agents_in_entry(agents);
-                return agents;
-            }()},
-            {"final",     envelope.value("final", json(nullptr))},
-            {"timestamp", timestamp_ms}
-        };
-        if (followup) run["compaction"] = compaction;
-        session_append_run(st.sessions, session_id, run);
-        coordinator_save_sessions(st);
-    }
+    RunRecord r;
+    r.agents        = envelope.value("agents", json::object());
+    r.prompt        = user_prompt;
+    r.temperature   = temperature;
+    r.timestamp_ms  = timestamp_ms;
+    r.session_id    = session_id;
+    r.run_id        = run_id;
+    r.parent_run_id = parent_run_id;
+    r.session_mode  = mode_name;
+    if (envelope.contains("mode")) r.entry_mode = envelope["mode"];
+    if (!envelope.value("final", json()).is_null()) r.final = envelope["final"];
+    if (envelope.contains("meta")) r.meta = envelope["meta"];
+    r.session_extra = {
+        {"effective_prompt", effective_prompt},
+        {"followup",         followup},
+        {"quality_pass",     quality_pass},
+        {"final",            envelope.value("final", json(nullptr))},
+    };
+    if (followup) r.session_extra["compaction"] = compaction;
+    record_run(st, r);
 }
