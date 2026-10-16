@@ -122,3 +122,48 @@ test('deleting an agent removes its node, roster row, and connected edges', () =
   expect(rosterItems(container)).toHaveLength(2);
   expect(edgeCount(container)).toBe(0);
 });
+
+test('Cancel on a newly added agent removes it from the roster and the graph', () => {
+  const { container } = render(<Harness />);
+  fireEvent.click(screen.getByRole('button', { name: /Add Agent/i }));
+  expect(rosterItems(container)).toHaveLength(3);
+  expect(screen.getByRole('dialog', { name: 'Edit agent' })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+  expect(rosterItems(container)).toHaveLength(2);
+  expect(nodes(container)).toHaveLength(2);
+  expect(screen.queryByText('Agent 3')).toBeNull();
+  expect(screen.queryByRole('dialog', { name: 'Edit agent' })).toBeNull();
+  expect(container.querySelector('.cf-node__del')).toBeNull();
+});
+
+test('Cancel on an existing agent leaves that agent in the roster', () => {
+  const { container } = render(<Harness />);
+  fireEvent.click(screen.getAllByRole('button', { name: /Edit/i })[0]);
+  expect(screen.getByRole('dialog', { name: 'Edit agent' })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+  expect(rosterItems(container)).toHaveLength(2);
+  expect(nodes(container)).toHaveLength(2);
+  expect(screen.getAllByText('Alpha').length).toBeGreaterThan(0);
+  expect(screen.queryByRole('dialog', { name: 'Edit agent' })).toBeNull();
+});
+
+test('Cancel after saving a new agent does not remove it', () => {
+  const { container } = render(<Harness />);
+  fireEvent.click(screen.getByRole('button', { name: /Add Agent/i }));
+  fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+  expect(screen.queryByRole('dialog', { name: 'Edit agent' })).toBeNull();
+  expect(rosterItems(container)).toHaveLength(3);
+
+  const row = rosterItems(container).find((el) => el.textContent.includes('Agent 3'));
+  fireEvent.click(row.querySelector('button.cf-link'));
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+  expect(rosterItems(container)).toHaveLength(3);
+  expect(nodes(container)).toHaveLength(3);
+  expect(screen.getAllByText('Agent 3').length).toBeGreaterThan(0);
+  expect(screen.queryByRole('dialog', { name: 'Edit agent' })).toBeNull();
+});

@@ -14,6 +14,9 @@ export function useSwarm() {
   const [error, setError]                 = useState(null);
   const [history, setHistory]             = useState([]);
   const [online, setOnline]               = useState(false);
+  // False until the first status answer. `online` starts false too, so without
+  // this a consumer cannot tell "offline" from "not checked yet".
+  const [onlineKnown, setOnlineKnown]     = useState(false);
   const [backend, setBackend]             = useState(() =>
     (typeof window !== 'undefined' && localStorage.getItem('swarm.backend')) || 'llama'
   );
@@ -48,6 +51,7 @@ export function useSwarm() {
       const data = await fetchHistory();
       setHistory(Array.isArray(data) ? data : []);
       setOnline(true);
+      setOnlineKnown(true);
       return data;
     } catch (err) {
       console.error('[useSwarm] loadHistory failed:', err);
@@ -58,12 +62,13 @@ export function useSwarm() {
   const checkStatus = useCallback(async () => {
     const isOnline = await checkHealth();
     setOnline(isOnline);
+    setOnlineKnown(true);
     return isOnline;
   }, []);
 
   return {
     responses, agentErrors, finalAnswer, lastMeta, currentSession,
-    loading, error, history, online, submit, loadHistory, checkStatus,
+    loading, error, history, online, onlineKnown, submit, loadHistory, checkStatus,
     setResponses, setFinalAnswer, setLastMeta, setCurrentSession,
     backend, switchBackend,
   };

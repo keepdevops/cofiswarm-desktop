@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
 
 export function useAppLayoutProps({
-  online, activeAgents, hostMemory, activeMode, modes, handleModeChange, handleDeployed,
+  online, onlineKnown, activeAgents, hostMemory, activeMode, modes, handleModeChange, handleDeployed,
   kvReadings, kvHistory, responses, finalAnswer, loading, error, currentSession, lastMeta,
   stageOutputs, history, handleSubmit, handleClearSession, handleSwitchSession,
   theme, setTheme, showHelp, handleOpenHelp, setShowHelp,
 }) {
   return useMemo(() => ({
-    online, activeAgents, hostMemory, activeMode, modes,
+    online, onlineKnown, activeAgents, hostMemory, activeMode, modes,
     onModeChange: handleModeChange,
     onDeployed: handleDeployed,
     kvReadings, kvHistory,
@@ -22,7 +22,7 @@ export function useAppLayoutProps({
     onOpenHelp: handleOpenHelp,
     onCloseHelp: () => setShowHelp(false),
   }), [
-    online, activeAgents, hostMemory, activeMode, modes, handleModeChange, handleDeployed,
+    online, onlineKnown, activeAgents, hostMemory, activeMode, modes, handleModeChange, handleDeployed,
     kvReadings, kvHistory, responses, finalAnswer, loading, error, currentSession, lastMeta,
     stageOutputs, history, handleSubmit, handleClearSession, handleSwitchSession,
     theme, setTheme, showHelp, handleOpenHelp, setShowHelp,

@@ -125,13 +125,20 @@ describe('the happy path stays quiet', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  test('the placeholder option does not trigger a load', () => {
-    const onLoadGraph = jest.fn();
-    setup({ onLoadGraph });
-    pickGraph('');
-    expect(onLoadGraph).not.toHaveBeenCalled();
-    expect(screen.queryByRole('status')).toBeNull();
-  });
+test('the placeholder option does not trigger a load', () => {
+  const onLoadGraph = jest.fn();
+  setup({ onLoadGraph });
+  pickGraph('');
+  expect(onLoadGraph).not.toHaveBeenCalled();
+  expect(screen.queryByRole('status')).toBeNull();
+});
+
+test('the load list does not claim there are no graphs before the first fetch settles', () => {
+  setup({ savedGraphs: [], presetsFetched: false });
+  const select = screen.getByTitle('Load a saved graph');
+  expect(select.textContent).not.toMatch(/No saved graphs/);
+  expect(select.textContent).toMatch(/Loading/);
+});
 });
 
 describe('a failed load is surfaced', () => {

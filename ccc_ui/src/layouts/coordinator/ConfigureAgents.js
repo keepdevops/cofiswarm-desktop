@@ -27,7 +27,7 @@ export default function ConfigureAgents({
   risk = null, autotune = null, tunedPlan = null, onAutotune, onReloadModels, kvReadings = [],
   showRounds = false, rounds = 2, onRoundsChange,
   savedGraphs = [], loadedGraphName = null, onSaveGraph, onLoadGraph, onDeleteGraph,
-  launchTarget = null,
+  launchTarget = null, presetsFetched = true,
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -36,6 +36,9 @@ export default function ConfigureAgents({
   // latest value synchronously; the state copy only drives the node highlight.
   const [pendingEdgeFrom, setPendingEdgeFrom] = useState(null);
   const pendingRef = useRef(null);
+  // Set only for the agent this Add click just created. Cancel rolls that row
+  // back; Save clears it. Edit on an existing row leaves the ref null.
+  const pendingNewRef = useRef(null);
   const setPending = useCallback((id) => { pendingRef.current = id; setPendingEdgeFrom(id); }, []);
 
   const moveNode = useCallback((id, x, y) => {
@@ -62,6 +65,7 @@ export default function ConfigureAgents({
       role: 'New agent role', backend: normalizeBackend(firstBackend) || DEFAULT_BACKEND,
       x: 60 + (agents.length % 4) * 260, y: 40 + Math.floor(agents.length / 4) * 190,
     };
+    pendingNewRef.current = id;
     setAgents((list) => [...list, agent]);
     setSelectedId(id);
     setEditing(agent);
@@ -97,6 +101,19 @@ export default function ConfigureAgents({
     setPending(null);
   }, [setPending]);
 
+  // Escape leaves Add Edge mode. The editor owns Escape while it is open, and
+  // this must not delete the selected node (Delete already does that).
+  useEffect(() => {
+    if (!addEdgeMode || editing) return undefined;
+    const onEsc = (e) => {
+      if (e.key !== 'Escape') return;
+      setAddEdgeMode(false);
+      setPending(null);
+    };
+    document.addEventListener('keydown', onEsc);
+    return () => document.removeEventListener('keydown', onEsc);
+  }, [addEdgeMode, editing, setPending]);
+
   // Clicking empty canvas cancels an in-progress link (and clears selection).
   const onAreaClick = useCallback(() => {
     setPending(null);
@@ -129,9 +146,23 @@ export default function ConfigureAgents({
   }, [setAgents]);
 
   const saveAgent = useCallback((draft) => {
+    pendingNewRef.current = null;
     setAgents((list) => list.map((a) => (a.id === draft.id ? draft : a)));
     setEditing(null);
   }, [setAgents]);
+
+  // Cancel or backdrop on the agent this Add just created removes it. Cancel
+  // on an agent that was already in the roster only closes the editor.
+  const dismissEdit = useCallback(() => {
+    const id = pendingNewRef.current;
+    const rollback = !!(id && editing && editing.id === id);
+    pendingNewRef.current = null;
+    if (rollback) {
+      deleteAgent(id);
+      setSelectedId(null);
+    }
+    setEditing(null);
+  }, [editing, deleteAgent]);
 
   // An agent pointing at a model that is no longer in the scanned catalogue is
   // charged modelWeightRam's 8B FALLBACK_SIZE_B, so the projection — and every
@@ -264,7 +295,7 @@ export default function ConfigureAgents({
               savedGraphs={savedGraphs} loadedGraphName={loadedGraphName}
               onSaveGraph={onSaveGraph} onLoadGraph={onLoadGraph}
               onDeleteGraph={onDeleteGraph}
-              launchTarget={launchTarget}
+              launchTarget={launchTarget} presetsFetched={presetsFetched}
             />
           )}
           <ResizableGraph
@@ -296,7 +327,7 @@ export default function ConfigureAgents({
         )}
       />
 
-      <EditAgentModal agent={editing} models={models} onSave={saveAgent} onCancel={() => setEditing(null)} />
+      <EditAgentModal agent={editing} models={models} onSave={saveAgent} onCancel={dismissEdit} />
     </div>
   );
 }

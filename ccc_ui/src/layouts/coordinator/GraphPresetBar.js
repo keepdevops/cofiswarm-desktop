@@ -20,7 +20,7 @@ import { describeLaunchTarget, isReservedGraphName } from './coordinatorLaunchTa
  */
 export default function GraphPresetBar({
   savedGraphs = [], loadedGraphName, onSaveGraph, onLoadGraph, onDeleteGraph,
-  launchTarget = null,
+  launchTarget = null, presetsFetched = true,
 }) {
   const [busy, setBusy] = useState(false);
   const showToast = useToast();
@@ -103,7 +103,11 @@ export default function GraphPresetBar({
     <div className="cf-graph__presets">
       <select className="cf-graph__load" value={loadedGraphName || ''}
         onChange={onPick} disabled={busy} title="Load a saved graph">
-        <option value="">{savedGraphs.length ? 'Load graph…' : 'No saved graphs'}</option>
+        <option value="">
+          {!presetsFetched
+            ? 'Loading graphs…'
+            : (savedGraphs.length ? 'Load graph…' : 'No saved graphs')}
+        </option>
         {savedGraphs.map((g) => (
           <option key={g.name} value={g.name}>{g.name}</option>
         ))}
