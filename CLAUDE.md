@@ -432,7 +432,9 @@ proprietary software; only the technical gate went away.
 The signing/verification tooling is still present and functional, so do not
 delete it casually: `bin/license.mjs` is the **single verify implementation**,
 imported by `licensing/license.mjs`, `licensing/issue.mjs`, and
-`licensing-server/smoke.mjs`.
+`licensing-server/smoke.mjs`. It is repo-side tooling only: nothing in the shipped app imports
+it, so it is excluded from the npm tarball (`!ccc_scripts/bin/license.mjs` in `files`) and
+not copied into `dist/` by `stage-dist.sh`.
 
 **Bind host no longer comes from the licence.** It is `127.0.0.1` in both paths —
 `cofiswarm-desktop.mjs` defaults to it, and `ccc_scripts/matrix-env.sh` (which `brewctl`

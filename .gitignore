@@ -13,7 +13,6 @@ _bin/
 bin/*
 !bin/cofiswarm-desktop.mjs
 !bin/cofiswarm-desktop-uninstall.mjs
-!bin/license.mjs
 archive
 
 # Local env
