@@ -7,6 +7,7 @@ import {
 import { useKvPoller } from './useKvPoller';
 import { useKvHistory } from './useKvHistory';
 import { useCoordinatorRefresh } from './useCoordinatorRefresh';
+import { lastKnownHostMemory, rememberHostMemory } from '../utils/hostMemoryCache';
 
 const MEMORY_POLL_MS = 2000;
 
@@ -17,7 +18,9 @@ export function useCoordinatorState(online) {
   const [activeMode, setActiveModeState] = useState(null);
   const { kvReadings, kvFetchFailed }   = useKvPoller(online);
   const kvHistory                       = useKvHistory(kvReadings);
-  const [hostMemory, setHostMemory]     = useState(null);
+  // Seeded from the last reading on this machine, so the first render (and any
+  // time the proxy is down) budgets against its real size, not the 12 GB tier.
+  const [hostMemory, setHostMemory]     = useState(() => lastKnownHostMemory());
   const [modeWarnings, setModeWarnings] = useState([]);
 
   const activeModeRef   = useRef(null);
@@ -39,10 +42,16 @@ export function useCoordinatorState(online) {
     const tick = async () => {
       try {
         const data = await fetchHostMemory();
-        if (!cancelled) setHostMemory(data);
+        if (cancelled) return;
+        if (data?.ok) {
+          rememberHostMemory(data);
+          setHostMemory(data);
+        } else {
+          setHostMemory(lastKnownHostMemory() ?? data);
+        }
       } catch (err) {
         console.error('Host memory poll failed:', err);
-        if (!cancelled) setHostMemory({ ok: false, source: 'host' });
+        if (!cancelled) setHostMemory(lastKnownHostMemory() ?? { ok: false, source: 'host' });
       }
     };
     tick();

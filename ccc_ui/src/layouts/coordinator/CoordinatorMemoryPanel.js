@@ -68,7 +68,9 @@ export default function CoordinatorMemoryPanel({ risk, kvReadings = [] }) {
 
   // Most-reclaimable first — that's the actionable order on a tight host.
   const rows = [...groups].sort((a, b) => b.reclaimGb - a.reclaimGb);
-  const headroom = risk.ramTotalGb != null && risk.totalRamGb != null
+  // Unverified = the fallback tier, not this machine: no budget, no headroom.
+  const known = risk.budgetVerified !== false;
+  const headroom = known && risk.ramTotalGb != null && risk.totalRamGb != null
     ? risk.ramTotalGb - risk.totalRamGb : null;
 
   return (
@@ -77,7 +79,7 @@ export default function CoordinatorMemoryPanel({ risk, kvReadings = [] }) {
         <h3 className="cf-mem__title">Memory by model group</h3>
         {risk.totalRamGb != null && (
           <span className="cf-mem__proj">
-            ~{risk.totalRamGb.toFixed(1)} GB projected · budget {risk.ramTotalGb.toFixed(0)} GB
+            ~{risk.totalRamGb.toFixed(1)} GB projected · budget {known ? `${risk.ramTotalGb.toFixed(0)} GB` : 'unknown'}
             {headroom != null && <> · ~{headroom.toFixed(1)} GB headroom</>}
           </span>
         )}

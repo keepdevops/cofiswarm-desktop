@@ -53,19 +53,22 @@ export function assessMemoryPressure({ activeAgents = [], activeMode, kvReadings
   const modeWeight = getModeMemoryWeight(activeMode);
   const heavyMode = modeWeight >= 2;
   const ramLabel = ramSource === 'host' ? 'System RAM' : 'RAM estimate';
+  // Never name the fallback tier as this machine's size.
+  const onHost = budgetVerified ? `on ${ramTotalGb.toFixed(0)}GB machine` : 'on this machine (memory size unknown)';
+  const onBudget = budgetVerified ? `on ${ramTotalGb.toFixed(0)}GB budget` : '(memory size unknown)';
 
   const warnings = [];
   const actions = [];
 
   if (bandId === 'high') {
     warnings.push(
-      `${ramLabel} ~${ramGb.toFixed(1)}GB exceeds ${blockGb.toFixed(1)}GB — risk of OOM on ${ramTotalGb.toFixed(0)}GB machine`,
+      `${ramLabel} ~${ramGb.toFixed(1)}GB exceeds ${blockGb.toFixed(1)}GB — risk of OOM ${onHost}`,
     );
     actions.push('Open CONFIGURE and switch to SAFE profile');
     actions.push('Reduce agent roster or context windows');
   } else if (bandId === 'medium') {
     warnings.push(
-      `${ramLabel} ~${ramGb.toFixed(1)}GB — ${warnGb.toFixed(1)}GB warn threshold on ${ramTotalGb.toFixed(0)}GB budget`,
+      `${ramLabel} ~${ramGb.toFixed(1)}GB — ${warnGb.toFixed(1)}GB warn threshold ${onBudget}`,
     );
     actions.push('Consider SAFE profile or fewer agents');
   }
