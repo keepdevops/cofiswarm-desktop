@@ -48,7 +48,7 @@ ccc_docker/         Dockerfiles (dev, metal, vllm-metal), pgvector/, production/
 ccc_inf/            backends/ + orchestration/ (Python: lifecycle, rag/store.py)
 ccc_scripts/        brewctl, bin/cofiswarm-desktop.mjs, build + launch scripts, bench/
 ccc_test/           repo-level tests (launcher/) — node --test ccc_test/launcher/*.test.mjs
-ccc_ui/             React app (src/, public/, splash/)
+ccc_ui/             React app (src/, public/ — incl. the splash.html landing page)
 coordinator/ proxy/ built C++ services
 licensing/ legal/ licensing-server/   license issue + verify + activation server
 ```
