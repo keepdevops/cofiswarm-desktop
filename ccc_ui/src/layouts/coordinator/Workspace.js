@@ -9,6 +9,7 @@ import DeployProgress from './DeployProgress';
 import WorkspaceModeBadge from './WorkspaceModeBadge';
 import OrchestrationBar, { modeParamsOpts } from './OrchestrationBar';
 import LivePathways from './LivePathways';
+import { useModeGraph } from './useModeGraph';
 import { updateOrchestrateHistory } from '../../api/orchestrateApi';
 import { entryToReply, greeting, joinAgentReplies, useCreatedGraphReset } from './workspaceSession';
 
@@ -33,22 +34,19 @@ export default function Workspace({
   const [tab, setTab] = useState('session');
   const [session, setSession] = useState(1);
   const [messages, setMessages] = useState(() => [greeting(1, patternName, agents.length)]);
-  // Mirror of `messages` for stable callbacks (editMessage) that need the latest
-  // list without taking `messages` as a dep — which would defeat CoordinatorBody's
-  // React.memo by re-creating its onEdit handler every render.
+  // Latest `messages` for stable callbacks (keeps CoordinatorBody's React.memo intact).
   const messagesRef = useRef(messages);
   useEffect(() => { messagesRef.current = messages; }, [messages]);
   const modeParamsRef = useRef({}); // roles from OrchestrationBar, sent with the next prompt
-  const setModeParams = useCallback((p) => { modeParamsRef.current = p; }, []);
+  const [roleParams, setRoleParams] = useState({}); // the same roles, drawn on the DAG
+  const setModeParams = useCallback((p) => { modeParamsRef.current = p; setRoleParams(p || {}); }, []);
   const [draft, setDraft] = useState('');
   const [awaiting, setAwaiting] = useState(false);
   // Drop the previous run's responses until the next send. Parent state can lag.
   const [hiddenLive, setHiddenLive] = useState(false);
   const bodyRef = useRef(null);
-  // Stick-to-bottom intent: true while the user is at/near the bottom, false
-  // once they scroll up to review. Guards the autoscroll effect so a live run's
-  // ~60fps liveText churn doesn't yank them back down mid-read. A ref (not
-  // state) so scroll ticks don't re-render.
+  // Stick-to-bottom intent: false once the user scrolls up, so live liveText
+  // churn doesn't yank them back down. A ref so scroll ticks don't re-render.
   const stickRef = useRef(true);
 
   // Aggregate the live streaming answer: the synthesized final if present,
@@ -172,6 +170,9 @@ export default function Workspace({
   const roster = activeAgents.length > 0 ? activeAgents : agents;
   const liveLabel = online ? '↻ LIVE' : '○ OFFLINE';
   const deploying = launching || deployStatus === 'deploying';
+  // The DAG follows the Orchestration dropdown, not just what Launch deployed.
+  const graph = useModeGraph({ activeMode, modes, online, launched, roleParams,
+    canvasAgents: agents, canvasEdges: edges, canvasCaption: caption, liveAgents: activeAgents });
 
   return (
     <div className="cf-screen cf-workspace">
@@ -244,8 +245,8 @@ export default function Workspace({
             <span className="cf-context">🧠 Context: 128k</span>
           </div>
           <LivePathways
-            agents={agents} edges={edges} loading={hiddenLive ? false : loading}
-            responses={viewResponses} stageOutputs={viewStages} caption={caption}
+            agents={graph.agents} edges={graph.edges} loading={hiddenLive ? false : loading}
+            responses={viewResponses} stageOutputs={viewStages} caption={graph.caption}
           />
           <div className="cf-session__body" ref={bodyRef} onScroll={onBodyScroll}>
             {messages.map((m) => (

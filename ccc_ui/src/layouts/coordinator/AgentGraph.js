@@ -13,7 +13,7 @@ export { computeFit, nodeAt, clampToPack };
 export default function AgentGraph({
   agents, edges, selectedId, onSelect, onMove, onDeleteEdge, onDeleteNode,
   addEdgeMode, pendingEdgeFrom, onNodeEdgeClick, onAreaClick, onConnect,
-  readOnly = false, activeNames = [], edgeNotes = {}, nodeNotes = {},
+  readOnly = false, activeNames = [], edgeNotes = {}, nodeNotes = {}, view = null, movable = false,
 }) {
   const areaRef = useRef(null);
   const drag = useRef(null);
@@ -72,7 +72,12 @@ export default function AgentGraph({
 
   // Shrink-to-fit: never enlarge past 1:1, but scale down so the full graph is
   // visible without scrolling.
-  const { scale, offsetX, offsetY } = computeFit(content, area);
+  // An optional pan/zoom `view` (Message pathways) rides on top of the fit.
+  const fit = computeFit(content, area);
+  const zoom = view?.zoom || 1;
+  const scale = fit.scale * zoom;
+  const offsetX = fit.offsetX * zoom + (view?.x || 0);
+  const offsetY = fit.offsetY * zoom + (view?.y || 0);
   // The canvas shrinks to fit. Counter-scale the message chip so the words
   // stay a readable size instead of collapsing with the nodes.
   const label = 1 / Math.max(scale, 0.2);
@@ -90,10 +95,11 @@ export default function AgentGraph({
   }, [offsetX, offsetY, scale, content.originX, content.originY]);
 
   const onPointerDown = useCallback((e, agent) => {
-    if (readOnly) return;
+    // `movable` lets a read-only graph (Message pathways) still drag its nodes.
+    if (readOnly && !movable) return;
     if (addEdgeMode) { onNodeEdgeClick(agent.id); return; }
     e.stopPropagation();
-    onSelect(agent.id);
+    onSelect?.(agent.id);
     const p = toContent(e.clientX, e.clientY);
     drag.current = { id: agent.id, dx: p.x - agent.x, dy: p.y - agent.y };
     // Pointer capture keeps drag events flowing if the cursor outruns the node;
@@ -105,7 +111,7 @@ export default function AgentGraph({
         console.error('AgentGraph: setPointerCapture failed:', err);
       }
     }
-  }, [readOnly, addEdgeMode, onNodeEdgeClick, onSelect, toContent]);
+  }, [readOnly, movable, addEdgeMode, onNodeEdgeClick, onSelect, toContent]);
 
   // Start a drag-to-connect from a node's connection handle (bottom-center dot).
   const onHandleDown = useCallback((e, agent) => {
@@ -160,7 +166,7 @@ export default function AgentGraph({
       className={`cf-graph-area${addEdgeMode ? ' cf-graph-area--linking' : ''}`}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onClick={onAreaClick || (() => onSelect(null))}
+      onClick={onAreaClick || (() => onSelect?.(null))}
     >
       <div
         className="cf-graph-canvas"

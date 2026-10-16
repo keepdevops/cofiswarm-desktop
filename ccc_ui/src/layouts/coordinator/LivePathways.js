@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import AgentGraph from './AgentGraph';
 import ResizableGraph from './ResizableGraph';
+import { useGraphViewport } from './useGraphViewport';
+import FloatingPanel from './FloatingPanel';
 
 const CLIP = 72;
 const SIM_MS = 1400;
@@ -189,7 +191,76 @@ export default function LivePathways({
     }),
     [agents, edges, loading, responses, stageOutputs, sim],
   );
+  // A new node set (mode switch, relaunch) refits instead of keeping a stale pan.
+  const nodeKey = agents.map((a) => a.id).join('|');
+  const { view, frameRef, panHandlers, zoomIn, zoomOut, fit } = useGraphViewport(nodeKey);
+  // Dragged node positions, per node set, so returning to a mode keeps them.
+  // View-only: never written back to the Configure canvas.
+  const [moved, setMoved] = useState({});
+  const placed = useMemo(() => {
+    const own = moved[nodeKey];
+    return own ? agents.map((a) => (own[a.id] ? { ...a, ...own[a.id] } : a)) : agents;
+  }, [agents, moved, nodeKey]);
+  const moveNode = useCallback((id, x, y) => {
+    setMoved((m) => ({ ...m, [nodeKey]: { ...m[nodeKey], [id]: { x, y } } }));
+  }, [nodeKey]);
+  const resetLayout = useCallback(() => {
+    setMoved((m) => { const { [nodeKey]: _drop, ...rest } = m; return rest; });
+    fit();
+  }, [nodeKey, fit]);
+  // Detached: the graph floats over the page in a movable window; a stub
+  // holds its place in the session column.
+  const [detached, setDetached] = useState(false);
   if (!agents.length) return null;
+  const graph = (
+        <div className="cf-graph-pan" ref={frameRef} {...panHandlers}
+          title="Drag an agent to move it · drag the background to pan · ⌘/Ctrl + scroll to zoom">
+          <AgentGraph
+            readOnly
+            movable
+            onMove={moveNode}
+            agents={placed}
+            edges={edges}
+            activeNames={speaking}
+            edgeNotes={edgeNotes}
+            nodeNotes={nodeNotes}
+            view={view}
+          />
+          <div className="cf-graph-zoom" onPointerDown={(e) => e.stopPropagation()}>
+            <button type="button" className="cf-graph-zoom__btn" aria-label="Zoom out" onClick={zoomOut}>−</button>
+            <button type="button" className="cf-graph-zoom__btn" aria-label="Zoom in" onClick={zoomIn}>+</button>
+            <button type="button" className="cf-graph-zoom__btn" aria-label="Fit graph" onClick={fit}>Fit</button>
+            <button type="button" className="cf-graph-zoom__btn" aria-label="Reset layout"
+              title="Put dragged agents back" onClick={resetLayout} disabled={!moved[nodeKey]}>⟲</button>
+            {!detached && (
+              <button type="button" className="cf-graph-zoom__btn" aria-label="Detach graph"
+                title="Pop out into a movable window" onClick={() => setDetached(true)}>⧉</button>
+            )}
+          </div>
+        </div>
+  );
+  const legend = (
+    <p className="cf-graph__legend">
+      {speaking.length
+        ? `Speaking: ${speaking.join(', ')}${sim ? ' · simulated' : ''}`
+        : (caption || 'Directed pathways show who can send to whom.')}
+    </p>
+  );
+  if (detached) {
+    return (
+      <section className="cf-live-graph cf-live-graph--detached" aria-label="Message pathways">
+        <p className="cf-graph__legend">
+          Message pathways is detached.{' '}
+          <button type="button" className="cf-graph-zoom__btn" onClick={() => setDetached(false)}>Dock</button>
+        </p>
+        <FloatingPanel title="Message pathways" storageKey="cf-live-graph-float"
+          onDock={() => setDetached(false)}>
+          {graph}
+          {legend}
+        </FloatingPanel>
+      </section>
+    );
+  }
   return (
     <section className="cf-live-graph" aria-label="Message pathways">
       <h2 className="cf-graph__title">Message pathways</h2>
@@ -199,20 +270,9 @@ export default function LivePathways({
         storageKey="cf-live-graph-height"
         label="Resize message pathways"
       >
-        <AgentGraph
-          readOnly
-          agents={agents}
-          edges={edges}
-          activeNames={speaking}
-          edgeNotes={edgeNotes}
-          nodeNotes={nodeNotes}
-        />
+        {graph}
       </ResizableGraph>
-      <p className="cf-graph__legend">
-        {speaking.length
-          ? `Speaking: ${speaking.join(', ')}${sim ? ' · simulated' : ''}`
-          : (caption || 'Directed pathways show who can send to whom.')}
-      </p>
+      {legend}
     </section>
   );
 }
