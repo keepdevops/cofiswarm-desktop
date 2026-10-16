@@ -119,6 +119,7 @@ if(EXISTS "${PY_INCLUDE}/Python.h" AND EXISTS "${PY_LIB}")
 
   add_library(matrix_mlx_generate_lib STATIC
     src/mlx_embed_generate.cpp
+    src/mlx_embed_bench_stats.cpp                # MS-153/160 bench statistics
     src/model_registry.cpp                       # MS-68: unified registry (was mlx_model_registry.cpp)
     src/model_registry_embed.cpp                 # MATRIX_MLX_EMBED in-process generation
     src/model_registry_prompt_cache.cpp          # MS-68 2c′-B

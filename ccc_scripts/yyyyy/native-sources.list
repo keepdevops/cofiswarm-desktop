@@ -19,6 +19,7 @@ coordinator synthesis_budget_assemble.cpp
 coordinator synthesis_tiered.cpp
 coordinator coordinator_routes.cpp
 coordinator coordinator_routes_mlx.cpp
+coordinator coordinator_routes_mlx_dispatch.cpp
 coordinator mlx_session_store.cpp
 coordinator coordinator_routes_agents_meta.cpp
 coordinator coordinator_routes_agent_tokens.cpp
