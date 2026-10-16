@@ -1,4 +1,5 @@
 #include "code_fence_normalize.h"
+#include "run_entry_keys.h"
 #include "code_fence_parse.h"
 
 #include <unordered_set>
@@ -12,13 +13,6 @@ const std::unordered_set<std::string>& code_agents() {
     return k;
 }
 
-const std::unordered_set<std::string>& reserved_entry_keys() {
-    static const std::unordered_set<std::string> k = {
-        "prompt", "temperature", "timestamp",
-        "_final", "_mode", "_session_id", "_run_id",
-    };
-    return k;
-}
 
 }  // namespace
 
@@ -43,11 +37,10 @@ std::string normalize_for_history(const std::string& raw) {
 
 void normalize_agents_in_entry(nlohmann::json& entry) {
     if (!entry.is_object()) return;
-    const auto& reserved = reserved_entry_keys();
     for (auto it = entry.begin(); it != entry.end(); ++it) {
         if (!it.value().is_string()) continue;
         const std::string& key = it.key();
-        if (reserved.count(key) > 0) continue;
+        if (is_entry_bookkeeping_key(key)) continue;
         if (!is_code_history_agent(key)) continue;
         it.value() = normalize_for_history(it.value().get<std::string>());
     }

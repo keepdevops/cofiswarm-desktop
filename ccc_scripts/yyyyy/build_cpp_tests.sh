@@ -74,6 +74,14 @@ c++ -std=c++17 -O0 -g -o "$ROOT/test_memory_budget" \
   "$CPP_SRC/gguf_kv_shape.cpp" \
   -I"$CPP_SRC"
 ls -lart "$ROOT/test_memory_budget"
+echo "Building test_run_record..."
+c++ -std=c++17 -O0 -g -o "$ROOT/test_run_record" \
+  "$ROOT/tests/cpp/test_run_record.cpp" \
+  "$CPP_SRC/session_store.cpp" \
+  "$CPP_SRC/session_store_text.cpp" \
+  "$CPP_SRC/code_fence_normalize.cpp" \
+  -I"$CPP_SRC" -I"$ROOT/cpp_core/include" -I"$ROOT/cpp_core/third_party"
+ls -lart "$ROOT/test_run_record"
 echo "Building test_path_expand..."
 c++ -std=c++17 -O0 -g -o "$ROOT/test_path_expand" \
   "$ROOT/tests/cpp/test_path_expand.cpp" \
