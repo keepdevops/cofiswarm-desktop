@@ -6,6 +6,7 @@
 #include "inference_backend.h"
 #include "json.hpp"
 #include "kv_router.h"
+#include "kv_slots.h"
 #include "agent_inflight.h"
 #include "prefix_cache.h"
 #include "session_context.h"
@@ -106,6 +107,9 @@ AttemptResult call_agent_once(const Agent& agent,
             // timings.cache_n is the authoritative KV prompt-cache reuse count.
             if (cached < 0 && j.contains("timings") && j["timings"].is_object())
                 cached = j["timings"].value("cache_n", -1L);
+            // Which slot now holds this agent's KV (patched llama-server only).
+            if (agent.engine == "llama" && j.contains("id_slot") && j["id_slot"].is_number_integer())
+                kv_slots::note(agent.port, j["id_slot"].get<int>(), agent.name, ptoks, ctoks, cached);
             // Release actual tokens used; fall back to estimate if usage unavailable.
             const int actual_tokens = (ptoks >= 0 && ctoks >= 0)
                 ? static_cast<int>(ptoks + ctoks) : estimated_tokens;

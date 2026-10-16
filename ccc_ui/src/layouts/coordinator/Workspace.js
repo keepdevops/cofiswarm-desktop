@@ -2,6 +2,7 @@ import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import WorkspaceAgents from './WorkspaceAgents';
 import WorkspaceAutotuneTable from './WorkspaceAutotuneTable';
 import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
+import KvSlotsPanel from './KvSlotsPanel';
 import CoordinatorBody from './CoordinatorBody';
 import SessionSwitcher from './SessionSwitcher';
 import DeployProgress from './DeployProgress';
@@ -289,6 +290,7 @@ export default function Workspace({
             onAppend={onAppendProposal} onApply={onApplyAutotune}
           />
           <CoordinatorMemoryPanel risk={risk} kvReadings={kvReadings} />
+          <KvSlotsPanel active={kvReadings.length > 0} />
           <WorkspaceAgents roster={roster} kvReadings={kvReadings} kvHistory={kvHistory} />
         </>
       )}
