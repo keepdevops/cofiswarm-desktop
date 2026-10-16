@@ -25,6 +25,7 @@
   },
   "files": [
     "ccc_scripts/bin/",
+    "!ccc_scripts/bin/license.mjs",
     "dist/web/",
     "dist/config/",
     "dist/python/",
