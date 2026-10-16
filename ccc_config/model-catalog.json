@@ -16,11 +16,11 @@
       "repo": "bartowski/Qwen2.5-Coder-0.5B-Instruct-GGUF",
       "remote_file": "Qwen2.5-Coder-0.5B-Instruct-Q8_0.gguf",
       "file": "Qwen2.5-Coder-0.5B-Instruct-Q8_0.gguf",
-      "default": true, "tags": ["draft"],
-      "note": "Speculative draft for the Coder-7B; required by the balanced-spec profile, whose llama-server will not start without it.",
+      "default": false, "tags": ["draft"],
+      "note": "Speculative draft for the Coder-7B, for a roster that enables llama.cpp speculative decoding. Not a default download.",
       "vram": [
         { "mib": 726, "basis": "added", "card": "RTX 3080 Ti", "ctx": 16384,
-          "source": "docs/benchmark-data.txt: coder7b group 5742 -> 6468 MiB with --spec-draft-n-max 8" }
+          "source": "coder7b group 5742 -> 6468 MiB with --spec-draft-n-max 8" }
       ]
     },
     {
@@ -43,7 +43,7 @@
       "remote_file": "microsoft_Phi-4-mini-instruct-Q4_K_M.gguf",
       "file": "Phi-4-mini-instruct-Q4_K_M.gguf",
       "default": true, "tags": ["general"],
-      "note": "Serves 7 of 13 agents in balanced. Prefills ~18x slower than the Coder-7B while decoding faster.",
+      "note": "Serves 7 of 13 agents in the stock roster. Prefills much slower than the Coder-7B while decoding faster.",
       "vram": []
     },
     {
@@ -68,7 +68,7 @@
       "default": true, "tags": ["coding"],
       "vram": [
         { "mib": 5742, "basis": "resident", "card": "RTX 3080 Ti", "ctx": 16384,
-          "source": "docs/benchmark-data.txt: balanced coder7b group, context 4096 x parallel 4, KV included" }
+          "source": "coder7b group, context 4096 x parallel 4, KV included" }
       ]
     },
     {
@@ -98,7 +98,7 @@
       "remote_file": "Qwen2.5-14B-Instruct-Q4_K_M.gguf",
       "file": "Qwen2.5-14B-Instruct-Q4_K_M.gguf",
       "default": true, "tags": ["general", "m3-36gb"],
-      "note": "Does not fit a 12 GB card fully offloaded; use per-agent gpu_layers or CPU.",
+      "note": "Too large to fully offload on a small discrete GPU; use per-agent gpu_layers or CPU.",
       "vram": []
     },
     {
@@ -107,7 +107,7 @@
       "remote_file": "Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf",
       "file": "Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf",
       "default": true, "tags": ["coding"],
-      "note": "Does not fit a 12 GB card fully offloaded; use per-agent gpu_layers or CPU.",
+      "note": "Too large to fully offload on a small discrete GPU; use per-agent gpu_layers or CPU.",
       "vram": []
     },
     {
@@ -116,7 +116,7 @@
       "remote_file": "DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf",
       "file": "DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf",
       "default": true, "tags": ["reasoning"],
-      "note": "Does not fit a 12 GB card fully offloaded; use per-agent gpu_layers or CPU.",
+      "note": "Too large to fully offload on a small discrete GPU; use per-agent gpu_layers or CPU.",
       "vram": []
     },
     {

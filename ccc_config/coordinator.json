@@ -1,6 +1,6 @@
 {
   "coordinator": {
-    "_memory_note": "Linux / RTX 3080 Ti 12 GB VRAM, 31 GB RAM. Two GPU-resident llama groups (Qwen2.5-Coder-7B, Phi-4-mini) + two CPU groups (Llama-3.2-1B router, DeepSeek-R1-14B reasoner). See ccc_config/agents/*.json for the per-group VRAM budget.",
+    "_memory_note": "Stock roster: two GPU-resident llama groups (Qwen2.5-Coder-7B, Phi-4-mini) + two CPU-pinned groups (Llama-3.2-1B router, DeepSeek-R1-14B reasoner). Memory is sized to the machine at /api/configure (proxy_memory_budget); see ccc_config/agents/*.json for placement.",
     "default_mode": "router",
     "modes": {
       "cascade": {

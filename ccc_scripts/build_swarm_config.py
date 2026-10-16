@@ -16,8 +16,8 @@ choice, not a code change.
 
     build_swarm_config.py                       # default roster -> swarm-config.json
     build_swarm_config.py --list                # show available profiles
-    build_swarm_config.py --profile coding      # build + validate, write nothing
-    build_swarm_config.py --profile coding --activate   # -> swarm-config.json
+    build_swarm_config.py --profile NAME        # build + validate, write nothing
+    build_swarm_config.py --profile NAME --activate     # -> swarm-config.json
 
 Only --activate changes what the stack boots with: the proxy serves
 <repo>/swarm-config.json as the default roster (proxy_routes.cpp:55) until a

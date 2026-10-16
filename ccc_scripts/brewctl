@@ -22,7 +22,7 @@ cofiswarm-2-launch.sh:
 
     brewctl up --engine llama --no-index     # llama.cpp roster
     brewctl up --engine vllm  --no-index     # vLLM roster
-    brewctl up --profile coding --no-index   # an exact roster (fixes its own engine)
+    brewctl up --profile NAME --no-index     # an exact roster (fixes its own engine)
 
 The engine is stack-wide, never per agent: vLLM claims its
 --gpu-memory-utilization slice of TOTAL VRAM up front and llama.cpp offloads

@@ -239,7 +239,7 @@ _MODE_MEMORY_WEIGHT: dict[str, float] = {
 # roster runs 8B models — one weight unit is roughly "another concurrent model
 # context of that size".
 _GB_PER_WEIGHT = 4.0
-# …which makes it wrong below that tier: the 12 GB tier ships 3B/1B models, so
+# …which makes it wrong below that tier: smaller hosts run 3B/1B models, so
 # charging 8B-sized units blocked map_reduce and tree_of_thought outright on a
 # host that can run them fine. Scale the unit with the host, capped so 16 GB and
 # larger machines keep the calibrated 4.0 exactly.

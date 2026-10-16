@@ -1,9 +1,0 @@
-{
-  "backend": "vllm",
-  "context": 16384,
-  "engine": "vllm",
-  "gpu_mem_util": 0.86,
-  "model": "${MATRIX_MODEL_DIR}/vllm/Qwen2.5-Coder-7B-Instruct-AWQ",
-  "port": 8100,
-  "server_group": "vllm7b"
-}

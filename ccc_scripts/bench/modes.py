@@ -47,7 +47,7 @@ PROMPTS: dict[str, str] = {
         "    return cache[key]\n"
     ),
     "long": (
-        "We run a multi-agent LLM coordinator on a single 12 GB GPU. Four "
+        "We run a multi-agent LLM coordinator on a single GPU. Four "
         "llama.cpp servers share the card: a 7B coder serving four agents, a "
         "3.8B general model serving seven, a 1B router classifier, and a 14B "
         "reasoner pinned to CPU. Requests fan out in parallel and a synthesizer "

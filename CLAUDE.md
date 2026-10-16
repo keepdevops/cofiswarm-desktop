@@ -171,11 +171,11 @@ change a prompt, edit `ccc_config/agents/` — once.
 ```bash
 python3 ccc_scripts/build_swarm_config.py --list                     # profiles, engines, default
 python3 ccc_scripts/build_swarm_config.py --engine vllm              # stack-wide engine
-python3 ccc_scripts/build_swarm_config.py --profile coding           # build only
-python3 ccc_scripts/build_swarm_config.py --profile coding --activate
-python3 ccc_scripts/build_swarm_config.py --set-default vllm
+python3 ccc_scripts/build_swarm_config.py --profile NAME             # build only
+python3 ccc_scripts/build_swarm_config.py --profile NAME --activate
+python3 ccc_scripts/build_swarm_config.py --set-default NAME
 python3 ccc_scripts/build_swarm_config.py --stock                    # ignore default, use ccc_config/agents/
-./ccc_scripts/cofiswarm-2-launch.sh --engine vllm                    # or --profile coding
+./ccc_scripts/cofiswarm-2-launch.sh --profile NAME                   # or --engine vllm
 ```
 
 Resolution order: explicit `--profile` → `--engine` → `--stock` → the name in
@@ -185,12 +185,17 @@ through the default marker **activates** it, otherwise the setting would do noth
 
 **No default is shipped.** The `.default` / `.default-<engine>` markers are per-machine
 state, gitignored, written only by `--set-default` or `--engine` on that box. They were
-once tracked, which imposed the 3080 Ti's `balanced` roster on every checkout — including a
+once tracked, which imposed one machine's roster on every checkout — including a
 Mac that lacked its models, so every bare launch failed configure. On a fresh checkout a
-bare `cofiswarm-2-launch.sh` leaves `swarm-config.json` untouched, a bare
-`build_swarm_config.py` builds the stock `ccc_config/agents/`, `--engine vllm` resolves (one
-vLLM profile) and `--engine llama` is the ambiguity error until you pick with `--profile`
-or `--set-default`.
+bare `cofiswarm-2-launch.sh` leaves `swarm-config.json` untouched and a bare
+`build_swarm_config.py` builds the stock `ccc_config/agents/`.
+
+**No profiles are shipped either.** The five that were (`vllm`, `balanced`, `balanced-spec`,
+`coding`, `reasoning`) were each tuned for one specific GPU, and were removed on 2026-10-16
+together with their benchmark records. The proxy now sizes whatever roster runs to the
+machine it is on (see the memory budget below), so the stock roster is the default
+everywhere. `--engine X` with no profile using X is a clear error ("no roster profile uses
+the X engine"). How to write a profile: `ccc_config/rosters/README.md`.
 
 ### Engine selection is stack-wide, not per agent
 
@@ -208,7 +213,7 @@ launch keeps the choice.
 
 Mixed-engine rosters are still supported and tested (`ccc_ui/src/components/mixedEngines.test.js`
 covers engine-segregated port groups, per-engine KV accounting, 200-case stress runs) —
-they simply do not fit a 12 GB card.
+they need more VRAM than one card has unless the card is large.
 
 ### UI: the Stack engine selector
 
@@ -233,87 +238,15 @@ from the proxy (`/api/swarm-config`) with no static fallback — proxy down mean
 not a stale snapshot. Sizing is the live
 memory map (`GET /api/memory`), not a 12/16/32 GB config file.
 
-Profiles shipped for a 12 GB card, all measured on an RTX 3080 Ti:
+`ccc_scripts/bench` still measures engines and modes on the current box (`python3 -m bench
+engine --engine llama-gpu|llama-cpu|vllm`, `python3 -m bench modes`). It is stdlib-only and
+refuses any non-loopback host, so it is safe on a disconnected box. Re-measure on the machine
+in question rather than trusting another machine's numbers.
 
-| profile | shape | note |
-|---|---|---|
-| `vllm` | one vLLM server, all 13 agents | ~10.6 GB, best concurrency |
-| `balanced` | Coder-7B + Phi-4-mini + 1B on GPU, 14B on CPU | keeps both quality tiers |
-| `balanced-spec` | `balanced` + speculative decoding on the Coder-7B | **1.5-1.8x on code, 0.47x on prose**, +726 MB |
-| `coding` | Coder-14B (4 coding + reasoner) + 1B | best single coding model |
-| `reasoning` | R1-14B + 3B | fast reasoner, **no VRAM left for the RAG embedder** |
-
-Per-engine and per-mode numbers for this card are in
-[`docs/engine-and-mode-benchmarks.md`](docs/engine-and-mode-benchmarks.md),
-reproducible with the `ccc_scripts/bench` harness (`python3 -m bench engine
---engine llama-gpu|llama-cpu|vllm`, `python3 -m bench modes`). It is stdlib-only
-and refuses any non-loopback host, so it is safe on a disconnected box. Two
-results that contradict the obvious guess: **Phi-4-mini prefills 18x slower than
-the Coder-7B** (139 vs 2490 tok/s) while decoding 55% faster — prefill and decode
-do not rank the same way, and it serves 7 of the 13 agents — and **`router1b` has
-`parallel=1`**, so four concurrent requests serialise rather than batch (TTFT p50
-0.021s → 1.210s), which is in the critical path of every routed request because
-`foreman` on that port is the router classifier.
-
-**`balanced-spec` is `balanced` with llama.cpp's native speculative decoding** on the
-`coder7b` group, driven from `extra_args` — no code path of its own. Measured on the
-RTX 3080 Ti against Coder-7B with `--spec-draft-n-max 8`.
-
-**It is not a uniform speedup, and it can be a large slowdown.** The gain is
-entirely a function of how predictable the output is to the 0.5B draft: accepted
-draft tokens are nearly free, rejected ones are wasted verification. Same server,
-same prompts, 256 `max_tokens`, median of 3 (`docs/benchmark-data.txt` §6):
-
-| probe | `balanced` | `balanced-spec` | ratio |
-|---|---|---|---|
-| pure code (write a class) | 123.7 tok/s | **181.1** | **1.46x** |
-| boilerplate (20 dataclasses) | 120.6 | **219.0** | **1.82x** |
-| prose (no code, no lists) | 120.8 | **57.1** | **0.47x — 2.1x SLOWER** |
-
-The baseline is flat at ~121 tok/s whatever the content, as it must be with no
-speculation; only the `-spec` column moves. So an earlier "1.27x single-request"
-reading was a code-shaped prompt, not a general result — on prose-leaning
-workloads the profile is a **net loss** (short 0.52x, medium 0.94x, long 0.68x,
-4-concurrent 0.92x).
-
-**Which modes benefit is the opposite of the intuitive answer.** Measured end to end
-through the coordinator at a fixed 6-agent roster, of which only `architect` and
-`debugger` sit on the spec-enabled `coder7b` group (`docs/benchmark-data.txt`,
-`coordinator modes` blocks), tok/s `balanced` → `balanced-spec`:
-
-| mode | short | medium | long |
-|---|---|---|---|
-| `flat` | 126.6 → **190.3** | 136.9 → **229.5** | 127.8 → **186.8** |
-| `cascade` | 148.7 → **174.0** | 163.9 → **220.9** | 162.8 → **199.1** |
-| `pipeline` | 137.1 → 156.7 | 141.3 → 158.9 | 138.4 → **129.2** |
-| `router` | 144.4 → **117.5** | 112.8 → 110.9 | 171.1 → **115.5** |
-
-`flat` and `cascade` gain **most**, not least: both join on every agent, so making
-the two coder agents finish sooner releases the barrier sooner. `pipeline` is
-near-flat — its spec agents are 2 of 6 *sequential* stages, and each stage inherits
-a growing prose context, which is where speculation loses. `router` is consistently
-**worse**: it selects 1-2 agents, `foreman` and the Phi-4-mini agents gain nothing,
-and the run still pays speculation overhead on prose-shaped output. An earlier note
-here claimed the reverse (a `router` lever that "barely moves `flat`/`cascade`") on
-saturated-batch reasoning; at this roster size the fan-out does not saturate the
-card, so that argument does not apply.
-
-On top of that: **+726 MB measured** on the `coder7b` group (5742 → 6468 MiB;
-`balanced` totals 10.8 GB, `balanced-spec` 11.5 GB of 12), which is why it is a
-separate profile rather than the default.
-
-**What predicts the gain is the AGENT'S OUTPUT SHAPE, not the user's topic.** That
-is why the mode numbers above improve on prose-leaning prompts: `architect`'s system
-prompt mandates "ASCII UML diagrams, component relationships" and `debugger` emits
-structured root-cause analysis, so both produce highly predictable text whatever
-they are asked about. An agent whose system prompt calls for flowing prose will lose
-on the same profile. Check `system_prompt`, not the question.
-
-Re-measure with `python3 -m bench engine --engine llama-gpu --port 8086 --report FILE`
-and `python3 -m bench modes --report FILE` under each profile rather than trusting a
-single number — including these.
-
-Three traps, all found the hard way:
+**Speculative decoding** is llama.cpp-native, driven from an agent's `extra_args` — no code
+path of its own. It is not a uniform speedup: it is fast on predictable output (code,
+boilerplate) and can be several times *slower* on prose, and what predicts that is the
+**agent's output shape** (its `system_prompt`), not the user's topic. Three traps:
 
 - **`--spec-draft-model` alone does nothing.** `--spec-type` defaults to `none`, so the
   draft model loads, is never used, and throughput is byte-identical. `--spec-type
@@ -322,18 +255,17 @@ Three traps, all found the hard way:
   names are `--spec-draft-n-max` / `--spec-draft-n-min`. Recipes copied from older docs
   fail here.
 - **It is near-lossless, not bit-identical.** Batched draft verification takes a
-  different numeric path than single-token decode, so a near-tie argmax can flip — a
-  300-token generation matched baseline for 833 chars, then chose a synonym.
+  different numeric path than single-token decode, so a near-tie argmax can flip.
 
-It requires `small/Qwen2.5-Coder-0.5B-Instruct-Q8_0.gguf` (`models_hf.sh` fetches it by
-default); llama-server will not start without it. `build_swarm_config.py` expands
+The draft model (`qwen2.5-coder-0.5b` in the catalogue) is not a default download any more;
+fetch it with `models_hf.sh --model qwen2.5-coder-0.5b`. `build_swarm_config.py` expands
 `${MATRIX_MODEL_DIR}` in `extra_args` as well as in `model`, so no absolute path is
 committed. Not to be confused with the Python `speculative` orchestrate mode, which is
 a different and unrelated thing (see `modes/speculative.py`).
 
 **`context` means different things per backend.** For llama the server's `-c` is
 `context * parallel` (`proxy_configure_spawn_args.h`); for vLLM `context` maps straight
-to `--max-model-len` (`proxy_configure_spawn.cpp`). The vLLM profiles therefore drop
+to `--max-model-len` (`proxy_configure_spawn.cpp`). A vLLM placement therefore drops
 `gpu_layers` / `flash_attn` / `ctx_cap` / `parallel` rather than leave stale llama knobs.
 
 **llama-server memory is sized from the machine at `/api/configure`** (`proxy_memory_budget*`,
@@ -352,7 +284,7 @@ disables it; an explicit `--cache-ram` in `extra_args` is kept and counted.
 
 **A `--device none` in an agent's `extra_args` pins it to CPU, and `extra_args` merges
 per SERVER GROUP.** `foreman` and `reasoner` carry one in the stock roster — a deliberate
-workaround, since the full roster is 1.63x this card. But co-group a pinned agent with
+workaround, since the full roster does not fit a small discrete GPU. But co-group a pinned agent with
 unpinned ones and the whole group lands on CPU at ~5 tok/s while `--n-gpu-layers 99` is
 still on the command line.
 
@@ -373,13 +305,15 @@ vLLM is an **optional, self-contained backend**. The C++ side already supports i
 bash ccc_scripts/install-linux-vllm.sh          # conda env `matrix-vllm` (--check / --force)
 bash ccc_scripts/vllm-models.sh --list          # known AWQ models
 bash ccc_scripts/vllm-models.sh --model coder7b # -> $MATRIX_MODEL_DIR/vllm/
-./ccc_scripts/cofiswarm-2-launch.sh --profile vllm
+./ccc_scripts/cofiswarm-2-launch.sh --profile NAME   # a vLLM profile you create
 ```
 
 Isolation is total: conda env `matrix-vllm` — the backend env, distinct from the
 `vllm-env` control plane despite the names; see Environment — weights under
-`$MATRIX_MODEL_DIR/vllm/` (never the GGUF tree), roster in `ccc_config/rosters/vllm/`.
-Delete all three and the stack is unchanged.
+`$MATRIX_MODEL_DIR/vllm/` (never the GGUF tree), and a roster profile of your own
+(`ccc_config/rosters/README.md` has a vLLM placement example). Delete all three and the
+stack is unchanged. No vLLM profile is shipped; the UI's Stack engine selector can also
+switch a roster to vLLM.
 
 **The env NAME is load-bearing.** `matrix_env.cpp` probes
 `~/{miniforge3,mambaforge,miniconda3,anaconda3}/envs/matrix-vllm/bin/python3` and
@@ -397,8 +331,8 @@ on its bundled CCCL headers and the engine aborts with `EngineCore failed to sta
 which reads like an OOM and is not. Unset it once the toolkit matches.
 
 vLLM claims its `--gpu-memory-utilization` slice of **total** VRAM up front, so it cannot
-share a 12 GB card with llama servers. The `vllm` profile is one model for all 13 agents
-at `gmu 0.86`, which leaves the bge embedder its ~454 MiB so RAG keeps working.
+share a GPU with llama servers. Leave the RAG embedder room under `gpu_mem_util` (it
+needs ~0.5 GB of VRAM) or RAG stops working.
 
 ## Environment
 
