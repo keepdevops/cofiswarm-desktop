@@ -51,6 +51,17 @@ def coord():
     return COORD_URL
 
 
+@pytest.fixture(scope="module")
+def mlx_coord(coord):
+    """A coordinator that actually serves MLX. A llama- or vLLM-only roster
+    answers every /api/mlx/* request with 503 "no MLX agents configured", which
+    says nothing about the concurrency these tests exercise — skip, don't fail."""
+    r = _submit(coord)
+    if r.status_code == 503 and "no MLX agents configured" in r.text:
+        pytest.skip("coordinator has no MLX agents configured (llama/vLLM roster)")
+    return coord
+
+
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def _submit(url: str, prompt: str = "hi", **kw) -> requests.Response:
@@ -70,10 +81,10 @@ def _stream_body(url: str, prompt: str = "hi", **kw) -> tuple[int, str]:
 
 # ── Concurrent submit — per-port mutex serialises correctly ───────────────────
 
-def test_20_concurrent_submits_no_crash(coord):
+def test_20_concurrent_submits_no_crash(mlx_coord):
     """20 concurrent submits — all return valid status, no 5xx."""
     with concurrent.futures.ThreadPoolExecutor(max_workers=20) as pool:
-        futs = [pool.submit(_submit, coord, f"concurrent {i}",
+        futs = [pool.submit(_submit, mlx_coord, f"concurrent {i}",
                             session_id=f"chaos-{i}")
                 for i in range(20)]
         results = [f.result(timeout=30) for f in concurrent.futures.as_completed(futs)]
@@ -83,10 +94,10 @@ def test_20_concurrent_submits_no_crash(coord):
     assert failures == [], "\n".join(failures)
 
 
-def test_10_concurrent_streams_no_crash(coord):
+def test_10_concurrent_streams_no_crash(mlx_coord):
     """10 concurrent SSE streams — all complete, no 5xx."""
     def _do(i):
-        return _stream_body(coord, prompt=f"concurrent stream {i}",
+        return _stream_body(mlx_coord, prompt=f"concurrent stream {i}",
                             session_id=f"stream-chaos-{i}")
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:
@@ -97,13 +108,13 @@ def test_10_concurrent_streams_no_crash(coord):
     assert failures == [], "\n".join(failures)
 
 
-def test_mixed_concurrent_submit_and_stream(coord):
+def test_mixed_concurrent_submit_and_stream(mlx_coord):
     """Simultaneous submit + stream requests — no interference."""
     def _do_submit(i):
-        return ("submit", _submit(coord, prompt=f"mix-submit-{i}").status_code)
+        return ("submit", _submit(mlx_coord, prompt=f"mix-submit-{i}").status_code)
 
     def _do_stream(i):
-        s, b = _stream_body(coord, prompt=f"mix-stream-{i}")
+        s, b = _stream_body(mlx_coord, prompt=f"mix-stream-{i}")
         return ("stream", s)
 
     tasks = [_do_submit, _do_stream] * 5
@@ -119,16 +130,16 @@ def test_mixed_concurrent_submit_and_stream(coord):
 
 # ── Session clear racing with submits ─────────────────────────────────────────
 
-def test_session_clear_during_concurrent_submits(coord):
+def test_session_clear_during_concurrent_submits(mlx_coord):
     """session/clear racing with submits — no 5xx, no deadlock."""
     def _do_submit(i):
-        return _submit(coord, prompt=f"clear-race-{i}",
+        return _submit(mlx_coord, prompt=f"clear-race-{i}",
                        session_id=f"sr-{i % 5}").status_code
 
     def _do_clear(i):
         sid = f"sr-{i % 5}" if i % 3 != 0 else None
         body = {"session_id": sid} if sid else {}
-        r = requests.post(f"{coord}/api/mlx/session/clear", json=body, timeout=5)
+        r = requests.post(f"{mlx_coord}/api/mlx/session/clear", json=body, timeout=5)
         return r.status_code
 
     tasks = ([lambda i=i: _do_submit(i) for i in range(10)] +
