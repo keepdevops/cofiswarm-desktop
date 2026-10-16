@@ -42,20 +42,28 @@ export async function fetchModels() {
 }
 
 /**
- * Fetch base swarm role definitions from swarm-config.json.
- * Falls back to /swarm-config.json (public static) when the proxy is unreachable.
+ * Fetch the roster the proxy is running (GET /api/swarm-config). There is no
+ * static fallback: the old /swarm-config.json copy in public/ was a snapshot
+ * of some earlier build, so an offline UI showed a roster nothing was running.
+ * An unreachable proxy rejects with code 'PROXY_UNREACHABLE' so callers can
+ * tell "stack is down" from a proxy that answered with an error.
  */
 export async function fetchSwarmConfig() {
   return coalesce('swarm-config', async () => {
+    let response;
     try {
-      const response = await fetch(`${API_BASE}/swarm-config`);
-      if (response.ok) return response.json();
-    } catch {
-      // proxy not running — fall through to static fallback
+      response = await fetch(`${API_BASE}/swarm-config`);
+    } catch (e) {
+      console.error(`[configApi] GET ${API_BASE}/swarm-config failed — is the proxy running?`, e);
+      const err = new Error('Failed to fetch swarm config: proxy unreachable');
+      err.code = 'PROXY_UNREACHABLE';
+      throw err;
     }
-    const fallback = await fetch('/swarm-config.json');
-    if (!fallback.ok) throw new Error('Failed to fetch swarm config (proxy and static fallback both unavailable)');
-    return fallback.json();
+    if (!response.ok) {
+      console.error(`[configApi] GET ${API_BASE}/swarm-config failed: HTTP ${response.status}`);
+      throw new Error(`Failed to fetch swarm config: HTTP ${response.status}`);
+    }
+    return response.json();
   });
 }
 

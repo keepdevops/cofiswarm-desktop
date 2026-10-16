@@ -58,9 +58,24 @@ def test_generator_produces_expected_structure(staged_repo: Path) -> None:
         assert "agent_id" not in agent
         assert "name" in agent
 
-    # ccc_ui/public/ copy is byte-identical.
-    assert (staged_repo / "ccc_ui" / "public" / "swarm-config.json").read_bytes() == \
-        (staged_repo / "swarm-config.json").read_bytes()
+    # swarm-config.json is the only file written: no public/ mirror (the UI
+    # reads the roster from the proxy) and no per-profile copies.
+    assert sorted(p.name for p in staged_repo.glob("swarm-config*.json")) == ["swarm-config.json"]
+    assert not list((staged_repo / "ccc_ui" / "public").iterdir())
+
+
+def test_profile_without_activate_writes_nothing(staged_repo: Path) -> None:
+    rosters = staged_repo / "ccc_config" / "rosters" / "tiny"
+    rosters.mkdir(parents=True)
+    src = sorted(AGENTS_DIR.glob("*.json"))[0]
+    (rosters / src.name).write_text(src.read_text())
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--root", str(staged_repo), "--profile", "tiny"],
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert not list(staged_repo.glob("swarm-config*.json"))
+    assert not list((staged_repo / "ccc_ui" / "public").iterdir())
 
 
 @pytest.mark.parametrize("extra", [[], ["--stock"]], ids=["bare", "stock"])
@@ -124,8 +139,8 @@ def test_generator_matches_committed_agent_tree(staged_repo: Path) -> None:
 
     Runs against staged_repo, which copies the REAL agent files into tmp_path,
     rather than against ROOT. Coverage is identical — the same committed agent
-    tree is the input either way — but the generator no longer writes
-    swarm-config.json and ccc_ui/public/swarm-config.json in the working tree.
+    tree is the input either way — but the generator no longer writes the
+    working tree's swarm-config.json.
     Those are live runtime config: the proxy serves them and the UI reads them,
     so `pytest` was quietly rewriting the running stack's roster mid-run. They
     are gitignored, so nothing showed up in git status to hint at it.
