@@ -8,7 +8,9 @@ import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
 import DeployProgress from './DeployProgress';
 import GraphPresetBar from './GraphPresetBar';
 import PatternPicker from './PatternPicker';
-import { shortModel, normalizeBackend, DEFAULT_BACKEND } from './coordinatorData';
+import { normalizeBackend, DEFAULT_BACKEND } from './coordinatorData';
+import ConfigureRoster from './ConfigureRoster';
+import GraphToolbar from './GraphToolbar';
 import StackEngineSelect from './StackEngineSelect';
 import { unknownModels } from './coordinatorAutotuneKeys';
 
@@ -218,38 +220,8 @@ export default function ConfigureAgents({
 
       <ResizableColumns
         left={(
-        <aside className="cf-roster">
-          <div className="cf-roster__head">
-            <h2 className="cf-roster__title">Agents in Workspace</h2>
-            <span className="cf-roster__synced">Synced with graph</span>
-          </div>
-          <button type="button" className="cf-btn cf-btn--ghost cf-btn--sm cf-roster__add"
-            onClick={addNode}>+ Add Agent</button>
-          <ul className="cf-roster__list">
-            {agents.map((a) => (
-              <li key={a.id} className="cf-roster__item">
-                <div className="cf-roster__meta">
-                  <span className="cf-roster__name">{a.name}</span>
-                  <span className="cf-roster__model" title={a.model}>{shortModel(a.model) || a.model}</span>
-                  {missingModels.has(a.id) && (
-                    <span className="cf-roster__warn" role="img" aria-label="Model missing from catalogue"
-                      title="This model is not in the scanned catalogue — memory is estimated and launch will fail. Pick another in Edit.">⚠</span>
-                  )}
-                </div>
-                <div className="cf-roster__btns">
-                  <button type="button" className="cf-link" onClick={() => setEditing(a)}>
-                    ✎ Edit
-                  </button>
-                  <button type="button" className="cf-trash" aria-label={`Delete ${a.name}`}
-                    onClick={() => deleteAgent(a.id)}>🗑</button>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <p className="cf-roster__hint">
-            ⓘ Add agents here or from the graph on the right — the list and graph stay in sync.
-          </p>
-        </aside>
+        <ConfigureRoster agents={agents} missingModels={missingModels}
+          onAdd={addNode} onEdit={setEditing} onDelete={deleteAgent} />
         )}
         right={(
         <section className="cf-graph">
@@ -258,37 +230,12 @@ export default function ConfigureAgents({
             {onSelectPattern && (
               <PatternPicker selected={patternId} onSelect={onSelectPattern} />
             )}
-            <div className="cf-graph__tools">
-              <button type="button"
-                className={`cf-btn cf-btn--ghost cf-btn--sm${addEdgeMode ? ' cf-btn--on' : ''}`}
-                onClick={toggleAddEdge}>🔗 Add Edge</button>
-              <button type="button" className="cf-btn cf-btn--ghost cf-btn--sm" onClick={addNode}>
-                + Add Node</button>
-              <button type="button" className="cf-btn cf-btn--warn cf-btn--sm" onClick={resetGraph}
-                disabled={!patternId}
-                title="Re-apply the pattern's default relationships over the current agents">
-                ↺ Reset to Pattern</button>
-              <button type="button" className="cf-btn cf-btn--warn cf-btn--sm" onClick={restoreDefaults}
-                title="Restore the default agents and relationships, discarding all changes">
-                ⤺ Restore Defaults</button>
-              {onReloadModels && (
-                <button type="button" className="cf-btn cf-btn--ghost cf-btn--sm"
-                  onClick={onReloadModels}
-                  title="Re-scan the models directory. The catalogue also refreshes when this window regains focus.">
-                  ↻ Refresh Models</button>
-              )}
-              {showRounds && (
-                <label className="cf-rounds" title="Bounded-iteration rounds for this cyclic graph (feedback loops replay this many times)">
-                  ↻ Rounds
-                  <input type="number" min="1" max="10" className="cf-rounds__input"
-                    value={rounds}
-                    onChange={(e) => {
-                      const v = parseInt(e.target.value, 10);
-                      onRoundsChange?.(Number.isFinite(v) && v >= 1 ? v : 1);
-                    }} />
-                </label>
-              )}
-            </div>
+            <GraphToolbar
+              addEdgeMode={addEdgeMode} onToggleAddEdge={toggleAddEdge} onAddNode={addNode}
+              onResetGraph={resetGraph} canReset={!!patternId}
+              onRestoreDefaults={restoreDefaults} onReloadModels={onReloadModels}
+              showRounds={showRounds} rounds={rounds} onRoundsChange={onRoundsChange}
+            />
           </div>
           {onSaveGraph && (
             <GraphPresetBar

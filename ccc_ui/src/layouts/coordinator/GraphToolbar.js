@@ -1,0 +1,45 @@
+import React from 'react';
+
+/**
+ * The execution graph's tool row: Add Edge toggle, Add Node, the two resets,
+ * Refresh Models, and the Rounds input for a cyclic graph. Presentational —
+ * ConfigureAgents owns the edit-mode state and the handlers.
+ */
+export default function GraphToolbar({
+  addEdgeMode, onToggleAddEdge, onAddNode, onResetGraph, canReset,
+  onRestoreDefaults, onReloadModels, showRounds, rounds, onRoundsChange,
+}) {
+  return (
+    <div className="cf-graph__tools">
+      <button type="button"
+        className={`cf-btn cf-btn--ghost cf-btn--sm${addEdgeMode ? ' cf-btn--on' : ''}`}
+        onClick={onToggleAddEdge}>🔗 Add Edge</button>
+      <button type="button" className="cf-btn cf-btn--ghost cf-btn--sm" onClick={onAddNode}>
+        + Add Node</button>
+      <button type="button" className="cf-btn cf-btn--warn cf-btn--sm" onClick={onResetGraph}
+        disabled={!canReset}
+        title="Re-apply the pattern's default relationships over the current agents">
+        ↺ Reset to Pattern</button>
+      <button type="button" className="cf-btn cf-btn--warn cf-btn--sm" onClick={onRestoreDefaults}
+        title="Restore the default agents and relationships, discarding all changes">
+        ⤺ Restore Defaults</button>
+      {onReloadModels && (
+        <button type="button" className="cf-btn cf-btn--ghost cf-btn--sm"
+          onClick={onReloadModels}
+          title="Re-scan the models directory. The catalogue also refreshes when this window regains focus.">
+          ↻ Refresh Models</button>
+      )}
+      {showRounds && (
+        <label className="cf-rounds" title="Bounded-iteration rounds for this cyclic graph (feedback loops replay this many times)">
+          ↻ Rounds
+          <input type="number" min="1" max="10" className="cf-rounds__input"
+            value={rounds}
+            onChange={(e) => {
+              const v = parseInt(e.target.value, 10);
+              onRoundsChange?.(Number.isFinite(v) && v >= 1 ? v : 1);
+            }} />
+        </label>
+      )}
+    </div>
+  );
+}
