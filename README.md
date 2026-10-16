@@ -412,7 +412,6 @@ ccc_scripts/
   ├─ yyyyy/build_cpp_cmake.sh     Same build via CMake (`npm run build:bin:cmake`)
   ├─ yyyyy/build_cpp_tests.sh     C++ unit-test binaries (built separately)
   ├─ build_swarm_config.py  Merge ccc_config/agents/*.json → swarm-config.json
-  ├─ migrate_swarm_config.py  Split legacy swarm-config.json → ccc_config/agents/
   └─ rag-docker-compose.sh  pgvector stack wrapper (up/down/psql/nuke/…)
 ccc_test/           Launcher / package-root tests (`node --test ccc_test/launcher/*.test.mjs`)
 licensing/ legal/ licensing-server/

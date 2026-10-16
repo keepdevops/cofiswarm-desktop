@@ -52,8 +52,7 @@ jobs:
           .venv/bin/python -m pytest -q \
             ccc_code/cpp/yyyyy/tests/test_brewctl_rag.py \
             ccc_code/cpp/yyyyy/tests/test_build_swarm_config.py \
-            ccc_code/cpp/yyyyy/tests/test_gguf_to_mlx.py \
-            ccc_code/cpp/yyyyy/tests/test_migrate_swarm_config.py
+            ccc_code/cpp/yyyyy/tests/test_gguf_to_mlx.py
 
   ui-docker-build:
     name: production UI docker build

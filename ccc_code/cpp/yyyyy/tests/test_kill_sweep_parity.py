@@ -67,17 +67,31 @@ def test_kill_sh_sweeps_both_sidecar_spellings():
 
 
 def test_kill_sh_frees_every_shutdown_port():
-    """Ports in shutdown.PORTS must also be in the bash PORTS array."""
-    from orchestration.lifecycle.shutdown import PORTS as PY_PORTS
+    """matrix-kill.sh must free every port brewctl down frees.
+
+    Both now read the port table in ccc_config/stack-defaults.json — shutdown
+    through _owned.stack_ports(), matrix-kill.sh through stack-ports.sh — so
+    the guard is that the two readers return the same set and that the bash
+    script builds its list from its reader rather than a hand-kept copy.
+    """
+    import os
+    import subprocess
+
+    from orchestration.lifecycle._owned import stack_ports
 
     text = _kill_sh_text()
-    m = re.search(r"^PORTS=\(([^)]*)\)", text, re.MULTILINE)
-    assert m, "matrix-kill.sh must define a PORTS=(...) array"
-    raw = m.group(1)
-    # 8090 is written as "${RAG_EMBED_PORT:-8090}", so match the defaults too.
-    sh_ports = {int(n) for n in re.findall(r"\d+", raw)}
-    missing = sorted(p for p in PY_PORTS if p not in sh_ports)
-    assert not missing, (
-        f"matrix-kill.sh PORTS is missing {missing} from shutdown.PORTS — those "
-        f"ports stay held when brewctl down cannot run."
-    )
+    assert "stack-ports.sh" in text and "< <(stack_ports)" in text, (
+        "matrix-kill.sh must build PORTS from stack-ports.sh, not a hand-kept list")
+
+    # Defaults only: no port overrides from the caller's environment.
+    env = {k: v for k, v in os.environ.items()
+           if not k.endswith("_PORT") and k != "MLX_COORD_PORT"}
+    repo = pathlib.Path(__file__).resolve().parents[4]
+    out = subprocess.run(["bash", "-c", ". ccc_scripts/stack-ports.sh; stack_ports"],
+                         cwd=repo, env=env, capture_output=True, text=True, check=False)
+    assert out.returncode == 0, out.stderr
+    sh_ports = {int(p) for p in out.stdout.split()}
+    py_ports = set(stack_ports(env))
+    assert sh_ports == py_ports, (
+        f"bash frees {sorted(sh_ports)}, brewctl down frees {sorted(py_ports)} — "
+        f"a port only one side knows stays held when the other runs.")

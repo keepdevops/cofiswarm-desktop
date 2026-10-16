@@ -253,12 +253,14 @@ def test_brewctl_rag_export_calls_run_export(tmp_path):
     run.assert_called_once_with("3f9a12bc", "architect,security", tmp_path / "p.md", True)
 
 
-def test_brewctl_wrapper_runs_the_implementation():
-    # ccc_scripts/brewctl is a thin wrapper, not a second copy: running it must
-    # reach brewctl.py's argument parser.
+def test_brewctl_has_one_implementation():
+    # ccc_scripts/brewctl is the implementation and brewctl.py a symlink to it.
+    # They were once two tracked copies that drifted (the .py lost `reap`), so
+    # there must never be a second file again — and both names must work.
     import subprocess
-    out = subprocess.run([sys.executable, str(SCRIPTS / "brewctl"), "--help"],
+    assert (SCRIPTS / "brewctl.py").is_symlink()
+    assert (SCRIPTS / "brewctl.py").resolve() == (SCRIPTS / "brewctl").resolve()
+    out = subprocess.run([sys.executable, str(SCRIPTS / "brewctl"), "rag", "--help"],
                          capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr
-    assert "rag" in out.stdout
-    assert len((SCRIPTS / "brewctl").read_text().splitlines()) < 30
+    assert "export" in out.stdout
