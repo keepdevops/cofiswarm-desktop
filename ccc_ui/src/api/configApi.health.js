@@ -39,7 +39,9 @@ export async function clearKvCache() {
 
 // A proxy that accepts the connection but never answers would otherwise leave
 // the first status check — and every screen gated on it — pending forever.
-export const HEALTH_TIMEOUT_MS = 3000;
+// 5 s, not 3: a new tab's first connection can queue briefly behind other tabs'
+// keep-alives on the proxy, and a queued health check is not an offline stack.
+export const HEALTH_TIMEOUT_MS = 5000;
 
 export async function checkHealth() {
   const controller = new AbortController();
