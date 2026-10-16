@@ -32,7 +32,7 @@ not a sync target**. A newer commit date on one lineage does not make another st
 
 ```
 ccc_code/cpp/       C++ coordinator + proxy source (cpp_core/)
-ccc_config/         agents/, coordinator.json, system_cluster.yaml
+ccc_config/         agents/, rosters/, model-catalog.json, coordinator.json, system_cluster.yaml
 ccc_docker/         Dockerfiles (dev, metal, vllm-metal), pgvector/, production/
 ccc_inf/            backends/ + orchestration/ (Python: lifecycle, rag/store.py)
 ccc_scripts/        brewctl, bin/cofiswarm-desktop.mjs, build + launch scripts, bench/
@@ -134,6 +134,13 @@ them from (`MATRIX_BIN_DIR` overrides for brewctl). The proxy respawns the
 coordinator from its own directory, not the project root.
 
 `npm publish` is deliberately blocked by `prepublishOnly`.
+
+**Downloadable models live in `ccc_config/model-catalog.json`** — the one table
+`models_hf.sh` (llama) and `vllm-models.sh` (vllm) read via `model_catalog.py`
+(`--list`, `--model ID`, `--skip ID`). It is what *can* be fetched; what is on disk
+is the proxy scan, `GET /api/models`, and the UI uses only that — there is no static
+`models.json` fallback any more. `vram` holds measurements with their card and
+context only; an empty list means unmeasured, not zero.
 
 ## Roster profiles
 

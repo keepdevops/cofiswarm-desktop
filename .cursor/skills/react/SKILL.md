@@ -54,8 +54,9 @@ Buttons size to their labels at **36px** height. Title row uses
 - Product copy: Cofiswarm Desktop. Internals stay `MATRIX_*`. No `COFISWARM_*`,
   no ZeroMQ, no Go-lineage names.
 - Backend ids: `llama` · `mlx` · `vllm` (never `llamacpp`). Default `llama`.
-- Empty proxy model scan **is** the catalogue (`configApi.js`); `/models.json`
-  only when the proxy is down.
+- The proxy model scan **is** what is on disk, even when empty (`configApi.js`).
+  There is no static fallback: proxy down → `fetchModels` rejects. Downloadable
+  models are `ccc_config/model-catalog.json` (scripts only, not the UI).
 
 ## Tests
 

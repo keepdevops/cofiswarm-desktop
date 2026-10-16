@@ -1,4 +1,4 @@
-// expand_model_path: bundled configs and the UI's static models.json name models
+// expand_model_path: bundled agent configs and rosters name models
 // under the Linux default /opt/matrix/models/. On a host whose MATRIX_MODEL_DIR
 // differs (macOS: /Users/Shared/llama/models) those paths must be rewritten, or
 // the proxy's pre-flight rejects every config-default model and launch fails.

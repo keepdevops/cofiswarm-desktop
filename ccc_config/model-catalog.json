@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "_doc": [
+    "Models the download scripts can fetch. Read by ccc_scripts/model_catalog.py;",
+    "models_hf.sh fetches the llama entries, vllm-models.sh the vllm ones.",
+    "This is what CAN be downloaded. What is on disk is GET /api/models (the proxy scan).",
+    "file is the local name: upstream names, never role names, so one file is never fetched twice.",
+    "dir is the tier folder under $MATRIX_MODEL_DIR, a contract with ccc_config/agents/*.json.",
+    "size_gb is the download size from the HuggingFace API (vllm: the filtered snapshot).",
+    "vram lists measurements only, each with the card and conditions it was taken under.",
+    "An empty vram list means not measured, not zero. Re-measure with python3 -m bench."
+  ],
+  "models": [
+    {
+      "id": "qwen2.5-coder-0.5b", "backend": "llama", "dir": "small", "quant": "Q8_0", "size_gb": 0.53,
+      "repo": "bartowski/Qwen2.5-Coder-0.5B-Instruct-GGUF",
+      "remote_file": "Qwen2.5-Coder-0.5B-Instruct-Q8_0.gguf",
+      "file": "Qwen2.5-Coder-0.5B-Instruct-Q8_0.gguf",
+      "default": true, "tags": ["draft"],
+      "note": "Speculative draft for the Coder-7B; required by the balanced-spec profile, whose llama-server will not start without it.",
+      "vram": [
+        { "mib": 726, "basis": "added", "card": "RTX 3080 Ti", "ctx": 16384,
+          "source": "docs/benchmark-data.txt: coder7b group 5742 -> 6468 MiB with --spec-draft-n-max 8" }
+      ]
+    },
+    {
+      "id": "llama3.2-1b", "backend": "llama", "dir": "small", "quant": "Q4_K_M", "size_gb": 0.81,
+      "repo": "bartowski/Llama-3.2-1B-Instruct-GGUF",
+      "remote_file": "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+      "file": "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+      "default": true, "tags": ["router"], "vram": []
+    },
+    {
+      "id": "llama3.2-3b", "backend": "llama", "dir": "small", "quant": "Q4_K_M", "size_gb": 2.02,
+      "repo": "bartowski/Llama-3.2-3B-Instruct-GGUF",
+      "remote_file": "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+      "file": "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+      "default": true, "tags": ["fast"], "vram": []
+    },
+    {
+      "id": "phi4-mini", "backend": "llama", "dir": "small", "quant": "Q4_K_M", "size_gb": 2.49,
+      "repo": "bartowski/microsoft_Phi-4-mini-instruct-GGUF",
+      "remote_file": "microsoft_Phi-4-mini-instruct-Q4_K_M.gguf",
+      "file": "Phi-4-mini-instruct-Q4_K_M.gguf",
+      "default": true, "tags": ["general"],
+      "note": "Serves 7 of 13 agents in balanced. Prefills ~18x slower than the Coder-7B while decoding faster.",
+      "vram": []
+    },
+    {
+      "id": "llama3.1-8b", "backend": "llama", "dir": "medium", "quant": "Q5_K_M", "size_gb": 5.73,
+      "repo": "bartowski/Meta-Llama-3.1-8B-Instruct-GGUF",
+      "remote_file": "Meta-Llama-3.1-8B-Instruct-Q5_K_M.gguf",
+      "file": "Meta-Llama-3.1-8B-Instruct-Q5_K_M.gguf",
+      "default": true, "tags": ["general"], "vram": []
+    },
+    {
+      "id": "qwen2.5-7b", "backend": "llama", "dir": "medium", "quant": "Q5_K_M", "size_gb": 5.44,
+      "repo": "bartowski/Qwen2.5-7B-Instruct-GGUF",
+      "remote_file": "Qwen2.5-7B-Instruct-Q5_K_M.gguf",
+      "file": "Qwen2.5-7B-Instruct-Q5_K_M.gguf",
+      "default": true, "tags": ["general"], "vram": []
+    },
+    {
+      "id": "qwen2.5-coder-7b", "backend": "llama", "dir": "medium", "quant": "Q5_K_M", "size_gb": 5.44,
+      "repo": "bartowski/Qwen2.5-Coder-7B-Instruct-GGUF",
+      "remote_file": "Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+      "file": "Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+      "default": true, "tags": ["coding"],
+      "vram": [
+        { "mib": 5742, "basis": "resident", "card": "RTX 3080 Ti", "ctx": 16384,
+          "source": "docs/benchmark-data.txt: balanced coder7b group, context 4096 x parallel 4, KV included" }
+      ]
+    },
+    {
+      "id": "qwen2.5-math-7b", "backend": "llama", "dir": "medium", "quant": "Q5_K_M", "size_gb": 5.44,
+      "repo": "bartowski/Qwen2.5-Math-7B-Instruct-GGUF",
+      "remote_file": "Qwen2.5-Math-7B-Instruct-Q5_K_M.gguf",
+      "file": "Qwen2.5-Math-7B-Instruct-Q5_K_M.gguf",
+      "default": true, "tags": ["math"], "vram": []
+    },
+    {
+      "id": "granite4.1-8b", "backend": "llama", "dir": "medium", "quant": "Q4_K_M", "size_gb": 5.54,
+      "repo": "bartowski/ibm-granite_granite-4.1-8b-GGUF",
+      "remote_file": "ibm-granite_granite-4.1-8b-Q4_K_M.gguf",
+      "file": "granite-4.1-8b-Q4_K_M.gguf",
+      "default": true, "tags": ["general"], "vram": []
+    },
+    {
+      "id": "deepseek-r1-llama-8b", "backend": "llama", "dir": "medium", "quant": "Q5_K_M", "size_gb": 5.73,
+      "repo": "bartowski/DeepSeek-R1-Distill-Llama-8B-GGUF",
+      "remote_file": "DeepSeek-R1-Distill-Llama-8B-Q5_K_M.gguf",
+      "file": "DeepSeek-R1-Distill-Llama-8B-Q5_K_M.gguf",
+      "default": true, "tags": ["reasoning"], "vram": []
+    },
+    {
+      "id": "qwen2.5-14b", "backend": "llama", "dir": "large", "quant": "Q4_K_M", "size_gb": 8.99,
+      "repo": "bartowski/Qwen2.5-14B-Instruct-GGUF",
+      "remote_file": "Qwen2.5-14B-Instruct-Q4_K_M.gguf",
+      "file": "Qwen2.5-14B-Instruct-Q4_K_M.gguf",
+      "default": true, "tags": ["general"],
+      "note": "Does not fit a 12 GB card fully offloaded; use per-agent gpu_layers or CPU.",
+      "vram": []
+    },
+    {
+      "id": "qwen2.5-coder-14b", "backend": "llama", "dir": "large", "quant": "Q4_K_M", "size_gb": 8.99,
+      "repo": "bartowski/Qwen2.5-Coder-14B-Instruct-GGUF",
+      "remote_file": "Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf",
+      "file": "Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf",
+      "default": true, "tags": ["coding"],
+      "note": "Does not fit a 12 GB card fully offloaded; use per-agent gpu_layers or CPU.",
+      "vram": []
+    },
+    {
+      "id": "deepseek-r1-qwen-14b", "backend": "llama", "dir": "large", "quant": "Q4_K_M", "size_gb": 8.99,
+      "repo": "bartowski/DeepSeek-R1-Distill-Qwen-14B-GGUF",
+      "remote_file": "DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf",
+      "file": "DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf",
+      "default": true, "tags": ["reasoning"],
+      "note": "Does not fit a 12 GB card fully offloaded; use per-agent gpu_layers or CPU.",
+      "vram": []
+    },
+    {
+      "id": "bge-base-en-v1.5", "backend": "llama", "dir": "embed", "quant": "F16", "size_gb": 0.22,
+      "repo": "CompendiumLabs/bge-base-en-v1.5-gguf",
+      "remote_file": "bge-base-en-v1.5-f16.gguf",
+      "file": "bge-base-en-v1.5-f16.gguf",
+      "default": true, "tags": ["embed"],
+      "note": "RAG embedder (LlamaEmbedder). 768-d = chunks.embedding vector(768); do not swap for another width without migrating that column.",
+      "vram": [
+        { "mib": 454, "basis": "resident", "card": "RTX 3080 Ti",
+          "source": "CLAUDE.md: approximate, the headroom the vllm profile leaves at gmu 0.86" }
+      ]
+    },
+    {
+      "id": "coder7b", "backend": "vllm", "dir": "vllm", "quant": "AWQ", "size_gb": 5.58,
+      "repo": "Qwen/Qwen2.5-Coder-7B-Instruct-AWQ",
+      "default": true, "tags": ["coding"], "note": "Default vLLM model.", "vram": []
+    },
+    {
+      "id": "chat7b", "backend": "vllm", "dir": "vllm", "quant": "AWQ", "size_gb": 5.58,
+      "repo": "Qwen/Qwen2.5-7B-Instruct-AWQ",
+      "default": false, "tags": ["general"], "vram": []
+    },
+    {
+      "id": "small3b", "backend": "vllm", "dir": "vllm", "quant": "AWQ", "size_gb": 2.7,
+      "repo": "Qwen/Qwen2.5-3B-Instruct-AWQ",
+      "default": false, "tags": ["fast"], "vram": []
+    },
+    {
+      "id": "coder14b", "backend": "vllm", "dir": "vllm", "quant": "AWQ", "size_gb": 9.99,
+      "repo": "Qwen/Qwen2.5-Coder-14B-Instruct-AWQ",
+      "default": false, "tags": ["coding"], "note": "Needs ~11 GB free at gmu 0.95.", "vram": []
+    }
+  ]
+}

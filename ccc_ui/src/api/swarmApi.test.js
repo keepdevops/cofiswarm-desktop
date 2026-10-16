@@ -140,7 +140,6 @@ describe('invalidateModelsCache', () => {
     const models = [{ path: '/m/x', name: 'X', backend: 'llama' }];
     mockFetchImpl = (url) => {
       if (url.includes('/api/models')) { callCount++; return Promise.resolve(mockOk(models)); }
-      if (url.includes('models.json')) return Promise.resolve(mockOk([]));
       return Promise.resolve(mockOk({}));
     };
 
@@ -160,47 +159,42 @@ describe('invalidateModelsCache', () => {
 
 describe('fetchModels sources', () => {
   const live = [{ path: '/m/on-disk.gguf', name: 'OnDisk', backend: 'llama' }];
-  const bundled = [{ path: '/m/not-on-disk.gguf', name: 'Bundled', backend: 'llama' }];
-  let errSpy, warnSpy;
-  beforeEach(() => {
-    errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-    warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
-  });
-  afterEach(() => { errSpy.mockRestore(); warnSpy.mockRestore(); });
+  let errSpy;
+  beforeEach(() => { errSpy = jest.spyOn(console, 'error').mockImplementation(() => {}); });
+  afterEach(() => { errSpy.mockRestore(); });
 
-  it('returns only live models and never mixes in /models.json', async () => {
+  it('returns the live scan and never requests a static list', async () => {
     const { fetchModels } = require('./swarmApi');
     const urls = [];
     mockFetchImpl = (url) => {
       urls.push(url);
       if (url.includes('/api/models')) return Promise.resolve(mockOk(live));
-      if (url.includes('models.json')) return Promise.resolve(mockOk(bundled));
       return Promise.resolve(mockOk({}));
     };
     expect(await fetchModels()).toEqual(live);
     expect(urls.some(u => u.includes('models.json'))).toBe(false);
   });
 
-  it('falls back to /models.json only when the proxy is down, and logs it', async () => {
+  it('rejects and logs when the proxy is down — no static fallback', async () => {
     const { fetchModels } = require('./swarmApi');
+    const urls = [];
     mockFetchImpl = (url) => {
+      urls.push(url);
       if (url.includes('/api/models')) return Promise.reject(new Error('ECONNREFUSED'));
-      if (url.includes('models.json')) return Promise.resolve(mockOk(bundled));
       return Promise.resolve(mockOk({}));
     };
-    expect(await fetchModels()).toEqual(bundled);
+    await expect(fetchModels()).rejects.toThrow(/proxy unreachable/);
     expect(errSpy).toHaveBeenCalled();
-    expect(warnSpy).toHaveBeenCalled();
+    expect(urls.some(u => u.includes('models.json'))).toBe(false);
   });
 
-  it('falls back when the proxy returns an error status', async () => {
+  it('rejects and logs when the proxy returns an error status', async () => {
     const { fetchModels } = require('./swarmApi');
     mockFetchImpl = (url) => {
       if (url.includes('/api/models')) return Promise.resolve(mockFail(503));
-      if (url.includes('models.json')) return Promise.resolve(mockOk(bundled));
       return Promise.resolve(mockOk({}));
     };
-    expect(await fetchModels()).toEqual(bundled);
+    await expect(fetchModels()).rejects.toThrow(/HTTP 503/);
     expect(errSpy.mock.calls[0][0]).toMatch(/HTTP 503/);
   });
 });

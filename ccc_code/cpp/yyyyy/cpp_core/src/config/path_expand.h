@@ -12,7 +12,7 @@ namespace coordinator_config {
 //  2. If `MATRIX_MODEL_DIR` is set AND the path starts with a default model
 //     root — legacy macOS `/Users/Shared/llama/models/` or Linux
 //     `/opt/matrix/models/` — rewrite that prefix to `${MATRIX_MODEL_DIR}/`.
-//     This makes the bundled agent configs and models.json portable without edits.
+//     This makes the bundled agent configs and rosters portable without edits.
 //
 // Returns the path unchanged when no transformation applies.
 //
