@@ -89,7 +89,9 @@ Embedders are `hash` or `mlx` (**not** `nomic` — that is the Go lineage's embe
 
 `ccc_scripts/brewctl` is the local orchestrator. `brewctl.py` is a **symlink to it**,
 not a second copy — the two were separate tracked files that drifted (the `.py` one lost
-`reap` and the llama embedder), so edit `brewctl` and never resurrect a parallel file.
+`reap` and the llama embedder), so edit `brewctl` and never resurrect a parallel file. Its argparse
+declarations live in `brewctl_args.py` and the roster/agents helpers in `brewctl_stack.py`
+(split for size); the command handlers stay in `brewctl`, where tests patch them.
 
 ```bash
 ./ccc_scripts/brewctl up --no-index   # pgvector + sidecar + proxy + UI
