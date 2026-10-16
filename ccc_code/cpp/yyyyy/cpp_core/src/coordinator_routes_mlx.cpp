@@ -1,5 +1,6 @@
 #ifdef MATRIX_MLX_NATIVE_COORD
 #include "coordinator_routes_mlx.h"
+#include "coordinator_routes_mlx_internal.h"
 #include "agent_client.h"
 #include "agent_client_pool.h"
 #include "agent_stream.h"
@@ -48,15 +49,6 @@ void err(httplib::Response& res, int status, const std::string& msg) {
     res.set_content(json{{"error", msg}}.dump(), "application/json");
 }
 
-void stub_501(httplib::Response& res, const char* route, const char* ms) {
-    cors(res);
-    res.status = 501;
-    res.set_content(
-        json{{"error", "not implemented"}, {"route", route},
-             {"status", "stub — " + std::string(ms)}}.dump(),
-        "application/json");
-}
-
 std::string trim(std::string s) {
     const auto ws = " \t\r\n";
     s.erase(0, s.find_first_not_of(ws));
@@ -64,31 +56,6 @@ std::string trim(std::string s) {
     if (last != std::string::npos) s.erase(last + 1);
     else s.clear();
     return s;
-}
-
-// MS-68 Phase 2b: resolve whether an agent runs in-process for this build.
-//   "inproc" → always in-process.
-//   "auto"   → in-process when the agent is MLX-eligible (this is an embed
-//              build, so the lane is available); otherwise HTTP.
-//   "http"/other → HTTP.
-// In a non-embed build the call sites are compiled out, so everything is HTTP.
-#ifdef MATRIX_MLX_INPROC
-bool resolve_inproc(const Agent& agent) {
-    if (agent.dispatch == "inproc") return true;
-    if (agent.dispatch == "auto")
-        return agent.engine == "mlx" && !agent.model.empty();
-    return false;
-}
-#endif
-
-// Routing decision string for observability (works in every build).
-std::string dispatch_route(const Agent& agent) {
-#ifdef MATRIX_MLX_INPROC
-    return resolve_inproc(agent) ? "inproc" : "http";
-#else
-    (void)agent;
-    return "http";
-#endif
 }
 
 }  // namespace
@@ -134,30 +101,8 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
 #endif
         mlx_sessions().append_message(session_id, "user", prompt);
 
-        // Flat broadcast — collect per-agent outputs for history
-        std::vector<std::future<std::string>> futures;
-        futures.reserve(mlx_agents.size());
-        for (const auto& agent : mlx_agents) {
-            futures.push_back(std::async(std::launch::async, [agent, prompt]() -> std::string {
-#ifdef MATRIX_MLX_INPROC
-                // MS-161/MS-68 2b: in-process dispatch (inproc or resolved auto).
-                if (resolve_inproc(agent)) {
-                    const int mt = agent.max_tokens > 0 ? agent.max_tokens : 512;
-                    auto r = model_mem::ModelRegistry::instance().generate(agent, prompt, mt);
-                    return r.ok ? r.text : ("[inproc error] " + r.error);
-                }
-#endif
-                std::lock_guard<std::mutex> lk(mlx_coordinator::port_mutex(agent.port));
-                return call_agent(agent, prompt);
-            }));
-        }
-        std::string result;
         std::map<std::string, std::string> outputs;
-        for (size_t i = 0; i < futures.size(); ++i) {
-            const std::string text = futures[i].get();
-            outputs[mlx_agents[i].name] = text;
-            result += text;
-        }
+        const std::string result = mlx_routes::broadcast(mlx_agents, prompt, outputs);
         mlx_sessions().append_message(session_id, "assistant", result);
 
         // MS-149: persist to global history + sessions (same path as architect routes)
@@ -222,136 +167,8 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
             [mlx_agents, prompt, session_id, mode, temperature, run_id, &st]
             (size_t, httplib::DataSink& sink) -> bool {
 
-            std::mutex sink_mu;
-            auto emit = [&](const std::string& event, const json& data) {
-                std::lock_guard<std::mutex> lk(sink_mu);
-                if (!sink.is_writable()) return;
-                std::string frame = "event: " + event + "\ndata: " + data.dump() + "\n\n";
-                sink.write(frame.data(), frame.size());
-            };
-
-            // Per-agent helper: agent_start → stream (tokens) → agent_end
-            // Collects output per agent for history persistence (MS-149)
-            std::mutex out_mu;
-            std::map<std::string, std::string> outputs;
-
-            auto run_one = [&](const Agent& agent) {
-                // MS-68 2b: surface the resolved routing decision (inproc|http).
-                emit("agent_start", {{"agent_id", agent.name},
-                                     {"dispatch", dispatch_route(agent)}});
-                std::string agent_out;
-                try {
-                    auto on_tok = [&](const std::string& delta) {
-                        emit("token", {{"text", delta}, {"agent_id", agent.name}});
-                    };
-#ifdef MATRIX_MLX_INPROC
-                    // MS-161 Phase C / MS-68 2b: stream in-process (inproc or auto).
-                    if (resolve_inproc(agent)) {
-                        const int mt = agent.max_tokens > 0 ? agent.max_tokens : 512;
-                        auto sr = model_mem::ModelRegistry::instance().generate_stream(agent, prompt, mt, on_tok, session_id);
-                        agent_out = sr.ok ? sr.text : ("[inproc error] " + sr.error);
-                    } else
-#endif
-                    {
-                        std::lock_guard<std::mutex> port_lk(
-                            mlx_coordinator::port_mutex(agent.port));
-                        agent_out = agent_stream::stream_agent(
-                            agent, agent.system_prompt, prompt, on_tok, nullptr, session_id);
-                    }
-                } catch (const std::exception& e) {
-                    emit("error", {{"error", e.what()}, {"agent_id", agent.name}});
-                }
-                { std::lock_guard<std::mutex> lk(out_mu); outputs[agent.name] = agent_out; }
-                emit("agent_end", {{"agent_id", agent.name}});
-            };
-
-            if (mode == "pipeline") {
-                for (const auto& agent : mlx_agents) run_one(agent);
-            } else if (mode == "cascade" && mlx_agents.size() > 1) {
-                // MS-137: cascade — parallel broadcast, then role-based synthesizer step.
-                // Synthesizer: first agent tagged "synthesis*", else last in roster.
-                const Agent* synth_ptr = nullptr;
-                for (const auto& a : mlx_agents)
-                    for (const auto& tag : a.tags)
-                        if (tag.rfind("synthesis", 0) == 0) { synth_ptr = &a; break; }
-                if (!synth_ptr) synth_ptr = &mlx_agents.back();
-                const std::string synth_name = synth_ptr->name;
-                const Agent synth_agent     = *synth_ptr;
-
-                // Broadcast to all non-synthesizer agents in parallel
-                {
-                    std::vector<std::future<void>> futures;
-                    for (const auto& a : mlx_agents) {
-                        if (a.name == synth_name) continue;
-                        const Agent ac = a;
-                        futures.push_back(std::async(std::launch::async,
-                            [ac, &run_one]() { run_one(ac); }));
-                    }
-                    for (auto& f : futures) f.get();
-                }
-
-                // Collect healthy broadcaster outputs for synthesis prompt
-                std::vector<std::pair<std::string, std::string>> contributors;
-                {
-                    std::lock_guard<std::mutex> lk(out_mu);
-                    for (const auto& a : mlx_agents) {
-                        if (a.name == synth_name) continue;
-                        auto it = outputs.find(a.name);
-                        if (it != outputs.end() && !it->second.empty())
-                            contributors.push_back({a.name, it->second});
-                    }
-                }
-
-                emit("synthesis_start", {{"agent_id", synth_name}});
-                emit("agent_start",     {{"agent_id", synth_name}});
-
-                const std::string synth_prompt =
-                    synthesis_budget::build_stream_synthesis_prompt(
-                        prompt, contributors, &synth_agent);
-                std::string synth_out;
-                auto synth_on_tok = [&](const std::string& delta) {
-                    emit("token", {{"text", delta}, {"agent_id", synth_name}});
-                };
-                try {
-#ifdef MATRIX_MLX_INPROC
-                    // MS-161 Phase C / MS-68 2b: synthesizer step in-process (inproc or auto).
-                    if (resolve_inproc(synth_agent)) {
-                        const int mt = synth_agent.max_tokens > 0 ? synth_agent.max_tokens : 512;
-                        auto sr = model_mem::ModelRegistry::instance().generate_stream(
-                            synth_agent, synth_prompt, mt, synth_on_tok);
-                        synth_out = sr.ok ? sr.text : ("[inproc error] " + sr.error);
-                    } else
-#endif
-                    {
-                        std::lock_guard<std::mutex> port_lk(
-                            mlx_coordinator::port_mutex(synth_agent.port));
-                        synth_out = agent_stream::stream_agent(
-                            synth_agent, synth_agent.system_prompt, synth_prompt,
-                            synth_on_tok, nullptr, session_id);
-                    }
-                } catch (const std::exception& e) {
-                    emit("error", {{"error", e.what()}, {"agent_id", synth_name}});
-                }
-                { std::lock_guard<std::mutex> lk(out_mu); outputs[synth_name] = synth_out; }
-                emit("agent_end", {{"agent_id", synth_name}});
-            } else {
-                // flat, or cascade with a single agent (degrade to flat)
-                std::vector<std::future<void>> futures;
-                futures.reserve(mlx_agents.size());
-                for (const auto& a : mlx_agents)
-                    futures.push_back(std::async(std::launch::async,
-                        [a, &run_one]() { run_one(a); }));
-                for (auto& f : futures) f.get();
-            }
-
-            // MS-149: persist run to global history + sessions; emit session event
-            persist_stream_run(prompt, temperature, mode, session_id, run_id, "",
-                               outputs, st, emit);
-
-            emit("done", {{"session_id", session_id}});
-            std::lock_guard<std::mutex> lk(sink_mu);
-            sink.done();
-            return true;
+            return mlx_routes::stream_dispatch(sink, mlx_agents, prompt, session_id,
+                                               mode, temperature, run_id, st);
         });
     });
 
@@ -410,19 +227,7 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
 
     // ── GET /api/mlx/agents — MLX agent roster (MS-139) ─────────────────────
     svr.Get("/api/mlx/agents", [&st](const httplib::Request&, httplib::Response& res) {
-        // Return {agent_name: {port, engine, model, system_prompt}} — parity with Python
-        json agents = json::object();
-        for (const auto& a : st.agents) {
-            if (a.engine != "mlx") continue;
-            agents[a.name] = {
-                {"port",          a.port},
-                {"engine",        a.engine},
-                {"model",         a.model},
-                {"system_prompt", a.system_prompt},
-                {"context",       a.context_window},
-                {"max_tokens",    a.max_tokens},
-            };
-        }
+        const json agents = mlx_routes::agents_json(st);
         cors(res);
         res.set_content(agents.dump(), "application/json");
     });
