@@ -181,6 +181,33 @@ body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
 .cf-template__icon svg { width: 14px; height: 14px; }
 .cf-live-graph { margin: 0 0 var(--space-md); flex: 0 0 auto; }
 .cf-live-graph .cf-graph-area { height: var(--cf-graph-h, 240px); }
+/* Message pathways: drag pans, ⌘/Ctrl+wheel zooms (useGraphViewport). */
+.cf-graph-pan { position: relative; cursor: grab; touch-action: none; user-select: none; }
+.cf-graph-pan:active { cursor: grabbing; }
+.cf-graph-pan .cf-node { cursor: move; }
+/* Detached Message pathways (FloatingPanel): a movable, corner-resizable window. */
+.cf-float {
+  position: fixed; z-index: 900; display: flex; flex-direction: column;
+  resize: both; overflow: hidden; min-width: 320px; min-height: 220px;
+  background: var(--cf-card); border: 1px solid var(--cf-card-border); border-radius: var(--radius-md);
+  box-shadow: 0 12px 40px var(--color-overlay-modal);
+}
+.cf-float__bar {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm); cursor: move; user-select: none; touch-action: none;
+  border-bottom: 1px solid var(--cf-card-border);
+}
+.cf-float__title { font-size: var(--font-size-sm); font-weight: 600; color: var(--color-text-body); }
+.cf-float__body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: var(--space-sm); gap: var(--space-xs); }
+.cf-float__body .cf-graph-pan { flex: 1 1 auto; min-height: 0; }
+.cf-float__body .cf-graph-area { height: 100%; }
+.cf-float__body .cf-graph__legend { margin: 0; }
+.cf-graph-zoom { position: absolute; top: var(--space-sm); right: var(--space-sm); z-index: 2; display: flex; gap: var(--space-xs); }
+.cf-graph-zoom__btn {
+  min-width: 28px; height: 28px; padding: 0 var(--space-sm); border-radius: 6px; cursor: pointer;
+  background: var(--color-bg-elevated); color: var(--color-text-muted); border: 1px solid var(--color-border);
+}
+.cf-graph-zoom__btn:hover, .cf-graph-zoom__btn:focus-visible { color: var(--cf-blue); border-color: var(--cf-blue); }
 /* Horizontal twin of .cf-split__bar. The grip stays visible at rest — the column
    splitter's border color disappears on the black canvas — and the bar is tall
    enough to grab without covering the scale-to-fit graph. */
