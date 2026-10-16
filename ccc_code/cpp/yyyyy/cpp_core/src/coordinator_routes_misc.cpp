@@ -1,3 +1,4 @@
+#include "coordinator_run_record.h"
 #include "coordinator_routes_includes.h"
 #include "coordinator_routes_internal.h"
 #include "coordinator_routes_cache.h"
@@ -136,15 +137,18 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
             }
             auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::system_clock::now().time_since_epoch()).count();
-            std::string run_id = session_new_id("run");
-            json entry;
-            entry["prompt"]      = prompt;
-            entry["temperature"] = body.value("temperature", 0.2);
-            entry["timestamp"]   = now_ms;
-            entry["_final"]      = result;
-            entry["_mode"]       = mode;
-            entry["_session_id"] = session_id;
-            entry["_run_id"]     = run_id;
+            // Same entry shape as streaming/dispatch runs (coordinator_run_record.h);
+            // an orchestrate run has no per-agent outputs and no session record.
+            RunRecord r;
+            r.prompt       = prompt;
+            r.temperature  = body.value("temperature", 0.2);
+            r.timestamp_ms = now_ms;
+            r.final        = result;
+            r.entry_mode   = mode;
+            r.session_id   = session_id;
+            r.run_id       = session_new_id("run");
+            const std::string run_id = r.run_id;
+            json entry = run_history_entry(r);
             entry["_orchestrate"] = true;
             {
                 std::lock_guard<std::mutex> lock(st.history_mutex);
