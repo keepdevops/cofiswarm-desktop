@@ -22,9 +22,9 @@ inline std::vector<std::string> build_llama_args(const PortGroup& g,
     if (ctx > g.ctx_cap) {
         std::cerr << "[Configure] WARNING: effective ctx "
                   << ctx << " exceeds cap " << g.ctx_cap
-                  << " on port " << ps << "; truncating. "
-                  << "Lower per-agent 'context' or set 'ctx_cap' "
-                  << "in agent config to suppress." << std::endl;
+                  << " on port " << ps << "; truncating. The cap is the "
+                  << "agent's 'ctx_cap' or the [Budget] plan for machine "
+                  << "memory (see the [Budget] lines above)." << std::endl;
         ctx = g.ctx_cap;
     }
     ctx_out = ctx;
@@ -68,6 +68,17 @@ inline std::vector<std::string> build_llama_args(const PortGroup& g,
             // starts. --spec-draft-n-max is the replacement.
             args.push_back("--spec-draft-n-max");
             args.push_back(std::to_string(g.draft_max));
+        }
+    }
+    // Prompt-cache limit from the memory budget (proxy_memory_budget). Skipped
+    // when extra_args sets one, which the budget already counted as fixed.
+    if (g.cache_ram_mib >= 0) {
+        bool set = false;
+        for (const auto& ea : g.extra_args)
+            if (ea == "--cache-ram" || ea == "-cram") { set = true; break; }
+        if (!set) {
+            args.push_back("--cache-ram");
+            args.push_back(std::to_string(g.cache_ram_mib));
         }
     }
     for (const auto& ea : g.extra_args) args.push_back(ea);

@@ -96,6 +96,9 @@ proxy proxy_mlx_restart.cpp
 proxy proxy_validate.cpp
 proxy proxy_validate_vllm.cpp
 proxy proxy_validate_gguf.cpp
+proxy gguf_kv_shape.cpp
+proxy proxy_memory_budget.cpp
+proxy proxy_memory_budget_apply.cpp
 proxy matrix_env.cpp
 mlx-native model_registry.cpp
 config-service config_service_main.cpp
