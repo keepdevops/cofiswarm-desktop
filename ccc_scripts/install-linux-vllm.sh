@@ -194,7 +194,8 @@ cat >&2 <<EOF
 
 Next:
   1. fetch weights   bash ccc_scripts/vllm-models.sh
-  2. run the roster  ./ccc_scripts/cofiswarm-2-launch.sh --profile vllm
+  2. make a profile  ccc_config/rosters/README.md (vLLM placement example)
+  3. run it          ./ccc_scripts/cofiswarm-2-launch.sh --profile NAME
 
 Nothing above touches the llama.cpp backend, mlx-env, or the existing rosters.
 EOF

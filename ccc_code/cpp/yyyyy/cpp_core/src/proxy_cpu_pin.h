@@ -1,8 +1,8 @@
 #pragma once
 // A CPU pin is `--device none` in an agent's extra_args (usually with
 // gpu_layers 0). It exists to keep a model OFF a discrete GPU's limited VRAM —
-// the stock roster pins foreman and reasoner because the full roster is 1.63x
-// a 12 GB card. On unified memory (Apple Silicon) the GPU and CPU share one
+// the stock roster pins foreman and reasoner because the full roster does not
+// fit a small discrete GPU. On unified memory (Apple Silicon) the GPU and CPU share one
 // pool, so the pin frees nothing and only runs the model on the slower device:
 // R1-14B measured 12 tok/s pinned on an M3. The memory budget lifts it there.
 

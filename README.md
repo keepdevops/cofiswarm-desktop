@@ -98,8 +98,9 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
     `MATRIX_MLX_NATIVE_COORD` also expose native `/api/mlx/*` routes (MLX pressure,
     health, inflight) on the coordinator.
   - **vLLM** — optional conda env `matrix-vllm` and weights under
-    `$MATRIX_MODEL_DIR/vllm/`; stack-wide via `--engine vllm` / `--profile vllm`.
-    Cannot share a 12 GB card with llama.cpp.
+    `$MATRIX_MODEL_DIR/vllm/`; stack-wide via `--engine vllm` / `--profile NAME` once you create a vLLM
+    profile (`ccc_config/rosters/README.md`).
+    Cannot share a GPU with llama.cpp.
 - **Per-agent model override** — point any agent at any model file/dir from
   Configure Agents (✎ Edit).
 - **Multi-turn conversation threads** — sessions auto-continue after the first
@@ -140,7 +141,7 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   ccc_scripts/build_swarm_config.py --engine llama|vllm|mlx` / `--profile NAME`
   (or `brewctl up --engine` / `--profile`) swaps `agents[]` and keeps
   saved `coordinator` / `ui` / `rag` blocks. The engines cannot share one
-  12 GB card, so the engine is stack-wide.
+  GPU, so the engine is stack-wide.
 - **Per-agent config source of truth** — edit `ccc_config/agents/<name>.json`
   (one file per agent) and `ccc_config/coordinator.json`, then run
   `python3 ccc_scripts/build_swarm_config.py` to regenerate `swarm-config.json`
@@ -222,8 +223,9 @@ from-source developer setup (build binaries + `brewctl up`).
 - **For LLAMA**: `llama-server` from llama.cpp on `PATH`.
 - **For MLX**: `pip install mlx-lm` (Apple Silicon only). MLX routes are handled natively by the C++ coordinator — no separate Python process required.
 - **For vLLM**: optional conda env `matrix-vllm` and weights under
-  `$MATRIX_MODEL_DIR/vllm/`; launch with `--profile vllm` / `--engine vllm`.
-  vLLM cannot share a 12 GB card with llama.cpp.
+  `$MATRIX_MODEL_DIR/vllm/`; create a vLLM profile (`ccc_config/rosters/README.md`), then launch with
+  `--profile NAME` / `--engine vllm`.
+  vLLM cannot share a GPU with llama.cpp.
 - **For RAG**: Docker Desktop for the pgvector container (`docker compose -f ccc_docker/pgvector/docker-compose.yml up -d`).
 - **Distribution (`npm i -g @keepdevops/cofiswarm-desktop`)**: the published package bundles the C++ binaries (`dist/bin/`, fetched per-platform on install) **and** the Python sidecars (`dist/python/`); `postinstall` builds a venv from `dist/python/requirements.txt` and `cofiswarm-desktop` launches the orchestrate (:3003) + rag-ingest (:8001) sidecars alongside the coordinator/proxy. The venv builds on **macOS/arm64 and Linux alike** — `requirements.txt` carries PEP 508 markers on `mlx`/`mlx-lm`, so pip skips them off Apple Silicon. Orchestrate modes need only **Python 3**; the **MLX RAG embedder and MLX backends** are the Apple-Silicon-only parts (use the `hash` embedder elsewhere). RAG needs the pgvector container. If the venv can't be built at all, `cofiswarm-desktop` runs C++-only with orchestrate modes + RAG disabled.
 - **GGUF / MLX model files on disk.** Agent profiles reference models via `${MATRIX_MODEL_DIR}/...` (defaults to `/opt/cofiswarm-desktop/models` on every OS). Override with `export MATRIX_MODEL_DIR=/your/path`, or set per-agent in the UI.
@@ -248,7 +250,7 @@ source ccc_scripts/matrix-env.sh
 # 4. Bring up pgvector + sidecar + proxy + UI without crawling the repo into RAG
 ./ccc_scripts/brewctl up --no-index
 #    or the wrapper (conda check, roster profile, then brewctl up --no-index):
-#    ./ccc_scripts/cofiswarm-2-launch.sh --engine llama   # or --profile coding
+#    ./ccc_scripts/cofiswarm-2-launch.sh --profile NAME   # a profile you created
 
 # 5. Open http://localhost:3000/?layout=coordinator
 #    → Configure Agents → Launch Agent Swarm

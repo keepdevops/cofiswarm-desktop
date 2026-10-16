@@ -115,7 +115,7 @@ def run(target: Target, reps: int = 3, concurrency: tuple[int, ...] = (1, 4, 8),
             "target": target.label, "engine": "vllm", "model": target.model_name,
             "errors": [
                 f"{host}:{target.port} not reachable. vLLM is not running — "
-                "launch it with ./ccc_scripts/cofiswarm-2-launch.sh --profile vllm"
+                "launch a vLLM profile with ./ccc_scripts/cofiswarm-2-launch.sh --profile NAME"
             ],
         }]
 
