@@ -1,6 +1,7 @@
 // Memory budget: plan_memory_budget (pure) and read_gguf_kv_shape (GGUF header).
 
 #include "gguf_kv_shape.h"
+#include "proxy_cpu_pin.h"
 #include "proxy_memory_budget.h"
 
 #include <algorithm>
@@ -10,6 +11,7 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <vector>
 #include <unistd.h>
 
 using namespace memory_budget;
@@ -91,6 +93,20 @@ static void test_vram_pool_sizes_kv_ram_pool_sizes_cache() {
     assert(plan.groups[1].cache_ram_mib == kMaxCacheRamMib);  // host RAM is free
 }
 
+static void test_cpu_pin_lift() {
+    std::vector<std::string> args = {"--temp", "0.2", "--device", "none", "-dev", "none", "--x"};
+    int layers = 0;
+    assert(cpu_pin::is_pinned(args));
+    assert(cpu_pin::lift(args, layers, 99));
+    assert((args == std::vector<std::string>{"--temp", "0.2", "--x"}) && layers == 99);
+    // Not pinned (or a real device named): untouched, gpu_layers too.
+    std::vector<std::string> cuda = {"--device", "CUDA0"};
+    int keep = 0;
+    assert(!cpu_pin::lift(cuda, keep, 99) && keep == 0 && cuda.size() == 2);
+    std::vector<std::string> dangling = {"--device"};
+    assert(!cpu_pin::is_pinned(dangling));
+}
+
 // ── GGUF header ──────────────────────────────────────────────────────────────
 static void put(std::ofstream& f, const void* p, size_t n) { f.write(static_cast<const char*>(p), n); }
 static void put_str(std::ofstream& f, const std::string& s) {
@@ -139,6 +155,7 @@ int main() {
     test_unknown_inputs_leave_roster_alone();
     test_fixed_cache_ram_is_kept_and_counted();
     test_vram_pool_sizes_kv_ram_pool_sizes_cache();
+    test_cpu_pin_lift();
     char tmpl[] = "/tmp/test_memory_budget.XXXXXX";
     const int fd = mkstemp(tmpl);
     assert(fd >= 0);
