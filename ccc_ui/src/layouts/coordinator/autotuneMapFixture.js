@@ -1,25 +1,18 @@
-import { execFileSync } from 'child_process';
-import path from 'path';
 import { computeRiskEstimate, RAM_WARN_RATIO } from '../../components/SwarmConfig.risk';
 
-let cached;
+// A FIXED memory map, shaped like get_host_memory_snapshot() (memory_utils.py).
+// This used to shell out for the LIVE host snapshot, so the auto-tune tests
+// sized against whatever the machine held at that moment: with the swarm
+// resident (used_gb ~33 of 36) 13 of useAutotune's 17 tests failed, idle they
+// all passed, and the full suite flickered between the two. The roster
+// helpers below scale from this map, so the tests still exercise the real
+// estimator; they just no longer depend on what else is running.
+const HOST_MEMORY_MAP = Object.freeze({
+  ok: true, source: 'host', total_gb: 32, used_gb: 8, free_gb: 24,
+});
 
-/** Live host snapshot from get_host_memory_snapshot (memory_utils.py). */
 export function readHostMemoryMap() {
-  if (cached) return cached;
-  const inf = path.resolve(__dirname, '../../../../ccc_inf');
-  const raw = execFileSync('python3', ['-c',
-    'import json,sys\n'
-    + 'sys.path.insert(0, sys.argv[1])\n'
-    + 'from orchestration.memory_utils import get_host_memory_snapshot\n'
-    + 'print(json.dumps(get_host_memory_snapshot()))\n',
-    inf], { encoding: 'utf8' });
-  const snap = JSON.parse(raw);
-  if (!snap || snap.ok !== true || !Number.isFinite(snap.total_gb) || snap.total_gb <= 0) {
-    throw new Error(`machine memory map not in yet: ${raw}`);
-  }
-  cached = snap;
-  return snap;
+  return { ...HOST_MEMORY_MAP };
 }
 
 export function projectRoster(agents, models, hostMemory) {
