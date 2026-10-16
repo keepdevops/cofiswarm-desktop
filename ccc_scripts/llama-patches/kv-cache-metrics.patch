@@ -1,0 +1,83 @@
+kv-cache-metrics.patch — add KV-cache gauges to llama-server's /metrics.
+
+Adds llamacpp:kv_cache_usage_ratio (0..1, fullest slot) and
+llamacpp:kv_cache_tokens (tokens in that slot), which the proxy reads in
+ccc_code/cpp/yyyyy/cpp_core/src/pressure_snapshot_llama_parse.h. Without
+them the proxy falls back to counting KV use from /slots, so the patch is an
+accuracy improvement, not a requirement. Upstream llama.cpp has no such
+metrics.
+
+Recovered from a local, uncommitted change in the retired
+/Users/Shared/llama/llama.cpp checkout (e95dae18d, 2026-06-10). Applies
+cleanly to 52b3df002, the commit /opt/cofiswarm-desktop/llama.cpp builds.
+
+Apply before building (git apply skips this header):
+    git -C "${MATRIX_PREFIX:-/opt/cofiswarm-desktop}/llama.cpp" apply \
+        "$PWD/ccc_scripts/llama-patches/kv-cache-metrics.patch"
+    bash ccc_scripts/llama.sh
+
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index bdfa51718..5cfb1d717 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -2182,10 +2182,22 @@ private:
+ 
+                     int n_idle_slots       = 0;
+                     int n_processing_slots = 0;
++                    double kv_ratio_max    = 0.0;
++                    uint64_t kv_tokens_peak = 0;
+ 
+                     for (server_slot & slot : slots) {
+                         json slot_data = slot.to_json(slots_debug == 0);
+ 
++                        if (slot.n_ctx > 0) {
++                            const uint64_t tokens = (uint64_t) slot.prompt.tokens.size()
++                                + (uint64_t) std::max(0, slot.n_decoded);
++                            const double ratio = std::min(1.0, (double) tokens / (double) slot.n_ctx);
++                            if (ratio >= kv_ratio_max) {
++                                kv_ratio_max  = ratio;
++                                kv_tokens_peak = tokens;
++                            }
++                        }
++
+                         if (slot.is_processing()) {
+                             n_processing_slots++;
+                         } else {
+@@ -2218,6 +2230,8 @@ private:
+ 
+                     res->n_decode_total          = metrics.n_decode_total;
+                     res->n_busy_slots_total      = metrics.n_busy_slots_total;
++                    res->kv_cache_usage_ratio    = kv_ratio_max;
++                    res->kv_cache_tokens         = kv_tokens_peak;
+ 
+                     if (task.metrics_reset_bucket) {
+                         metrics.reset_bucket();
+@@ -4071,6 +4085,14 @@ void server_routes::init_routes() {
+                     {"name",  "n_busy_slots_per_decode"},
+                     {"help",  "Average number of busy slots per llama_decode() call"},
+                     {"value",  (float) res_task->n_busy_slots_total / std::max((float) res_task->n_decode_total, 1.f)}
++            },{
++                    {"name",  "kv_cache_usage_ratio"},
++                    {"help",  "KV-cache usage. 1 means 100 percent usage."},
++                    {"value",  res_task->kv_cache_usage_ratio}
++            },{
++                    {"name",  "kv_cache_tokens"},
++                    {"help",  "KV-cache tokens in the fullest slot."},
++                    {"value",  res_task->kv_cache_tokens}
+             }}}
+         };
+ 
+diff --git a/tools/server/server-task.h b/tools/server/server-task.h
+index bdadcff76..97eb2ae8a 100644
+--- a/tools/server/server-task.h
++++ b/tools/server/server-task.h
+@@ -532,6 +532,9 @@ struct server_task_result_metrics : server_task_result {
+     uint64_t n_decode_total     = 0;
+     uint64_t n_busy_slots_total = 0;
+ 
++    double   kv_cache_usage_ratio = 0.0;
++    uint64_t kv_cache_tokens      = 0;
++
+     // while we can also use std::vector<server_slot> this requires copying the slot object which can be quite messy
+     // therefore, we use json to temporarily store the slot.to_json() result
+     json slots_data = json::array();
