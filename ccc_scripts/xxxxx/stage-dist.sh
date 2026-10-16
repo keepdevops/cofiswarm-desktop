@@ -53,12 +53,11 @@ find "$DIST/python" -type f \( -name 'test_*.py' -o -name '*_test.py' \) -delete
 # ── Node launcher + its deps ─────────────────────────────────────────────────
 # cofiswarm-desktop.mjs resolves pkgRoot = <its dir>/..  then loads <pkgRoot>/dist/*, so it
 # must sit at the ROOT of dist/ (NOT dist/bin/) for the standalone tree to run.
-# license.mjs (imported) + pubkey.pem (read at <here>/pubkey.pem) travel with it.
+# license.mjs travels with it.
 cp "$ROOT/ccc_scripts/bin/cofiswarm-desktop.mjs"           "$DIST/cofiswarm-desktop.mjs"
 cp "$ROOT/ccc_scripts/bin/stack-ports.mjs"                 "$DIST/stack-ports.mjs"
 cp "$ROOT/ccc_scripts/bin/license.mjs"          "$DIST/license.mjs"
 cp "$ROOT/ccc_scripts/bin/cofiswarm-desktop-uninstall.mjs" "$DIST/cofiswarm-desktop-uninstall.mjs"
-cp "$ROOT/ccc_scripts/bin/pubkey.pem"           "$DIST/pubkey.pem"
 
 # One-command installer for the standalone dist/ (chmod + venv + preflight).
 cp "$ROOT/ccc_scripts/dist-install.sh"  "$DIST/install.sh"
