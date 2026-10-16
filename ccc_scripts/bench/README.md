@@ -77,6 +77,6 @@ the median of a 3-rep run.
 
 ## Tests
 
-`python3 -m pytest ccc_code/cpp/yyyyy/tests/test_bench.py` — pure logic only
+`python3 -m pytest ccc_test/python/test_bench.py` — pure logic only
 (air-gap guard, discovery, report formatting). Starts no server, safe to run
 against a live stack.
