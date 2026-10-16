@@ -52,6 +52,10 @@ sys.path.insert(0, str(REPO))
 # resolved from elsewhere, so name the directory explicitly.
 sys.path.insert(0, str(REPO / "ccc_scripts"))
 
+from brewctl_preflight import require_control_plane  # noqa: E402
+
+require_control_plane()  # before any orchestration import: a clear fix, not a traceback
+
 from orchestration.lifecycle import (  # noqa: E402
     rag_embedder, run_check, run_down, run_launch, run_reap, run_shutdown, run_up,
 )

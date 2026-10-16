@@ -349,9 +349,11 @@ opposite meanings; they coexist deliberately.
 
 The classic failure is activating `matrix-vllm` and running `./brewctl up` directly:
 `brewctl`'s `#!/usr/bin/env python3` resolves into that env, which has no `structlog`, and
-you get an import traceback rather than a diagnosis. `cofiswarm-2-launch.sh` catches this
-via `cofiswarm-check-conda.sh` (exact `CONDA_DEFAULT_ENV` match); calling `brewctl`
-straight bypasses the guard. `conda activate vllm-env` first.
+you used to get an import traceback rather than a diagnosis. `cofiswarm-2-launch.sh` catches
+this via `cofiswarm-check-conda.sh` (exact `CONDA_DEFAULT_ENV` match), and `brewctl` itself
+now checks its packages before importing anything (`brewctl_preflight.py`): it names what is
+missing, the interpreter, and `conda activate vllm-env`, and exits 2. Patching one import
+only moves the crash to the next (`structlog`, then `prometheus_client`, then `asyncpg`).
 
 The env was called `mlx-env` until Aug 2026 — a macOS-era name that described nothing
 installed on a Linux/CUDA box. `matrix_env.cpp` still probes the old names first when
