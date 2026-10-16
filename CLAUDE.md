@@ -47,7 +47,7 @@ ccc_config/         agents/, rosters/, model-catalog.json, coordinator.json, sys
 ccc_docker/         Dockerfiles (dev, metal, vllm-metal), pgvector/, production/
 ccc_inf/            backends/ + orchestration/ (Python: lifecycle, rag/store.py)
 ccc_scripts/        brewctl, bin/cofiswarm-desktop.mjs, build + launch scripts, bench/
-ccc_test/           repo-level tests (launcher/) — node --test ccc_test/launcher/*.test.mjs
+ccc_test/           every non-UI test: python/ cpp/ catalog/ launcher/ licensing/ — see ccc_test/README.md
 ccc_ui/             React app (src/, public/, splash/)
 coordinator/ proxy/ built C++ services
 licensing/ legal/ licensing-server/   license issue + verify + activation server

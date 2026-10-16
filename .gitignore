@@ -14,7 +14,6 @@ bin/*
 !bin/cofiswarm-desktop.mjs
 !bin/cofiswarm-desktop-uninstall.mjs
 !bin/license.mjs
-!bin/pubkey.pem
 archive
 
 # Local env

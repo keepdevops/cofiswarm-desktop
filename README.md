@@ -414,9 +414,8 @@ ccc_scripts/
   ├─ yyyyy/build_cpp_cmake.sh     Same build via CMake (`npm run build:bin:cmake`)
   ├─ yyyyy/build_cpp_tests.sh     C++ unit-test binaries (built separately)
   ├─ build_swarm_config.py  Merge ccc_config/agents/*.json → swarm-config.json
-  ├─ migrate_swarm_config.py  Split legacy swarm-config.json → ccc_config/agents/
   └─ rag-docker-compose.sh  pgvector stack wrapper (up/down/psql/nuke/…)
-ccc_test/           Launcher / package-root tests (`node --test ccc_test/launcher/*.test.mjs`)
+ccc_test/           All non-UI tests: python/, cpp/, catalog/, launcher/, licensing/ (see ccc_test/README.md)
 licensing/ legal/ licensing-server/
 craco.config.js     CRA override — relocates the app to ccc_ui/ (incl. jest paths)
 swarm-config.json   Generated merged agent config (gitignored)
@@ -470,7 +469,7 @@ RAG_ALLOW_FILE_INGEST=1 python3 ccc_scripts/brewctl rag index . --embedder hash 
 Auto-detects `docker compose` vs legacy `docker-compose`.
 
 Conda env: `conda env update -n vllm-env -f environment.yml`.
-Tests: `pytest ccc_code/cpp/yyyyy/tests/modes ccc_code/cpp/yyyyy/tests/telemetry ccc_code/cpp/yyyyy/tests/rag`.
+Tests: `pytest ccc_test/python/modes ccc_test/python/telemetry ccc_test/python/rag`.
 
 ### Coordinator RAG hook (opt-in)
 
@@ -553,18 +552,18 @@ python3 ccc_scripts/brewctl launch
 
 ```bash
 # C++ coordinator integration suite (mock agents, no real models, ~30 s)
-bash ccc_code/cpp/yyyyy/tests/run.sh                 # full suite
-bash ccc_code/cpp/yyyyy/tests/run.sh -k breaker      # filter by name
-bash ccc_code/cpp/yyyyy/tests/run.sh -x              # stop on first failure
+bash ccc_test/python/run.sh                 # full suite
+bash ccc_test/python/run.sh -k breaker      # filter by name
+bash ccc_test/python/run.sh -x              # stop on first failure
 
 # Python unit + integration tests
-pytest ccc_code/cpp/yyyyy/tests/modes ccc_code/cpp/yyyyy/tests/telemetry ccc_code/cpp/yyyyy/tests/rag
+pytest ccc_test/python/modes ccc_test/python/telemetry ccc_test/python/rag
 
 # Native MLX coordinator route tests
-pytest ccc_code/cpp/yyyyy/tests/mlx_coordinator
+pytest ccc_test/python/mlx_coordinator
 
 # Chaos suite (llama-server + MLX coordinator fault injection)
-pytest ccc_code/cpp/yyyyy/tests/test_chaos.py
+pytest ccc_test/python/test_chaos.py
 
 # React UI (coordinator pathways, resize, …)
 npm test
@@ -573,7 +572,7 @@ npm test
 node --test ccc_test/launcher/*.test.mjs
 ```
 
-The C++ integration harness (`ccc_code/cpp/yyyyy/tests/conftest.py`) spins up
+The C++ integration harness (`ccc_test/python/conftest.py`) spins up
 mock agents on isolated ports and runs the real coordinator binary — no real
 models needed.
 

@@ -66,7 +66,7 @@ bool load_swarm_config_from_dir(const std::string& path, json& out) {
         if (!read_json_file(p, one)) return false;
         // The split files carry an `agent_id` slug; the legacy C++ schema
         // keys on `name`. We preserve agent_id as metadata but ensure name
-        // exists (it always should — migrate_swarm_config.py kept it).
+        // exists (every file under ccc_config/agents/ carries one).
         if (!one.contains("name") || !one["name"].is_string()) {
             std::cerr << "❌ " << p << " missing 'name' field" << std::endl;
             return false;
