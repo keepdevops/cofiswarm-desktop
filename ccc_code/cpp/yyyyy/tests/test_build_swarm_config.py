@@ -63,6 +63,39 @@ def test_generator_produces_expected_structure(staged_repo: Path) -> None:
         (staged_repo / "swarm-config.json").read_bytes()
 
 
+@pytest.mark.parametrize("extra", [[], ["--stock"]], ids=["bare", "stock"])
+def test_stock_build_keeps_the_live_control_plane(staged_repo: Path, extra: list) -> None:
+    """The live file's coordinator block holds every mode and preset saved at
+    runtime. A stock build used to rewrite the whole file from coordinator.json,
+    silently deleting them; it must swap `agents` only, as --activate does."""
+    live = {
+        "agents": [{"name": "stale", "port": 9999, "model": "/x.gguf"}],
+        "coordinator": {"modes": {"saved-mode": {"agents": ["a"]}},
+                        "presets": {"saved-preset": {"x": 1}}},
+        "ui": {"theme": "dark"},
+        "rag": {"embedder": "mlx"},
+    }
+    (staged_repo / "swarm-config.json").write_text(json.dumps(live))
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--root", str(staged_repo), *extra],
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+    out = json.loads((staged_repo / "swarm-config.json").read_text())
+    for section in ("coordinator", "ui", "rag"):
+        assert out[section] == live[section], section
+    assert len(out["agents"]) == len(list(AGENTS_DIR.glob("*.json")))
+    assert "stale" not in {a["name"] for a in out["agents"]}
+
+
+def test_stock_build_refuses_an_unreadable_live_file(staged_repo: Path) -> None:
+    (staged_repo / "swarm-config.json").write_text("{not json")
+    result = run_generator(staged_repo)
+    assert result.returncode != 0
+    assert (staged_repo / "swarm-config.json").read_text() == "{not json"
+
+
 def test_generator_output_is_deterministic(staged_repo: Path) -> None:
     assert run_generator(staged_repo).returncode == 0
     first = (staged_repo / "swarm-config.json").read_bytes()

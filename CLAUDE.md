@@ -174,6 +174,15 @@ Resolution order: explicit `--profile` → `--engine` → `--stock` → the name
 through the default marker **activates** it, otherwise the setting would do nothing.
 `--profile` and `--engine` together is an error: a profile already fixes its engine.
 
+**No default is shipped.** The `.default` / `.default-<engine>` markers are per-machine
+state, gitignored, written only by `--set-default` or `--engine` on that box. They were
+once tracked, which imposed the 3080 Ti's `balanced` roster on every checkout — including a
+Mac that lacked its models, so every bare launch failed configure. On a fresh checkout a
+bare `cofiswarm-2-launch.sh` leaves `swarm-config.json` untouched, a bare
+`build_swarm_config.py` builds the stock `ccc_config/agents/`, `--engine vllm` resolves (one
+vLLM profile) and `--engine llama` is the ambiguity error until you pick with `--profile`
+or `--set-default`.
+
 ### Engine selection is stack-wide, not per agent
 
 **The engines cannot share a GPU.** vLLM claims its `--gpu-memory-utilization` slice of
@@ -205,6 +214,8 @@ operator's choices silently would be worse than telling them to re-check.
 `swarm-config.json` accumulates modes and presets saved at runtime — its coordinator
 block is ~13 KB against the ~0.9 KB `ccc_config/coordinator.json` generates. Overwriting
 it wholesale would silently delete every saved mode and preset.
+A **stock** build (bare, or `--stock`) goes through the same `activate()` — it once
+rewrote the whole file from `coordinator.json` and did exactly that.
 
 The roster directories are tracked; the assembled `swarm-config-<name>.json` files are
 build artifacts and gitignored, exactly like `swarm-config.json`. Sizing is the live
@@ -214,7 +225,7 @@ Profiles shipped for a 12 GB card, all measured on an RTX 3080 Ti:
 
 | profile | shape | note |
 |---|---|---|
-| `vllm` | one vLLM server, all 13 agents | **default**; ~10.6 GB, best concurrency |
+| `vllm` | one vLLM server, all 13 agents | ~10.6 GB, best concurrency |
 | `balanced` | Coder-7B + Phi-4-mini + 1B on GPU, 14B on CPU | keeps both quality tiers |
 | `balanced-spec` | `balanced` + speculative decoding on the Coder-7B | **1.5-1.8x on code, 0.47x on prose**, +726 MB |
 | `coding` | Coder-14B (4 coding + reasoner) + 1B | best single coding model |
