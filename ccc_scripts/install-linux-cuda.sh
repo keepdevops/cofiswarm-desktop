@@ -3,7 +3,8 @@
 # installer. Sourced by install-linux.sh; not meant to run alone.
 #
 # Exports: GPU_VENDOR, CUDA_NVCC, CUDA_ARCH, CUDA_HOST_CXX,
-#          detect_gpu_vendor, find_nvcc, ensure_cuda
+#          detect_gpu_vendor, find_nvcc, ensure_cuda, stage_cuda (stage 5/9 of
+#          install-linux.sh; reads DO_CUDA/CHECK_ONLY, sets CUDA_OK as a GLOBAL)
 #
 # Why this stage exists: the proxy already offloads to a GPU on its own —
 # ccc_code/cpp/yyyyy/cpp_core/src/gpu_detect.h defaults every llama group to
@@ -208,4 +209,43 @@ ensure_cuda() {
     return 1
   }
   return 0
+}
+
+# Stage 5/9 of install-linux.sh, moved here (beside the helpers it drives) to keep
+# that script under the size limit. Globals in, globals out — no `local`.
+stage_cuda() {
+  # Runs before the builds for the same reason as the tree: it may need sudo and a
+  # multi-GB download, and both are better discovered now than after npm.
+  #
+  # Never fatal. The C++ stack, the UI and the sidecars are all GPU-independent —
+  # only llama.cpp's backend is at stake, and a CPU-only one still serves every
+  # agent. So a failure here downgrades stage 7 loudly instead of aborting.
+  if [ "$DO_CUDA" -eq 0 ]; then
+    log "--no-cuda: skipping GPU detection — llama.cpp will be built CPU-only."
+  elif [ "$CHECK_ONLY" -eq 1 ]; then
+    # Same trick as the stages above: report the commands, install nothing.
+    _prev_yes="$ASSUME_YES"; ASSUME_YES=0
+    if ensure_cuda; then
+      CUDA_OK=1
+    else
+      log "  (a CUDA gap is NOT a preflight failure — the install just builds llama.cpp for CPU.)"
+    fi
+    ASSUME_YES="$_prev_yes"
+  else
+    if ensure_cuda; then
+      CUDA_OK=1
+      log "GPU build enabled: llama.cpp will be configured with -DGGML_CUDA=ON ✓"
+    else
+      warn "no usable CUDA — llama.cpp will be CPU-only on this box."
+    fi
+  fi
+
+  if [ "$CHECK_ONLY" -eq 1 ]; then
+    if [ "$PREFLIGHT_FAIL" -eq 1 ]; then
+      err "--check-only: preflight FAILED — resolve the items above, then re-run with --yes."
+      exit 1
+    fi
+    log "--check-only: preflight passed, nothing installed or built."
+    exit 0
+  fi
 }

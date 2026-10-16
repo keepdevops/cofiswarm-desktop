@@ -49,6 +49,10 @@ source "$(dirname "$0")/install-linux-node.sh"
 source "$(dirname "$0")/install-linux-cuda.sh"
 # shellcheck source=./install-linux-llama.sh
 source "$(dirname "$0")/install-linux-llama.sh"
+# shellcheck source=install-linux-sysdeps.sh
+source "$(dirname "$0")/install-linux-sysdeps.sh"
+# shellcheck source=install-linux-python.sh
+source "$(dirname "$0")/install-linux-python.sh"
 
 ASSUME_YES=0; CHECK_ONLY=0; DO_BUILD=1; DO_PYTHON=1; USE_CONDA=0; PY=python3
 FORCE_VENV=0; DO_CUDA=1; DO_LLAMA=1
@@ -147,92 +151,7 @@ else
 fi
 
 # ── 3/9  Build + runtime system packages ─────────────────────────────────────
-need() { command -v "$1" >/dev/null 2>&1 || MISSING+=("$2"); }
-need c++         toolchain
-need cmake       cmake
-need git         git
-need curl        curl
-need pkg-config  pkgconfig
-[ "$DO_PYTHON" -eq 1 ] && need "$PY" python
-
-# Debian/Ubuntu ship python3 WITHOUT ensurepip/venv (split into python3-venv), so
-# `command -v python3` is not enough: `python3 -m venv` then dies at stage 5, after
-# the expensive npm + C++ build. Catch it here instead. Only the venv path cares —
-# a conda env brings its own interpreter and pip.
-if [ "$PY_MODE" = venv ] && command -v "$PY" >/dev/null 2>&1; then
-  if ! "$PY" -c 'import ensurepip, venv' >/dev/null 2>&1; then
-    log "$PY found but 'venv'/'ensurepip' are missing — needs the python3-venv package."
-    MISSING+=(python)
-  fi
-fi
-
-# Library headers are probed through pkg-config, matching build_cpp_binaries.sh.
-pkg-config --exists libpq  2>/dev/null || MISSING+=(libpq)
-
-PROM_OK=0
-if pkg-config --exists prometheus-cpp-core 2>/dev/null \
-   || pkg-config --exists libprometheus-cpp-core 2>/dev/null; then
-  PROM_OK=1
-fi
-
-if [ "${#MISSING[@]}" -gt 0 ]; then
-  log "missing build prerequisites: ${MISSING[*]}"
-  if [ "$CHECK_ONLY" -eq 1 ]; then
-    # report the command, never run it — a bash function assignment prefix would
-    # leak back into the caller, so flip the flag explicitly and restore it.
-    _prev_yes="$ASSUME_YES"; ASSUME_YES=0
-    ensure_pkgs "${MISSING[@]}" || PREFLIGHT_FAIL=1
-    ASSUME_YES="$_prev_yes"
-  else
-    ensure_pkgs "${MISSING[@]}" || exit 1
-  fi
-else
-  log "system build prerequisites present ✓"
-fi
-
-# Re-verify venv AFTER the install — failing here costs seconds, failing at stage 5
-# costs the whole npm + C++ build.
-if [ "$PY_MODE" = venv ] && [ "$CHECK_ONLY" -eq 0 ]; then
-  "$PY" -c 'import ensurepip, venv' >/dev/null 2>&1 || {
-    err "'$PY -m venv' still unusable after the package install — install python3-venv by hand,"
-    err "or activate a conda env (then no venv is used at all), or re-run with --no-python."
-    exit 1
-  }
-fi
-
-# prometheus-cpp is OPTIONAL, never fatal: when no installed copy is found the
-# CMake build fetches and compiles it in-tree (pinned, no sudo). Installing the
-# distro package just skips that extra couple of minutes.
-#
-# The package name is probed rather than assumed — prometheus-cpp-dev exists on
-# Debian 13 / Ubuntu 24.04+ but not on older releases, and handing apt-get an
-# unknown package would abort the whole install.
-if [ "$PROM_OK" -eq 1 ]; then
-  log "prometheus-cpp ✓ (installed)"
-else
-  PROM_PKG="$(pkgs_for prometheus)"
-  if [ -n "$PROM_PKG" ] && pkg_available "$PROM_PKG"; then
-    if [ "$CHECK_ONLY" -eq 1 ]; then
-      log "prometheus-cpp not installed — '$PROM_PKG' is available and would be installed."
-    else
-      log "prometheus-cpp not installed — installing '$PROM_PKG' to skip the in-tree build."
-      ensure_pkgs prometheus \
-        || warn "could not install $PROM_PKG — the build will compile prometheus-cpp in-tree instead."
-    fi
-  else
-    log "prometheus-cpp not packaged for $PKG_MGR on this release — the C++ build will"
-    log "  fetch and compile it in-tree automatically. No action needed."
-  fi
-fi
-
-# Ninja is optional — build_cpp_cmake.sh falls back to Unix Makefiles without it,
-# just more slowly across the ~110 translation units.
-command -v ninja >/dev/null 2>&1 \
-  || warn "ninja not on PATH — the C++ build falls back to make (slower). Install: $(pkgs_for ninja 2>/dev/null || echo ninja-build)."
-
-# Docker is optional — only pgvector/RAG needs it.
-command -v docker >/dev/null 2>&1 \
-  || warn "docker not on PATH — pgvector/RAG will be unavailable (brewctl up --no-index still works)."
+stage_system_packages
 
 # ── 4/9  On-disk install tree ────────────────────────────────────────────────
 # Created BEFORE the expensive npm + C++ build: it needs sudo, and discovering a
@@ -250,40 +169,7 @@ else
 fi
 
 # ── 5/9  GPU + CUDA toolkit ──────────────────────────────────────────────────
-# Runs before the builds for the same reason as the tree: it may need sudo and a
-# multi-GB download, and both are better discovered now than after npm.
-#
-# Never fatal. The C++ stack, the UI and the sidecars are all GPU-independent —
-# only llama.cpp's backend is at stake, and a CPU-only one still serves every
-# agent. So a failure here downgrades stage 7 loudly instead of aborting.
-if [ "$DO_CUDA" -eq 0 ]; then
-  log "--no-cuda: skipping GPU detection — llama.cpp will be built CPU-only."
-elif [ "$CHECK_ONLY" -eq 1 ]; then
-  # Same trick as the stages above: report the commands, install nothing.
-  _prev_yes="$ASSUME_YES"; ASSUME_YES=0
-  if ensure_cuda; then
-    CUDA_OK=1
-  else
-    log "  (a CUDA gap is NOT a preflight failure — the install just builds llama.cpp for CPU.)"
-  fi
-  ASSUME_YES="$_prev_yes"
-else
-  if ensure_cuda; then
-    CUDA_OK=1
-    log "GPU build enabled: llama.cpp will be configured with -DGGML_CUDA=ON ✓"
-  else
-    warn "no usable CUDA — llama.cpp will be CPU-only on this box."
-  fi
-fi
-
-if [ "$CHECK_ONLY" -eq 1 ]; then
-  if [ "$PREFLIGHT_FAIL" -eq 1 ]; then
-    err "--check-only: preflight FAILED — resolve the items above, then re-run with --yes."
-    exit 1
-  fi
-  log "--check-only: preflight passed, nothing installed or built."
-  exit 0
-fi
+stage_cuda
 
 # ── 6/9  Node deps + native binaries ─────────────────────────────────────────
 if [ "$DO_BUILD" -eq 1 ]; then
@@ -334,85 +220,7 @@ else
 fi
 
 # ── 8/9  Python sidecar deps ─────────────────────────────────────────────────
-# requirements.txt carries PEP 508 markers on mlx / mlx-lm, so pip resolves them
-# away here — no stripped copy needed. The sidecars run fine without them (the
-# MLX embedder and MLX backends stay unavailable — use the hash embedder).
-if [ "$PY_MODE" = conda-create ]; then
-  # environment-linux.yml is committed, not derived: it is environment.yml minus
-  # the 'apple' channel and the mlx pip block. It used to be generated here by an
-  # awk script that keyed on exact indentation inside the pip: block — a reformat
-  # of environment.yml would have silently produced a half-stripped env.
-  ENVYML_LINUX="$ROOT/environment-linux.yml"
-  [ -f "$ENVYML_LINUX" ] || { err "missing $ENVYML_LINUX — incomplete checkout?"; exit 1; }
-
-  CONDA_BIN=""
-  for c in mamba conda micromamba; do
-    command -v "$c" >/dev/null 2>&1 && { CONDA_BIN="$c"; break; }
-  done
-  [ -n "$CONDA_BIN" ] || { err "--conda given but no mamba/conda/micromamba on PATH. Install Miniforge, or drop --conda to use a venv."; exit 1; }
-
-  # Both invariants are load-bearing, so assert them rather than trusting the file.
-  grep -q '^name:[[:space:]]*vllm-env' "$ENVYML_LINUX" \
-    || { err "$ENVYML_LINUX lacks 'name: vllm-env' — cofiswarm-2-launch.sh would reject the env."; exit 1; }
-  if grep -qE '^[[:space:]]*-[[:space:]]*mlx([-_][a-z]+)*[[:space:]]*$' "$ENVYML_LINUX"; then
-    err "$ENVYML_LINUX still lists an mlx package — those are Apple-Silicon only and will not solve on Linux."
-    exit 1
-  fi
-
-  # `env create` refuses to touch an existing env — and a half-built one (a bare
-  # `conda create -n vllm-env` with no python in it) is exactly what needs filling
-  # in. Pick the verb from what is already on disk.
-  CONDA_VERB=create
-  "$CONDA_BIN" env list | grep -qE "(^|/)vllm-env[[:space:]/]" && CONDA_VERB=update
-  log "conda env 'vllm-env': running 'env $CONDA_VERB' with $CONDA_BIN (this takes several minutes)…"
-  "$CONDA_BIN" env "$CONDA_VERB" -y -f "$ENVYML_LINUX" 2>/dev/null \
-    || "$CONDA_BIN" env "$CONDA_VERB" -f "$ENVYML_LINUX" \
-    || { err "conda env $CONDA_VERB failed — see the solver output above."; exit 1; }
-  log "conda env 'vllm-env' ready ✓ — activate it before ./ccc_scripts/cofiswarm-2-launch.sh"
-
-elif [ "$PY_MODE" = conda-active ] || [ "$PY_MODE" = venv ]; then
-  REQ="$ROOT/ccc_inf/orchestration/requirements.txt"
-  [ -f "$REQ" ] || { err "missing $REQ — incomplete checkout?"; exit 1; }
-
-  # Guard the marker contract. If an mlx pin ever loses its marker, pip would try
-  # to build an Apple-Silicon-only wheel here and fail deep inside stage 5 — with
-  # a resolver error that says nothing about the real cause. Catch it up front.
-  if grep -qE '^[[:space:]]*mlx(-lm)?[[:space:]]*[=<>!~]' "$REQ" \
-     && ! grep -qE '^[[:space:]]*mlx[[:space:]]*[=<>!~][^;]*;.*sys_platform' "$REQ"; then
-    err "$REQ pins mlx without a PEP 508 environment marker — it cannot install on Linux."
-    err "Expected:  mlx==<ver>; sys_platform == \"darwin\" and platform_machine == \"arm64\""
-    exit 1
-  fi
-
-  if [ "$PY_MODE" = conda-active ]; then
-    # Already inside a conda env, so it IS the target environment — a venv on top
-    # would only shadow it and split the deps across two interpreters. Install in
-    # place with the env's own pip.
-    log "conda env '${CONDA_DEFAULT_ENV:-?}' is active ($CONDA_PREFIX) — installing sidecar deps into it, no venv."
-    [ "${CONDA_DEFAULT_ENV:-}" = base ] \
-      && warn "that is the conda 'base' env — a dedicated env (conda create -n vllm-env python=3.11) keeps base clean."
-    "$PY" -m pip install -r "$REQ" \
-      || { err "sidecar dependency install failed in '$CONDA_PREFIX' — re-run with --no-python for a C++-only install."; exit 1; }
-    COMPILE_PY="$PY"
-  else
-    log "no conda env active — creating venv at $ROOT/.venv …"
-    "$PY" -m venv "$ROOT/.venv" \
-      || { err "venv creation failed — install the python3-venv package for your distro."; exit 1; }
-    "$ROOT/.venv/bin/pip" install --upgrade pip >/dev/null \
-      || warn "pip self-upgrade failed — continuing with the bundled pip."
-    "$ROOT/.venv/bin/pip" install -r "$REQ" \
-      || { err "sidecar dependency install failed — re-run with --no-python for a C++-only install."; exit 1; }
-    COMPILE_PY="$ROOT/.venv/bin/python"
-  fi
-  # Precompile the sidecar sources (.pyc is version-specific) so the first
-  # start doesn't pay for it, and an install tree the service user cannot
-  # write to doesn't recompile on every start.
-  "$COMPILE_PY" -m compileall -q -j 0 "$ROOT/ccc_inf" \
-    || { err "bytecode compile failed — a sidecar source file has an error (see above)."; exit 1; }
-  log "Python sidecars ready ✓ (orchestrate :3003, rag-ingest :8001)"
-else
-  log "--no-python: skipping sidecar deps — orchestrate modes and RAG will be disabled."
-fi
+stage_python_deps
 
 # ── 9/9  Pre-flight ──────────────────────────────────────────────────────────
 # brewctl imports orchestration.*, so it must run under the interpreter that
