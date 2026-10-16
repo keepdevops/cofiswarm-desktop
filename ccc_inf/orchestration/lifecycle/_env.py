@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import platform
 import sys
 from pathlib import Path
 
@@ -70,7 +71,26 @@ def _platform_default_embedder() -> str:
     return "mlx" if sys.platform == "darwin" else "llama"
 
 
+def _mlx_supported() -> bool:
+    """Apple Silicon only. Mirrors ccc_scripts/swarm_profiles.mlx_unsupported_reason."""
+    return sys.platform == "darwin" and platform.machine() == "arm64"
+
+
 def rag_embedder() -> str:
+    """See _resolve_embedder; 'mlx' on a host without MLX becomes 'llama', loudly.
+
+    A config copied from a Mac (rag.embedder: mlx) or RAG_INGEST_EMBEDDER=mlx on
+    Linux used to pass through and fail later as an ImportError on the first embed.
+    """
+    emb = _resolve_embedder()
+    if emb == "mlx" and not _mlx_supported():
+        logger.error("rag: embedder 'mlx' needs Apple Silicon macOS (this host is %s/%s); "
+                     "using 'llama'", platform.system(), platform.machine())
+        return "llama"
+    return emb
+
+
+def _resolve_embedder() -> str:
     """Single source of truth for the RAG embedder.
 
     The ingest sidecar (which also serves /embed for query-time embedding), the

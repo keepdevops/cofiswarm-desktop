@@ -452,6 +452,11 @@ Some Go-side release gates in `cofiswarm-deploy/test/scripts/` may still read
 - **An agent with no backend defaults to `llama`** (`DEFAULT_BACKEND`). It used to default
   to `mlx`, which is Apple-Silicon-only — on a Linux/CUDA host every backend-less agent
   became an MLX agent that could never start.
+- **MLX is refused up front off Apple Silicon** (`mlx_unsupported_reason()` in
+  `swarm_profiles.py`, mirrored in `lifecycle/_env.py`): `--engine mlx` and a roster with
+  MLX agents fail before anything is written or spawned, `brewctl rag --embedder` offers
+  `hash|llama` (plus `mlx` only on Apple Silicon), and a configured `mlx` embedder becomes
+  `llama` with an error log instead of an ImportError on the first embed.
 - **`brewctl check` only lists `llama-server`** (`lifecycle/check.py`). A running vLLM or
   MLX engine does not appear, so "0 processes running" is not proof the GPU is free —
   confirm with `nvidia-smi` before concluding a model is down.
