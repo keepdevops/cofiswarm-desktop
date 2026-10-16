@@ -146,3 +146,8 @@ licensing/keys/
 # Local machine-specific stack env overrides (absolute paths)
 ccc_scripts/matrix-env.local.sh
 
+
+# Roster default markers are per-machine choices (--set-default / --engine),
+# never shipped: a committed one imposed one box's roster on every checkout.
+/ccc_config/rosters/.default
+/ccc_config/rosters/.default-*
