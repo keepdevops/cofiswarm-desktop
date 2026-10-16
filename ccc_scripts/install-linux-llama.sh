@@ -5,8 +5,8 @@
 # Exports: LLAMA_SRC, LLAMA_BUILD, LLAMA_BIN, LLAMA_BACKEND, build_llama_cpp
 #
 # This produces exactly the binary MATRIX_LLAMA_SERVER already points at —
-# write_env_local() in install-linux-tree.sh writes that export, and
-# cofiswarm-2-launch.sh resolves the same path on Linux. Every llama agent in
+# matrix-env.sh and cofiswarm-2-launch.sh derive that path from MATRIX_PREFIX
+# (write_env_local() pins it only for a non-default prefix). Every llama agent in
 # ccc_config/agents/ is served by it.
 #
 # Whether it is built with CUDA is the whole difference between a GPU install and
@@ -75,6 +75,10 @@ _llama_args() {  # $1 = cuda|cpu
     -DLLAMA_BUILD_TESTS=OFF
     -DLLAMA_BUILD_EXAMPLES=OFF
     -DLLAMA_BUILD_SERVER=ON
+    # One self-contained llama-server: libllama/libggml linked in, not shipped
+    # as .so files beside it. A shared build bakes the absolute build-tree
+    # RPATH into the binary, so moving or copying the tree breaks it.
+    -DBUILD_SHARED_LIBS=OFF
   )
   command -v ninja >/dev/null 2>&1 && LLAMA_CMAKE_ARGS+=(-G Ninja)
   # The server links libcurl by default (model pulls by URL). Without the dev

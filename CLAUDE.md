@@ -477,9 +477,15 @@ Some Go-side release gates in `cofiswarm-deploy/test/scripts/` may still read
   and so does `matrix-env.local.sh` (gitignored, sourced later by `brewctl`) — that is where
   a non-default build belongs. A missing binary only warns: the UI and proxy come up
   without it, and only the model-serving agents fail.
-  - **macOS dylibs:** a llama.cpp build links its dylibs through an *absolute* `LC_RPATH`
-    (its original `build/bin`). Moving the tree breaks it unless a symlink stays at the old
-    path. Do *not* use `/Users/Shared/llama/llama-server` (Apr 2026) — a dangling `@rpath`
+  - **Build llama.cpp static** (`-DBUILD_SHARED_LIBS=OFF`, in `install-linux-llama.sh`,
+    `llama.sh`, `build-llama-cuda.sh`). A *shared* build links libllama/libggml through an
+    absolute build-tree RPATH / `LC_RPATH`, so moving or copying the tree breaks it unless a
+    symlink stays at the old path — this Mac's own build still depends on the
+    `/Users/Shared/llama/llama.cpp-master` link. The static binary carries its libraries
+    (Metal and CUDA alike) and runs from anywhere. `migrate-opt-prefix.sh` moves an old
+    `/opt/matrix` tree and rewrites a shared build's path to `$ORIGIN` / `@loader_path`
+    (patchelf; install_name_tool + codesign), leaving a symlink only if it cannot.
+    Do *not* use `/Users/Shared/llama/llama-server` (Apr 2026) — a dangling `@rpath`
     to `libmtmd.0.dylib`; it crashes on load.
 - `cofiswarm-desktop` exits 1 if `dist/bin/proxy` or `dist/bin/coordinator` are missing — run `npm run build:bin`.
   Binaries at the repo root (`./proxy`, `./coordinator`) are from the old dev layout and are no longer used.

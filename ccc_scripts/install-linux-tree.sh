@@ -102,18 +102,19 @@ write_env_local() {
 
   _env_has() { [ -f "$envlocal" ] && grep -q "^[[:space:]]*export[[:space:]]\+$1=" "$envlocal"; }
 
-  _env_has MATRIX_LLAMA_SERVER || added+=("export MATRIX_LLAMA_SERVER=$bin")
-
-  # MATRIX_MODEL_DIR is written ONLY for a non-default prefix. At
-  # /opt/cofiswarm-desktop the built-in default already resolves there (C++,
-  # Python and shell all read stack-defaults.json), and
-  # a redundant export would silently pin the old path the day that default moves.
+  # Both are written ONLY for a non-default prefix. At /opt/cofiswarm-desktop
+  # the built-in defaults already resolve there (C++, Python and shell all read
+  # stack-defaults.json), and a redundant absolute export would silently pin the
+  # old path the day the tree or that default moves. MATRIX_PREFIX alone is not
+  # enough for a custom prefix: matrix-env.sh resolves the llama-server default
+  # BEFORE it sources this file.
   if [ "$MATRIX_PREFIX" != "/opt/cofiswarm-desktop" ]; then
-    _env_has MATRIX_MODEL_DIR || added+=("export MATRIX_MODEL_DIR=$MATRIX_PREFIX/models")
+    _env_has MATRIX_LLAMA_SERVER || added+=("export MATRIX_LLAMA_SERVER=$bin")
+    _env_has MATRIX_MODEL_DIR    || added+=("export MATRIX_MODEL_DIR=$MATRIX_PREFIX/models")
   fi
 
   if [ "${#added[@]}" -eq 0 ]; then
-    log "$(basename "$envlocal") already carries these paths — leaving it alone."
+    log "$(basename "$envlocal"): nothing to add (default prefix, or already set) — leaving it alone."
     return 0
   fi
 
