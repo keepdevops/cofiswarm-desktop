@@ -8,7 +8,7 @@ namespace coordinator_config {
 namespace {
 
 const char* kEnvKey = "MATRIX_MODEL_DIR";
-// Default model roots that bundled configs and the UI's static models.json may
+// Default model roots that bundled agent configs and rosters may
 // name: the legacy macOS dir and the Linux/FHS default. Either is rewritten to
 // the host's MATRIX_MODEL_DIR so the same config launches on both platforms.
 const std::string kPortablePrefixes[] = {

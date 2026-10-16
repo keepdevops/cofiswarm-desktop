@@ -86,7 +86,13 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
       console.error('useBrewConfig fetchAgents failed:', e);
       return [];
     });
-    Promise.all([fetchSwarmConfig(), fetchModels(), activeAgentsPromise])
+    // No models when the proxy is down: the roster still loads (from the static
+    // swarm-config fallback) with an empty picker, as nothing can launch anyway.
+    const modelsPromise = fetchModels().catch(e => {
+      console.error('useBrewConfig fetchModels failed:', e);
+      return [];
+    });
+    Promise.all([fetchSwarmConfig(), modelsPromise, activeAgentsPromise])
       .then(([config, modelList, liveAgents]) => {
         if (cancelled) return;
         // A config without an `agents` array is a real failure mode, not a

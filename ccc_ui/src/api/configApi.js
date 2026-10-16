@@ -6,12 +6,12 @@ export { invalidateModelsCache };
 export { fetchHostMemory, fetchKvPressure, clearKvCache, checkHealth } from './configApi.health';
 
 /**
- * Fetch available model files from the models directory.
- * The proxy's scan of the model directory is the only source when it answers,
- * including an empty list: that scan is the catalogue. The /models.json static
- * list used to be merged in on every call, so models that were not on disk
- * showed up in the picker. The static list is now used only when the proxy is
- * unreachable or errors, and that is logged.
+ * Fetch the model files on disk: the proxy's scan of the model directory.
+ * That scan is the only source, including an empty list. There is no static
+ * fallback: the bundled /models.json listed paths nothing had verified, so an
+ * offline picker offered models that could not launch. What can be DOWNLOADED
+ * is ccc_config/model-catalog.json, used by the download scripts, not the UI.
+ * Throws when the proxy cannot answer; callers decide what an empty picker means.
  */
 export async function fetchModels() {
   const now = Date.now();
@@ -20,29 +20,24 @@ export async function fetchModels() {
   }
 
   return coalesce('models', async () => {
+    let response;
     try {
-      const response = await fetch(`${API_BASE}/models`);
-      if (response.ok) {
-        const liveModels = await response.json();
-        setModelsCache(liveModels);
-        return liveModels;
-      }
-      console.error(`[configApi] GET ${API_BASE}/models failed: HTTP ${response.status}`);
+      response = await fetch(`${API_BASE}/models`);
     } catch (e) {
       console.error(`[configApi] GET ${API_BASE}/models failed — is the proxy running?`, e);
+      throw new Error('Failed to fetch models: proxy unreachable');
     }
-
-    // Proxy unavailable or the scan failed: show the bundled list so the UI is
-    // not empty. A successful scan, including [], already returned above and
-    // is the catalogue. These entries are not verified against the disk.
-    const staticRes = await fetch('/models.json');
-    const staticModels = staticRes.ok ? await staticRes.json() : [];
-    if (!staticModels.length) {
-      throw new Error('Failed to fetch models (proxy and static fallback both unavailable)');
+    if (!response.ok) {
+      console.error(`[configApi] GET ${API_BASE}/models failed: HTTP ${response.status}`);
+      throw new Error(`Failed to fetch models: HTTP ${response.status}`);
     }
-    console.warn(`[configApi] proxy unavailable — showing ${staticModels.length} models from /models.json (not verified on disk)`);
-    setModelsCache(staticModels);
-    return staticModels;
+    const liveModels = await response.json();
+    if (!Array.isArray(liveModels)) {
+      console.error('[configApi] GET /models returned a non-array:', liveModels);
+      throw new Error('Failed to fetch models: response is not a list');
+    }
+    setModelsCache(liveModels);
+    return liveModels;
   });
 }
 

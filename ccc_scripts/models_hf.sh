@@ -14,70 +14,55 @@
 #
 # Every download is skipped when the target already exists, so re-running this
 # after a partial fetch costs nothing and cannot produce duplicates.
+#
+# WHAT is fetched comes from ccc_config/model-catalog.json (backend "llama"),
+# read through model_catalog.py — not from a table in this file. Sizes, notes
+# and measured VRAM live there too.
+#
+# Usage:
+#   bash ccc_scripts/models_hf.sh [--model ID]... [--skip ID]... [--all] [--list]
+#
+#   (no flags)   fetch every llama entry marked "default": true
+#   --model ID   fetch only this entry (repeatable)
+#   --skip ID    leave this entry out (repeatable)
+#   --all        include entries marked "default": false
+#   --list       show the catalogue and exit
 
 set -euo pipefail
 
 MODEL_DIR="${MATRIX_MODEL_DIR:-/opt/matrix/models}"
-EMBED_DIR="$MODEL_DIR/embed"
-SMALL_DIR="$MODEL_DIR/small"
-MEDIUM_DIR="$MODEL_DIR/medium"
-LARGE_DIR="$MODEL_DIR/large"
 WORKDIR="${MODEL_DIR}/.tmp_download"
 
 # Mirror. Override with MODELS_HF_BASE=https://huggingface.co if the mirror is
 # slow or stale; the resolve/ paths are identical on both.
 HF_BASE="${MODELS_HF_BASE:-https://hf-mirror.com}"
 
-# ---------------------- CONFIGURATION -----------------------
-# Named for the model, not the role. Set to false to skip.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CATALOG=(python3 -I "$SCRIPT_DIR/model_catalog.py")
+TIERS=(small medium large embed)
 
-# SMALL — routing, summarisation, fast paths
-#
-# Qwen2.5-Coder-0.5B — the speculative DRAFT model for the Coder-7B, same family
-# and tokenizer. REQUIRED by the `balanced-spec` roster profile, whose coder7b
-# group passes it as llama.cpp's --spec-draft-model; llama-server will not start
-# without it. Fetched by default even though the profile is opt-in, because 507 MB
-# is cheap next to the 5-8 GB models here and a missing file turns an opt-in
-# profile into a failed bring-up.
-#
-# Measured on an RTX 3080 Ti, Coder-7B target, --spec-draft-n-max 8:
-#     single request   126.8 -> 161.3 tok/s   (1.27x)
-#     4 concurrent     293.7 -> 307.7 tok/s   (1.05x)
-#     VRAM             6323  -> 7057 MiB      (+734)
-# The gain is a single-request one; under a saturated batch the GPU is already
-# busy and speculation buys almost nothing. That suits an interactive workbench,
-# and it is why this is worth 734 MiB on a 12 GB card.
-#
-# NOT to be confused with the Python `speculative` orchestrate mode, which
-# compares two free generations and cannot work — see modes/speculative.py.
-# llama.cpp does the real thing in-process: the target scores the draft's tokens
-# in one forward pass rather than generating its own.
-DOWNLOAD_QWEN25_CODER_05B=true
-DOWNLOAD_LLAMA32_1B=true
-DOWNLOAD_LLAMA32_3B=true
-DOWNLOAD_PHI4_MINI=true
+SELECT_ARGS=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --model|--skip) SELECT_ARGS+=("$1" "${2:?$1 needs a catalogue id}"); shift ;;
+    --all) SELECT_ARGS+=(--all) ;;
+    --list) exec "${CATALOG[@]}" list --backend llama ;;
+    -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "models_hf.sh: unknown flag: $1 (see --help)" >&2; exit 2 ;;
+  esac
+  shift
+done
 
-# MEDIUM — the working tier
-DOWNLOAD_LLAMA31_8B=true
-DOWNLOAD_QWEN25_7B=true
-DOWNLOAD_QWEN25_CODER_7B=true
-DOWNLOAD_QWEN25_MATH_7B=true
-DOWNLOAD_GRANITE_8B=true
-DOWNLOAD_DEEPSEEK_LLAMA_8B=true
+# Read the selection before touching the disk: a bad catalogue or an unknown id
+# must stop here, not after half the downloads. model_catalog.py has printed why.
+SELECTION="$("${CATALOG[@]}" select --backend llama ${SELECT_ARGS[@]+"${SELECT_ARGS[@]}"})" || exit 2
+if [ -z "$SELECTION" ]; then
+  echo "models_hf.sh: nothing selected from the catalogue." >&2
+  exit 2
+fi
 
-# LARGE — 8.4 GB each; will not fit a 12 GB card fully offloaded.
-# Reachable via per-agent "gpu_layers" partial offload or CPU.
-DOWNLOAD_QWEN25_14B=true
-DOWNLOAD_QWEN25_CODER_14B=true
-DOWNLOAD_DEEPSEEK_QWEN_14B=true
-
-# EMBED — RAG embedder for the Linux/CUDA path (LlamaEmbedder). 768-d, which
-# is the width of the chunks.embedding vector(768) column. Do NOT swap this
-# for a model of a different dimension without migrating that column.
-DOWNLOAD_BGE_BASE_EMBED=true
-# -----------------------------------------------------------
-
-mkdir -p "$SMALL_DIR" "$MEDIUM_DIR" "$LARGE_DIR" "$EMBED_DIR" "$WORKDIR"
+for t in "${TIERS[@]}"; do mkdir -p "$MODEL_DIR/$t"; done
+mkdir -p "$WORKDIR"
 
 echo "Model dir : $MODEL_DIR"
 echo "Mirror    : $HF_BASE"
@@ -129,72 +114,20 @@ download_model() {
   return 0
 }
 
-echo "=== SMALL ==="
-[ "$DOWNLOAD_QWEN25_CODER_05B" = true ] && download_model \
-  "bartowski/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-0.5B-Instruct-Q8_0.gguf" \
-  "Qwen2.5-Coder-0.5B-Instruct-Q8_0.gguf" "$SMALL_DIR"
-
-[ "$DOWNLOAD_LLAMA32_1B" = true ] && download_model \
-  "bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf" \
-  "Llama-3.2-1B-Instruct-Q4_K_M.gguf" "$SMALL_DIR"
-
-[ "$DOWNLOAD_LLAMA32_3B" = true ] && download_model \
-  "bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf" \
-  "Llama-3.2-3B-Instruct-Q4_K_M.gguf" "$SMALL_DIR"
-
-[ "$DOWNLOAD_PHI4_MINI" = true ] && download_model \
-  "bartowski/microsoft_Phi-4-mini-instruct-GGUF/resolve/main/microsoft_Phi-4-mini-instruct-Q4_K_M.gguf" \
-  "Phi-4-mini-instruct-Q4_K_M.gguf" "$SMALL_DIR"
-
-echo "=== MEDIUM ==="
-[ "$DOWNLOAD_LLAMA31_8B" = true ] && download_model \
-  "bartowski/Meta-Llama-3.1-8B-Instruct-GGUF/resolve/main/Meta-Llama-3.1-8B-Instruct-Q5_K_M.gguf" \
-  "Meta-Llama-3.1-8B-Instruct-Q5_K_M.gguf" "$MEDIUM_DIR"
-
-[ "$DOWNLOAD_QWEN25_7B" = true ] && download_model \
-  "bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q5_K_M.gguf" \
-  "Qwen2.5-7B-Instruct-Q5_K_M.gguf" "$MEDIUM_DIR"
-
-[ "$DOWNLOAD_QWEN25_CODER_7B" = true ] && download_model \
-  "bartowski/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf" \
-  "Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf" "$MEDIUM_DIR"
-
-[ "$DOWNLOAD_QWEN25_MATH_7B" = true ] && download_model \
-  "bartowski/Qwen2.5-Math-7B-Instruct-GGUF/resolve/main/Qwen2.5-Math-7B-Instruct-Q5_K_M.gguf" \
-  "Qwen2.5-Math-7B-Instruct-Q5_K_M.gguf" "$MEDIUM_DIR"
-
-[ "$DOWNLOAD_GRANITE_8B" = true ] && download_model \
-  "bartowski/ibm-granite_granite-4.1-8b-GGUF/resolve/main/ibm-granite_granite-4.1-8b-Q4_K_M.gguf" \
-  "granite-4.1-8b-Q4_K_M.gguf" "$MEDIUM_DIR"
-
-[ "$DOWNLOAD_DEEPSEEK_LLAMA_8B" = true ] && download_model \
-  "bartowski/DeepSeek-R1-Distill-Llama-8B-GGUF/resolve/main/DeepSeek-R1-Distill-Llama-8B-Q5_K_M.gguf" \
-  "DeepSeek-R1-Distill-Llama-8B-Q5_K_M.gguf" "$MEDIUM_DIR"
-
-echo "=== LARGE ==="
-[ "$DOWNLOAD_QWEN25_14B" = true ] && download_model \
-  "bartowski/Qwen2.5-14B-Instruct-GGUF/resolve/main/Qwen2.5-14B-Instruct-Q4_K_M.gguf" \
-  "Qwen2.5-14B-Instruct-Q4_K_M.gguf" "$LARGE_DIR"
-
-[ "$DOWNLOAD_QWEN25_CODER_14B" = true ] && download_model \
-  "bartowski/Qwen2.5-Coder-14B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf" \
-  "Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf" "$LARGE_DIR"
-
-[ "$DOWNLOAD_DEEPSEEK_QWEN_14B" = true ] && download_model \
-  "bartowski/DeepSeek-R1-Distill-Qwen-14B-GGUF/resolve/main/DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf" \
-  "DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf" "$LARGE_DIR"
-
-echo "=== EMBED ==="
-[ "$DOWNLOAD_BGE_BASE_EMBED" = true ] && download_model \
-  "CompendiumLabs/bge-base-en-v1.5-gguf/resolve/main/bge-base-en-v1.5-f16.gguf" \
-  "bge-base-en-v1.5-f16.gguf" "$EMBED_DIR"
+# The upstream filename can differ from the local one (Phi-4 and Granite carry a
+# publisher prefix upstream); the catalogue keeps both.
+while IFS=$'\t' read -r id repo remote_file file dir; do
+  echo "[$dir] $id"
+  download_model "$repo/resolve/main/$remote_file" "$file" "$MODEL_DIR/$dir"
+done <<< "$SELECTION"
 
 rmdir "$WORKDIR" 2>/dev/null || true
 
 echo
 echo "=== Result ==="
-for d in "$SMALL_DIR" "$MEDIUM_DIR" "$LARGE_DIR" "$EMBED_DIR"; do
-  echo "${d#"$MODEL_DIR"/}:"
+for t in "${TIERS[@]}"; do
+  d="$MODEL_DIR/$t"
+  echo "$t:"
   ls -lh "$d"/*.gguf 2>/dev/null | awk '{ printf "  %6s  %s\n", $5, $9 }' || echo "  (empty)"
 done
 

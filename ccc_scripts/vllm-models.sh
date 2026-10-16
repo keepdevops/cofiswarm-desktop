@@ -17,7 +17,7 @@
 #   bash ccc_scripts/vllm-models.sh [--model KEY|REPO] [--list] [--dest DIR]
 #
 # Flags:
-#   --model KEY   a key from the table below, or a raw HuggingFace repo id
+#   --model KEY   a catalogue id (see --list), or a raw HuggingFace repo id
 #   --list        show the known models and exit
 #   --dest DIR    override the destination root (default: $MATRIX_MODEL_DIR/vllm)
 #   -h, --help    this help
@@ -28,48 +28,42 @@ err() { echo "[vllm-models] ERROR: $*" >&2; }
 
 MODEL_DIR="${MATRIX_MODEL_DIR:-/opt/matrix/models}"
 DEST_ROOT="$MODEL_DIR/vllm"
-MODEL_KEY="coder7b"
+MODEL_KEY=""   # empty = the catalogue's "default": true vllm entry
 
-# key | HF repo | approx GB | note. AWQ 4-bit throughout: an fp16 7B is ~15 GB
-# and will not co-exist with anything on a 12 GB card.
-known_models() {
-  cat <<'EOF'
-coder7b   Qwen/Qwen2.5-Coder-7B-Instruct-AWQ   5.5  code-specialised, default
-chat7b    Qwen/Qwen2.5-7B-Instruct-AWQ         5.5  general purpose
-small3b   Qwen/Qwen2.5-3B-Instruct-AWQ         2.3  fast tier / low VRAM
-coder14b  Qwen/Qwen2.5-Coder-14B-Instruct-AWQ  9.5  needs ~11 GB free at gmu 0.95
-EOF
-}
+# Known models come from ccc_config/model-catalog.json (backend "vllm"), read
+# through model_catalog.py. AWQ 4-bit throughout: an fp16 7B is ~15 GB and will
+# not co-exist with anything on a 12 GB card.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CATALOG=(python3 -I "$SCRIPT_DIR/model_catalog.py")
 
+# resolve_repo KEY — catalogue id -> repo; a raw <owner>/<repo> passes through.
 resolve_repo() {
-  local key="$1" k repo rest
-  while read -r k repo rest; do
-    [ "$k" = "$key" ] && { echo "$repo"; return 0; }
-  done < <(known_models)
-  # Not a known key: accept a raw repo id, but only if it looks like one.
+  local key="$1" row
   case "$key" in
     */*) echo "$key"; return 0 ;;
-    *) return 1 ;;
   esac
+  row="$("${CATALOG[@]}" select --backend vllm --model "$key")" || return 1
+  echo "$row" | cut -f2
 }
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --model) shift; MODEL_KEY="${1:?--model needs a key or repo id}" ;;
     --dest)  shift; DEST_ROOT="${1:?--dest needs a directory}" ;;
-    --list)
-      printf '%-10s %-38s %-5s %s\n' KEY REPO GB NOTE
-      known_models | while read -r k r g n; do printf '%-10s %-38s %-5s %s\n' "$k" "$r" "$g" "$n"; done
-      exit 0 ;;
+    --list) exec "${CATALOG[@]}" list --backend vllm ;;
     -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) err "unknown flag: $1"; exit 2 ;;
   esac
   shift
 done
 
+if [ -z "$MODEL_KEY" ]; then
+  MODEL_KEY="$("${CATALOG[@]}" select --backend vllm | head -1 | cut -f1)" || exit 2
+  [ -n "$MODEL_KEY" ] || { err "the catalogue marks no vllm entry as default; pass --model."; exit 2; }
+fi
+# model_catalog.py has already printed the known ids on an unknown key.
 REPO="$(resolve_repo "$MODEL_KEY")" || {
   err "unknown model key '$MODEL_KEY' and it is not a <user>/<repo> id."
-  err "Run with --list to see the known keys."
   exit 2
 }
 DEST="$DEST_ROOT/$(basename "$REPO")"
