@@ -9,13 +9,6 @@ export async function fetchModes() {
   });
 }
 
-export async function fetchActiveMode() {
-  const response = await fetch(`${API_BASE}/modes/active`);
-  if (!response.ok) throw new Error(`Failed to fetch active mode: ${response.status}`);
-  const j = await response.json();
-  return j.mode || null;
-}
-
 export async function setActiveMode(name) {
   const response = await fetch(`${API_BASE}/modes/active`, {
     method: 'POST',
@@ -41,26 +34,4 @@ export async function fetchModeAgents(name) {
     stale:     Array.isArray(data.stale)     ? data.stale     : [],
     edges:     Array.isArray(data.edges)     ? data.edges     : [],
   };
-}
-
-export async function setModeAgents(name, agentNames, opts = {}) {
-  const body = { agents: agentNames };
-  if (Number.isInteger(opts.maxSelect)) body.max_select = opts.maxSelect;
-  if (opts.synthesizer !== undefined) body.synthesizer = opts.synthesizer ?? null;
-  ['variant_policy', 'preset', 'synthesis_policy', 'classifier_policy'].forEach(key => {
-    if (opts[key] !== undefined) body[key] = opts[key] ?? null;
-  });
-  if (Number.isInteger(opts.stage_context_chars)) body.stage_context_chars = opts.stage_context_chars;
-  if (Array.isArray(opts.order)) body.order = opts.order;
-  else if (opts.order === null) body.order = null;
-  const response = await fetch(`${API_BASE}/modes/${encodeURIComponent(name)}/agents`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) {
-    const err = await response.json().catch(() => ({}));
-    throw new Error(err.error || `Failed to set mode agents: ${response.status}`);
-  }
-  return response.json();
 }

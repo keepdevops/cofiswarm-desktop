@@ -58,8 +58,7 @@ function mockFetchError(status, text) {
 // submitPromptStream — happy path
 // ---------------------------------------------------------------------------
 
-test('programmer token stream assembles extractable python block', async () => {
-  const { extractCodeBlock } = require('../utils/codeExtractor');
+test('programmer token stream reassembles the fenced python block', async () => {
   mockFetchOk([
     sseBlock('token', { agent: 'programmer', delta: '```python\n' }),
     sseBlock('token', { agent: 'programmer', delta: 'def hi():\n  return 1\n' }),
@@ -72,9 +71,7 @@ test('programmer token stream assembles extractable python block', async () => {
   };
   submitPromptStream('write hi in python', 0.2, {}, { onToken, onDone: jest.fn() });
   await new Promise(r => setTimeout(r, 50));
-  const { code, language } = extractCodeBlock(chunks.join(''));
-  expect(language).toBe('python');
-  expect(code).toContain('def hi');
+  expect(chunks.join('')).toBe('```python\ndef hi():\n  return 1\n```\n');
 });
 
 test('submitPromptStream calls onToken and onDone on valid SSE', async () => {

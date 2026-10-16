@@ -50,17 +50,6 @@ export function computeLayout(roles, selected, roleModels, models) {
   }));
 }
 
-export function getProfileRoles(profileId, allRoles, roleContextMap = {}, profileThresholds = {}) {
-  const DEFAULT_THRESHOLDS = { safe: 1024, balanced: 2048, max: 4096, mixed: 3072 };
-  const thresholdEntry = profileThresholds[profileId];
-  const maxCtx = thresholdEntry !== undefined
-    ? thresholdEntry.max_context
-    : DEFAULT_THRESHOLDS[profileId] ?? null;
-  if (maxCtx === null || maxCtx === undefined) return allRoles;
-  const filtered = allRoles.filter(name => (roleContextMap[name] ?? 0) <= maxCtx);
-  return filtered.length > 0 ? filtered : allRoles;
-}
-
 export const HEAVY_ROLES = new Set([
   'architect', 'programmer', 'debugger', 'optimizer', 'security', 'reviewer',
 ]);

@@ -3,7 +3,6 @@ import {
   chooseModelForRole,
   parseModelSizeBillions,
   shortName,
-  ENGINES,
   PROFILE_SAFE,
 } from './SwarmConfig.helpers';
 

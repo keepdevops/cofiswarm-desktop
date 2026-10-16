@@ -43,7 +43,7 @@ export default function CoordinatorLayout(props) {
   // The named graph created this visit: opening that mode starts a clear prompt.
   const [createdGraph, setCreatedGraph] = useState(null);
 
-  const brewConfig = useBrewConfig({ online, activeAgents, hostMemory, activeMode });
+  const brewConfig = useBrewConfig({ activeAgents, hostMemory, activeMode });
   const {
     agents, setAgents, editAgents, edges, setEdges, editEdges, rosterReady,
     applyTopology, appliedPatternRef, bumpGraphEpoch, graphEpochNow,

@@ -1,7 +1,7 @@
 /**
  * Roster API layer stress tests.
  *
- * Tests fetchModeAgents, fetchModes, setActiveMode (and setModeAgents where it is part of a mode switch) across:
+ * Tests fetchModeAgents, fetchModes, setActiveMode across:
  * - All mode types (flat, pipeline, cascade, router)
  * - Every option key combination
  * - Rapid mode switches with interleaved roster saves
@@ -9,7 +9,6 @@
  * - 100-run concurrency and sequential stress
  */
 import {
-  setModeAgents,
   fetchModeAgents,
   fetchModes,
   setActiveMode,
@@ -146,22 +145,6 @@ describe('Rapid mode switch + roster save', () => {
       }
     }
     expect(failures).toEqual([]);
-  });
-
-  it('interleaved mode switch + roster save', async () => {
-    let callN = 0;
-    fetch.mockImplementation((url) => {
-      callN++;
-      if (url.includes('/agents')) return mockOk({ agents: ['architect'] });
-      return mockOk({ active: 'pipeline' });
-    });
-    const ops = [];
-    for (let i = 0; i < 10; i++) {
-      const mode = MODES[i % MODES.length];
-      ops.push(setActiveMode(mode));
-      ops.push(setModeAgents(mode, ['architect'], {}));
-    }
-    await expect(Promise.all(ops)).resolves.toHaveLength(20);
   });
 });
 
