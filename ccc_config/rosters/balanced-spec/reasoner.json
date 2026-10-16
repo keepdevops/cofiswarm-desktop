@@ -1,8 +1,6 @@
 {
-  "agent_id": "reasoner",
   "context": 4096,
   "ctx_cap": 16384,
-  "description": "Long-form reasoning and root-cause analysis on a distilled R1 model",
   "engine": "llama",
   "extra_args": [
     "--device",
@@ -10,15 +8,8 @@
   ],
   "flash_attn": true,
   "gpu_layers": 99,
-  "max_tokens": 1536,
   "model": "${MATRIX_MODEL_DIR}/large/DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf",
-  "name": "reasoner",
   "parallel": 1,
   "port": 8088,
-  "read_timeout_secs": 900,
-  "server_group": "reasoner14b",
-  "system_prompt": "You are the Reasoner. Work through hard problems step by step: state assumptions, explore alternatives, and justify the conclusion. Prefer depth over speed.",
-  "tags": [
-    "synthesis"
-  ]
+  "server_group": "reasoner14b"
 }

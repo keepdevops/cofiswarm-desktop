@@ -134,7 +134,9 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   Workspace auto-tune table sizes that roster from this machine's memory map
   (`GET /api/memory`), not from a 12/16/32 GB file.
 - **Roster profiles** — which models sit on the GPU is a profile under
-  `ccc_config/rosters/<name>/`, not a code change. `python3
+  `ccc_config/rosters/<name>/`, not a code change. Each agent is defined once in
+  `ccc_config/agents/`; a profile only overrides placement (model, port, context…)
+  for the agents it moves. `python3
   ccc_scripts/build_swarm_config.py --engine llama|vllm|mlx` / `--profile NAME`
   (or `brewctl up --engine` / `--profile`) swaps `agents[]` and keeps
   saved `coordinator` / `ui` / `rag` blocks. The engines cannot share one

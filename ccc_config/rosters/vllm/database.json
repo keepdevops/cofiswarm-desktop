@@ -1,18 +1,9 @@
 {
-  "agent_id": "database",
   "backend": "vllm",
   "context": 16384,
-  "description": "Designs schemas, queries, and data layer patterns",
   "engine": "vllm",
   "gpu_mem_util": 0.86,
-  "max_tokens": 1024,
   "model": "${MATRIX_MODEL_DIR}/vllm/Qwen2.5-Coder-7B-Instruct-AWQ",
-  "name": "database",
   "port": 8100,
-  "read_timeout_secs": 120,
-  "server_group": "vllm7b",
-  "system_prompt": "You are the Database Engineer. Design schemas, indexes, queries, and migrations for the given architecture. Output: ER diagram, DDL in code blocks, indexing strategy, query examples, migration plan.",
-  "tags": [
-    "data"
-  ]
+  "server_group": "vllm7b"
 }

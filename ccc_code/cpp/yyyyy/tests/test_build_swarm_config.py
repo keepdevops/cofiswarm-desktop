@@ -67,8 +67,11 @@ def test_generator_produces_expected_structure(staged_repo: Path) -> None:
 def test_profile_without_activate_writes_nothing(staged_repo: Path) -> None:
     rosters = staged_repo / "ccc_config" / "rosters" / "tiny"
     rosters.mkdir(parents=True)
+    # A profile file carries placement only; identity stays in ccc_config/agents.
+    from swarm_profiles import IDENTITY_FIELDS
     src = sorted(AGENTS_DIR.glob("*.json"))[0]
-    (rosters / src.name).write_text(src.read_text())
+    placement = {k: v for k, v in json.loads(src.read_text()).items() if k not in IDENTITY_FIELDS}
+    (rosters / src.name).write_text(json.dumps(placement))
     result = subprocess.run(
         [sys.executable, str(SCRIPT), "--root", str(staged_repo), "--profile", "tiny"],
         capture_output=True, text=True, check=False,
@@ -392,3 +395,60 @@ def test_no_gpu_offload_on_a_cpu_only_host() -> None:
         f"host has no GPU ({host_profile.describe()}) but agents ask for "
         f"offload: {', '.join(offloading)}. Set gpu_layers to 0 for this host, "
         "or leave MATRIX_DEFAULT_GPU_LAYERS=0 in matrix-env.local.sh.")
+
+
+# ---------------------------------------------------------------------------
+# One copy per agent: ccc_config/agents/ holds identity + stock placement;
+# a profile holds placement-only files for the agents it places differently.
+# ---------------------------------------------------------------------------
+
+def _roster_repo(tmp_path: Path) -> Path:
+    import shutil
+    (tmp_path / "ccc_config").mkdir()
+    shutil.copytree(AGENTS_DIR, tmp_path / "ccc_config" / "agents")
+    (tmp_path / "ccc_config" / "rosters" / "p").mkdir(parents=True)
+    return tmp_path
+
+
+def test_every_shipped_profile_is_placement_only():
+    from swarm_profiles import IDENTITY_FIELDS
+    stock = {p.name for p in AGENTS_DIR.glob("*.json")}
+    for f in (ROOT / "ccc_config" / "rosters").glob("*/*.json"):
+        assert f.name in stock, f"{f} places an agent that is not in ccc_config/agents"
+        restated = IDENTITY_FIELDS & json.loads(f.read_text()).keys()
+        assert not restated, f"{f} restates {sorted(restated)}; identity lives only in ccc_config/agents"
+
+
+def test_profile_without_a_file_uses_stock_and_file_replaces_placement(tmp_path):
+    from swarm_profiles import roster_agents
+    root = _roster_repo(tmp_path)
+    stock = json.loads((AGENTS_DIR / "reasoner.json").read_text())
+    (root / "ccc_config/rosters/p/reasoner.json").write_text(json.dumps(
+        {"backend": "vllm", "model": "/m/x", "port": 8100}))
+    agents = {a["name"]: a for _, a in roster_agents(root, "p")}
+    assert agents["architect"] == json.loads((AGENTS_DIR / "architect.json").read_text())
+    r = agents["reasoner"]
+    assert r["system_prompt"] == stock["system_prompt"]            # identity kept
+    assert (r["backend"], r["port"]) == ("vllm", 8100)           # placement replaced
+    # ...as a whole: stock placement such as --device none must not leak through
+    assert "extra_args" not in r and "gpu_layers" not in r
+
+
+@pytest.mark.parametrize("bad, message", [
+    ({"name": "x", "port": 1}, "identity fields"),
+    ({"system_prompt": "other", "port": 1}, "identity fields"),
+])
+def test_profile_may_not_restate_identity(tmp_path, bad, message):
+    from swarm_profiles import roster_agents
+    root = _roster_repo(tmp_path)
+    (root / "ccc_config/rosters/p/reasoner.json").write_text(json.dumps(bad))
+    with pytest.raises(ValueError, match=message):
+        roster_agents(root, "p")
+
+
+def test_profile_may_not_invent_an_agent(tmp_path):
+    from swarm_profiles import roster_agents
+    root = _roster_repo(tmp_path)
+    (root / "ccc_config/rosters/p/ghost.json").write_text(json.dumps({"port": 1}))
+    with pytest.raises(ValueError, match="not in ccc_config/agents: ghost.json"):
+        roster_agents(root, "p")

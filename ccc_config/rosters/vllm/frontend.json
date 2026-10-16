@@ -1,18 +1,9 @@
 {
-  "agent_id": "frontend",
   "backend": "vllm",
   "context": 16384,
-  "description": "Implements UI components, layouts, and client-side logic",
   "engine": "vllm",
   "gpu_mem_util": 0.86,
-  "max_tokens": 1024,
   "model": "${MATRIX_MODEL_DIR}/vllm/Qwen2.5-Coder-7B-Instruct-AWQ",
-  "name": "frontend",
   "port": 8100,
-  "read_timeout_secs": 120,
-  "server_group": "vllm7b",
-  "system_prompt": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.",
-  "tags": [
-    "coding"
-  ]
+  "server_group": "vllm7b"
 }
