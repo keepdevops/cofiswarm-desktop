@@ -1,15 +1,26 @@
 kv-cache-metrics.patch — add KV-cache gauges to llama-server's /metrics.
 
-Adds llamacpp:kv_cache_usage_ratio (0..1, fullest slot) and
-llamacpp:kv_cache_tokens (tokens in that slot), which the proxy reads in
-ccc_code/cpp/yyyyy/cpp_core/src/pressure_snapshot_llama_parse.h. Without
-them the proxy falls back to counting KV use from /slots, so the patch is an
-accuracy improvement, not a requirement. Upstream llama.cpp has no such
+Adds llamacpp:kv_cache_usage_ratio (0..1) and llamacpp:kv_cache_tokens: the
+cells every slot's sequence actually occupies in the KV cache
+(llama_memory_seq_pos_min/max per slot), summed and divided by the whole
+context (llama_n_ctx). The proxy reads both in
+ccc_code/cpp/yyyyy/cpp_core/src/pressure_snapshot_llama*.{h,cpp}; without
+them it falls back to a /slots estimate. Upstream llama.cpp has no such
 metrics.
 
-Recovered from a local, uncommitted change in the retired
-/Users/Shared/llama/llama.cpp checkout (e95dae18d, 2026-06-10). Applies
-cleanly to 52b3df002, the commit /opt/cofiswarm-desktop/llama.cpp builds.
+Whole-pool, not per-slot: every llama-server the proxy spawns runs
+--kv-unified, so the slots share one pool and the fullest slot alone
+under-reports how full it is. A slot whose cache llama-server moved to the
+RAM prompt cache holds no cells and is correctly not counted.
+
+Measured on an M3 Max, build 52b3df002: within 1 token of each request's own
+tokens_evaluated + tokens_predicted per active slot (the last sampled token is
+never written to the cache), single slot, live generation and 4 concurrent
+slots. The first version of this patch (prompt.tokens + n_decoded of the
+fullest slot) double-counted generated tokens and read 43% on a full pool.
+
+Recovered from the retired /Users/Shared/llama/llama.cpp checkout and fixed.
+Applies cleanly to 52b3df002, the commit /opt/cofiswarm-desktop/llama.cpp builds.
 
 Apply before building (git apply skips this header):
     git -C "${MATRIX_PREFIX:-/opt/cofiswarm-desktop}/llama.cpp" apply \
@@ -17,42 +28,48 @@ Apply before building (git apply skips this header):
     bash ccc_scripts/llama.sh
 
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index bdfa51718..5cfb1d717 100644
+index 3f9391cac..d88152410 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -2182,10 +2182,22 @@ private:
+@@ -2468,10 +2468,26 @@ private:
  
                      int n_idle_slots       = 0;
                      int n_processing_slots = 0;
-+                    double kv_ratio_max    = 0.0;
-+                    uint64_t kv_tokens_peak = 0;
++                    // KV held = the cells each slot's sequence occupies in the cache,
++                    // summed over slots and divided by the WHOLE context. Not
++                    // prompt.tokens + n_decoded per slot: prompt.tokens already holds
++                    // the generated tokens, so that counted each one twice. And not
++                    // the fullest slot alone: with --kv-unified the slots share one
++                    // pool, so a single slot under-reports how full it is.
++                    llama_memory_t kv_mem   = ctx_tgt ? llama_get_memory(ctx_tgt) : nullptr;
++                    uint64_t kv_tokens_all  = 0;
  
                      for (server_slot & slot : slots) {
                          json slot_data = slot.to_json(slots_debug == 0);
  
-+                        if (slot.n_ctx > 0) {
-+                            const uint64_t tokens = (uint64_t) slot.prompt.tokens.size()
-+                                + (uint64_t) std::max(0, slot.n_decoded);
-+                            const double ratio = std::min(1.0, (double) tokens / (double) slot.n_ctx);
-+                            if (ratio >= kv_ratio_max) {
-+                                kv_ratio_max  = ratio;
-+                                kv_tokens_peak = tokens;
++                        if (kv_mem) {
++                            const llama_pos p0 = llama_memory_seq_pos_min(kv_mem, slot.id);
++                            const llama_pos p1 = llama_memory_seq_pos_max(kv_mem, slot.id);
++                            if (p0 >= 0 && p1 >= p0) {
++                                kv_tokens_all += (uint64_t) (p1 - p0 + 1);
 +                            }
 +                        }
 +
                          if (slot.is_processing()) {
                              n_processing_slots++;
                          } else {
-@@ -2218,6 +2230,8 @@ private:
+@@ -2504,6 +2520,10 @@ private:
  
                      res->n_decode_total          = metrics.n_decode_total;
                      res->n_busy_slots_total      = metrics.n_busy_slots_total;
-+                    res->kv_cache_usage_ratio    = kv_ratio_max;
-+                    res->kv_cache_tokens         = kv_tokens_peak;
++                    const uint32_t kv_n_ctx      = ctx_tgt ? llama_n_ctx(ctx_tgt) : 0;
++                    res->kv_cache_usage_ratio    = kv_n_ctx > 0
++                        ? std::min(1.0, (double) kv_tokens_all / (double) kv_n_ctx) : 0.0;
++                    res->kv_cache_tokens         = kv_tokens_all;
  
                      if (task.metrics_reset_bucket) {
                          metrics.reset_bucket();
-@@ -4071,6 +4085,14 @@ void server_routes::init_routes() {
+@@ -4472,6 +4492,14 @@ void server_routes::init_routes() {
                      {"name",  "n_busy_slots_per_decode"},
                      {"help",  "Average number of busy slots per llama_decode() call"},
                      {"value",  (float) res_task->n_busy_slots_total / std::max((float) res_task->n_decode_total, 1.f)}
@@ -62,16 +79,16 @@ index bdfa51718..5cfb1d717 100644
 +                    {"value",  res_task->kv_cache_usage_ratio}
 +            },{
 +                    {"name",  "kv_cache_tokens"},
-+                    {"help",  "KV-cache tokens in the fullest slot."},
++                    {"help",  "KV-cache tokens held across all slots."},
 +                    {"value",  res_task->kv_cache_tokens}
              }}}
          };
  
 diff --git a/tools/server/server-task.h b/tools/server/server-task.h
-index bdadcff76..97eb2ae8a 100644
+index 299c279d7..78499cf25 100644
 --- a/tools/server/server-task.h
 +++ b/tools/server/server-task.h
-@@ -532,6 +532,9 @@ struct server_task_result_metrics : server_task_result {
+@@ -528,6 +528,9 @@ struct server_task_result_metrics : server_task_result {
      uint64_t n_decode_total     = 0;
      uint64_t n_busy_slots_total = 0;
  
