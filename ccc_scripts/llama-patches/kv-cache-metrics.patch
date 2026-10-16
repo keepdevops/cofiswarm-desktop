@@ -1,9 +1,12 @@
 kv-cache-metrics.patch — add KV-cache gauges to llama-server's /metrics.
 
-Adds llamacpp:kv_cache_usage_ratio (0..1) and llamacpp:kv_cache_tokens: the
-cells every slot's sequence actually occupies in the KV cache
-(llama_memory_seq_pos_min/max per slot), summed and divided by the whole
-context (llama_n_ctx). The proxy reads both in
+Adds to /metrics: llamacpp:kv_cache_usage_ratio (0..1),
+llamacpp:kv_cache_tokens and llamacpp:kv_cache_capacity for the whole pool, and
+llamacpp:kv_cache_slot_tokens{slot="N"} per slot: the cells each slot's
+sequence actually occupies (llama_memory_seq_pos_min/max), summed against
+llama_n_ctx. Chat completion responses also carry "id_slot", so a caller knows
+which slot (and so which KV) served it; the coordinator joins the two in
+GET /api/kv/slots (kv_slots.cpp). The proxy reads both in
 ccc_code/cpp/yyyyy/cpp_core/src/pressure_snapshot_llama*.{h,cpp}; without
 them it falls back to a /slots estimate. Upstream llama.cpp has no such
 metrics.
@@ -28,10 +31,10 @@ Apply before building (git apply skips this header):
     bash ccc_scripts/llama.sh
 
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 3f9391cac..d88152410 100644
+index 3f9391cac..1b72ea672 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -2468,10 +2468,26 @@ private:
+@@ -2468,10 +2468,31 @@ private:
  
                      int n_idle_slots       = 0;
                      int n_processing_slots = 0;
@@ -43,6 +46,7 @@ index 3f9391cac..d88152410 100644
 +                    // pool, so a single slot under-reports how full it is.
 +                    llama_memory_t kv_mem   = ctx_tgt ? llama_get_memory(ctx_tgt) : nullptr;
 +                    uint64_t kv_tokens_all  = 0;
++                    std::vector<uint64_t> kv_per_slot(slots.size(), 0);
  
                      for (server_slot & slot : slots) {
                          json slot_data = slot.to_json(slots_debug == 0);
@@ -51,14 +55,18 @@ index 3f9391cac..d88152410 100644
 +                            const llama_pos p0 = llama_memory_seq_pos_min(kv_mem, slot.id);
 +                            const llama_pos p1 = llama_memory_seq_pos_max(kv_mem, slot.id);
 +                            if (p0 >= 0 && p1 >= p0) {
-+                                kv_tokens_all += (uint64_t) (p1 - p0 + 1);
++                                const uint64_t cells = (uint64_t) (p1 - p0 + 1);
++                                kv_tokens_all += cells;
++                                if (slot.id >= 0 && (size_t) slot.id < kv_per_slot.size()) {
++                                    kv_per_slot[slot.id] = cells;
++                                }
 +                            }
 +                        }
 +
                          if (slot.is_processing()) {
                              n_processing_slots++;
                          } else {
-@@ -2504,6 +2520,10 @@ private:
+@@ -2504,6 +2525,12 @@ private:
  
                      res->n_decode_total          = metrics.n_decode_total;
                      res->n_busy_slots_total      = metrics.n_busy_slots_total;
@@ -66,10 +74,12 @@ index 3f9391cac..d88152410 100644
 +                    res->kv_cache_usage_ratio    = kv_n_ctx > 0
 +                        ? std::min(1.0, (double) kv_tokens_all / (double) kv_n_ctx) : 0.0;
 +                    res->kv_cache_tokens         = kv_tokens_all;
++                    res->kv_cache_capacity       = kv_n_ctx;
++                    res->kv_cache_slot_tokens    = std::move(kv_per_slot);
  
                      if (task.metrics_reset_bucket) {
                          metrics.reset_bucket();
-@@ -4472,6 +4492,14 @@ void server_routes::init_routes() {
+@@ -4472,6 +4499,18 @@ void server_routes::init_routes() {
                      {"name",  "n_busy_slots_per_decode"},
                      {"help",  "Average number of busy slots per llama_decode() call"},
                      {"value",  (float) res_task->n_busy_slots_total / std::max((float) res_task->n_decode_total, 1.f)}
@@ -81,19 +91,61 @@ index 3f9391cac..d88152410 100644
 +                    {"name",  "kv_cache_tokens"},
 +                    {"help",  "KV-cache tokens held across all slots."},
 +                    {"value",  res_task->kv_cache_tokens}
++            },{
++                    {"name",  "kv_cache_capacity"},
++                    {"help",  "KV-cache size in tokens (the whole pool, all slots)."},
++                    {"value",  res_task->kv_cache_capacity}
              }}}
          };
  
+@@ -4492,6 +4531,15 @@ void server_routes::init_routes() {
+             }
+         }
+ 
++        // One labelled series per slot: the cells that slot's sequence holds. The
++        // generator above has no labels, so these are written directly.
++        prometheus << "# HELP llamacpp:kv_cache_slot_tokens KV-cache tokens held by one slot.\n"
++                   << "# TYPE llamacpp:kv_cache_slot_tokens gauge\n";
++        for (size_t i = 0; i < res_task->kv_cache_slot_tokens.size(); ++i) {
++            prometheus << "llamacpp:kv_cache_slot_tokens{slot=\"" << i << "\"} "
++                       << res_task->kv_cache_slot_tokens[i] << "\n";
++        }
++
+         res->headers["Process-Start-Time-Unix"] = std::to_string(res_task->t_start);
+         res->content_type = "text/plain; version=0.0.4";
+         res->status = 200;
+diff --git a/tools/server/server-task.cpp b/tools/server/server-task.cpp
+index 9ba039c8b..de6607f98 100644
+--- a/tools/server/server-task.cpp
++++ b/tools/server/server-task.cpp
+@@ -479,6 +479,7 @@ json server_task_result_cmpl_final::to_json_oaicompat_chat() {
+     if (timings.prompt_n >= 0) {
+         res.push_back({"timings", timings.to_json()});
+     }
++    res.push_back({"id_slot", id_slot});  // which slot (and so which KV) served it
+ 
+     return res;
+ }
+@@ -540,6 +541,7 @@ json server_task_result_cmpl_final::to_json_oaicompat_chat_stream() {
+     if (timings.prompt_n >= 0) {
+         deltas.back().push_back({"timings", timings.to_json()});
+     }
++    deltas.back().push_back({"id_slot", id_slot});
+ 
+     // extra fields for debugging purposes
+     if (verbose && !deltas.empty()) {
 diff --git a/tools/server/server-task.h b/tools/server/server-task.h
-index 299c279d7..78499cf25 100644
+index 299c279d7..18264d45c 100644
 --- a/tools/server/server-task.h
 +++ b/tools/server/server-task.h
-@@ -528,6 +528,9 @@ struct server_task_result_metrics : server_task_result {
+@@ -528,6 +528,11 @@ struct server_task_result_metrics : server_task_result {
      uint64_t n_decode_total     = 0;
      uint64_t n_busy_slots_total = 0;
  
 +    double   kv_cache_usage_ratio = 0.0;
 +    uint64_t kv_cache_tokens      = 0;
++    uint64_t kv_cache_capacity    = 0;                // llama_n_ctx: the whole pool
++    std::vector<uint64_t> kv_cache_slot_tokens;      // cells held, indexed by slot id
 +
      // while we can also use std::vector<server_slot> this requires copying the slot object which can be quite messy
      // therefore, we use json to temporarily store the slot.to_json() result
