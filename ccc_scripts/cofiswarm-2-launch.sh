@@ -79,10 +79,9 @@ elif [ -s ../ccc_config/rosters/.default ]; then
     }
 fi
 
-# Point the proxy at llama-server. default_llama_server (llama-bin.sh) is the
-# one per-OS path: Darwin uses the cpp-master build (the short llama-server
-# binary has a dangling @rpath), Linux uses $MATRIX_PREFIX/llama.cpp/... which
-# install-linux-tree.sh writes. An existing MATRIX_LLAMA_SERVER always wins;
+# Point the proxy at llama-server. default_llama_server (llama-bin.sh) is one
+# path on every OS, $MATRIX_PREFIX/llama.cpp/build/bin/llama-server (default
+# prefix /opt/cofiswarm-desktop). An existing MATRIX_LLAMA_SERVER always wins;
 # so does matrix-env.local.sh, which brewctl sources later.
 # shellcheck source=llama-bin.sh
 . "$(dirname "${BASH_SOURCE[0]}")/llama-bin.sh"

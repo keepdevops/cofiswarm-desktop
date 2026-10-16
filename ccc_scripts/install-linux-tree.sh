@@ -9,15 +9,15 @@
 # at models/embed/. Nothing here invents a new convention; it creates the one the
 # configs have always assumed and the Linux installer never made.
 #
-# Default prefix is /opt/matrix because that is already the built-in Linux
-# model dir (ccc_code/cpp/yyyyy/cpp_core/src/matrix_env.cpp), so the common case
+# Default prefix is /opt/cofiswarm-desktop because that is already the built-in
+# model dir on every OS (ccc_config/stack-defaults.json), so the common case
 # needs no environment override at all.
 #
 # Policy matches install-linux-pkgs.sh: this library NEVER creates anything
 # unless ASSUME_YES=1. Otherwise it prints the exact command and returns
 # non-zero so the caller can fail loudly.
 
-MATRIX_PREFIX="${MATRIX_PREFIX:-/opt/matrix}"
+MATRIX_PREFIX="${MATRIX_PREFIX:-/opt/cofiswarm-desktop}"
 
 # Tier names are load-bearing: ccc_config/agents/*.json and swarm-config*.json
 # hardcode these exact path segments. Renaming one orphans every model reference
@@ -35,7 +35,7 @@ tree_dirs() {
 }
 
 # needs_sudo — true when the current user cannot create $MATRIX_PREFIX.
-# Walks up to the nearest EXISTING ancestor: /opt/matrix will not exist yet
+# Walks up to the nearest EXISTING ancestor: /opt/cofiswarm-desktop will not exist yet
 # while /opt does, and it is /opt's writability that actually decides.
 needs_sudo() {
   [ "$(id -u)" -eq 0 ] && return 1
@@ -104,10 +104,11 @@ write_env_local() {
 
   _env_has MATRIX_LLAMA_SERVER || added+=("export MATRIX_LLAMA_SERVER=$bin")
 
-  # MATRIX_MODEL_DIR is written ONLY for a non-default prefix. At /opt/matrix the
-  # built-in default already resolves there on both the C++ and Python sides, and
+  # MATRIX_MODEL_DIR is written ONLY for a non-default prefix. At
+  # /opt/cofiswarm-desktop the built-in default already resolves there (C++,
+  # Python and shell all read stack-defaults.json), and
   # a redundant export would silently pin the old path the day that default moves.
-  if [ "$MATRIX_PREFIX" != "/opt/matrix" ]; then
+  if [ "$MATRIX_PREFIX" != "/opt/cofiswarm-desktop" ]; then
     _env_has MATRIX_MODEL_DIR || added+=("export MATRIX_MODEL_DIR=$MATRIX_PREFIX/models")
   fi
 

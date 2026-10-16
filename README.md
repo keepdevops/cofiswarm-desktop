@@ -224,7 +224,7 @@ from-source developer setup (build binaries + `brewctl up`).
   vLLM cannot share a 12 GB card with llama.cpp.
 - **For RAG**: Docker Desktop for the pgvector container (`docker compose -f ccc_docker/pgvector/docker-compose.yml up -d`).
 - **Distribution (`npm i -g @keepdevops/cofiswarm-desktop`)**: the published package bundles the C++ binaries (`dist/bin/`, fetched per-platform on install) **and** the Python sidecars (`dist/python/`); `postinstall` builds a venv from `dist/python/requirements.txt` and `cofiswarm-desktop` launches the orchestrate (:3003) + rag-ingest (:8001) sidecars alongside the coordinator/proxy. The venv builds on **macOS/arm64 and Linux alike** — `requirements.txt` carries PEP 508 markers on `mlx`/`mlx-lm`, so pip skips them off Apple Silicon. Orchestrate modes need only **Python 3**; the **MLX RAG embedder and MLX backends** are the Apple-Silicon-only parts (use the `hash` embedder elsewhere). RAG needs the pgvector container. If the venv can't be built at all, `cofiswarm-desktop` runs C++-only with orchestrate modes + RAG disabled.
-- **GGUF / MLX model files on disk.** Agent profiles reference models via `${MATRIX_MODEL_DIR}/...` (defaults to `/Users/Shared/llama/models` on macOS, `/opt/matrix/models` on Linux). Override with `export MATRIX_MODEL_DIR=/your/path`, or set per-agent in the UI.
+- **GGUF / MLX model files on disk.** Agent profiles reference models via `${MATRIX_MODEL_DIR}/...` (defaults to `/opt/cofiswarm-desktop/models` on every OS). Override with `export MATRIX_MODEL_DIR=/your/path`, or set per-agent in the UI.
 
 See **[INSTALL.md](INSTALL.md)** for step-by-step new-machine setup, or
 **[docs/xxxxx/SETUP.md](docs/xxxxx/SETUP.md)** for a full prerequisites walkthrough and troubleshooting guide.

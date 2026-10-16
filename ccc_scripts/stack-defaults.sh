@@ -21,11 +21,13 @@ MATRIX_COORDINATOR_PORT_DEFAULT=8000
 RAG_INGEST_PORT_DEFAULT=8001
 FILES_SIDECAR_PORT_DEFAULT=8002
 DYNAMIC_PORT_BASE=8080
-LLAMA_SERVER_DARWIN='/Users/Shared/llama/llama.cpp-master/build/bin/llama-server'
-LLAMA_SERVER_LINUX_PREFIX='/opt/matrix'
-LLAMA_SERVER_LINUX_SUFFIX='/llama.cpp/build/bin/llama-server'
-MODEL_DIR_DARWIN='/Users/Shared/llama/models'
-MODEL_DIR_LINUX='/opt/matrix/models'
+PREFIX_DEFAULT='/opt/cofiswarm-desktop'
+LLAMA_SERVER_SUFFIX='/llama.cpp/build/bin/llama-server'
+MODEL_DIR_DEFAULT='/opt/cofiswarm-desktop/models'
+LEGACY_MODEL_DIRS=(
+  '/opt/matrix/models'
+  '/Users/Shared/llama/models'
+)
 SLOTS_HOME_RELATIVE='.matrix/slots'
 SLOTS_FALLBACK='/tmp/matrix-slots'
 MLX_PREFIX_HOME_RELATIVE='miniforge3/envs/mlx-env'

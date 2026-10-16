@@ -171,17 +171,18 @@ def test_generator_matches_committed_agent_tree(staged_repo: Path) -> None:
 # than an error.
 #
 # matrix_env.cpp no longer inlines the path: it calls
-# platform_default_model_dir(). The Linux literal below is that default
-# (/opt/matrix/models). An empty string is never a valid answer — manager.py
+# platform_default_model_dir(). The literal below is that default on every OS
+# (/opt/cofiswarm-desktop/models). An empty string is never valid — manager.py
 # used to return "" on Linux and then setdefault it into the environment.
 
-def test_default_model_dir_linux():
-    # Must stay in lockstep with the Linux branch of platform_default_model_dir
+@pytest.mark.parametrize("system", ["Darwin", "Linux"])
+def test_default_model_dir_is_os_neutral(system):
+    # Must stay in lockstep with platform_default_model_dir
     # (config/path_expand.cpp), which matrix_env.cpp uses. The two resolve
-    # model paths independently and have to agree.
-    with patch("platform.system", return_value="Linux"):
+    # model paths independently and have to agree — on every OS alike.
+    with patch("platform.system", return_value=system):
         result = build_swarm_config._default_model_dir()
-    assert result == "/opt/matrix/models"
+    assert result == "/opt/cofiswarm-desktop/models"
 
 
 @pytest.mark.parametrize("system", ["Darwin", "Linux"])

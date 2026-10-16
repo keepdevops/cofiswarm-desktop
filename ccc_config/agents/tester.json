@@ -8,7 +8,7 @@
   "flash_attn": true,
   "gpu_layers": 99,
   "max_tokens": 1024,
-  "model": "/opt/matrix/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+  "model": "${MATRIX_MODEL_DIR}/small/Phi-4-mini-instruct-Q4_K_M.gguf",
   "name": "tester",
   "parallel": 4,
   "port": 8084,

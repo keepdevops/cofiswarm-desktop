@@ -21,13 +21,13 @@ int main() {
            == "/m/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf");
     // Recipe path, missing Q5 → unique family Q4.
     assert(proxy_catalog_resolve(cat,
-           "/opt/matrix/models/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
-           "/Users/Shared/llama/models/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf")
+           "/opt/cofiswarm-desktop/models/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+           "/opt/cofiswarm-desktop/models/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf")
            == "/m/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf");
     // Different family (Phi-4 vs Phi-3) does not silently swap.
     assert(proxy_catalog_resolve(cat,
-           "/opt/matrix/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
-           "/Users/Shared/llama/models/small/Phi-4-mini-instruct-Q4_K_M.gguf")
+           "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+           "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf")
            .empty());
     // Bare MLX dir name.
     assert(proxy_catalog_resolve(cat, "Llama-3.2-1B-Instruct-4bit", "")
@@ -38,7 +38,7 @@ int main() {
                         {"path", "/m/medium/Qwen2.5-Coder-7B-Instruct-Q8_0.gguf"},
                         {"backend", "llama"}});
     assert(proxy_catalog_resolve(two_qwen,
-           "/opt/matrix/models/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+           "/opt/cofiswarm-desktop/models/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
            "/x/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf")
            .empty());
 

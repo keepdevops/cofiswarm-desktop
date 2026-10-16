@@ -27,11 +27,11 @@ std::string validate_mlx_model(const std::string& model_path,
     bool is_hf_id = (!is_local && model_path.find('/') != std::string::npos);
     if (!is_local && !is_hf_id)
         return "MLX model path must be an absolute local path: " + model_path
-             + "\n  (e.g. /Users/Shared/llama/models/Meta-Llama-3.1-8B-Instruct-4bit)";
+             + "\n  (e.g. /opt/cofiswarm-desktop/models/Meta-Llama-3.1-8B-Instruct-4bit)";
     if (is_hf_id)
         return "HuggingFace model IDs are not supported in air-gapped mode: " + model_path
              + "\n  Download the model first and set the path to its local directory"
-             + "\n  (e.g. /Users/Shared/llama/models/"
+             + "\n  (e.g. /opt/cofiswarm-desktop/models/"
              + model_path.substr(model_path.rfind('/') + 1) + ")";
     struct stat st{};
     if (stat(model_path.c_str(), &st) != 0 || !S_ISDIR(st.st_mode))

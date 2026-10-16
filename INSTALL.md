@@ -233,7 +233,7 @@ the first request.
 1. **Place model files** (default location):
 
    ```
-   /Users/Shared/llama/models/...
+   /opt/cofiswarm-desktop/models/...      # every OS; override with MATRIX_MODEL_DIR
    ```
 
 2. **Point at your `llama-server` binary** (from a working llama.cpp build):
@@ -242,8 +242,8 @@ the first request.
    export MATRIX_LLAMA_SERVER=/path/to/llama.cpp/build/bin/llama-server
    ```
 
-   > The default `/Users/Shared/llama/llama-server` is often a broken/dangling
-   > build — set `MATRIX_LLAMA_SERVER` explicitly to a known-good binary.
+   > The default is `${MATRIX_PREFIX:-/opt/cofiswarm-desktop}/llama.cpp/build/bin/llama-server`
+   > on every OS; set `MATRIX_LLAMA_SERVER` to use a build elsewhere.
 
 3. **Apple Silicon (MLX):** with `mlx-lm` installed, MLX routes are handled
    natively by the C++ coordinator — no separate Python process needed.
@@ -275,7 +275,7 @@ first request loads the model, so it can take ~30s on a cold start.
 | Proxy exits *"Code Signature Invalid"* (macOS) | `codesign --force --sign - dist/bin/proxy` |
 | `/api/architect` hangs | Too many stale llama/RAG procs overloading the box — `brewctl down` then `brewctl up`; keep router `max_select` low. |
 | RAG / pgvector errors | Ensure Docker is running; `python3 ccc_scripts/brewctl rag health`. |
-| No model found | Set `MATRIX_LLAMA_SERVER` and place models under `/Users/Shared/llama/models`. |
+| No model found | Set `MATRIX_LLAMA_SERVER` and place models under `/opt/cofiswarm-desktop/models`. |
 
 For a deeper prerequisites walkthrough and tuning guide, see
 [`docs/xxxxx/SETUP.md`](docs/xxxxx/SETUP.md).

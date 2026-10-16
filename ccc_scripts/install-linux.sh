@@ -27,8 +27,8 @@
 #   -h, --help       this help
 #
 # Env:
-#   MATRIX_PREFIX    install tree root (default: /opt/matrix, which is already
-#                    the built-in Linux model dir — no override needed there)
+#   MATRIX_PREFIX    install tree root (default: /opt/cofiswarm-desktop, which is
+#                    already the built-in model dir — no override needed there)
 #   MATRIX_NODE_VERSION  Node major to install via nvm (default: 22 LTS)
 #   NODE_MAJOR_MIN       lowest Node major accepted as already-good (default: 22)
 #   MATRIX_CUDA_ARCH     CMAKE_CUDA_ARCHITECTURES value (default: read from

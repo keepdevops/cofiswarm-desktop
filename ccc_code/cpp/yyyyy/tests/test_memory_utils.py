@@ -70,7 +70,7 @@ def test_preferred_backend_linux_gpu_without_vllm_port():
     """A GPU host with no reachable vLLM still prefers a resolvable llama-server."""
     with patch("platform.system", return_value="Linux"), \
          patch.object(memory_utils, "gpu_present", return_value=True), \
-         patch.object(memory_utils, "llama_server_path", return_value="/opt/matrix/llama-server"), \
+         patch.object(memory_utils, "llama_server_path", return_value="/opt/cofiswarm-desktop/llama-server"), \
          patch.object(memory_utils, "docker_vllm_reachable", return_value=False):
         assert memory_utils.preferred_backend() == "llama.cpp"
 

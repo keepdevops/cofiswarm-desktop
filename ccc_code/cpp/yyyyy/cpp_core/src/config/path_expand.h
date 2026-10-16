@@ -9,10 +9,10 @@ namespace coordinator_config {
 // Two transformations, applied in order:
 //  1. Substitute `${MATRIX_MODEL_DIR}` or `$MATRIX_MODEL_DIR` with the env value
 //     (no-op if the env var is unset or empty).
-//  2. If `MATRIX_MODEL_DIR` is set AND the path starts with a default model
-//     root — legacy macOS `/Users/Shared/llama/models/` or Linux
-//     `/opt/matrix/models/` — rewrite that prefix to `${MATRIX_MODEL_DIR}/`.
-//     This makes the bundled agent configs and rosters portable without edits.
+//  2. If the path starts with a known model root — the default
+//     `/opt/cofiswarm-desktop/models/` or a legacy one (`/opt/matrix/models/`,
+//     the old macOS `/Users/Shared/llama/models/`) — rewrite that prefix to
+//     `${MATRIX_MODEL_DIR}/`. Configs written for any layout launch unedited.
 //
 // Returns the path unchanged when no transformation applies.
 //
@@ -20,9 +20,9 @@ namespace coordinator_config {
 // (the launch stack does not export it), so rewriting agrees with the proxy.
 std::string expand_model_path(const std::string& path);
 
-// Per-OS model root used when MATRIX_MODEL_DIR is unset: /Users/Shared/llama/models
-// on macOS, /opt/matrix/models elsewhere. The single source for this default —
-// matrix_env reads it too, so path rewriting and the proxy never disagree.
+// Model root used when MATRIX_MODEL_DIR is unset: /opt/cofiswarm-desktop/models
+// on every OS (ccc_config/stack-defaults.json). The single source for this
+// default — matrix_env reads it too, so path rewriting and the proxy agree.
 const char* platform_default_model_dir();
 
 }  // namespace coordinator_config

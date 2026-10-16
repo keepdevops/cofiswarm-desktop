@@ -36,8 +36,9 @@ def test_python_ports_and_alias():
 
 def test_paths_follow_the_table():
     data = json.loads(JSON.read_text(encoding="utf-8"))
-    assert platform_default_llama_server() == data["llamaServer"]["darwin"]
-    assert default_model_dir() == data["modelDir"]["darwin"]
+    assert platform_default_llama_server() == data["prefix"] + data["llamaServer"]["suffix"]
+    assert default_model_dir() == data["modelDir"]["default"]
+    assert "/opt/matrix/models" in data["modelDir"]["legacy"]
     assert data["dynamicPortBase"] == 8080
 
 
@@ -76,8 +77,8 @@ def test_shell_and_node_read_the_same_defaults():
     assert lines[0] == "3003"
     assert lines[1] == "3010"
     data = table()
-    assert lines[2] == data["llamaServer"]["darwin"]
-    assert lines[3] == data["modelDir"]["darwin"]
+    assert lines[2] == data["prefix"] + data["llamaServer"]["suffix"]
+    assert lines[3] == data["modelDir"]["default"]
     assert lines[4] == "llama-server.*--slot-save-path dir.with( |$)"
     assert any(line.endswith("/envs/matrix-mlx") for line in lines[5:])
 

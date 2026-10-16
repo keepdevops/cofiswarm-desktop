@@ -22,11 +22,14 @@ inline constexpr const char* kNameFiles = "FILES_SIDECAR_PORT";
 inline constexpr int kFiles = 8002;
 inline constexpr const char* kAliasFiles = "";
 inline constexpr int kDynamicPortBase = 8080;
-inline constexpr const char* kLlamaServerDarwin = "/Users/Shared/llama/llama.cpp-master/build/bin/llama-server";
-inline constexpr const char* kLlamaServerLinuxPrefix = "/opt/matrix";
-inline constexpr const char* kLlamaServerLinuxSuffix = "/llama.cpp/build/bin/llama-server";
-inline constexpr const char* kModelDirDarwin = "/Users/Shared/llama/models";
-inline constexpr const char* kModelDirLinux = "/opt/matrix/models";
+inline constexpr const char* kPrefix = "/opt/cofiswarm-desktop";
+inline constexpr const char* kLlamaServerSuffix = "/llama.cpp/build/bin/llama-server";
+inline constexpr const char* kModelDir = "/opt/cofiswarm-desktop/models";
+inline constexpr const char* kLegacyModelDirs[] = {
+    "/opt/matrix/models",
+    "/Users/Shared/llama/models",
+};
+inline constexpr int kLegacyModelDirCount = sizeof(kLegacyModelDirs) / sizeof(kLegacyModelDirs[0]);
 inline constexpr const char* kSlotsHomeRelative = ".matrix/slots";
 inline constexpr const char* kSlotsFallback = "/tmp/matrix-slots";
 inline constexpr const char* kMlxPrefixHomeRelative = "miniforge3/envs/mlx-env";

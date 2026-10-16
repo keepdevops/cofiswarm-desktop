@@ -8,14 +8,13 @@
     {"name": "FILES_SIDECAR_PORT", "default": 8002, "label": "files sidecar"}
   ],
   "dynamicPortBase": 8080,
+  "prefix": "/opt/cofiswarm-desktop",
   "llamaServer": {
-    "darwin": "/Users/Shared/llama/llama.cpp-master/build/bin/llama-server",
-    "linuxPrefix": "/opt/matrix",
-    "linuxSuffix": "/llama.cpp/build/bin/llama-server"
+    "suffix": "/llama.cpp/build/bin/llama-server"
   },
   "modelDir": {
-    "darwin": "/Users/Shared/llama/models",
-    "linux": "/opt/matrix/models"
+    "default": "/opt/cofiswarm-desktop/models",
+    "legacy": ["/opt/matrix/models", "/Users/Shared/llama/models"]
   },
   "slotsDir": {
     "homeRelative": ".matrix/slots",

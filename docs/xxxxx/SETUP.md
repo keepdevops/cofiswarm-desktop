@@ -49,7 +49,7 @@ Agent profiles in `config/agents/*.json` reference models as:
 "${MATRIX_MODEL_DIR}/path/to/model.gguf"
 ```
 
-`MATRIX_MODEL_DIR` defaults to `/Users/Shared/llama/models` on macOS. Override:
+`MATRIX_MODEL_DIR` defaults to `/opt/cofiswarm-desktop/models` on every OS. Override:
 
 ```bash
 export MATRIX_MODEL_DIR=/your/models/root

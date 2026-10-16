@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# models_hf.sh — fetch the GGUF roster into the Linux model tree.
+# models_hf.sh — fetch the GGUF roster into the model tree.
 #
-# Destination is MATRIX_MODEL_DIR (default /opt/matrix/models), the same path
+# Destination is MATRIX_MODEL_DIR (default /opt/cofiswarm-desktop/models), the same path
 # ccc_config/agents/*.json reference and that install-linux-tree.sh creates.
 # The tier subdirectories (small/medium/large/embed) are a contract with those
 # configs — see install-linux-tree.sh MODEL_TIERS.
@@ -30,7 +30,9 @@
 
 set -euo pipefail
 
-MODEL_DIR="${MATRIX_MODEL_DIR:-/opt/matrix/models}"
+# shellcheck source=model-dir.sh
+. "$(dirname "${BASH_SOURCE[0]}")/model-dir.sh"
+MODEL_DIR="$(default_model_dir)"
 WORKDIR="${MODEL_DIR}/.tmp_download"
 
 # Mirror. Override with MODELS_HF_BASE=https://huggingface.co if the mirror is
