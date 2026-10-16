@@ -41,14 +41,13 @@ function buildConfigLines(layout, selected) {
 }
 
 /** Encapsulates all configure-panel state, effects, and handlers. */
-export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) {
+export function useBrewConfig({ activeAgents, hostMemory, activeMode }) {
   const [roles, setRoles]               = useState([]);
   const [models, setModels]             = useState([]);
   const [selected, setSelected]         = useState(new Set());
   const [roleModels, setRoleModels]     = useState({});
   const [engine, setEngine]             = useState('llama');
   const [activeProfile, setActiveProfile] = useState(PROFILE_CUSTOM);
-  const [profileThresholds, setProfileThresholds] = useState({});
   const [editingAgent, setEditingAgent] = useState(null);
   const [loadError, setLoadError]       = useState('');
   const [configLoaded, setConfigLoaded] = useState(false);
@@ -112,7 +111,6 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
             Object.keys(config || {}));
         }
         setRoles(Array.isArray(config.agents) ? config.agents : []);
-        if (config.coordinator?.profiles) setProfileThresholds(config.coordinator.profiles);
         setModels(prev => (sameModelSet(prev, modelList) ? prev : modelList));
         setSelected(new Set(liveAgents.map(a => a.name)));
         const running = liveAgents[0];
@@ -193,7 +191,7 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
   const engineModels = useMemo(() => models.filter(m => m.backend === engine), [models, engine]);
 
   const handlers = useBrewRoleHandlers({
-    roles, models, engine, engineModels, profileThresholds,
+    roles, models, engine, engineModels,
     hostMemory, activeMode, activeAgents, onProfileFit: setProfileFit,
     setEngine, setRoles, setSelected, setRoleModels, setActiveProfile,
   });
@@ -220,7 +218,7 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
 
   return {
     roles, setRoles, models, selected, setSelected, roleModels, setRoleModels,
-    engine, activeProfile, profileThresholds, editingAgent, setEditingAgent,
+    engine, activeProfile, editingAgent, setEditingAgent,
     loadError, setLoadError, configLoaded, loadRetries, setLoadRetries, invalidateModelsCache,
     reloadConfig,
     engineModels, riskEstimate, serverLayout, profileFit,
