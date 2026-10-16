@@ -45,7 +45,14 @@ function SlotRow({ s }) {
   return (
     <tr>
       <td className="cf-risk__num">{s.slot}</td>
-      <td>{s.agent || <span className="cf-mem__na">unused</span>}</td>
+      <td>
+        {s.agent || (
+          <span className="cf-mem__na"
+            title={held > 0 ? 'Filled by a request that did not go through the coordinator, or before it last restarted' : undefined}>
+            {held > 0 ? 'not recorded' : 'unused'}
+          </span>
+        )}
+      </td>
       <td className="cf-risk__num">
         {fmt(held)}{inRam && <span className="cf-mem__na"> · moved to RAM cache</span>}
       </td>

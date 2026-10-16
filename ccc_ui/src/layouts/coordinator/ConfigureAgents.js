@@ -5,6 +5,7 @@ import ResizableColumns from './ResizableColumns';
 import ResizableGraph from './ResizableGraph';
 import RiskAdvisor from './RiskAdvisor';
 import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
+import KvSlotsPanel from './KvSlotsPanel';
 import DeployProgress from './DeployProgress';
 import GraphPresetBar from './GraphPresetBar';
 import PatternPicker from './PatternPicker';
@@ -217,6 +218,7 @@ export default function ConfigureAgents({
         onAutotune={onAutotune} onRestore={onRestoreDefaults} />
 
       <CoordinatorMemoryPanel risk={risk} kvReadings={kvReadings} />
+      <KvSlotsPanel active={kvReadings.length > 0} />
 
       <ResizableColumns
         left={(
