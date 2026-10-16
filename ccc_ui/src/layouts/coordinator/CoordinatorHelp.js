@@ -55,7 +55,7 @@ export default function CoordinatorHelp({ open, onClose }) {
         </table>
         <p className="cf-help-kv">
           KV &gt; 0.70 shrinks max_select by 1; &gt; 0.85 (or overrun) by 2.
-          Clear cache from Live Statistics (toast “KV cache cleared”).
+          Clear cache from Live Statistics.
         </p>
       </div>
     </div>

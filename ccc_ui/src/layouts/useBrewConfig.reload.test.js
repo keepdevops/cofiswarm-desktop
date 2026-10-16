@@ -107,3 +107,25 @@ test('a window focus event refreshes once the throttle window has passed', async
 
   expect(fetchModels).toHaveBeenCalledTimes(2);
 });
+
+test('a failing load retries three times, then surfaces the error', async () => {
+  // 1 s + 2 s + 4 s of backoff: a warming proxy gets ~7 s, not ~23 s.
+  jest.useFakeTimers();
+  const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    fetchSwarmConfig.mockRejectedValue(new Error('proxy down'));
+    const { result } = mount();
+    await settle();
+    for (const ms of [1000, 2000, 4000]) {
+      expect(result.current.loadError).toBe('');
+      await act(async () => { jest.advanceTimersByTime(ms); });
+      await settle();
+    }
+    expect(fetchSwarmConfig).toHaveBeenCalledTimes(4);
+    expect(result.current.loadError).toBe('proxy down');
+    expect(result.current.configLoaded).toBe(true);
+  } finally {
+    spy.mockRestore();
+    jest.useRealTimers();
+  }
+});

@@ -19,7 +19,7 @@ export default function WorkspaceAutotuneTable({
   onChange, onDelete, onAppend, onApply,
 }) {
   const [pick, setPick] = useState('');
-  const tuned = plan?.tuned || {};
+  const tuned = useMemo(() => plan?.tuned || {}, [plan]);
   const from = plan?.from || {};
   const ids = planRowIds(plan);
   const rows = ids.map((id) => {

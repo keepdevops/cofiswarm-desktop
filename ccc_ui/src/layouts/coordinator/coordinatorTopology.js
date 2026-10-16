@@ -211,3 +211,27 @@ export function patternTopology(patternId, agents) {
   const { edges, positions } = build(ids);
   return { edges, positions, caption };
 }
+
+/**
+ * Does the drawn graph contain a feedback loop? DFS back-edge over node ids.
+ * A cyclic graph runs as bounded iteration on the coordinator, so the rounds
+ * control is shown only when this is true. Robust to hand-drawn cycles.
+ */
+export function graphHasCycle(edges) {
+  const succ = {};
+  edges.forEach((e) => { (succ[e.from] = succ[e.from] || []).push(e.to); });
+  const color = {}; // 1 = on stack, 2 = done
+  let cyclic = false;
+  const dfs = (u) => {
+    color[u] = 1;
+    for (const v of (succ[u] || [])) {
+      if (color[v] === 1) { cyclic = true; return; }
+      if (!color[v]) { dfs(v); if (cyclic) return; }
+    }
+    color[u] = 2;
+  };
+  const nodes = new Set();
+  edges.forEach((e) => { nodes.add(e.from); nodes.add(e.to); });
+  nodes.forEach((n) => { if (!color[n] && !cyclic) dfs(n); });
+  return cyclic;
+}

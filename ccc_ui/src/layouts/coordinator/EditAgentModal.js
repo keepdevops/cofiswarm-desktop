@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { MODELS, BACKENDS, shortModel } from './coordinatorData';
+import { BACKENDS, shortModel } from './coordinatorData';
 
 // Normalise a catalogue entry into a select option. Live models are objects
 // ({ name, path, backend }); the static fallback is a bare string. The option's
@@ -24,10 +24,10 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
 
   if (!agent || !draft) return null;
 
-  // Prefer the live model catalogue; fall back to the static list. Dedupe by
-  // path (the scanner emits one entry per backend for the same dir) and always
-  // keep the agent's current model selectable even if absent from the catalogue.
-  const catalog = (models && models.length > 0) ? models : MODELS;
+  // The live model catalogue only — no stand-in list. Dedupe by path (the
+  // scanner emits one entry per backend for the same dir) and always keep the
+  // agent's current model selectable even if absent from the catalogue.
+  const catalog = Array.isArray(models) ? models : [];
   const seen = new Set();
   const options = catalog.map(toOption).filter((o) => {
     if (!o.value || seen.has(o.value)) return false;
@@ -99,6 +99,7 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
         <label className="cf-field">
           <span className="cf-field__label">Model</span>
           <select className="cf-input cf-select" value={draft.model} onChange={onModelChange}>
+            {!options.length && <option value="">No models in the catalogue</option>}
             {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </label>

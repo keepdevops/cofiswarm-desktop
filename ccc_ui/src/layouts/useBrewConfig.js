@@ -51,6 +51,7 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
   const [profileThresholds, setProfileThresholds] = useState({});
   const [editingAgent, setEditingAgent] = useState(null);
   const [loadError, setLoadError]       = useState('');
+  const [configLoaded, setConfigLoaded] = useState(false);
   const [loadRetries, setLoadRetries]   = useState(0);
   const [profileFit, setProfileFit]     = useState(null);
 
@@ -63,8 +64,10 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
   //
   // Bounded auto-retry: the proxy may still be warming up when the UI mounts
   // (brewctl up races the UI ahead of /api/swarm-config). Silently re-fetch a
-  // few times with backoff before surfacing the manual RETRY screen.
-  const AUTO_RETRY_MAX = 5;
+  // few times with backoff before surfacing the manual RETRY screen. Three
+  // retries (1 s, 2 s, 4 s) cover a proxy warm-up in ~7 s; five ran to ~23 s,
+  // all of it on a loading screen before the error could be shown.
+  const AUTO_RETRY_MAX = 3;
   const autoAttemptRef = useRef(0);
   // Throttle window for foreground refreshes, so alt-tabbing repeatedly doesn't
   // re-run the proxy's filesystem model scan on every focus event.
@@ -114,6 +117,7 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
           ? PROFILE_SAFE : (liveAgents.length > 0 ? PROFILE_CUSTOM : PROFILE_SAFE);
         setActiveProfile(defaultProfile);
         autoAttemptRef.current = 0;
+        setConfigLoaded(true);
       })
       .catch(e => {
         if (cancelled) return;
@@ -125,7 +129,8 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
         } else {
           console.error('useBrewConfig load failed after auto-retries:', e);
           autoAttemptRef.current = 0;
-          setLoadError(e.message);
+          setLoadError(e.message || 'Roster load failed');
+          setConfigLoaded(true);
         }
       });
     return () => { cancelled = true; if (retryTimer) clearTimeout(retryTimer); };
@@ -203,7 +208,7 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
   return {
     roles, setRoles, models, selected, setSelected, roleModels, setRoleModels,
     engine, activeProfile, profileThresholds, editingAgent, setEditingAgent,
-    loadError, setLoadError, loadRetries, setLoadRetries, invalidateModelsCache,
+    loadError, setLoadError, configLoaded, loadRetries, setLoadRetries, invalidateModelsCache,
     reloadConfig,
     engineModels, riskEstimate, serverLayout, profileFit,
     canDeploy, agentCount, rosterPct, configLines,

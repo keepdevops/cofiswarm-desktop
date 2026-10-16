@@ -21,6 +21,8 @@ export const ROLE_KEYS = {
 };
 
 const agentName = (a) => (typeof a === 'string' ? a : a?.name);
+// Stable fallback so a mode without roles doesn't re-run the params memo every render.
+const NO_ROLES = [];
 
 /** Submit options for the picked roles: `{ modeParams }`, or `{}` when none apply. */
 export const modeParamsOpts = (params) =>
@@ -34,7 +36,7 @@ export default function OrchestrationBar({
   const [switchError, setSwitchError] = useState(null);
 
   const names = useMemo(() => activeAgents.map(agentName).filter(Boolean), [activeAgents]);
-  const roles = ROLE_KEYS[activeMode] || [];
+  const roles = ROLE_KEYS[activeMode] || NO_ROLES;
 
   // Effective roles: the user's pick when that agent is still live, otherwise
   // roster order (first, second — or first again on a one-agent roster).

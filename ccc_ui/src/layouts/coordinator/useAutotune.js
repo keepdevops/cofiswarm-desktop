@@ -59,13 +59,13 @@ export function useAutotune({
     setTunedPlan({ ...plan, signature: planSignature(next, models) });
   }, [plan, mapReady, agents, setAgents, models]);
 
-  const guard = (label, fn) => {
+  const guard = useCallback((label, fn) => {
     if (!mapReady) {
       console.error(`useAutotune: map not in yet — ${label} refused`);
       return;
     }
     fn();
-  };
+  }, [mapReady]);
 
   const editProposal = useCallback((agentId, field, value) => {
     guard('change', () => {
@@ -73,13 +73,13 @@ export function useAutotune({
       if (error) console.error(`useAutotune: ${error}`);
       setPlan(next?.baseStamp ? next : { ...next, baseStamp: plan?.baseStamp });
     });
-  }, [mapReady, plan, models, agents]);
+  }, [guard, plan, models, agents]);
 
   const dropProposal = useCallback((agentId) => {
     guard('delete', () => {
       setPlan((prev) => ({ ...dropFromPlan(prev, agentId), baseStamp: prev?.baseStamp }));
     });
-  }, [mapReady]);
+  }, [guard]);
 
   const appendProposal = useCallback((agentId) => {
     guard('append', () => {
@@ -87,7 +87,7 @@ export function useAutotune({
       if (error) console.error(`useAutotune: ${error}`);
       setPlan({ ...next, baseStamp: plan?.baseStamp });
     });
-  }, [mapReady, plan, agents]);
+  }, [guard, plan, agents]);
 
   const planKey = useMemo(() => planSignature(agents, models), [agents, models]);
   useEffect(() => {

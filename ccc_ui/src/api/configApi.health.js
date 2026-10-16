@@ -37,11 +37,21 @@ export async function clearKvCache() {
   }
 }
 
+// A proxy that accepts the connection but never answers would otherwise leave
+// the first status check — and every screen gated on it — pending forever.
+export const HEALTH_TIMEOUT_MS = 3000;
+
 export async function checkHealth() {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), HEALTH_TIMEOUT_MS);
   try {
-    const response = await fetch(`${API_BASE}/health`);
+    const response = await fetch(`${API_BASE}/health`, { signal: controller.signal });
     return response.ok;
-  } catch {
+  } catch (e) {
+    const reason = e?.name === 'AbortError' ? `no answer within ${HEALTH_TIMEOUT_MS} ms` : e;
+    console.error('[configApi] health check failed:', reason);
     return false;
+  } finally {
+    clearTimeout(timeoutId);
   }
 }

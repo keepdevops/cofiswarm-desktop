@@ -6,7 +6,7 @@ import { useAppState } from './useAppState';
 export function useAppCoreState({ showToast }) {
   const swarm = useSwarm();
   const {
-    responses, agentErrors, finalAnswer, loading, error, history, online,
+    responses, agentErrors, finalAnswer, loading, error, history, online, onlineKnown,
     submit, loadHistory, checkStatus,
     setResponses, setFinalAnswer, lastMeta, setLastMeta,
     currentSession, setCurrentSession, backend, switchBackend,
@@ -23,7 +23,7 @@ export function useAppCoreState({ showToast }) {
   const appState = useAppState({ error, showToast });
 
   return {
-    responses, agentErrors, finalAnswer, loading, error, history, online,
+    responses, agentErrors, finalAnswer, loading, error, history, online, onlineKnown,
     submit, loadHistory, checkStatus,
     setResponses, setFinalAnswer, lastMeta, setLastMeta,
     currentSession, setCurrentSession, backend, switchBackend,

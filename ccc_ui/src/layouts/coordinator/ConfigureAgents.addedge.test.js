@@ -67,3 +67,31 @@ test('clicking empty canvas cancels an in-progress link', () => {
   fireEvent.pointerDown(beta);  // now treated as a fresh source, not a target
   expect(edgeCount(container)).toBe(0);
 });
+
+test('Escape exits linking mode and drops a pending source', () => {
+  const { container } = render(<Harness />);
+  fireEvent.click(screen.getByRole('button', { name: /Add Edge/i }));
+  fireEvent.pointerDown(nodes(container)[0]);
+  expect(screen.getByText(/Click a target node to connect/)).toBeTruthy();
+
+  fireEvent.keyDown(document, { key: 'Escape' });
+
+  expect(screen.queryByText(/Click a source node to start an edge/)).toBeNull();
+  expect(screen.queryByText(/Click a target node to connect/)).toBeNull();
+  expect(nodes(container)).toHaveLength(2);
+  fireEvent.pointerDown(nodes(container)[1]);
+  expect(edgeCount(container)).toBe(0);
+});
+
+test('Escape does not leave linking mode while the agent editor is open', () => {
+  const { container } = render(<Harness />);
+  fireEvent.click(screen.getByRole('button', { name: /Add Edge/i }));
+  fireEvent.click(screen.getAllByRole('button', { name: /Edit/i })[0]);
+  expect(screen.getByRole('dialog', { name: 'Edit agent' })).toBeTruthy();
+
+  fireEvent.keyDown(document, { key: 'Escape' });
+
+  expect(screen.getByText(/Click a source node to start an edge/)).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: 'Edit agent' })).toBeTruthy();
+  expect(nodes(container)).toHaveLength(2);
+});

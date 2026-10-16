@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import CoordinatorLayout from './CoordinatorLayout';
 import { ToastProvider } from '../../components/ToastManager';
 import * as swarmApi from '../../api/swarmApi';
@@ -35,11 +35,21 @@ beforeEach(() => {
 
 const b = (re) => screen.getByRole('button', { name: re });
 
-async function toWorkspace() {
-  render(<ToastProvider><CoordinatorLayout online activeAgents={[]} hostMemory={{ ok: true, used_gb: 1, total_gb: 64 }} /></ToastProvider>);
+const layout = (online = true) => (
+  <ToastProvider>
+    <CoordinatorLayout online={online} activeAgents={[]} hostMemory={{ ok: true, used_gb: 1, total_gb: 64 }} />
+  </ToastProvider>
+);
+
+async function settleConfigure() {
   await waitFor(() => expect(swarmApi.fetchSwarmConfig).toHaveBeenCalled());
+  await waitFor(() => expect(b(/Workspace Prompt/i).disabled).toBe(false));
+}
+
+async function toWorkspace() {
+  render(layout());
+  await settleConfigure();
   fireEvent.click(screen.getAllByRole('radio')[0]);
-  await waitFor(() => b(/Workspace Prompt/i));
   fireEvent.click(b(/Workspace Prompt/i));
   await waitFor(() => b(/Launch Agent Swarm/i));
 }
@@ -60,10 +70,9 @@ test('Launch -> Shutdown -> Launch actually redeploys', async () => {
 });
 
 test('Launch stays usable after shutdown even once the coordinator reads OFFLINE', async () => {
-  const { rerender } = render(<ToastProvider><CoordinatorLayout online activeAgents={[]} hostMemory={{ ok: true, used_gb: 1, total_gb: 64 }} /></ToastProvider>);
-  await waitFor(() => expect(swarmApi.fetchSwarmConfig).toHaveBeenCalled());
+  const { rerender } = render(layout());
+  await settleConfigure();
   fireEvent.click(screen.getAllByRole('radio')[0]);
-  await waitFor(() => b(/Workspace Prompt/i));
   fireEvent.click(b(/Workspace Prompt/i));
   await waitFor(() => b(/Launch Agent Swarm/i));
 
@@ -73,7 +82,7 @@ test('Launch stays usable after shutdown even once the coordinator reads OFFLINE
   await waitFor(() => expect(configureApi.shutdownSwarm).toHaveBeenCalledTimes(1));
 
   // the swarm is down: the app's poller flips `online` false
-  rerender(<ToastProvider><CoordinatorLayout online={false} activeAgents={[]} hostMemory={{ ok: true, used_gb: 1, total_gb: 64 }} /></ToastProvider>);
+  rerender(layout(false));
   await waitFor(() => expect(b(/Launch Agent Swarm/i).disabled).toBe(false));
   fireEvent.click(b(/Launch Agent Swarm/i));
   await waitFor(() => expect(swarmApi.configureSwarm).toHaveBeenCalledTimes(2));
@@ -99,14 +108,59 @@ test('a failed deploy leaves Launch clickable so the user can retry', async () =
   await waitFor(() => expect(b(/Launch Agent Swarm/i).disabled).toBe(false));
 });
 
-test('a launch that deployed nothing must not gray the button out', async () => {
-  // swarm-config carries no agents[] roster -> useCoordinatorWiring skips the
-  // deploy entirely and returns { deployed:false, error:null }. The wizard still
-  // has its built-in demo roster, so Launch is clickable -- but nothing reached
-  // the proxy, so the button must NOT latch as "launched".
-  swarmApi.fetchSwarmConfig.mockResolvedValue({});
-  await toWorkspace();
-  fireEvent.click(b(/Launch Agent Swarm/i));
-  await waitFor(() => expect(b(/Launch Agent Swarm/i).disabled).toBe(false));
-  expect(swarmApi.configureSwarm).not.toHaveBeenCalled();
+test('online configure waits for the live roster before rendering it', async () => {
+  let resolveConfig;
+  swarmApi.fetchSwarmConfig.mockReturnValue(new Promise((resolve) => { resolveConfig = resolve; }));
+  render(layout());
+
+  expect(screen.queryByText(/Launch is blocked/i)).toBeNull();
+  expect(screen.getByText(/Loading roster/i)).toBeTruthy();
+
+  await act(async () => { resolveConfig({ agents: ROLES }); });
+
+  await waitFor(() => expect(screen.getAllByText('Lead').length).toBeGreaterThan(0));
+  expect(screen.getAllByText('Coder').length).toBeGreaterThan(0);
+  expect(screen.queryByText(/Launch is blocked/i)).toBeNull();
+  expect(screen.queryByText(/Loading roster/i)).toBeNull();
+  expect(document.querySelectorAll('path.cf-edge').length).toBeGreaterThan(0);
+});
+
+test('a late pattern restore does not replace a roster the user already changed', async () => {
+  const queued = [];
+  graphsApi.fetchGraphPreset.mockImplementation((name) => new Promise((resolve) => {
+    queued.push({ name, resolve });
+  }));
+  render(layout());
+  await waitFor(() => expect(screen.getAllByText('Lead').length).toBeGreaterThan(0));
+
+  fireEvent.click(screen.getByRole('radio', { name: /Fan-Out/i }));
+  fireEvent.click(screen.getByRole('radio', { name: /Sequential Pipeline/i }));
+  const fanout = queued.find((q) => q.name === 'pattern:fanout');
+  expect(fanout).toBeTruthy();
+
+  await act(async () => {
+    fanout.resolve({
+      nodes: [{ name: 'Ghost', model: '/models/a.gguf', x: 1, y: 1 }],
+      edges: [],
+    });
+  });
+
+  expect(screen.queryAllByText('Ghost')).toHaveLength(0);
+  expect(screen.getAllByText('Lead').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('Coder').length).toBeGreaterThan(0);
+});
+
+test('the saved-graph list stays neutral until the first refresh settles', async () => {
+  let resolveGraphs;
+  graphsApi.fetchGraphPresets.mockReturnValue(new Promise((resolve) => { resolveGraphs = resolve; }));
+  render(layout());
+  await waitFor(() => expect(screen.getAllByText('Lead').length).toBeGreaterThan(0));
+
+  const select = screen.getByTitle('Load a saved graph');
+  expect(select.textContent).not.toMatch(/No saved graphs/);
+  expect(select.textContent).toMatch(/Loading/);
+
+  await act(async () => { resolveGraphs([{ name: 'kept' }]); });
+  await waitFor(() => expect(screen.getByRole('option', { name: 'kept' })).toBeTruthy());
+  expect(screen.getByTitle('Load a saved graph').textContent).not.toMatch(/No saved graphs/);
 });

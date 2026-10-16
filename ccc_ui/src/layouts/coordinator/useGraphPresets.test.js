@@ -79,6 +79,44 @@ describe('offline — nothing reaches the coordinator', () => {
     expect(saveGraphPreset).toHaveBeenCalledWith('graph-x', PAYLOAD);
   });
 
+  test('presetsFetched stays false until a refresh settles', async () => {
+    const { result } = mount(true);
+    expect(result.current.presetsFetched).toBe(false);
+
+    await act(async () => { await result.current.refresh(); });
+
+    expect(result.current.presetsFetched).toBe(true);
+    expect(fetchGraphPresets).toHaveBeenCalled();
+  });
+
+  test('a failed list still settles presetsFetched and logs', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    fetchGraphPresets.mockRejectedValue(new Error('down'));
+    const { result } = mount(true);
+
+    await act(async () => { await result.current.refresh(); });
+
+    expect(result.current.presetsFetched).toBe(true);
+    expect(result.current.presets).toEqual([]);
+    expect(error).toHaveBeenCalledWith('useGraphPresets: list failed:', expect.any(Error));
+    error.mockRestore();
+  });
+
+  test('a restore the caller has superseded does not replace the roster', async () => {
+    fetchGraphPreset.mockResolvedValue({
+      nodes: [{ name: 'Ghost', model: 'm', x: 0, y: 0 }],
+      edges: [{ from: 'Ghost', to: 'Ghost' }],
+    });
+    const { result, s } = mount(true);
+
+    await act(async () => {
+      await result.current.restore('fanout', [{ id: 'Lead', name: 'Lead' }], [], () => false);
+    });
+
+    expect(s.setAgents).not.toHaveBeenCalled();
+    expect(s.setEdges).not.toHaveBeenCalled();
+  });
+
   test('refresh, restore and load stay gated too', async () => {
     const { result, s } = mount(false);
     await act(async () => {

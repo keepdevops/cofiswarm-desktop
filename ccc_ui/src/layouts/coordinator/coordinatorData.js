@@ -34,12 +34,6 @@ export const PATTERNS = [
   { id: 'reflective', name: 'Reflective Loop', desc: 'Agents generate, critique, and iteratively improve their outputs.' },
 ];
 
-export const MODELS = [
-  'claude-3-5-sonnet', 'gpt-4o-2024-08-06', 'groq-llama-3.3-70b',
-  'gemini-2.0-flash', 'grok-3-beta', 'qwen2.5-coder', 'deepseek-v3',
-  'mixtral-8x7b', 'gemma-2-9b',
-];
-
 // ids MUST be the strings the proxy dispatches on (proxy_configure_spawn.cpp):
 // llama | mlx | vllm. This list said 'llamacpp', which the proxy does not know —
 // spawn fell through its final else and started llama-server anyway, so it
@@ -66,18 +60,6 @@ export function normalizeBackend(id) {
 // never start. llama.cpp is the one backend that runs on every supported host.
 export const DEFAULT_BACKEND = 'llama';
 
-// Default roster + execution graph mirrored from the reference design. Node
-// coordinates are the initial graph layout; the wizard clones this so edits
-// never mutate the module-level defaults.
-export const DEFAULT_AGENTS = [
-  { id: 'lead', name: 'Lead Orchestrator', model: 'claude-3-5-sonnet', role: 'Decompose goals and delegate to workers', backend: 'mlx', x: 40, y: 40 },
-  { id: 'research', name: 'Research Specialist', model: 'gpt-4o-2024-08-06', role: 'Gather and synthesize external knowledge', backend: 'vllm', x: 300, y: 40 },
-  { id: 'code', name: 'Code & Tool Agent', model: 'groq-llama-3.3-70b', role: 'Code generation and tool execution', backend: 'vllm', x: 560, y: 40 },
-  { id: 'critic', name: 'Critic Validator', model: 'gemini-2.0-flash', role: 'Critique and validate proposed answers', backend: 'mlx', x: 820, y: 40 },
-  { id: 'synth', name: 'Synthesizer', model: 'grok-3-beta', role: 'Merge agent outputs into a final answer', backend: 'mlx', x: 150, y: 230 },
-  { id: 'exec', name: 'Executor', model: 'qwen2.5-coder', role: 'Execute the validated plan', backend: 'llama', x: 410, y: 230 },
-];
-
 export const NODE_W = 190;
 export const NODE_H = 74;
 
@@ -100,13 +82,11 @@ const shortModel = (m) => (typeof m === 'string' ? m.split('/').pop() : '');
 
 /**
  * Projects the live swarm roles + selected model map into the wizard's agent
- * shape, laid out on a 4-column grid. Falls back to DEFAULT_AGENTS when the
- * coordinator has no roles yet (offline / warming up).
+ * shape, laid out on a 4-column grid. No roles (offline, failed load, empty
+ * swarm-config) yields an empty roster — there is no stand-in demo roster.
  */
 export function rolesToAgents(roles, roleModels = {}) {
-  if (!Array.isArray(roles) || roles.length === 0) {
-    return DEFAULT_AGENTS.map((a) => ({ ...a }));
-  }
+  if (!Array.isArray(roles) || roles.length === 0) return [];
   return roles.map((r, i) => ({
     id: r.name,
     name: r.name,

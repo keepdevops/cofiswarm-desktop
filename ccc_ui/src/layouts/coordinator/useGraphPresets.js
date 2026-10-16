@@ -32,6 +32,9 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
   // whatever pattern card happens to be selected (see payloadFor in the layout).
   const [loadedBase, setLoadedBase] = useState(null);
   const [presets, setPresets] = useState([]);
+  // False until the first list attempt settles, so the picker does not claim
+  // "No saved graphs" while the request is still in flight.
+  const [presetsFetched, setPresetsFetched] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!online) return;
@@ -40,6 +43,7 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
       // Hide the per-pattern auto-saves — the picker lists user-named presets.
       setPresets(all.filter((g) => g && !String(g.name).startsWith(PATTERN_PREFIX)));
     } catch (err) { console.error('useGraphPresets: list failed:', err); }
+    finally { setPresetsFetched(true); }
   }, [online]);
 
   // Build the stored preset payload from the current graph state.
@@ -60,10 +64,13 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
   // topology. Keeps the defaults when nothing is saved or the preset has no
   // edges. Does NOT change loadedName (an implicit pattern graph, not a named
   // preset). Best-effort.
-  const restore = useCallback(async (patternId, roster, liveRoles = []) => {
+  const restore = useCallback(async (patternId, roster, liveRoles = [], stillCurrent = () => true) => {
     if (!online) return;
     try {
       const preset = await fetchGraphPreset(patternKey(patternId));
+      // The caller bumped a generation while this was in flight (another
+      // pattern, an edit). Drop the result instead of overwriting that work.
+      if (!stillCurrent()) return;
       if (!preset) return;
       const nodes = Array.isArray(preset.nodes) ? preset.nodes : [];
       const effective = nodes.length ? nodesToAgents(nodes, liveRoles) : roster;
@@ -177,7 +184,7 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
   }, []);
 
   return {
-    loadedName, setLoadedName, loadedBase, presets, refresh,
+    loadedName, setLoadedName, loadedBase, presets, presetsFetched, refresh,
     payload, restore, load, saveAs, remove, autosave,
   };
 }
