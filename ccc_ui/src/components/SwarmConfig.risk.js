@@ -45,17 +45,18 @@ export function resolveOsFloorGb(ramTotalGb = RAM_TOTAL_GB) {
 
 // budgetVerified=false means ramTotalGb is the assumed fallback, not a reading
 // from the host. The band still comes from the numbers, but the hint must not
-// assert a budget we never measured.
+// assert a budget we never measured — nor name the fallback tier, which reads
+// as this machine's size.
 export function getRiskBand(totalRamGb, ramTotalGb = RAM_TOTAL_GB, budgetVerified = true) {
   const blockGb = ramTotalGb * RAM_BLOCK_RATIO;
   const warnGb  = ramTotalGb * RAM_WARN_RATIO;
   const gb      = ramTotalGb.toFixed(0);
-  const budget  = budgetVerified ? `budget: ${gb} GB` : `assuming ${gb} GB — host total unavailable`;
+  const budget  = budgetVerified ? `budget: ${gb} GB` : 'host memory unknown — start the stack to measure it';
   if (totalRamGb > blockGb) return { id: 'high',   label: 'HIGH',   budgetVerified, hint: `Projected OOM — reduce agents or context (${budget})` };
   if (totalRamGb > warnGb)  return { id: 'medium', label: 'MEDIUM', budgetVerified, hint: `Elevated memory pressure — watch for slowdowns (${budget})` };
   return budgetVerified
     ? { id: 'low', label: 'LOW', budgetVerified, hint: `Well within ${gb} GB memory budget` }
-    : { id: 'low', label: 'LOW', budgetVerified, hint: `Within an assumed ${gb} GB budget — host total unavailable, headroom unconfirmed` };
+    : { id: 'low', label: 'LOW', budgetVerified, hint: 'Host memory unknown — start the stack to measure this machine, headroom unconfirmed' };
 }
 
 /**

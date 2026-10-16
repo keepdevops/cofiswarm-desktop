@@ -59,6 +59,11 @@ function TuneTable({ plan }) {
   );
 }
 
+// The fallback tier is not this machine's size; say so instead of naming it.
+function budgetLabel(risk) {
+  return risk.budgetVerified === false ? 'unknown' : `${risk.ramTotalGb.toFixed(0)} GB`;
+}
+
 export default function RiskAdvisor({ risk, autotune, tunedPlan, onAutotune, onRestore }) {
   const bandActive = risk && risk.band && risk.band.id !== 'low';
   const stickyPlan = tunedPlan && (tunedPlan.perGroupChanges || []).length > 0 ? tunedPlan : null;
@@ -73,7 +78,7 @@ export default function RiskAdvisor({ risk, autotune, tunedPlan, onAutotune, onR
           <span className="cf-risk__badge cf-risk__badge--ok">Fits budget</span>
           {risk && (
             <span className="cf-risk__proj">
-              ~{risk.totalRamGb.toFixed(1)} GB projected · budget {risk.ramTotalGb.toFixed(0)} GB
+              ~{risk.totalRamGb.toFixed(1)} GB projected · budget {budgetLabel(risk)}
             </span>
           )}
         </div>
@@ -112,7 +117,7 @@ export default function RiskAdvisor({ risk, autotune, tunedPlan, onAutotune, onR
       <div className="cf-risk__head">
         <span className={`cf-risk__badge cf-risk__badge--${bandId}`}>{risk.band.label}</span>
         <span className="cf-risk__proj">
-          ~{risk.totalRamGb.toFixed(1)} GB projected · budget {risk.ramTotalGb.toFixed(0)} GB
+          ~{risk.totalRamGb.toFixed(1)} GB projected · budget {budgetLabel(risk)}
         </span>
       </div>
 
