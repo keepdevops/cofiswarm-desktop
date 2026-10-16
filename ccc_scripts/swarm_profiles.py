@@ -1,7 +1,12 @@
 """Roster profiles and the stack-wide inference engine.
 
-A profile is an agent roster under ccc_config/rosters/<name>/, same per-agent
-JSON schema as ccc_config/agents/. Two facts drive this module:
+Each agent exists ONCE, in ccc_config/agents/<name>.json: who it is (name,
+system_prompt, description, ...) plus its stock placement. A profile under
+ccc_config/rosters/<name>/ holds a file only for agents it places differently,
+and that file carries placement fields only (model, backend, port, context,
+...). It REPLACES the agent's stock placement as a whole — nothing is mixed
+field by field, so a stock `--device none` cannot leak into a vLLM profile.
+roster_agents() is the one place that merge happens. Two facts drive profiles:
 
   * One GPU cannot host every model at once, so which models are resident is a
     deployment choice.
@@ -26,6 +31,14 @@ from pathlib import Path
 log = logging.getLogger("swarm_profiles")
 
 ROSTERS_SUBDIR = Path("ccc_config") / "rosters"
+STOCK_SUBDIR = Path("ccc_config") / "agents"
+
+# Who an agent is. These live only in ccc_config/agents/; every other field is
+# placement and may differ per profile.
+IDENTITY_FIELDS = frozenset({
+    "name", "agent_id", "description", "system_prompt", "tags",
+    "max_tokens", "read_timeout_secs",
+})
 
 # Names the profile used when --profile is omitted.
 DEFAULT_MARKER = ROSTERS_SUBDIR / ".default"
@@ -57,18 +70,44 @@ def profile_dir(root: Path, name: str) -> Path:
     return root / ROSTERS_SUBDIR / name
 
 
+def roster_agents(root: Path, name: str | None = None) -> list[tuple[Path, dict]]:
+    """(source file, agent dict) for every agent in the stock roster or in
+    profile NAME. Raises ValueError for a malformed profile, OSError /
+    json.JSONDecodeError for an unreadable file."""
+    stock = sorted((root / STOCK_SUBDIR).glob("*.json"))
+    if name is None:
+        return [(p, json.loads(p.read_text())) for p in stock]
+    pdir = profile_dir(root, name)
+    stray = sorted(p.name for p in pdir.glob("*.json") if not (root / STOCK_SUBDIR / p.name).is_file())
+    if stray:
+        raise ValueError(f"profile {name!r} places agents that are not in {STOCK_SUBDIR}: {', '.join(stray)}")
+    out = []
+    for path in stock:
+        base = json.loads(path.read_text())
+        override = pdir / path.name
+        if not override.is_file():
+            out.append((path, base))
+            continue
+        placement = json.loads(override.read_text())
+        restated = sorted(IDENTITY_FIELDS & placement.keys())
+        if restated:
+            raise ValueError(f"{override}: identity fields {restated} belong only in {STOCK_SUBDIR}/{path.name}")
+        merged = {k: v for k, v in base.items() if k in IDENTITY_FIELDS}
+        merged.update(placement)
+        out.append((override, merged))
+    return out
+
+
 def profile_engine(root: Path, name: str) -> str:
     """The engine a profile runs on: a single id, or MIXED when it disagrees
     with itself. Read from the agents rather than stored separately — a stored
     label can drift from the roster it claims to describe."""
-    found = set()
-    for path in sorted(profile_dir(root, name).glob("*.json")):
-        try:
-            agent = json.loads(path.read_text())
-        except (OSError, json.JSONDecodeError) as exc:
-            log.error("unreadable agent file %s: %s", path, exc)
-            return MIXED
-        found.add(agent.get("backend") or agent.get("engine") or "llama")
+    try:
+        agents = roster_agents(root, name)
+    except (OSError, ValueError) as exc:  # JSONDecodeError is a ValueError
+        log.error("profile %r: %s", name, exc)
+        return MIXED
+    found = {a.get("backend") or a.get("engine") or "llama" for _, a in agents}
     if not found:
         return MIXED
     if len(found) == 1:
@@ -84,7 +123,7 @@ def list_profiles(root: Path) -> list[tuple[str, int, str]]:
     out = []
     for d in sorted(rosters.iterdir()):
         if d.is_dir():
-            out.append((d.name, len(list(d.glob("*.json"))), profile_engine(root, d.name)))
+            out.append((d.name, len(list((root / STOCK_SUBDIR).glob("*.json"))), profile_engine(root, d.name)))
     return out
 
 

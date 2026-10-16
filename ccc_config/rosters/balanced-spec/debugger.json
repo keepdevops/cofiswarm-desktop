@@ -1,8 +1,6 @@
 {
-  "agent_id": "debugger",
   "context": 4096,
   "ctx_cap": 16384,
-  "description": "Finds and fixes bugs, traces errors, and isolates root causes",
   "engine": "llama",
   "extra_args": [
     "--spec-type",
@@ -16,15 +14,8 @@
   ],
   "flash_attn": true,
   "gpu_layers": 99,
-  "max_tokens": 1024,
   "model": "${MATRIX_MODEL_DIR}/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
-  "name": "debugger",
   "parallel": 4,
   "port": 8086,
-  "read_timeout_secs": 180,
-  "server_group": "coder7b",
-  "system_prompt": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code.",
-  "tags": [
-    "coding"
-  ]
+  "server_group": "coder7b"
 }

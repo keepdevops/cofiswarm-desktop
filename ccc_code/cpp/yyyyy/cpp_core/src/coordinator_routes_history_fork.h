@@ -3,6 +3,7 @@
 // Creates a new session seeded with the context of a past history entry.
 // Returns { fork_session_id, source_run_id, prompt }.
 
+#include "run_entry_keys.h"
 #include "coordinator_context.h"
 #include "session_store.h"
 #include "httplib.h"
@@ -49,12 +50,7 @@ inline void register_coordinator_routes_history_fork(httplib::Server& svr,
             {"timestamp",     now_ms},
         };
         // Carry agent responses into run so session_build_continuation can use them
-        for (const auto& [k, v] : entry.items()) {
-            if (!k.empty() && k[0] != '_' && k != "prompt" && k != "temperature"
-                && k != "timestamp" && v.is_string()) {
-                run["agents"][k] = v;
-            }
-        }
+        run["agents"] = entry_agent_outputs(entry);
 
         {
             std::lock_guard<std::mutex> lk(st.sessions_mutex);

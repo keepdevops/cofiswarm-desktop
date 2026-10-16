@@ -20,12 +20,13 @@
 # and measured VRAM live there too.
 #
 # Usage:
-#   bash ccc_scripts/models_hf.sh [--model ID]... [--skip ID]... [--all] [--list]
+#   bash ccc_scripts/models_hf.sh [--model ID]... [--skip ID]... [--all] [--tag TAG] [--list]
 #
 #   (no flags)   fetch every llama entry marked "default": true
 #   --model ID   fetch only this entry (repeatable)
 #   --skip ID    leave this entry out (repeatable)
 #   --all        include entries marked "default": false
+#   --tag TAG    fetch every entry tagged TAG (e.g. m3-36gb), default or not
 #   --list       show the catalogue and exit
 
 set -euo pipefail
@@ -48,6 +49,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --model|--skip) SELECT_ARGS+=("$1" "${2:?$1 needs a catalogue id}"); shift ;;
     --all) SELECT_ARGS+=(--all) ;;
+    --tag) SELECT_ARGS+=("$1" "${2:?$1 needs a tag}"); shift ;;
     --list) exec "${CATALOG[@]}" list --backend llama ;;
     -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "models_hf.sh: unknown flag: $1 (see --help)" >&2; exit 2 ;;

@@ -1,18 +1,9 @@
 {
-  "agent_id": "scout",
   "backend": "vllm",
   "context": 16384,
-  "description": "Researches options, gathers context, and summarises findings",
   "engine": "vllm",
   "gpu_mem_util": 0.86,
-  "max_tokens": 512,
   "model": "${MATRIX_MODEL_DIR}/vllm/Qwen2.5-Coder-7B-Instruct-AWQ",
-  "name": "scout",
   "port": 8100,
-  "read_timeout_secs": 120,
-  "server_group": "vllm7b",
-  "system_prompt": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.",
-  "tags": [
-    "synthesis"
-  ]
+  "server_group": "vllm7b"
 }

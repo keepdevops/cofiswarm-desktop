@@ -7,8 +7,10 @@ Nothing else is written — no public/ mirror, no per-profile copies.
 
 ROSTER PROFILES
 ---------------
-A profile is an alternative agent roster living in ccc_config/rosters/<name>/,
-same per-agent JSON schema as ccc_config/agents/. It exists because one GPU
+Each agent is defined once, in ccc_config/agents/<name>.json. A profile in
+ccc_config/rosters/<name>/ holds placement-only files (model, backend, port,
+context, ...) for the agents it places differently; see
+swarm_profiles.roster_agents. It exists because one GPU
 cannot host every model at once: which models are resident is a deployment
 choice, not a code change.
 
@@ -37,6 +39,9 @@ if str(_REPO / "ccc_inf") not in sys.path:
     sys.path.insert(0, str(_REPO / "ccc_inf"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from orchestration.model_dir import default_model_dir as _default_model_dir  # noqa: E402
+from roster_load import (  # noqa: E402,F401  (re-exported: callers and tests use them here)
+    AGENT_INTERNAL_KEYS, agents_dir_for, clean_agent, load_agents, load_json, load_roster,
+)
 from swarm_profiles import (  # noqa: E402
     ENGINES, MIXED, ROSTERS_SUBDIR, list_profiles, profile_engine,
     read_default_profile, resolve_engine, safe_profile as _safe_profile,
@@ -50,9 +55,6 @@ log = logging.getLogger(__name__)
 
 DEFAULT_ROOT = Path(__file__).resolve().parent.parent
 
-# Keys stripped from per-agent files when assembling the monolith.
-# (They exist for the per-agent loader, not the flat schema.)
-AGENT_INTERNAL_KEYS = {"agent_id"}
 
 # Profile discovery, engine detection and the default markers live in
 # swarm_profiles.py — imported above. This module only assembles the monolith.
@@ -67,77 +69,12 @@ def safe_profile(name: str) -> str:
     return checked
 
 
-def agents_dir_for(root: Path, profile: str | None) -> Path:
-    """Where this run reads its per-agent files from."""
-    if profile is None:
-        return root / "ccc_config" / "agents"
-    d = root / ROSTERS_SUBDIR / profile
-    if not d.is_dir():
-        available = [n for n, _, _ in list_profiles(root)]
-        log.error("no such profile %r (looked in %s)", profile, d)
-        log.error("available profiles: %s",
-                  ", ".join(available) if available else "(none defined)")
-        sys.exit(2)
-    return d
-
-
-def load_json(path: Path) -> dict:
-    try:
-        with path.open() as f:
-            return json.load(f)
-    except (OSError, json.JSONDecodeError) as exc:
-        log.error("failed to read %s: %s", path, exc)
-        raise
-
-
-def load_agents(agents_dir: Path) -> list[dict]:
-    if not agents_dir.is_dir():
-        log.error("agents directory missing: %s", agents_dir)
-        sys.exit(1)
-    agents: list[dict] = []
-    for path in sorted(agents_dir.glob("*.json")):
-        data = load_json(path)
-        if "name" not in data:
-            log.error("%s missing 'name' field", path)
-            sys.exit(1)
-        cleaned = {k: v for k, v in data.items() if k not in AGENT_INTERNAL_KEYS}
-        if isinstance(cleaned.get("model"), str):
-            expanded = os.path.expandvars(os.path.expanduser(cleaned["model"]))
-            if "$" in expanded:
-                log.error("%s: unresolved env var in model path: %s", path, cleaned["model"])
-                sys.exit(1)
-            cleaned["model"] = expanded
-        # extra_args gets the same treatment as model, for the same reason: it
-        # carries paths now (llama.cpp's --spec-draft-model), and an absolute
-        # /opt/cofiswarm-desktop/... path must not be committed to a tracked roster any more
-        # than the model field's would be. Unexpanded, ${MATRIX_MODEL_DIR} would
-        # reach llama-server literally and the spawn would fail at load.
-        if isinstance(cleaned.get("extra_args"), list):
-            out_args = []
-            for arg in cleaned["extra_args"]:
-                if not isinstance(arg, str):
-                    out_args.append(arg)
-                    continue
-                expanded = os.path.expandvars(os.path.expanduser(arg))
-                if "$" in expanded:
-                    log.error("%s: unresolved env var in extra_args: %s", path, arg)
-                    sys.exit(1)
-                out_args.append(expanded)
-            cleaned["extra_args"] = out_args
-        agents.append(cleaned)
-    if not agents:
-        log.error("no agent files under %s", agents_dir)
-        sys.exit(1)
-    agents.sort(key=lambda a: a["name"])
-    return agents
-
-
 def build(root: Path, profile: str | None = None) -> dict:
     """Assemble the monolith. The coordinator/ui/rag sections are shared across
     profiles — a profile varies the agent roster only, never the control plane."""
     coord = load_json(root / "ccc_config" / "coordinator.json")
     out: dict = {
-        "agents": load_agents(agents_dir_for(root, profile)),
+        "agents": load_roster(root, profile),
         "coordinator": coord.get("coordinator", {}),
         "ui": coord.get("ui", {}),
     }

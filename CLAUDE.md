@@ -47,7 +47,7 @@ ccc_config/         agents/, rosters/, model-catalog.json, coordinator.json, sys
 ccc_docker/         Dockerfiles (dev, metal, vllm-metal), pgvector/, production/
 ccc_inf/            backends/ + orchestration/ (Python: lifecycle, rag/store.py)
 ccc_scripts/        brewctl, bin/cofiswarm-desktop.mjs, build + launch scripts, bench/
-ccc_test/           repo-level tests (launcher/) — node --test ccc_test/launcher/*.test.mjs
+ccc_test/           every non-UI test: python/ cpp/ catalog/ launcher/ licensing/ — see ccc_test/README.md
 ccc_ui/             React app (src/, public/ — incl. the splash.html landing page)
 coordinator/ proxy/ built C++ services
 licensing/ legal/ licensing-server/   license issue + verify + activation server
@@ -156,8 +156,15 @@ context only; an empty list means unmeasured, not zero.
 ## Roster profiles
 
 One GPU cannot hold every model at once, so **which models are resident is a deployment
-choice, not a code change.** A profile is an alternative agent roster under
-`ccc_config/rosters/<name>/`, same per-agent JSON schema as `ccc_config/agents/`.
+choice, not a code change.** **Each agent exists once**, in `ccc_config/agents/<name>.json`:
+identity (`name`, `system_prompt`, `description`, `tags`, `max_tokens`, …) plus its stock
+placement. A profile in `ccc_config/rosters/<name>/` holds a file **only for agents it places
+differently**, containing **placement fields only** (`model`, `backend`, `port`, `context`,
+`gpu_layers`, `extra_args`, …). That file replaces the agent's stock placement as a whole —
+never field by field, so a stock `--device none` cannot leak into a vLLM profile. The merge
+is `swarm_profiles.roster_agents()`, the only place it happens; a profile file that restates
+an identity field, or names an agent missing from `ccc_config/agents/`, is a hard error. To
+change a prompt, edit `ccc_config/agents/` — once.
 
 ```bash
 python3 ccc_scripts/build_swarm_config.py --list                     # profiles, engines, default

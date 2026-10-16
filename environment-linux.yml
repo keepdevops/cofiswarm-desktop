@@ -35,7 +35,7 @@ dependencies:
   - numpy>=1.26
   # Test deps — keep in step with environment.yml. requests is test/tooling only
   # (the sidecars never import it), and without it pytest cannot COLLECT
-  # ccc_code/cpp/yyyyy/tests/mlx_coordinator/ — the directory errors rather than
+  # ccc_test/python/mlx_coordinator/ — the directory errors rather than
   # skipping, which hides the source-text assertions that DO run off Apple.
   - pytest>=8
   - pytest-asyncio>=0.23

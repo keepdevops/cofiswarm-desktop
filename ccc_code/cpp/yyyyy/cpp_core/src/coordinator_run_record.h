@@ -1,0 +1,76 @@
+#pragma once
+// One way to record a finished run, for both the streaming path
+// (persist_stream_run) and the non-streaming dispatch path
+// (dispatch_write_history). They were two hand-written copies of the same
+// steps; the streaming copy stored its whole history entry as the session
+// run's "agents", leaking bookkeeping into follow-up context (see
+// run_entry_keys.h).
+//
+// run_history_entry / run_session_record are pure (unit-tested); record_run
+// takes the locks and saves.
+
+#include "code_fence_normalize.h"
+#include "coordinator_context.h"
+#include "run_entry_keys.h"
+#include "session_store.h"
+
+#include <string>
+
+struct RunRecord {
+    nlohmann::json agents = nlohmann::json::object();  // agent name -> output
+    std::string prompt;
+    double temperature = 0.0;
+    long long timestamp_ms = 0;
+    std::string session_id, run_id, parent_run_id;
+    std::string session_mode;                       // "mode" in the session run
+    nlohmann::json entry_mode = nullptr;            // history "_mode"; null = omit
+    nlohmann::json final = nullptr;                 // history "_final"; null = omit
+    nlohmann::json meta = nullptr;                  // history "_meta"; null = omit
+    nlohmann::json session_extra = nlohmann::json::object();  // merged into the session run
+};
+
+/** The /api/history entry: agent outputs plus bookkeeping, code fences normalised. */
+inline nlohmann::json run_history_entry(const RunRecord& r) {
+    nlohmann::json entry = r.agents.is_object() ? r.agents : nlohmann::json::object();
+    entry["prompt"]      = r.prompt;
+    entry["temperature"] = r.temperature;
+    entry["timestamp"]   = r.timestamp_ms;
+    if (!r.final.is_null())      entry["_final"] = r.final;
+    if (!r.entry_mode.is_null()) entry["_mode"]  = r.entry_mode;
+    if (!r.meta.is_null())       entry["_meta"]  = r.meta;
+    entry["_session_id"] = r.session_id;
+    entry["_run_id"]     = r.run_id;
+    code_fence::normalize_agents_in_entry(entry);
+    return entry;
+}
+
+/** The session run: agent outputs ONLY under "agents" — never the history entry. */
+inline nlohmann::json run_session_record(const RunRecord& r) {
+    nlohmann::json agents = r.agents.is_object() ? r.agents : nlohmann::json::object();
+    code_fence::normalize_agents_in_entry(agents);
+    nlohmann::json run = {
+        {"run_id",        r.run_id},
+        {"parent_run_id", r.parent_run_id},
+        {"prompt",        r.prompt},
+        {"mode",          r.session_mode},
+        {"agents",        agents},
+        {"timestamp",     r.timestamp_ms},
+    };
+    for (auto it = r.session_extra.begin(); it != r.session_extra.end(); ++it)
+        run[it.key()] = it.value();
+    return run;
+}
+
+/** Append to history and to the session, saving both. */
+inline void record_run(CoordinatorState& st, const RunRecord& r) {
+    {
+        std::lock_guard<std::mutex> lock(st.history_mutex);
+        st.history.push_back(run_history_entry(r));
+        coordinator_save_history(st);
+    }
+    {
+        std::lock_guard<std::mutex> lock(st.sessions_mutex);
+        session_append_run(st.sessions, r.session_id, run_session_record(r));
+        coordinator_save_sessions(st);
+    }
+}

@@ -99,7 +99,7 @@ target_link_libraries(matrix_mlx_embed_lib PUBLIC
 
 # ── Probe binary (MS-151) ────────────────────────────────────────────────────
 add_executable(mlx_embed_probe
-  ../tests/cpp/mlx_embed_probe.cpp)
+  ../../../../ccc_test/cpp/mlx_embed_probe.cpp)
 
 target_link_libraries(mlx_embed_probe PRIVATE matrix_mlx_embed_lib)
 target_compile_definitions(mlx_embed_probe PRIVATE MATRIX_MLX_EMBED=1)
@@ -131,7 +131,7 @@ if(EXISTS "${PY_INCLUDE}/Python.h" AND EXISTS "${PY_LIB}")
     "${PY_LIB}")
 
   add_executable(mlx_generate_probe
-    ../tests/cpp/mlx_generate_probe.cpp)
+    ../../../../ccc_test/cpp/mlx_generate_probe.cpp)
 
   target_link_libraries(mlx_generate_probe PRIVATE matrix_mlx_generate_lib)
   target_compile_definitions(mlx_generate_probe PRIVATE MATRIX_MLX_EMBED=1)
@@ -142,7 +142,7 @@ if(EXISTS "${PY_INCLUDE}/Python.h" AND EXISTS "${PY_LIB}")
 
   # MS-153: warm/cold/RSS benchmark probe (reuses matrix_mlx_generate_lib).
   add_executable(mlx_bench_probe
-    ../tests/cpp/mlx_bench_probe.cpp)
+    ../../../../ccc_test/cpp/mlx_bench_probe.cpp)
   target_link_libraries(mlx_bench_probe PRIVATE matrix_mlx_generate_lib)
   target_compile_definitions(mlx_bench_probe PRIVATE MATRIX_MLX_EMBED=1)
   set_target_properties(mlx_bench_probe PROPERTIES
@@ -151,7 +151,7 @@ if(EXISTS "${PY_INCLUDE}/Python.h" AND EXISTS "${PY_LIB}")
 
   # MS-161 Phase B: model registry probe (load-once + resident reuse).
   add_executable(mlx_registry_probe
-    ../tests/cpp/mlx_registry_probe.cpp)
+    ../../../../ccc_test/cpp/mlx_registry_probe.cpp)
   target_link_libraries(mlx_registry_probe PRIVATE matrix_mlx_generate_lib)
   target_compile_definitions(mlx_registry_probe PRIVATE MATRIX_MLX_EMBED=1)
   set_target_properties(mlx_registry_probe PROPERTIES
@@ -160,7 +160,7 @@ if(EXISTS "${PY_INCLUDE}/Python.h" AND EXISTS "${PY_LIB}")
 
   # MS-160: concurrency efficiency probe (GIL under multi-agent load).
   add_executable(mlx_concurrency_probe
-    ../tests/cpp/mlx_concurrency_probe.cpp)
+    ../../../../ccc_test/cpp/mlx_concurrency_probe.cpp)
   target_link_libraries(mlx_concurrency_probe PRIVATE matrix_mlx_generate_lib)
   target_compile_definitions(mlx_concurrency_probe PRIVATE MATRIX_MLX_EMBED=1)
   set_target_properties(mlx_concurrency_probe PROPERTIES
