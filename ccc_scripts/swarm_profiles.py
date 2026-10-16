@@ -135,7 +135,18 @@ def _read_marker(root: Path, marker: Path) -> str | None:
     if not name:
         return None
     if not profile_dir(root, name).is_dir():
-        log.error("%s names profile %r, which has no roster directory", marker, name)
+        # The profile was deleted (or renamed) since this box recorded it. The
+        # marker is per-machine state this module wrote, so retire it rather
+        # than fail or re-warn on every launch: callers then take their
+        # no-default path, which is the machine-neutral stock roster.
+        try:
+            path.unlink()
+        except OSError as exc:
+            log.error("%s names profile %r, which no longer exists, and could not be "
+                      "removed (%s) — delete it by hand", marker, name, exc)
+            return None
+        log.warning("%s named profile %r, which no longer exists — removed the marker; "
+                    "using the stock roster (ccc_config/agents/)", marker, name)
         return None
     return name
 
