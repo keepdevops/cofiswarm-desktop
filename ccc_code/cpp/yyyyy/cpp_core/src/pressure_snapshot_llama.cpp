@@ -112,10 +112,19 @@ json pressure_query_llama_port(const PortInfo& info) {
     // overstate capacity by the slot count and read usage that much too low.
     long kv_total = n_ctx;
     long kv_used  = sr.kv_used;
-    if (!sr.slots_ok && mr.metric_tokens >= 0) kv_used = mr.metric_tokens;
 
+    // The patched llama-server (ccc_scripts/llama-patches/kv-cache-metrics.patch)
+    // reports the cells actually held in the pool, so it wins whenever present.
+    // The /slots estimate below is prompt + n_decoded per slot: it counts each
+    // generated token twice, keeps counting a slot whose cache was moved to the
+    // RAM prompt cache, and keeps a failed request's prompt. Measured on build
+    // 9754, 4 slots: metric within 1 token of each request's own count; /slots
+    // over by exactly the generated tokens (6396 vs 5200 at 4 x 300).
     double usage = -1.0;
-    if (sr.slots_ok && kv_total > 0) {
+    if (mr.metric_tokens >= 0 && mr.metric_ratio >= 0) {
+        kv_used = mr.metric_tokens;
+        usage   = mr.metric_ratio;
+    } else if (sr.slots_ok && kv_total > 0) {
         usage = static_cast<double>(kv_used) / static_cast<double>(kv_total);
     } else if (mr.metric_ratio >= 0) {
         usage = mr.metric_ratio;
