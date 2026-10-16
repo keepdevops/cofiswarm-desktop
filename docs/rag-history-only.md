@@ -55,9 +55,9 @@ else.
 
 ## Tests
 
-- `ccc_code/cpp/yyyyy/tests/rag/test_rag.py` — store guard: file paths dropped by
+- `ccc_test/python/rag/test_rag.py` — store guard: file paths dropped by
   default, kept under override, pool never touched when all rows blocked.
-- `ccc_code/cpp/yyyyy/tests/test_brewctl_rag.py` — `_index` no-op when ingest
+- `ccc_test/python/test_brewctl_rag.py` — `_index` no-op when ingest
   disabled, `purge-files` dry-run/apply/no-op paths, and the launch script's
   `--no-index` invocation.
 
