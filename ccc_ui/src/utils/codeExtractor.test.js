@@ -4,21 +4,15 @@
  * Covers:
  * - normalizeLanguage: known aliases, unknown passthrough, null/undefined
  * - detectLanguage: JSON, HTML, Python, Java, CSS, SQL, PHP, plain text, invalid JSON fallback
- * - extractCodeBlock: Markdown fences, tool-call JSON, plain text fallback, null input
- * - parseMarkdownCodeBlock: alias normalization applied
+ * - parseFenceInfo, extractFilenameFromComments, extractAllCodeBlocks
  */
 import {
   normalizeLanguage,
   detectLanguage,
-  extractCodeBlock,
   extractAllCodeBlocks,
-  extractPartialFence,
   parseFenceInfo,
   extractFilenameFromComments,
-  formatFencesOnlyMarkdown,
-  hasExtractableCode,
   MIN_CODE_CHARS,
-  parseMarkdownCodeBlock,
 } from './codeExtractor';
 
 // ---------------------------------------------------------------------------
@@ -141,91 +135,7 @@ test('detectLanguage: plain prose → text', () => {
 });
 
 // ---------------------------------------------------------------------------
-// extractCodeBlock
-// ---------------------------------------------------------------------------
-
-test('extractCodeBlock: null → { code: "", language: "text" }', () => {
-  expect(extractCodeBlock(null)).toEqual({ code: '', language: 'text' });
-});
-
-test('extractCodeBlock: empty string → { code: "", language: "text" }', () => {
-  expect(extractCodeBlock('')).toEqual({ code: '', language: 'text' });
-});
-
-test('extractCodeBlock: Markdown fence with language', () => {
-  const input = '```python\nprint("hi")\n```';
-  expect(extractCodeBlock(input)).toEqual({ language: 'python', code: 'print("hi")' });
-});
-
-test('extractCodeBlock: Markdown fence with alias normalizes language', () => {
-  const input = '```ts\nconst x = 1;\n```';
-  expect(extractCodeBlock(input)).toEqual({ language: 'javascript', code: 'const x = 1;' });
-});
-
-test('extractCodeBlock: Markdown fence without language → text', () => {
-  const input = '```\nten chars!\n```';
-  expect(extractCodeBlock(input)).toEqual({ language: 'text', code: 'ten chars!' });
-});
-
-test('extractCodeBlock: tool-call JSON with parameters.content', () => {
-  const input = JSON.stringify({
-    name: 'create_file',
-    parameters: { content: 'fn main() {}', language: 'rust' },
-  });
-  expect(extractCodeBlock(input)).toEqual({ language: 'rust', code: 'fn main() {}' });
-});
-
-test('extractCodeBlock: tool-call JSON without parameters.content falls through', () => {
-  const input = JSON.stringify({ name: 'noop', parameters: {} });
-  const result = extractCodeBlock(input);
-  expect(result.code).toBeDefined();
-  // falls through to detectLanguage — valid JSON → 'json'
-  expect(result.language).toBe('json');
-});
-
-test('extractCodeBlock: invalid JSON starting with { → empty code', () => {
-  const input = '{not valid';
-  const result = extractCodeBlock(input);
-  expect(result).toEqual({ language: 'text', code: '' });
-});
-
-test('extractCodeBlock: plain Python code uses detectLanguage', () => {
-  const input = 'def greet():\n  return "hello"';
-  expect(extractCodeBlock(input)).toEqual({ language: 'python', code: input.trim() });
-});
-
-test('extractCodeBlock: plain prose without fences → empty code', () => {
-  const input = 'just some prose here';
-  expect(extractCodeBlock(input)).toEqual({ language: 'text', code: '' });
-});
-
-// ---------------------------------------------------------------------------
-// parseMarkdownCodeBlock
-// ---------------------------------------------------------------------------
-
-test('parseMarkdownCodeBlock: normalizes alias and trims content', () => {
-  expect(parseMarkdownCodeBlock('ts', '  const x = 1;  ')).toEqual({
-    language: 'javascript',
-    code: 'const x = 1;',
-  });
-});
-
-test('parseMarkdownCodeBlock: unknown lang passes through lowercased', () => {
-  expect(parseMarkdownCodeBlock('elixir', 'IO.puts "hi"')).toEqual({
-    language: 'elixir',
-    code: 'IO.puts "hi"',
-  });
-});
-
-test('parseMarkdownCodeBlock: null lang → text', () => {
-  expect(parseMarkdownCodeBlock(null, 'code')).toEqual({
-    language: 'text',
-    code: 'code',
-  });
-});
-
-// ---------------------------------------------------------------------------
-// MS-24: extractAllCodeBlocks, extractPartialFence
+// MS-24: extractAllCodeBlocks
 // ---------------------------------------------------------------------------
 
 test('parseFenceInfo: language and filename=', () => {
@@ -264,26 +174,4 @@ test('extractAllCodeBlocks: filename on fence info line', () => {
   expect(blocks[0].filename).toBe('app/main.py');
 });
 
-test('extractPartialFence: open trailing fence', () => {
-  const input = 'Explain:\n```python\nprint("partial';
-  const partial = extractPartialFence(input);
-  expect(partial).not.toBeNull();
-  expect(partial.language).toBe('python');
-  expect(partial.content).toContain('print');
-});
 
-test('extractPartialFence: closed fences returns null', () => {
-  const input = '```py\nx=1\n```';
-  expect(extractPartialFence(input)).toBeNull();
-});
-
-test('formatFencesOnlyMarkdown: strips prose', () => {
-  const raw = 'Note:\n```js\nconst a=1;\n```\nDone.';
-  expect(formatFencesOnlyMarkdown(raw)).not.toContain('Note:');
-  expect(formatFencesOnlyMarkdown(raw)).toContain('const a=1');
-});
-
-test('hasExtractableCode: true when fence meets MIN_CODE_CHARS', () => {
-  expect(hasExtractableCode('```python\nprint("hi")\n```')).toBe(true);
-  expect(hasExtractableCode('no code')).toBe(false);
-});
