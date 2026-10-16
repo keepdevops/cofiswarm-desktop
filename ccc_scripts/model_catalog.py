@@ -10,13 +10,14 @@ available. The schema is checked field by field below, and any violation is a
 hard error naming the entry, never a skipped row.
 
     model_catalog.py list   [--backend llama|vllm]
-    model_catalog.py select --backend B [--model ID]... [--skip ID]... [--all]
+    model_catalog.py select --backend B [--model ID]... [--skip ID]... [--all] [--tag T]
 
 `select` prints one tab-separated line per entry for the shell to read:
     llama: id  repo  remote_file  file  dir
     vllm:  id  repo  dir
 With no --model it selects the entries marked "default": true (or every entry
-with --all), minus --skip. An unknown id in --model or --skip exits 2.
+with --all, or every entry tagged T with --tag T), minus --skip. An unknown id
+in --model or --skip, or a tag no entry carries, exits 2.
 """
 import argparse
 import json
@@ -131,9 +132,15 @@ def load(path=None):
     return validate(doc)
 
 
-def select(models, backend, wanted=(), skip=(), include_all=False):
-    """Entries for one backend: the named ones, else defaults (or all), minus skip."""
+def select(models, backend, wanted=(), skip=(), include_all=False, tag=None):
+    """Entries for one backend: the named ones, else defaults (or all, or one
+    tag's set — a tag is an explicit choice, so it ignores "default"), minus skip."""
     pool = [m for m in models if m["backend"] == backend]
+    if tag is not None:
+        tagged = [m for m in pool if tag in m["tags"]]
+        if not tagged:
+            known = sorted({t for m in pool for t in m["tags"]})
+            raise CatalogError(f"no {backend} entry is tagged {tag!r} (tags: {', '.join(known)})")
     ids = {m["id"] for m in pool}
     unknown = [x for x in (*wanted, *skip) if x not in ids]
     if unknown:
@@ -141,6 +148,8 @@ def select(models, backend, wanted=(), skip=(), include_all=False):
                            f"(known: {', '.join(sorted(ids))})")
     if wanted:
         chosen = [m for m in pool if m["id"] in wanted]
+    elif tag is not None:
+        chosen = tagged
     else:
         chosen = [m for m in pool if include_all or m["default"]]
     return [m for m in chosen if m["id"] not in skip]
@@ -173,13 +182,14 @@ def main(argv=None):
     ps.add_argument("--model", action="append", default=[])
     ps.add_argument("--skip", action="append", default=[])
     ps.add_argument("--all", action="store_true")
+    ps.add_argument("--tag", default=None, help="every entry carrying this tag")
     args = p.parse_args(argv)
     try:
         models = load(args.catalog)
         if args.cmd == "list":
             _print_list(models, args.backend)
         else:
-            for m in select(models, args.backend, args.model, args.skip, args.all):
+            for m in select(models, args.backend, args.model, args.skip, args.all, args.tag):
                 print(_row(m))
     except CatalogError as e:
         print(f"[model_catalog] ERROR: {e}", file=sys.stderr)

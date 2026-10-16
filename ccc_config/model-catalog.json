@@ -97,7 +97,7 @@
       "repo": "bartowski/Qwen2.5-14B-Instruct-GGUF",
       "remote_file": "Qwen2.5-14B-Instruct-Q4_K_M.gguf",
       "file": "Qwen2.5-14B-Instruct-Q4_K_M.gguf",
-      "default": true, "tags": ["general"],
+      "default": true, "tags": ["general", "m3-36gb"],
       "note": "Does not fit a 12 GB card fully offloaded; use per-agent gpu_layers or CPU.",
       "vram": []
     },
@@ -117,6 +117,56 @@
       "file": "DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf",
       "default": true, "tags": ["reasoning"],
       "note": "Does not fit a 12 GB card fully offloaded; use per-agent gpu_layers or CPU.",
+      "vram": []
+    },
+    {
+      "id": "deepseek-coder-v2-lite", "backend": "llama", "dir": "large", "quant": "Q4_K_M", "size_gb": 10.36,
+      "repo": "bartowski/DeepSeek-Coder-V2-Lite-Instruct-GGUF",
+      "remote_file": "DeepSeek-Coder-V2-Lite-Instruct-Q4_K_M.gguf",
+      "file": "DeepSeek-Coder-V2-Lite-Instruct-Q4_K_M.gguf",
+      "default": false, "tags": ["coding", "m3-36gb"],
+      "vram": []
+    },
+    {
+      "id": "gemma2-9b", "backend": "llama", "dir": "large", "quant": "Q4_K_M", "size_gb": 5.76,
+      "repo": "bartowski/gemma-2-9b-it-GGUF",
+      "remote_file": "gemma-2-9b-it-Q4_K_M.gguf",
+      "file": "gemma-2-9b-it-Q4_K_M.gguf",
+      "default": false, "tags": ["general", "m3-36gb"],
+      "vram": []
+    },
+    {
+      "id": "llama3.1-8b-q4", "backend": "llama", "dir": "medium", "quant": "Q4_K_M", "size_gb": 4.92,
+      "repo": "bartowski/Meta-Llama-3.1-8B-Instruct-GGUF",
+      "remote_file": "Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "file": "Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "default": false, "tags": ["general", "m3-36gb"],
+      "vram": []
+    },
+    {
+      "id": "qwen2.5-coder-7b-q4", "backend": "llama", "dir": "medium", "quant": "Q4_K_M", "size_gb": 4.68,
+      "repo": "Qwen/Qwen2.5-Coder-7B-Instruct-GGUF",
+      "remote_file": "qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+      "file": "qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+      "default": false, "tags": ["coding", "m3-36gb"],
+      "note": "Qwen's own Q4 build. The proxy binds rosters asking for the Q5 Coder-7B to it when only this is on disk.",
+      "vram": []
+    },
+    {
+      "id": "phi3-mini", "backend": "llama", "dir": "small", "quant": "Q4", "size_gb": 2.39,
+      "repo": "microsoft/Phi-3-mini-4k-instruct-gguf",
+      "remote_file": "Phi-3-mini-4k-instruct-q4.gguf",
+      "file": "Phi-3-mini-4k-instruct-q4.gguf",
+      "default": false, "tags": ["general", "m3-36gb"],
+      "note": "4k context, no GQA: 384 MiB of f16 KV per 1k tokens, 3x Phi-4-mini's.",
+      "vram": []
+    },
+    {
+      "id": "gemma2-2b", "backend": "llama", "dir": "small", "quant": "Q4_K_M", "size_gb": 1.71,
+      "repo": "bartowski/gemma-2-2b-it-GGUF",
+      "remote_file": "gemma-2-2b-it-Q4_K_M.gguf",
+      "file": "gemma-2-2b-it-Q4_K_M.gguf",
+      "default": false, "tags": ["router", "m3-36gb"],
       "vram": []
     },
     {

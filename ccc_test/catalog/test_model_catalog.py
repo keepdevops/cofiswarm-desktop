@@ -102,3 +102,22 @@ def test_cli_rejects_a_broken_catalogue(tmp_path):
     out = subprocess.run([sys.executable, "-I", SCRIPT, "--catalog", broken, "list"],
                          capture_output=True, text=True)
     assert out.returncode == 2 and "cannot read" in out.stderr
+
+
+def test_tag_selects_its_set_regardless_of_default():
+    models = mc.load()
+    m3 = mc.select(models, "llama", tag="m3-36gb")
+    assert {m["id"] for m in m3} >= {"qwen2.5-14b", "phi3-mini", "gemma2-2b"}
+    assert any(not m["default"] for m in m3)  # a tag is an explicit choice
+    assert all("m3-36gb" in m["tags"] for m in m3)
+    skipped = mc.select(models, "llama", tag="m3-36gb", skip=["gemma2-9b"])
+    assert "gemma2-9b" not in {m["id"] for m in skipped}
+    with pytest.raises(mc.CatalogError, match="no llama entry is tagged 'nope'"):
+        mc.select(models, "llama", tag="nope")
+
+
+def test_m3_set_matches_the_36gb_wrapper():
+    """curl-model-download-36GB.sh is `models_hf.sh --tag m3-36gb`; keep both honest."""
+    text = (ROOT / "ccc_scripts" / "curl-model-download-36GB.sh").read_text()
+    assert "--tag m3-36gb" in text
+    assert sum(m["size_gb"] for m in mc.select(mc.load(), "llama", tag="m3-36gb")) < 40
