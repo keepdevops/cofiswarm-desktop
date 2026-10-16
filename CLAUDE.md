@@ -203,6 +203,8 @@ operator's choices silently would be worse than telling them to re-check.
 `swarm-config.json` accumulates modes and presets saved at runtime — its coordinator
 block is ~13 KB against the ~0.9 KB `ccc_config/coordinator.json` generates. Overwriting
 it wholesale would silently delete every saved mode and preset.
+A **stock** build (bare, or `--stock`) goes through the same `activate()` — it once
+rewrote the whole file from `coordinator.json` and did exactly that.
 
 The roster directories are tracked; the assembled `swarm-config-<name>.json` files are
 build artifacts and gitignored, exactly like `swarm-config.json`. Sizing is the live
