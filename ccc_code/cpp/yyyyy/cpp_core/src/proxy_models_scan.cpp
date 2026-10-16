@@ -11,25 +11,29 @@
 
 namespace {
 
-// A HuggingFace directory (config.json + weights) is consumable by BOTH the MLX
-// and vLLM backends, so the scan used to advertise every one of them twice. On a
-// host where MLX cannot run that extra entry is not merely useless, it is
-// actively harmful: it is the FIRST match for the path, so a UI picking a model
-// by path selects the MLX variant, posts an MLX roster, and /api/configure then
-// tears down the working vLLM engine to spawn an MLX server on :8080 that can
-// never start — a reconfigure loop that kills the swarm every time it runs.
+// A HuggingFace directory (config.json + weights) is readable by BOTH the MLX
+// and vLLM backends, so the scan used to advertise every one of them twice —
+// and on each host one of the two can never start. The entry that cannot run
+// is not merely noise: a UI picking a model by path takes the FIRST match,
+// posts that backend, and /api/configure tears down a working engine to spawn
+// one that never comes up — a reconfigure loop that kills the swarm.
 //
-// MLX is Apple-Silicon-only (Metal + arm64), so offer it only where it exists.
-// Compile-time, not runtime: a Linux build has no MLX runtime at all.
-constexpr bool mlx_backend_available() {
+// So each directory is listed ONCE, with the backend that runs it here: MLX on
+// Apple Silicon (Metal + arm64), native vLLM everywhere else (it is Linux/CUDA;
+// macOS reaches vLLM only through the separate docker-vllm backend, whose
+// entries come from proxy_append_docker_models, not from this scan).
+// Compile-time, not runtime: neither runtime exists on the other platform.
+constexpr const char* hf_dir_backend() {
 #if defined(__APPLE__) && defined(__aarch64__)
-    return true;
+    return "mlx";
 #else
-    return false;
+    return "vllm";
 #endif
 }
 
-void scan_dir(const std::string& dir, json& result, int max_depth = 1) {
+// depth = how many levels of plain (non-model) directories to descend, e.g.
+// root/medium/x.gguf needs 1 and root/MLX/MLX/<hf-dir> needs 2.
+void scan_dir(const std::string& dir, json& result, int depth) {
     DIR* d = opendir(dir.c_str());
     if (!d) return;
     std::vector<std::string> entries;
@@ -50,12 +54,10 @@ void scan_dir(const std::string& dir, json& result, int max_depth = 1) {
             struct stat st{};
             if (stat(p.c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) continue;
             if (access((p + "/config.json").c_str(), F_OK) == 0) {
-                off_t sz = models_scan_impl::mlx_dir_size(p);
-                if (mlx_backend_available())
-                    result.push_back({{"name", name}, {"path", p}, {"backend", "mlx"}, {"size_bytes", sz}});
-                result.push_back({{"name", name}, {"path", p}, {"backend", "vllm"}, {"size_bytes", sz}});
-            } else if (max_depth > 0) {
-                scan_dir(p, result, max_depth - 1);
+                result.push_back({{"name", name}, {"path", p}, {"backend", hf_dir_backend()},
+                                  {"size_bytes", models_scan_impl::mlx_dir_size(p)}});
+            } else if (depth > 0) {
+                scan_dir(p, result, depth - 1);
             }
         }
     }
@@ -77,36 +79,12 @@ void proxy_append_docker_models(json& result) {
     pclose(fp);
 }
 
-json proxy_scan_models_from_env() {
+json proxy_scan_models_dir(const std::string& root) {
     json result = json::array();
-    DIR* d = opendir(g_env.model_dir.c_str());
-    if (!d) return result;
-    std::vector<std::string> entries;
-    for (struct dirent* e; (e = readdir(d)) != nullptr;) {
-        std::string n = e->d_name;
-        if (n != "." && n != "..") entries.push_back(n);
-    }
-    closedir(d);
-    std::sort(entries.begin(), entries.end());
-    for (const auto& name : entries) {
-        std::string p = g_env.model_dir + "/" + name;
-        if (models_scan_impl::is_gguf_name(name)) {
-            off_t sz = models_scan_impl::gguf_size(p);
-            if (sz < 0) continue;
-            result.push_back({{"name", name.substr(0, name.size()-5)},
-                              {"path", p}, {"backend", "llama"}, {"size_bytes", sz}});
-        } else {
-            struct stat st{};
-            if (stat(p.c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) continue;
-            if (access((p + "/config.json").c_str(), F_OK) == 0) {
-                off_t sz = models_scan_impl::mlx_dir_size(p);
-                if (mlx_backend_available())
-                    result.push_back({{"name", name}, {"path", p}, {"backend", "mlx"}, {"size_bytes", sz}});
-                result.push_back({{"name", name}, {"path", p}, {"backend", "vllm"}, {"size_bytes", sz}});
-            } else {
-                scan_dir(p, result);
-            }
-        }
-    }
+    scan_dir(root, result, 2);
     return result;
+}
+
+json proxy_scan_models_from_env() {
+    return proxy_scan_models_dir(g_env.model_dir);
 }
