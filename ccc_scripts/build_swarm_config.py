@@ -165,8 +165,9 @@ def emit(root: Path, payload: str, name: str) -> None:
 CONTROL_PLANE_SECTIONS = ("coordinator", "ui", "rag")
 
 
-def activate(root: Path, config: dict, profile: str) -> None:
-    """Install `profile` as the boot roster, preserving the live control plane."""
+def activate(root: Path, config: dict) -> None:
+    """Install `config`'s roster as the boot roster, preserving the live control
+    plane. Every write of swarm-config.json goes through here — stock included."""
     target = root / "swarm-config.json"
     merged = dict(config)
     if target.is_file():
@@ -279,7 +280,9 @@ def main(argv: list[str] | None = None) -> int:
     n = len(config["agents"])
 
     if profile is None:
-        emit(root, payload, "swarm-config.json")
+        # Not emit(): rewriting the whole file from coordinator.json deleted every
+        # mode and preset saved at runtime. Stock swaps the roster like a profile.
+        activate(root, config)
         log.info("stock roster (ccc_config/agents/): %d agents", n)
         return 0
 
@@ -288,7 +291,7 @@ def main(argv: list[str] | None = None) -> int:
     # that is what "default" has to mean, or the setting would do nothing.
     # --engine likewise: selecting the stack engine is an instruction, not a query.
     if args.activate or implicit_default or args.engine:
-        activate(root, config, profile)
+        activate(root, config)
         # --engine makes the choice sticky, so the next bare launch keeps it.
         if args.engine:
             write_default_profile(root, profile)
