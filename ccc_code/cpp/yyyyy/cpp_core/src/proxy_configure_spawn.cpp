@@ -4,6 +4,7 @@
 #include "proxy_configure_spawn_detach.h"
 #include "proxy_reap.h"
 #include "matrix_env.h"
+#include <filesystem>
 #include <cstdio>
 #include <iostream>
 #include <map>
@@ -33,8 +34,20 @@ void spawn_inference_servers(const std::map<int, PortGroup>& pgs,
                       << " [" << spawn_detach::join_names(g.names) << "]\n";
         } else if (g.backend == "mlx") {
             auto mlx_args = proxy_reap::owner_marker_args(g_env.matrix_slots_dir);
+            // mlx_lm's own server plus GET /kv (MLX memory, prompt cache per
+            // session) for /api/kv/slots. A tree without the script (a stripped
+            // install) falls back to the stock server: serving is unchanged,
+            // only the KV view is missing.
+            const std::string kv_wrapper = proj + "/ccc_inf/backends/mlx_lm_metrics_server.py";
+            if (std::filesystem::exists(kv_wrapper)) {
+                mlx_args.push_back(kv_wrapper);
+            } else {
+                std::cerr << "[Configure] MLX :" << port << " " << kv_wrapper
+                          << " missing; starting plain mlx_lm server (no /kv)\n";
+                mlx_args.insert(mlx_args.end(), {"-m", "mlx_lm", "server"});
+            }
             mlx_args.insert(mlx_args.end(),
-                {"-m","mlx_lm","server","--model",g.model,"--port",ps,"--host","127.0.0.1"});
+                {"--model",g.model,"--port",ps,"--host","127.0.0.1"});
             spawn_detach::spawn_detached(g_env.mlx_python, mlx_args, log);
             std::cout << "[Configure] MLX :" << port << " [" << spawn_detach::join_names(g.names) << "]\n";
         } else if (g.backend == "vllm") {

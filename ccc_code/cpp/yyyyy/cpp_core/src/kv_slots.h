@@ -32,12 +32,20 @@ struct SlotMetrics {
     long   capacity = -1;         // llamacpp:kv_cache_capacity (whole pool)
     long   total = -1;            // llamacpp:kv_cache_tokens
     std::map<int, long> slots;    // slot id -> cells held
+    std::map<int, long> slot_bytes;  // slot id -> bytes held (exact, any cache type)
 };
 
 /** Parse a llama-server /metrics body. Pure; no I/O. */
 SlotMetrics parse_metrics(const std::string& body);
 
-/** One entry per llama port: capacity, per-slot cells + last agent, per-agent sums. */
+/**
+ * MLX server on PORT (GET /kv from ccc_inf/backends/mlx_lm_metrics_server.py):
+ * allocator memory and each cached session, matched to an agent on that port
+ * by its system prompt. Defined in kv_slots_mlx.cpp.
+ */
+nlohmann::json query_mlx_port(int port, const std::vector<const Agent*>& agents);
+
+/** One entry per llama / MLX port: capacity, per-slot or per-session KV, per-agent sums. */
 nlohmann::json snapshot(const std::vector<Agent>& agents);
 
 void register_routes(httplib::Server& svr, const std::vector<Agent>& agents);

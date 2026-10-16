@@ -2,7 +2,8 @@ import React from 'react';
 import { useKvSlots } from '../../hooks/useKvSlots';
 
 /**
- * KV cache per llama server, per slot, with the agent that last used each slot.
+ * KV cache per server: llama per slot, MLX per cached session, each with the
+ * agent it belongs to and its exact size in bytes.
  *
  * Slots are not tied to agents: several agents share a server and each request
  * takes a free slot. "Last agent" is whoever the slot served most recently; it
@@ -11,6 +12,13 @@ import { useKvSlots } from '../../hooks/useKvSlots';
  */
 
 const fmt = (n) => (Number.isFinite(n) ? n.toLocaleString() : '—');
+
+function fmtBytes(b) {
+  if (!Number.isFinite(b)) return '—';
+  if (b >= 2 ** 30) return `${(b / 2 ** 30).toFixed(2)} GiB`;
+  if (b >= 2 ** 20) return `${(b / 2 ** 20).toFixed(1)} MiB`;
+  return `${Math.round(b / 2 ** 10)} KiB`;
+}
 
 function ago(ms) {
   if (!Number.isFinite(ms)) return '—';
@@ -41,6 +49,7 @@ function SlotRow({ s }) {
       <td className="cf-risk__num">
         {fmt(held)}{inRam && <span className="cf-mem__na"> · moved to RAM cache</span>}
       </td>
+      <td className="cf-risk__num">{fmtBytes(s.kv_bytes)}</td>
       <td><ShareBar share={s.share} /></td>
       <td className="cf-risk__num">{s.agent ? fmt(s.prompt_tokens) : '—'}</td>
       <td className="cf-risk__num">{s.agent ? fmt(s.completion_tokens) : '—'}</td>
@@ -50,7 +59,60 @@ function SlotRow({ s }) {
   );
 }
 
+function perAgentLine(tokens, bytes) {
+  return Object.entries(tokens || {}).sort((a, b) => b[1] - a[1])
+    .map(([a, n]) => `${a} ${fmt(n)} tok${bytes && Number.isFinite(bytes[a]) ? ` (${fmtBytes(bytes[a])})` : ''}`)
+    .join(' · ');
+}
+
+function MlxServer({ p }) {
+  const sessions = p.sessions || [];
+  const nAgents = (p.names || []).length;
+  return (
+    <div className="cf-kvslots__server">
+      <div className="cf-mem__head">
+        <span className="cf-mem__title">:{p.port} MLX · {nAgents} agent{nAgents === 1 ? '' : 's'}</span>
+        <span className="cf-mem__proj">
+          active {fmtBytes(p.active_bytes)} · peak {fmtBytes(p.peak_bytes)} · prompt cache {fmtBytes(p.prompt_cache_bytes)}
+        </span>
+      </div>
+      {sessions.length === 0 ? (
+        <p className="cf-mem__note">No cached sessions yet.</p>
+      ) : (
+        <div className="cf-risk__tablewrap">
+          <table className="cf-risk__table cf-mem__table">
+            <thead>
+              <tr>
+                <th scope="col" className="cf-risk__num">Session</th>
+                <th scope="col">Agent</th>
+                <th scope="col">Kind</th>
+                <th scope="col" className="cf-risk__num">KV tokens</th>
+                <th scope="col" className="cf-risk__num">Size</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sessions.map((s, i) => (
+                <tr key={i}>
+                  <td className="cf-risk__num">{i}</td>
+                  <td>{s.agent || <span className="cf-mem__na">unmatched</span>}</td>
+                  <td className="cf-mem__count">{s.type}</td>
+                  <td className="cf-risk__num">{fmt(s.kv_tokens)}</td>
+                  <td className="cf-risk__num">{fmtBytes(s.kv_bytes)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {Object.keys(p.agents || {}).length > 0 && (
+        <p className="cf-mem__note">Per agent: {perAgentLine(p.agents, p.agent_bytes)}</p>
+      )}
+    </div>
+  );
+}
+
 function Server({ p }) {
+  if (p.ok && p.backend === 'mlx') return <MlxServer p={p} />;
   if (!p.ok) {
     return (
       <p className="cf-mem__note" role="alert">
@@ -59,7 +121,6 @@ function Server({ p }) {
     );
   }
   const share = p.capacity > 0 ? p.kv_tokens / p.capacity : null;
-  const perAgent = Object.entries(p.agents || {}).sort((a, b) => b[1] - a[1]);
   const nAgents = (p.names || []).length;
   return (
     <div className="cf-kvslots__server">
@@ -68,6 +129,7 @@ function Server({ p }) {
         <span className="cf-mem__proj">
           {fmt(p.kv_tokens)} / {fmt(p.capacity)} tokens
           {share != null && <> ({(share * 100).toFixed(1)}%)</>}
+          {Number.isFinite(p.kv_bytes) && <> · {fmtBytes(p.kv_bytes)}</>}
         </span>
       </div>
       <div className="cf-risk__tablewrap">
@@ -76,7 +138,8 @@ function Server({ p }) {
             <tr>
               <th scope="col" className="cf-risk__num">Slot</th>
               <th scope="col">Last agent</th>
-              <th scope="col" className="cf-risk__num">KV held</th>
+              <th scope="col" className="cf-risk__num">KV tokens</th>
+              <th scope="col" className="cf-risk__num">Size</th>
               <th scope="col">Share of pool</th>
               <th scope="col" className="cf-risk__num">Prompt</th>
               <th scope="col" className="cf-risk__num">Generated</th>
@@ -89,10 +152,8 @@ function Server({ p }) {
           </tbody>
         </table>
       </div>
-      {perAgent.length > 0 && (
-        <p className="cf-mem__note">
-          Per agent: {perAgent.map(([a, n]) => `${a} ${fmt(n)}`).join(' · ')}
-        </p>
+      {Object.keys(p.agents || {}).length > 0 && (
+        <p className="cf-mem__note">Per agent: {perAgentLine(p.agents, p.agent_bytes)}</p>
       )}
     </div>
   );
@@ -105,14 +166,14 @@ export default function KvSlotsPanel({ active }) {
     <section className="cf-mem" aria-label="KV cache by slot and agent">
       <div className="cf-mem__head">
         <h3 className="cf-mem__title">KV cache by slot</h3>
-        <span className="cf-mem__proj">last agent per slot · live</span>
+        <span className="cf-mem__proj">llama: last agent per slot · MLX: cached sessions · live</span>
       </div>
       {loading && servers.length === 0 && !error && (
         <p className="cf-mem__note" role="status">Reading slots…</p>
       )}
       {error && <p className="cf-mem__note" role="alert">Could not read KV slots: {error}</p>}
       {!loading && !error && servers.length === 0 && (
-        <p className="cf-mem__note">No llama servers in this roster.</p>
+        <p className="cf-mem__note">No llama or MLX servers in this roster.</p>
       )}
       {servers.map((p) => <Server key={p.port} p={p} />)}
     </section>

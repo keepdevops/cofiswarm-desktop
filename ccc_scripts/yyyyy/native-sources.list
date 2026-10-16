@@ -64,6 +64,7 @@ coordinator pressure_snapshot_mlx.cpp
 coordinator host_memory.cpp
 coordinator pressure.cpp
 coordinator kv_slots.cpp
+coordinator kv_slots_mlx.cpp
 coordinator pressure_evict.cpp
 coordinator pressure_evict_score.cpp
 coordinator response_cache.cpp
