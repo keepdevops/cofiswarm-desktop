@@ -53,7 +53,7 @@ export default function Workspace({
   // Aggregate the live streaming answer: the synthesized final if present,
   // otherwise the concatenated per-agent output as it arrives.
   const viewFinal = hiddenLive ? null : finalAnswer;
-  const viewResponses = hiddenLive ? {} : responses;
+  const viewResponses = useMemo(() => (hiddenLive ? {} : responses), [hiddenLive, responses]);
   const viewStages = hiddenLive ? [] : stageOutputs;
   const liveText = useMemo(
     () => (viewFinal ? viewFinal : joinAgentReplies(viewResponses)),
