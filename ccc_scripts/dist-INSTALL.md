@@ -8,8 +8,7 @@ it with `node cofiswarm-desktop.mjs` from inside this directory.
 dist/
   cofiswarm-desktop.mjs       the Node launcher — `node cofiswarm-desktop.mjs` starts everything
   install.sh       one-command setup (chmod + Python venv + preflight)
-  license.mjs      license verification (used by cofiswarm-desktop.mjs)
-  pubkey.pem       license public key
+  license.mjs      license verification helpers (not loaded at runtime; enforcement removed)
   bin/        coordinator, proxy            (native C++ executables)
   web/        the built React UI
   config/     swarm-config (default.json) plus coordinator.json and stack-defaults.json
