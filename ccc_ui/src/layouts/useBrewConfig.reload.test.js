@@ -129,3 +129,25 @@ test('a failing load retries three times, then surfaces the error', async () => 
     jest.useRealTimers();
   }
 });
+
+test('an unreachable proxy loads an empty roster — no retry, no load error', async () => {
+  const err = new Error('Failed to fetch swarm config: proxy unreachable');
+  err.code = 'PROXY_UNREACHABLE';
+  fetchSwarmConfig.mockRejectedValue(err);
+  const { result } = mount();
+  await settle();
+
+  expect(result.current.configLoaded).toBe(true);
+  expect(result.current.roles).toEqual([]);
+  expect(result.current.loadError).toBe('');
+  expect(fetchSwarmConfig).toHaveBeenCalledTimes(1);
+});
+
+test('a proxy that answers with an error still takes the retry path', async () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  fetchSwarmConfig.mockRejectedValue(new Error('Failed to fetch swarm config: HTTP 500'));
+  const { result } = mount();
+  await settle();
+
+  expect(result.current.configLoaded).toBe(false);
+});

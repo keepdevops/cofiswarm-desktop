@@ -92,7 +92,14 @@ export function useBrewConfig({ online, activeAgents, hostMemory, activeMode }) 
       console.error('useBrewConfig fetchModels failed:', e);
       return [];
     });
-    Promise.all([fetchSwarmConfig(), modelsPromise, activeAgentsPromise])
+    // Stack down: no roster to show, which is not a load error worth retrying
+    // (fetchSwarmConfig has logged it). A proxy that answered with an error
+    // still rejects into the retry/error path below.
+    const configPromise = fetchSwarmConfig().catch(e => {
+      if (e?.code === 'PROXY_UNREACHABLE') return { agents: [] };
+      throw e;
+    });
+    Promise.all([configPromise, modelsPromise, activeAgentsPromise])
       .then(([config, modelList, liveAgents]) => {
         if (cancelled) return;
         // A config without an `agents` array is a real failure mode, not a

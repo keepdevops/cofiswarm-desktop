@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Generate swarm-config.json from config/coordinator.json + config/agents/*.json.
 
-The monolithic swarm-config.json (and its public/ copy) is a build artifact:
-edit per-agent files in config/agents/ and re-run this script.
+swarm-config.json is the ONE assembled roster, a gitignored build artifact:
+edit per-agent files in ccc_config/agents/ (or a roster profile) and re-run.
+Nothing else is written — no public/ mirror, no per-profile copies.
 
 ROSTER PROFILES
 ---------------
@@ -13,14 +14,14 @@ choice, not a code change.
 
     build_swarm_config.py                       # default roster -> swarm-config.json
     build_swarm_config.py --list                # show available profiles
-    build_swarm_config.py --profile coding      # -> swarm-config-coding.json
-    build_swarm_config.py --profile coding --activate   # ALSO -> swarm-config.json
+    build_swarm_config.py --profile coding      # build + validate, write nothing
+    build_swarm_config.py --profile coding --activate   # -> swarm-config.json
 
 Only --activate changes what the stack boots with: the proxy serves
 <repo>/swarm-config.json as the default roster (proxy_routes.cpp:55) until a
-/api/configure supersedes it with MATRIX_ACTIVE_CONFIG. Generating a profile
-without --activate is therefore a no-op for a running stack, by design — you
-can build and inspect a roster without disturbing one.
+/api/configure supersedes it with MATRIX_ACTIVE_CONFIG. A profile without
+--activate is only built and checked, so a roster can be validated without
+disturbing the one the stack runs.
 """
 from __future__ import annotations
 
@@ -28,7 +29,6 @@ import argparse
 import json
 import logging
 import os
-import shutil
 import sys
 from pathlib import Path
 
@@ -147,14 +147,10 @@ def build(root: Path, profile: str | None = None) -> dict:
 
 
 def emit(root: Path, payload: str, name: str) -> None:
-    """Write <root>/<name> and mirror it into ccc_ui/public/ for the dev server."""
+    """Write <root>/<name>. No copies: the UI reads the roster from the proxy."""
     out_file = root / name
     out_file.write_text(payload)
     log.info("wrote %s", out_file.relative_to(root))
-    public_out = root / "ccc_ui" / "public" / name
-    if public_out.parent.is_dir():
-        shutil.copyfile(out_file, public_out)
-        log.info("copied -> %s", public_out.relative_to(root))
 
 
 # Sections a profile must NOT touch. The live swarm-config.json accumulates
@@ -199,9 +195,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="repo root (default: parent of this script)")
     parser.add_argument("--profile", metavar="NAME", default=None,
                         help="build from ccc_config/rosters/NAME/ instead of "
-                             "ccc_config/agents/; writes swarm-config-NAME.json")
+                             "ccc_config/agents/ (built and checked; see --activate)")
     parser.add_argument("--activate", action="store_true",
-                        help="with --profile: ALSO write swarm-config.json, making "
+                        help="with --profile: write it to swarm-config.json, making "
                              "this profile what the stack boots with")
     parser.add_argument("--list", action="store_true", dest="do_list",
                         help="list available roster profiles and exit")
@@ -276,7 +272,6 @@ def main(argv: list[str] | None = None) -> int:
         implicit_default = profile is not None
 
     config = build(root, profile)
-    payload = json.dumps(config, indent=2, sort_keys=True) + "\n"
     n = len(config["agents"])
 
     if profile is None:
@@ -286,7 +281,6 @@ def main(argv: list[str] | None = None) -> int:
         log.info("stock roster (ccc_config/agents/): %d agents", n)
         return 0
 
-    emit(root, payload, f"swarm-config-{profile}.json")
     # A bare invocation that resolved through the default marker installs it —
     # that is what "default" has to mean, or the setting would do nothing.
     # --engine likewise: selecting the stack engine is an instruction, not a query.
@@ -299,7 +293,8 @@ def main(argv: list[str] | None = None) -> int:
         log.info("%s %r ACTIVE: %d agents on engine %s — restart the stack to apply",
                  how, profile, n, profile_engine(root, profile))
     else:
-        log.info("profile %r built: %d agents (not active; pass --activate)", profile, n)
+        log.info("profile %r OK: %d agents on engine %s (nothing written; pass --activate)",
+                 profile, n, profile_engine(root, profile))
     return 0
 
 

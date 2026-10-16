@@ -206,8 +206,11 @@ it wholesale would silently delete every saved mode and preset.
 A **stock** build (bare, or `--stock`) goes through the same `activate()` — it once
 rewrote the whole file from `coordinator.json` and did exactly that.
 
-The roster directories are tracked; the assembled `swarm-config-<name>.json` files are
-build artifacts and gitignored, exactly like `swarm-config.json`. Sizing is the live
+The roster directories are tracked. **`./swarm-config.json` is the only assembled file**
+(gitignored): `--profile X` alone builds and validates without writing, `--activate`
+writes it there, and nothing is mirrored into `ccc_ui/public/`. The UI reads the roster
+from the proxy (`/api/swarm-config`) with no static fallback — proxy down means "offline",
+not a stale snapshot. Sizing is the live
 memory map (`GET /api/memory`), not a 12/16/32 GB config file.
 
 Profiles shipped for a 12 GB card, all measured on an RTX 3080 Ti:
