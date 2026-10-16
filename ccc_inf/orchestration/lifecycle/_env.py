@@ -1,0 +1,99 @@
+"""Environment and embedder resolution for brewctl up/down (full.py).
+
+Split out of full.py to keep it under the size limit. full.py re-exports every
+name here, and these log under full.py's logger name, so callers and log
+output are unchanged. Nothing here starts or stops a process.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import sys
+from pathlib import Path
+
+from .launch import _source_env_file
+
+logger = logging.getLogger("orchestration.lifecycle.full")
+
+REPO = Path(__file__).resolve().parents[3]
+COORD_CONFIG = REPO / "ccc_config" / "coordinator.json"
+PROJECT_ENV = REPO / "ccc_scripts" / "matrix-env.sh"
+VALID_EMBEDDERS = {"hash", "mlx", "llama"}
+
+# Shell bookkeeping that `source ...; env` always reports differently from our
+# own process; copying it back would rewrite our notion of cwd.
+_ENV_SKIP = {"_", "SHLVL", "PWD", "OLDPWD"}
+
+
+def _embed_port() -> int:
+    """Port for the llama-server --embedding instance, read on every call.
+
+    Not a module constant: RAG_EMBED_PORT arrives from matrix-env.local.sh, which
+    _load_project_env() applies at run_up/run_down — after import froze it.
+    """
+    raw = os.environ.get("RAG_EMBED_PORT", "8090").strip()
+    try:
+        return int(raw)
+    except ValueError:
+        logger.error("RAG_EMBED_PORT=%r is not an integer — using 8090", raw)
+        return 8090
+
+
+def _load_project_env() -> None:
+    """Apply matrix-env.sh (and the matrix-env.local.sh it sources) to os.environ.
+
+    run_launch() overlays the same file, but only at the *end* of run_up — long
+    after the RAG phase read MATRIX_LLAMA_SERVER / RAG_EMBED_MODEL / RAG_EMBED_PORT
+    out of os.environ. Without this the embedding server sees none of the machine's
+    overrides and up dies on an empty MATRIX_LLAMA_SERVER that local.sh does set.
+    Only cofiswarm-2-launch.sh hid it, by exporting the variable itself first.
+    """
+    overlay = _source_env_file(PROJECT_ENV)
+    if not overlay:
+        logger.warning("no environment overlay from %s", PROJECT_ENV)
+        return
+    for key, value in overlay.items():
+        if key in _ENV_SKIP or os.environ.get(key) == value:
+            continue
+        os.environ[key] = value
+
+
+def _platform_default_embedder() -> str:
+    """Embedder to use when nothing configures one.
+
+    Platform-specific because the embedders are: MLXEmbedder imports
+    mlx_embedding_models, which exists only on Apple Silicon, so defaulting a
+    Linux box to 'mlx' guarantees an ImportError on the first embed. 'llama'
+    runs anywhere llama.cpp does, which on this repo's Linux path is every host.
+    """
+    return "mlx" if sys.platform == "darwin" else "llama"
+
+
+def rag_embedder() -> str:
+    """Single source of truth for the RAG embedder.
+
+    The ingest sidecar (which also serves /embed for query-time embedding), the
+    background auto-index, and the coordinator's query path must all use the same
+    embedder — otherwise ingested documents and queries land in different 768-d
+    vector spaces and retrieval silently returns irrelevant chunks (no dimension
+    error is raised). Resolution order:
+        RAG_INGEST_EMBEDDER env → config/coordinator.json rag.embedder
+        → platform default ('mlx' on Darwin, 'llama' elsewhere).
+    """
+    fallback = _platform_default_embedder()
+    env = os.environ.get("RAG_INGEST_EMBEDDER")
+    if env in VALID_EMBEDDERS:
+        return env
+    try:
+        cfg = json.loads(COORD_CONFIG.read_text())
+        emb = (cfg.get("rag") or {}).get("embedder")
+        if emb in VALID_EMBEDDERS:
+            return emb
+        if emb is not None:
+            logger.error("rag: %s rag.embedder=%r invalid; falling back to %r",
+                         COORD_CONFIG, emb, fallback)
+    except Exception as exc:
+        logger.error("rag: could not read embedder from %s: %s; using %r",
+                     COORD_CONFIG, exc, fallback)
+    return fallback
