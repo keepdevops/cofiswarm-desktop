@@ -316,8 +316,8 @@ fi
 
 # ── 7/9  llama.cpp (the model server) ────────────────────────────────────────
 # MATRIX_LLAMA_SERVER already points at $MATRIX_PREFIX/llama.cpp/build/bin/
-# llama-server — write_env_local wrote that export at stage 4 and
-# cofiswarm-2-launch.sh resolves the same path. This is the stage that makes the
+# llama-server — matrix-env.sh and cofiswarm-2-launch.sh derive it (stage 4
+# pins it only for a non-default prefix). This is the stage that makes the
 # file exist. Like the CUDA stage it is non-fatal: a missing llama-server only
 # warns at launch, and the UI/proxy/coordinator come up without it.
 LLAMA_RESULT="skipped"
