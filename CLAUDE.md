@@ -313,6 +313,20 @@ a different and unrelated thing (see `modes/speculative.py`).
 to `--max-model-len` (`proxy_configure_spawn.cpp`). The vLLM profiles therefore drop
 `gpu_layers` / `flash_attn` / `ctx_cap` / `parallel` rather than leave stale llama knobs.
 
+**llama-server memory is sized from the machine at `/api/configure`** (`proxy_memory_budget*`,
+`gguf_kv_shape`). KV bytes/token come from each GGUF's header (layers × KV heads × K+V
+length × cache-type bytes). Pools: `ram` (total × 0.78, the UI's warn ratio; also Apple's
+unified GPU) and, on Linux/NVIDIA, `vram` (total − 1 GiB) for GPU-offloaded groups; vLLM's
+`gpu_mem_util` slice and MLX weights are reserved out of them. The roster's `-c` is
+**shrunk, never grown**, by one shared factor when KV would not fit (floor 512/slot, step 256),
+and the RAM left after weights and KV becomes each server's `--cache-ram` (cap 8192 MiB —
+llama.cpp's default, which unset let four servers claim 32 GB of prompt cache on a 36 GB
+Mac). One `[Budget]` line per group in `logs/proxy.log` says what it decided. Plans use
+**total** memory, so they are deterministic; the diff re-plans the running roster the same
+way, or every budgeted field would look changed and an identical reconfigure would respawn
+everything. Anything unreadable leaves that group as the roster asks. `MATRIX_MEMORY_BUDGET=off`
+disables it; an explicit `--cache-ram` in `extra_args` is kept and counted.
+
 **A `--device none` in an agent's `extra_args` pins it to CPU, and `extra_args` merges
 per SERVER GROUP.** `foreman` and `reasoner` carry one in the stock roster — a deliberate
 workaround, since the full roster is 1.63x this card. But co-group a pinned agent with

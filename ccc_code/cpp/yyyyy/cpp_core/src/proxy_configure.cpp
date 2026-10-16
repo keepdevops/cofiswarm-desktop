@@ -6,6 +6,7 @@
 #include "proxy_configure_coordinator_startup.h"
 #include "proxy_configure_diff.h"
 #include "proxy_configure_health_docker.h"
+#include "proxy_memory_budget_apply.h"
 #include "proxy_validate.h"
 #include "proxy_validate_vllm.h"
 #include "matrix_env.h"
@@ -51,6 +52,11 @@ ConfigureResult handle_configure(const json& request_body, const std::string& pr
         request_body["agents"], proxy_configure_active_model_ports(proj));
     if (!built.ok)
         return {false, built.status, built.body};
+
+    // Size context and prompt cache from machine memory, across the WHOLE
+    // roster (all groups share the pool) and before the diff, so a changed
+    // plan respawns the groups it changes.
+    proxy_apply_memory_budget(built.pgs);
 
     // Incremental diff: only respawn the port-groups that actually changed;
     // leave unchanged servers (and their loaded models) running.

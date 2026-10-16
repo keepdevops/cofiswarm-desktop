@@ -67,6 +67,13 @@ c++ -std=c++17 -O0 -g -o "$ROOT/test_models_scan" \
   "$CPP_SRC/proxy_models_scan.cpp" \
   -I"$CPP_SRC" -I"$ROOT/cpp_core/include" -I"$ROOT/cpp_core/third_party"
 ls -lart "$ROOT/test_models_scan"
+echo "Building test_memory_budget..."
+c++ -std=c++17 -O0 -g -o "$ROOT/test_memory_budget" \
+  "$ROOT/tests/cpp/test_memory_budget.cpp" \
+  "$CPP_SRC/proxy_memory_budget.cpp" \
+  "$CPP_SRC/gguf_kv_shape.cpp" \
+  -I"$CPP_SRC"
+ls -lart "$ROOT/test_memory_budget"
 echo "Building test_path_expand..."
 c++ -std=c++17 -O0 -g -o "$ROOT/test_path_expand" \
   "$ROOT/tests/cpp/test_path_expand.cpp" \

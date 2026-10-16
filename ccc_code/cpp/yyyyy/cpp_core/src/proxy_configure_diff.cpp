@@ -1,4 +1,5 @@
 #include "proxy_configure_diff.h"
+#include "proxy_memory_budget_apply.h"
 #include "proxy_configure_ports.h"
 #include "matrix_env.h"
 #include "httplib.h"
@@ -35,7 +36,7 @@ std::string port_group_sig(const PortGroup& g) {
     s << g.backend << '|' << g.model << '|' << g.context << '|' << g.ctx_cap
       << '|' << g.parallel << '|' << g.gpu_layers << '|' << g.n_batch
       << '|' << (g.flash_attn ? 1 : 0) << '|' << g.draft_model << '|' << g.draft_max
-      << '|' << static_cast<int>(g.gpu_mem_util * 100 + 0.5f) << '|';
+      << '|' << static_cast<int>(g.gpu_mem_util * 100 + 0.5f) << '|' << g.cache_ram_mib << '|';
     std::set<std::string> names(g.names.begin(), g.names.end());
     for (const auto& n : names) s << n << ',';
     s << '|';
@@ -99,6 +100,10 @@ ConfigureDiff proxy_configure_compute_diff(const std::map<int, PortGroup>& want,
                                            const std::string& proj) {
     ConfigureDiff d;
     std::map<int, PortGroup> have = proxy_configure_active_port_groups(proj);
+    // `want` carries the memory budget; plan the running roster the same way or
+    // every budgeted field (ctx_cap, cache_ram_mib) reads as changed and an
+    // identical reconfigure respawns every server.
+    proxy_apply_memory_budget(have, /*log=*/false);
 
     for (const auto& [port, g] : want) {
         auto it = have.find(port);

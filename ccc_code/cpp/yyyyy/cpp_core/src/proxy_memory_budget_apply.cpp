@@ -1,0 +1,166 @@
+// Gathers the inputs for plan_memory_budget() from the machine and the roster,
+// then writes the plan back into the port groups before anything is spawned.
+// Every input it cannot read leaves that group as the roster asked, and says so.
+
+#include "proxy_memory_budget_apply.h"
+#include "proxy_memory_budget.h"
+#include "gguf_kv_shape.h"
+#include "host_memory.h"
+#include "proxy_models_scan_impl.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <sys/stat.h>
+
+namespace {
+
+using namespace memory_budget;
+constexpr double kGiB = 1024.0 * 1024.0 * 1024.0;
+
+double file_bytes(const std::string& p) {
+    struct stat st {};
+    return (!p.empty() && ::stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode))
+        ? static_cast<double>(st.st_size) : 0.0;
+}
+
+// Value following FLAG (or its short form) in extra_args; empty if absent.
+std::string arg_value(const std::vector<std::string>& a, const char* flag, const char* alt) {
+    for (size_t i = 0; i + 1 < a.size(); ++i)
+        if (a[i] == flag || (alt && a[i] == alt)) return a[i + 1];
+    return "";
+}
+
+// Total memory of every NVIDIA GPU, in bytes; 0 when there is none or it
+// cannot be read (no driver, no nvidia-smi). Apple GPUs share host RAM.
+double nvidia_vram_bytes() {
+#if defined(__APPLE__)
+    return 0;
+#else
+    FILE* fp = popen("nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null", "r");
+    if (!fp) return 0;
+    double mib = 0;
+    char buf[64];
+    while (fgets(buf, sizeof(buf), fp)) mib += std::atof(buf);
+    if (pclose(fp) != 0) return 0;
+    return mib * 1024 * 1024;
+#endif
+}
+
+// Bytes of KV cache per token of context, matching what spawn passes: the
+// extra_args cache type, else q8_0 with flash-attn, else llama.cpp's f16.
+double kv_bytes_per_token(const PortGroup& g, std::string& why) {
+    const GgufKvShape s = read_gguf_kv_shape(g.model);
+    if (!s.ok) { why = s.error; return 0; }
+    const std::string dflt = g.flash_attn ? "q8_0" : "f16";
+    std::string tk = arg_value(g.extra_args, "--cache-type-k", "-ctk");
+    std::string tv = arg_value(g.extra_args, "--cache-type-v", "-ctv");
+    if (tk.empty()) tk = dflt;
+    if (tv.empty()) tv = dflt;
+    const double bk = kv_cache_bytes_per_elem(tk), bv = kv_cache_bytes_per_elem(tv);
+    if (bk <= 0 || bv <= 0) { why = "unknown cache type " + tk + "/" + tv; return 0; }
+    const double per_layer_heads = static_cast<double>(s.n_layer * s.n_head_kv);
+    return per_layer_heads * (s.key_length * bk + s.value_length * bv);
+}
+
+[[maybe_unused]] bool on_gpu(const PortGroup& g) {
+    return g.gpu_layers > 0 && arg_value(g.extra_args, "--device", "-dev") != "none";
+}
+
+std::string short_model(const std::string& p) {
+    const auto sl = p.rfind('/');
+    return sl == std::string::npos ? p : p.substr(sl + 1);
+}
+
+}  // namespace
+
+void proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log) {
+    const char* off = std::getenv("MATRIX_MEMORY_BUDGET");
+    if (off && (std::string(off) == "off" || std::string(off) == "0")) {
+        if (log) std::cout << "[Budget] MATRIX_MEMORY_BUDGET=off — roster context and cache used as-is\n";
+        return;
+    }
+    const json mem = host_memory_snapshot();
+    const double ram_total = mem.value("ok", false) && mem["total_gb"].is_number()
+        ? mem["total_gb"].get<double>() * kGiB : 0.0;
+    const double vram_total = nvidia_vram_bytes();
+
+    std::map<std::string, Pool> pools;
+    pools["ram"] = {ram_total, ram_total * kRamUsableRatio, 0};
+#if !defined(__APPLE__)
+    pools["vram"] = {vram_total, std::max(0.0, vram_total - kVramMarginBytes), 0};
+#endif
+
+    std::vector<Group> groups;
+    for (const auto& [port, g] : pgs) {
+        if (g.backend == "mlx") {
+            pools["ram"].reserved_bytes += static_cast<double>(models_scan_impl::mlx_dir_size(g.model));
+            continue;
+        }
+        if (g.backend == "vllm") {  // claims its gpu-memory-utilization slice up front
+            if (pools.count("vram")) pools["vram"].reserved_bytes += g.gpu_mem_util * vram_total;
+            continue;
+        }
+        if (g.backend != "llama") continue;  // docker engines live outside this host's budget
+        Group b;
+        b.port = port;
+#if defined(__APPLE__)
+        b.pool = "ram";  // unified memory: Metal and CPU draw from the same pool
+#else
+        b.pool = on_gpu(g) ? "vram" : "ram";
+#endif
+        b.slots = g.parallel > 0 ? g.parallel : static_cast<int>(g.names.size());
+        b.requested_ctx = std::min(g.context * b.slots, g.ctx_cap);
+        std::string draft = g.draft_model;
+        if (draft.empty()) draft = arg_value(g.extra_args, "--spec-draft-model", "--model-draft");
+        b.weight_bytes = file_bytes(g.model) + file_bytes(draft);
+        std::string why;
+        b.kv_bytes_per_token = kv_bytes_per_token(g, why);
+        if (b.kv_bytes_per_token <= 0 && log)
+            std::cerr << "[Budget] :" << port << " cannot read KV geometry (" << why
+                      << ") — context left as the roster asks\n";
+        const std::string fixed = arg_value(g.extra_args, "--cache-ram", "-cram");
+        if (!fixed.empty()) b.fixed_cache_ram_mib = std::max(0, std::atoi(fixed.c_str()));
+        groups.push_back(b);
+    }
+    if (groups.empty()) return;
+
+    const Plan plan = plan_memory_budget(groups, pools);
+    for (const auto& b : groups) {
+        PortGroup& g = pgs[b.port];
+        const Decision& d = plan.groups.at(b.port);
+        if (d.shrunk) g.ctx_cap = d.ctx;  // spawn clamps -c to ctx_cap; the diff sees it
+        g.cache_ram_mib = d.cache_ram_mib;
+    }
+    if (!log) return;
+    for (const auto& [name, s] : plan.pools) {
+        if (!s.known) {
+            std::cerr << "[Budget] pool " << name << ": total unknown — its groups are not sized\n";
+            continue;
+        }
+        std::ostringstream o;
+        o.precision(1);
+        o << std::fixed << "[Budget] pool " << name << ": " << pools[name].total_bytes / kGiB
+          << " GB total, " << s.usable_bytes / kGiB << " usable; weights+overhead "
+          << s.weights_bytes / kGiB << ", KV " << s.kv_requested_bytes / kGiB << " requested -> "
+          << s.kv_bytes / kGiB << " planned";
+        std::cout << o.str() << "\n";
+    }
+    for (const auto& b : groups) {
+        const PortGroup& g = pgs[b.port];
+        const Decision& d = plan.groups.at(b.port);
+        std::cout << "[Budget] :" << b.port << " " << short_model(g.model) << " (" << b.pool
+                  << ", " << b.slots << " slots) ctx " << b.requested_ctx;
+        if (d.shrunk) std::cout << " -> " << d.ctx;
+        std::cout << ", prompt cache "
+                  << (b.fixed_cache_ram_mib >= 0 ? std::to_string(b.fixed_cache_ram_mib) + " MiB (extra_args)"
+                                                 : std::to_string(d.cache_ram_mib) + " MiB")
+                  << " — " << d.note << "\n";
+        if (d.shrunk)
+            std::cerr << "[Budget] WARNING :" << b.port << " context reduced from "
+                      << b.requested_ctx << " to " << d.ctx << " to fit machine memory\n";
+    }
+}
