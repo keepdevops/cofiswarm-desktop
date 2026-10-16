@@ -8,7 +8,7 @@
   "flash_attn": true,
   "gpu_layers": 99,
   "max_tokens": 2048,
-  "model": "/opt/matrix/models/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+  "model": "${MATRIX_MODEL_DIR}/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
   "name": "architect",
   "parallel": 4,
   "port": 8086,

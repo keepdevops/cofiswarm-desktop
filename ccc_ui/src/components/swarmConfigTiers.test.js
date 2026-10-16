@@ -8,9 +8,9 @@ import { kvGbPer1kTokens, serverOverheadGb } from './SwarmConfig.risk.helpers';
 const HOST_12GB = { ok: true, total_gb: 11.4, used_gb: 2.1, free_gb: 9.3 };
 
 const MODELS = [
-  { path: '/opt/matrix/models/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf',
+  { path: '/opt/cofiswarm-desktop/models/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf',
     name: 'Llama-3.2-3B', backend: 'llama', size_bytes: 2019377696 },
-  { path: '/opt/matrix/models/small/Llama-3.2-1B-Instruct-Q4_K_M.gguf',
+  { path: '/opt/cofiswarm-desktop/models/small/Llama-3.2-1B-Instruct-Q4_K_M.gguf',
     name: 'Llama-3.2-1B', backend: 'llama', size_bytes: 807694464 },
 ];
 

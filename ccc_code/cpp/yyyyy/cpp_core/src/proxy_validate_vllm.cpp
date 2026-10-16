@@ -30,7 +30,7 @@ std::string validate_vllm_model(const std::string& model_path,
     if (model_path.empty() || model_path[0] != '/')
         return "HuggingFace model IDs are not supported in air-gapped mode: " + model_path
              + "\n  Download the model first and set the path to its local directory"
-             + "\n  (e.g. /Users/Shared/llama/models/"
+             + "\n  (e.g. /opt/cofiswarm-desktop/models/"
              + model_path.substr(model_path.rfind('/') + 1) + ")";
     if (ends_with_gguf_ext(model_path))
         return "vLLM does not support GGUF files: " + model_path

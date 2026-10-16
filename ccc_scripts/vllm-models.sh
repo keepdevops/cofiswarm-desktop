@@ -26,7 +26,9 @@ set -euo pipefail
 log() { echo "[vllm-models] $*" >&2; }
 err() { echo "[vllm-models] ERROR: $*" >&2; }
 
-MODEL_DIR="${MATRIX_MODEL_DIR:-/opt/matrix/models}"
+# shellcheck source=model-dir.sh
+. "$(dirname "${BASH_SOURCE[0]}")/model-dir.sh"
+MODEL_DIR="$(default_model_dir)"
 DEST_ROOT="$MODEL_DIR/vllm"
 MODEL_KEY=""   # empty = the catalogue's "default": true vllm entry
 
@@ -72,8 +74,8 @@ DEST="$DEST_ROOT/$(basename "$REPO")"
 # arrives as a vllm dependency, so there is nothing extra to install and no risk
 # of writing into mlx-env.
 VLLM_PY=""
-if [ -r "${MATRIX_PREFIX:-/opt/matrix}/vllm/python-path" ]; then
-  VLLM_PY="$(cat "${MATRIX_PREFIX:-/opt/matrix}/vllm/python-path")"
+if [ -r "${MATRIX_PREFIX:-/opt/cofiswarm-desktop}/vllm/python-path" ]; then
+  VLLM_PY="$(cat "${MATRIX_PREFIX:-/opt/cofiswarm-desktop}/vllm/python-path")"
 fi
 [ -n "${MATRIX_VLLM_PYTHON:-}" ] && VLLM_PY="$MATRIX_VLLM_PYTHON"
 if [ -z "$VLLM_PY" ] || [ ! -x "$VLLM_PY" ]; then

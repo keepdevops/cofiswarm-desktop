@@ -26,7 +26,7 @@ docker build -f docker/Dockerfile.metal -t matrix-metal-build .
 cd ./cofiswarm/
 conda env update -n vllm-env -f environment.yml
 conda activate vllm-env
-export MATRIX_MODEL_DIR=/Users/Shared/llama/models
+export MATRIX_MODEL_DIR=/opt/cofiswarm-desktop/models
 
 (4) -NPM------------------------------------------------
 
@@ -35,7 +35,7 @@ npm install
 
 (5) -RUN------------------------------------------------
 
-cd /Users/Shared/llama/models
+cd /opt/cofiswarm-desktop/models
 ls -laR
 du -a
 

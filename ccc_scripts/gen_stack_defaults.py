@@ -46,17 +46,20 @@ def render_header(data: dict) -> str:
         lines.append(f"inline constexpr int {const} = {entry['default']};")
         lines.append(f"inline constexpr const char* kAlias{const[1:]} = {_c_string(_alias(entry))};")
     lines.append(f"inline constexpr int kDynamicPortBase = {data['dynamicPortBase']};")
-    llama = data["llamaServer"]
-    lines.append(f"inline constexpr const char* kLlamaServerDarwin = {_c_string(llama['darwin'])};")
+    lines.append(f"inline constexpr const char* kPrefix = {_c_string(data['prefix'])};")
     lines.append(
-        f"inline constexpr const char* kLlamaServerLinuxPrefix = {_c_string(llama['linuxPrefix'])};"
-    )
-    lines.append(
-        f"inline constexpr const char* kLlamaServerLinuxSuffix = {_c_string(llama['linuxSuffix'])};"
+        f"inline constexpr const char* kLlamaServerSuffix = {_c_string(data['llamaServer']['suffix'])};"
     )
     model = data["modelDir"]
-    lines.append(f"inline constexpr const char* kModelDirDarwin = {_c_string(model['darwin'])};")
-    lines.append(f"inline constexpr const char* kModelDirLinux = {_c_string(model['linux'])};")
+    lines.append(f"inline constexpr const char* kModelDir = {_c_string(model['default'])};")
+    lines.append("inline constexpr const char* kLegacyModelDirs[] = {")
+    for root in model["legacy"]:
+        lines.append(f"    {_c_string(root)},")
+    lines.append("};")
+    lines.append(
+        "inline constexpr int kLegacyModelDirCount = "
+        "sizeof(kLegacyModelDirs) / sizeof(kLegacyModelDirs[0]);"
+    )
     slots = data["slotsDir"]
     lines.append(
         f"inline constexpr const char* kSlotsHomeRelative = {_c_string(slots['homeRelative'])};"
@@ -111,13 +114,14 @@ def render_shell(data: dict) -> str:
         if alias:
             lines.append(f"{entry['name']}_ALIAS={alias}")
     lines.append(f"DYNAMIC_PORT_BASE={data['dynamicPortBase']}")
-    llama = data["llamaServer"]
-    lines.append(f"LLAMA_SERVER_DARWIN={_sh_quote(llama['darwin'])}")
-    lines.append(f"LLAMA_SERVER_LINUX_PREFIX={_sh_quote(llama['linuxPrefix'])}")
-    lines.append(f"LLAMA_SERVER_LINUX_SUFFIX={_sh_quote(llama['linuxSuffix'])}")
+    lines.append(f"PREFIX_DEFAULT={_sh_quote(data['prefix'])}")
+    lines.append(f"LLAMA_SERVER_SUFFIX={_sh_quote(data['llamaServer']['suffix'])}")
     model = data["modelDir"]
-    lines.append(f"MODEL_DIR_DARWIN={_sh_quote(model['darwin'])}")
-    lines.append(f"MODEL_DIR_LINUX={_sh_quote(model['linux'])}")
+    lines.append(f"MODEL_DIR_DEFAULT={_sh_quote(model['default'])}")
+    lines.append("LEGACY_MODEL_DIRS=(")
+    for root in model["legacy"]:
+        lines.append(f"  {_sh_quote(root)}")
+    lines.append(")")
     slots = data["slotsDir"]
     lines.append(f"SLOTS_HOME_RELATIVE={_sh_quote(slots['homeRelative'])}")
     lines.append(f"SLOTS_FALLBACK={_sh_quote(slots['fallback'])}")

@@ -1,6 +1,7 @@
 # llama-server path. The strings come from stack-defaults.sh.
-# MATRIX_LLAMA_SERVER wins. Linux stays under MATRIX_PREFIX (default the
-# table's linuxPrefix), the tree install-linux-tree.sh writes.
+# MATRIX_LLAMA_SERVER wins. Otherwise ${MATRIX_PREFIX:-/opt/cofiswarm-desktop}
+# /llama.cpp/build/bin/llama-server on every OS — the tree install-linux-tree.sh
+# writes, and where the macOS build lives since the /opt move.
 # shellcheck shell=bash
 if [ -z "${_STACK_DEFAULTS_LOADED:-}" ]; then
   # shellcheck source=stack-defaults.sh
@@ -12,9 +13,5 @@ default_llama_server() {
     printf '%s\n' "$MATRIX_LLAMA_SERVER"
     return
   fi
-  if [ "$(uname -s)" = "Darwin" ]; then
-    printf '%s\n' "$LLAMA_SERVER_DARWIN"
-  else
-    printf '%s\n' "${MATRIX_PREFIX:-$LLAMA_SERVER_LINUX_PREFIX}${LLAMA_SERVER_LINUX_SUFFIX}"
-  fi
+  printf '%s\n' "${MATRIX_PREFIX:-$PREFIX_DEFAULT}${LLAMA_SERVER_SUFFIX}"
 }

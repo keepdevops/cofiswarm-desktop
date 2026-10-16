@@ -28,7 +28,7 @@ MATRIX_SKIP_POSTINSTALL=1 npm install
 
 (5) -LLM MODELS------------------------------------------------
 
-ls -laR /Users/Shared/llama/models
+ls -laR /opt/cofiswarm-desktop/models
 
 (6) -Requirements------------------------------------------
 
@@ -40,6 +40,6 @@ ls -laR /Users/Shared/llama/models
     For MLX: pip install mlx-lm (Apple Silicon only). MLX routes are handled natively by the C++ coordinator — no separate Python process required.
     For vLLM: Docker Desktop with Model Runner enabled (GPU-accelerated containers on ports 8080–8083).
     For RAG: Docker Desktop for the pgvector container (docker compose -f docker/pgvector/docker-compose.yml up -d).
-    GGUF / MLX model files on disk. Agent profiles reference models via ${MATRIX_MODEL_DIR}/... (defaults to /Users/Shared/llama/models via scripts/matrix-env.sh). 
+    GGUF / MLX model files on disk. Agent profiles reference models via ${MATRIX_MODEL_DIR}/... (defaults to /opt/cofiswarm-desktop/models, from ccc_config/stack-defaults.json). 
               Override with export MATRIX_MODEL_DIR=/your/path, or set per-agent in the UI.
 

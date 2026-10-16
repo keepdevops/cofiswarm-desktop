@@ -6,9 +6,8 @@
 #   cleanup-models.sh [DIR] --apply    remove it, after typing YES
 #   cleanup-models.sh [DIR] --apply --yes   remove it without the prompt
 #
-# DIR defaults to $MATRIX_MODEL_DIR, else the per-OS default the proxy uses
-# (cpp_core/src/config/path_expand.cpp): /Users/Shared/llama/models on macOS,
-# /opt/matrix/models on Linux.
+# DIR defaults to $MATRIX_MODEL_DIR, else the default the proxy uses
+# (ccc_config/stack-defaults.json): /opt/cofiswarm-desktop/models on every OS.
 #
 # The old script scanned all of /Users/Shared, $HOME/Models and
 # $HOME/.cache/huggingface, then ran `rm -rf` on every directory whose name
@@ -51,7 +50,7 @@ ROOT="$(cd "$ROOT" && pwd -P)"   # resolve symlinks so the guard below sees the 
 
 # A model directory is a leaf store, never a home or a shared top-level dir.
 case "$ROOT" in
-    /|/Users|/Users/Shared|/home|/opt|/opt/matrix|/tmp|/private/tmp|/var|/usr|/usr/local|"$HOME"|"$(cd "$HOME" && pwd -P)")
+    /|/Users|/Users/Shared|/home|/opt|/opt/matrix|/opt/cofiswarm-desktop|/tmp|/private/tmp|/var|/usr|/usr/local|"$HOME"|"$(cd "$HOME" && pwd -P)")
         echo "ERROR: refusing to clean $ROOT — too broad. Point at the model directory itself." >&2
         exit 1 ;;
 esac

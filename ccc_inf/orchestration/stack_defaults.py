@@ -8,7 +8,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import platform
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -78,20 +77,23 @@ def validate(data: dict) -> None:
         if len(aliases) > 1:
             raise ValueError(f"stack-defaults.json {name} has more than one alias")
     _port(_require(data, "dynamicPortBase"), "dynamicPortBase")
+    prefix = _require(data, "prefix")
     llama = _require(data, "llamaServer")
     model = _require(data, "modelDir")
     slots = _require(data, "slotsDir")
     mlx = _require(data, "mlxPrefix")
-    for key, obj in (("llamaServer.darwin", llama), ("modelDir.darwin", model)):
-        if not isinstance(obj.get("darwin"), str) or not obj["darwin"].startswith("/"):
-            raise ValueError(f"stack-defaults.json {key} must be an absolute path")
-    if not isinstance(llama.get("linuxPrefix"), str) or not llama["linuxPrefix"].startswith("/"):
-        raise ValueError("stack-defaults.json llamaServer.linuxPrefix must be absolute")
-    suffix = llama.get("linuxSuffix")
+    # One layout on every OS: no per-platform keys, so macOS and Linux cannot drift.
+    if not isinstance(prefix, str) or not prefix.startswith("/"):
+        raise ValueError("stack-defaults.json prefix must be an absolute path")
+    suffix = llama.get("suffix")
     if not isinstance(suffix, str) or not suffix.startswith("/"):
-        raise ValueError("stack-defaults.json llamaServer.linuxSuffix must start with /")
-    if not isinstance(model.get("linux"), str) or not model["linux"].startswith("/"):
-        raise ValueError("stack-defaults.json modelDir.linux must be absolute")
+        raise ValueError("stack-defaults.json llamaServer.suffix must start with /")
+    if not isinstance(model.get("default"), str) or not model["default"].startswith("/"):
+        raise ValueError("stack-defaults.json modelDir.default must be absolute")
+    legacy = model.get("legacy")
+    if not isinstance(legacy, list) or any(
+            not isinstance(p, str) or not p.startswith("/") or p.endswith("/") for p in legacy):
+        raise ValueError("stack-defaults.json modelDir.legacy must be absolute paths without a trailing /")
     rel = slots.get("homeRelative")
     if not isinstance(rel, str) or not rel or rel.startswith("/"):
         raise ValueError("stack-defaults.json slotsDir.homeRelative must be relative")
@@ -154,19 +156,19 @@ def dynamic_port_base() -> int:
 
 
 def llama_server() -> str:
-    """Per-OS llama-server path. MATRIX_PREFIX replaces the Linux prefix."""
-    spec = table()["llamaServer"]
-    if platform.system() == "Darwin":
-        return spec["darwin"]
-    prefix = os.environ.get("MATRIX_PREFIX", "").strip() or spec["linuxPrefix"]
-    return prefix + spec["linuxSuffix"]
+    """llama-server path, the same on every OS. MATRIX_PREFIX replaces the prefix."""
+    data = table()
+    prefix = os.environ.get("MATRIX_PREFIX", "").strip() or data["prefix"]
+    return prefix + data["llamaServer"]["suffix"]
 
 
 def model_dir() -> str:
-    spec = table()["modelDir"]
-    if platform.system() == "Darwin":
-        return spec["darwin"]
-    return spec["linux"]
+    return table()["modelDir"]["default"]
+
+
+def legacy_model_dirs() -> list[str]:
+    """Older default roots that configs may still name; rewritten to the host's."""
+    return list(table()["modelDir"]["legacy"])
 
 
 def slots_dir() -> str:

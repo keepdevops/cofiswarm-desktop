@@ -11,7 +11,7 @@
 # The destination used to be hardcoded to the macOS /Users/Shared/llama/models.
 # On Linux that silently created a bogus /Users tree and parked ~36 GB where
 # nothing looks for it — the coordinator resolves models under MATRIX_MODEL_DIR
-# (/opt/matrix/models by default), so honour that here as models_hf.sh does.
+# (/opt/cofiswarm-desktop/models by default), so honour that here as models_hf.sh does.
 set -e  # Exit on error
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

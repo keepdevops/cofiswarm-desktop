@@ -109,7 +109,7 @@ def load_agents(agents_dir: Path) -> list[dict]:
             cleaned["model"] = expanded
         # extra_args gets the same treatment as model, for the same reason: it
         # carries paths now (llama.cpp's --spec-draft-model), and an absolute
-        # /opt/matrix/... path must not be committed to a tracked roster any more
+        # /opt/cofiswarm-desktop/... path must not be committed to a tracked roster any more
         # than the model field's would be. Unexpanded, ${MATRIX_MODEL_DIR} would
         # reach llama-server literally and the spawn would fail at load.
         if isinstance(cleaned.get("extra_args"), list):

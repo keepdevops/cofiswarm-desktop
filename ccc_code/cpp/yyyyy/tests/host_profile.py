@@ -42,10 +42,9 @@ from orchestration import memory_utils  # noqa: E402
 _NVIDIA_NODES = ("/proc/driver/nvidia/version", "/dev/nvidiactl")
 _ROCM_NODES = ("/dev/kfd",)
 
-# Per-platform model dir. Must match cpp_core/src/matrix_env.cpp — see
-# test_default_model_dir_matches_cpp, which asserts exactly that.
-MODEL_DIR_DARWIN = "/Users/Shared/llama/models"
-MODEL_DIR_LINUX = "/opt/matrix/models"
+# Model dir, the same on every OS. Must match ccc_config/stack-defaults.json
+# (modelDir.default), which C++, Python and shell all read.
+MODEL_DIR = "/opt/cofiswarm-desktop/models"
 
 
 def os_kind() -> str:
@@ -103,7 +102,7 @@ def expected_model_dir() -> str:
     (manager.py returned "" on Linux, and setdefault wrote that in as an
     empty-but-present value that shadowed every downstream fallback).
     """
-    return MODEL_DIR_DARWIN if os_kind() == "darwin" else MODEL_DIR_LINUX
+    return MODEL_DIR
 
 
 def expected_embedder() -> str:

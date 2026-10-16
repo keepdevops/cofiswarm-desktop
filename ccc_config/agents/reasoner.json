@@ -11,7 +11,7 @@
   "flash_attn": true,
   "gpu_layers": 0,
   "max_tokens": 1536,
-  "model": "/opt/matrix/models/large/DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf",
+  "model": "${MATRIX_MODEL_DIR}/large/DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf",
   "name": "reasoner",
   "parallel": 1,
   "port": 8088,

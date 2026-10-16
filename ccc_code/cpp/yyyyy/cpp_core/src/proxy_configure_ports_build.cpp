@@ -85,7 +85,7 @@ PortBuildResult proxy_configure_build_port_groups(
 
     // Resolve model references against the GET /api/models catalogue.
     // JSON may store a catalogue name (no '/') or a recipe path. Tokens and
-    // /opt/matrix prefixes go through expand_model_path; a missing file is
+    // default/legacy root prefixes go through expand_model_path; a missing file is
     // looked up by name / unique family (Q5 recipe → sole Q4 on disk).
     nlohmann::json model_catalog;
     bool scanned = false;

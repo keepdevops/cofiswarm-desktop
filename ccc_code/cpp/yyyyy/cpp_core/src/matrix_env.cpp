@@ -17,14 +17,11 @@ static std::string getenv_or(const char* key, std::string def) {
     return def;
 }
 
+// Same layout on every OS: ${MATRIX_PREFIX:-/opt/cofiswarm-desktop}/llama.cpp/...
 static std::string platform_default_llama_server() {
-#ifdef __APPLE__
-    return stack_defaults::kLlamaServerDarwin;
-#else
     const char* prefix = std::getenv("MATRIX_PREFIX");
-    std::string root = (prefix && prefix[0]) ? prefix : stack_defaults::kLlamaServerLinuxPrefix;
-    return root + stack_defaults::kLlamaServerLinuxSuffix;
-#endif
+    std::string root = (prefix && prefix[0]) ? prefix : stack_defaults::kPrefix;
+    return root + stack_defaults::kLlamaServerSuffix;
 }
 
 static bool file_exists(const std::string& p) {

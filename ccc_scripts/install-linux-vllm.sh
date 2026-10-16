@@ -33,7 +33,7 @@ ENV_NAME="matrix-vllm"
 PY_VER="3.12"
 FORCE=0
 CHECK_ONLY=0
-MATRIX_PREFIX="${MATRIX_PREFIX:-/opt/matrix}"
+MATRIX_PREFIX="${MATRIX_PREFIX:-/opt/cofiswarm-desktop}"
 
 while [ $# -gt 0 ]; do
   case "$1" in

@@ -223,7 +223,7 @@ npm start                     # CRA dev server on :3000
 
 The `matrix` CLI verifies the platform, locates the bundled `proxy`/`coordinator`
 binaries and web build, then starts the stack. Set `MATRIX_MODEL_DIR` to your
-local model directory (defaults to `/Users/Shared/llama/models` on macOS).
+local model directory (defaults to `/opt/cofiswarm-desktop/models` on every OS).
 
 ---
 
