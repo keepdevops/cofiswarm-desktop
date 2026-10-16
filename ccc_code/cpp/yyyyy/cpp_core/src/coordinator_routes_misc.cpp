@@ -1,3 +1,4 @@
+#include "kv_slots.h"
 #include "coordinator_run_record.h"
 #include "coordinator_routes_includes.h"
 #include "coordinator_routes_internal.h"
@@ -96,6 +97,7 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
     });
 
     register_pressure_routes(svr, st.agents);
+    kv_slots::register_routes(svr, st.agents);
     register_eviction_routes(svr, st.agents);
     register_coordinator_routes_cache(svr, st);
     apply_startup_response_cache_config(st.startup_config);

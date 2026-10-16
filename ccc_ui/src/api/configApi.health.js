@@ -26,6 +26,16 @@ export async function fetchKvPressure() {
   }
 }
 
+// Per-server, per-slot KV with the agent that last used each slot (GET /api/kv/slots).
+// Throws so the panel can show the failure instead of an empty table.
+export async function fetchKvSlots() {
+  const res = await fetch(`${API_BASE}/kv/slots`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`/api/kv/slots returned ${res.status}`);
+  const data = await res.json();
+  if (!Array.isArray(data)) throw new Error('expected array from /api/kv/slots');
+  return data;
+}
+
 export async function clearKvCache() {
   try {
     const response = await fetch(`${API_BASE}/clear-cache`, { method: 'POST' });

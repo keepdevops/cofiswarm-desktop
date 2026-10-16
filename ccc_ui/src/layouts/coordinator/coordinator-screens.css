@@ -505,3 +505,4 @@ body[data-theme="light"] .cf-agents__title { color: var(--color-text-body); }
 .cf-mem__barfill { position: absolute; inset: 0 auto 0 0; height: 100%; background: var(--cf-blue); border-radius: 999px; transition: width var(--transition-fast); }
 .cf-mem__barfill--hot { background: var(--color-warn); }
 .cf-mem__kvlabel { font-size: var(--font-size-xs); color: var(--color-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cf-kvslots__server + .cf-kvslots__server { margin-top: var(--space-md); padding-top: var(--space-sm); border-top: 1px solid var(--cf-card-border); }
