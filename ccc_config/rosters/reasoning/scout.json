@@ -1,21 +1,12 @@
 {
-  "agent_id": "scout",
   "context": 1024,
   "ctx_cap": 8192,
-  "description": "Researches options, gathers context, and summarises findings",
   "engine": "llama",
   "extra_args": [],
   "flash_attn": true,
   "gpu_layers": 99,
-  "max_tokens": 512,
   "model": "${MATRIX_MODEL_DIR}/small/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
-  "name": "scout",
   "parallel": 4,
   "port": 8084,
-  "read_timeout_secs": 120,
-  "server_group": "utility3b",
-  "system_prompt": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.",
-  "tags": [
-    "synthesis"
-  ]
+  "server_group": "utility3b"
 }

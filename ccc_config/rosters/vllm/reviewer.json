@@ -1,18 +1,9 @@
 {
-  "agent_id": "reviewer",
   "backend": "vllm",
   "context": 16384,
-  "description": "Reviews code for correctness, style, and maintainability",
   "engine": "vllm",
   "gpu_mem_util": 0.86,
-  "max_tokens": 1024,
   "model": "${MATRIX_MODEL_DIR}/vllm/Qwen2.5-Coder-7B-Instruct-AWQ",
-  "name": "reviewer",
   "port": 8100,
-  "read_timeout_secs": 120,
-  "server_group": "vllm7b",
-  "system_prompt": "You are a strict code reviewer. Only return SHIP or REWRITE.",
-  "tags": [
-    "review"
-  ]
+  "server_group": "vllm7b"
 }
