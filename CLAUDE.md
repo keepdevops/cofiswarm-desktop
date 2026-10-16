@@ -333,6 +333,13 @@ workaround, since the full roster is 1.63x this card. But co-group a pinned agen
 unpinned ones and the whole group lands on CPU at ~5 tok/s while `--n-gpu-layers 99` is
 still on the command line.
 
+**On Apple Silicon the budget lifts that pin** (`proxy_cpu_pin.h`): with unified memory the
+GPU and CPU share one pool, so `--device none` frees nothing and only runs slower. It is
+removed and `gpu_layers` set to 99, with a `[Budget] … --device none lifted` line. Measured
+on the M3 36 GB, same request: reasoner (R1-14B) 12.1 → 31.5 tok/s, foreman (1B) 147 → ~380;
+the unpinned groups did not slow. Linux keeps the pin — there it guards VRAM.
+`MATRIX_MEMORY_BUDGET=off` keeps it everywhere.
+
 ## The vLLM backend module
 
 vLLM is an **optional, self-contained backend**. The C++ side already supports it —

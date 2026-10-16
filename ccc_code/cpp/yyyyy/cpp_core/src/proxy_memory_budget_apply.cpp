@@ -5,6 +5,8 @@
 #include "proxy_memory_budget_apply.h"
 #include "proxy_memory_budget.h"
 #include "gguf_kv_shape.h"
+#include "gpu_detect.h"
+#include "proxy_cpu_pin.h"
 #include "host_memory.h"
 #include "proxy_models_scan_impl.h"
 
@@ -83,6 +85,19 @@ void proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log) {
         if (log) std::cout << "[Budget] MATRIX_MEMORY_BUDGET=off — roster context and cache used as-is\n";
         return;
     }
+#if defined(__APPLE__)
+    // Unified memory: a CPU pin frees no memory, it only runs on the slower
+    // device. Lift it before planning (and in the diff's re-plan, so the
+    // running roster compares equal). Linux keeps it: there it guards VRAM.
+    for (auto& [port, g] : pgs) {
+        if (g.backend != "llama") continue;
+        const int before = g.gpu_layers;
+        if (cpu_pin::lift(g.extra_args, g.gpu_layers, gpu_detect::kAllLayers) && log)
+            std::cout << "[Budget] :" << port << " --device none lifted (gpu_layers "
+                      << before << " -> " << g.gpu_layers << "): unified memory, a CPU "
+                      << "pin frees nothing here\n";
+    }
+#endif
     const json mem = host_memory_snapshot();
     const double ram_total = mem.value("ok", false) && mem["total_gb"].is_number()
         ? mem["total_gb"].get<double>() * kGiB : 0.0;
