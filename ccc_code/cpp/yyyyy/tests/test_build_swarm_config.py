@@ -181,14 +181,17 @@ def test_default_model_dir_is_never_empty(system):
     paths to bare "/embed/model.gguf". Only the C++ escaped it, because
     matrix_env.cpp's getenv_or treats empty as unset.
     """
-    from orchestration import manager
+    from orchestration import manager, model_dir
+
+    # Both modules once carried their own copy and disagreed. They now import
+    # the one shared definition; keep it that way.
+    assert manager.default_model_dir is model_dir.default_model_dir
+    assert build_swarm_config._default_model_dir is model_dir.default_model_dir
 
     with patch("platform.system", return_value=system):
-        for name, value in (("build_swarm_config", build_swarm_config._default_model_dir()),
-                            ("manager", manager._default_model_dir())):
-            assert value, f"{name}._default_model_dir() is empty on {system}"
-            assert value.startswith("/"), (
-                f"{name}._default_model_dir() is not absolute on {system}: {value!r}")
+        value = model_dir.default_model_dir()
+    assert value, f"default_model_dir() is empty on {system}"
+    assert value.startswith("/"), f"default_model_dir() is not absolute on {system}: {value!r}"
 
 
 def test_default_model_dir_matches_this_host():
