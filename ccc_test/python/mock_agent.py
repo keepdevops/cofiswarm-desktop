@@ -235,7 +235,11 @@ class MockAgent:
                 self.wfile.write(json.dumps(resp).encode('utf-8'))
 
         self._server = _MockHTTPServer(('127.0.0.1', self.port), Handler)
-        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+        # serve_forever() checks for shutdown every poll_interval (default 0.5 s),
+        # so each stop() waited up to half a second and the fixture stops four
+        # mocks per test: ~2 s of every integration test was teardown.
+        self._thread = threading.Thread(
+            target=self._server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
