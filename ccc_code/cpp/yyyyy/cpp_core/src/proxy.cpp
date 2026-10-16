@@ -12,6 +12,11 @@
 #include <mach-o/dyld.h>
 #endif
 
+// Worker threads for the HTTP server, and how long an idle keep-alive
+// connection may hold one. See the comment at svr.new_task_queue below.
+static constexpr size_t PROXY_THREAD_POOL = 64;
+static constexpr time_t PROXY_KEEPALIVE_SEC = 1;
+
 // Absolute directory of this executable. Sibling binaries (the coordinator) live
 // here in both layouts — dist/bin when shipped, and in dev since build:bin
 // installs there too. argv[0] is only the fallback: it may be a bare PATH name.
@@ -54,6 +59,13 @@ int main(int /*argc*/, char* argv[]) {
     httplib::Server svr;
     svr.set_read_timeout(660, 0);
     svr.set_write_timeout(660, 0);
+    // Every open connection pins a worker thread, idle keep-alives included, and
+    // a UI tab polls every ~1 s over up to 6 connections, so it never goes idle.
+    // httplib's default pool (max(8, cores-1)) let two tabs starve a third: its
+    // new connections queued for a 5 s keep-alive expiry, past the UI's health
+    // timeout. A wider pool and a 1 s keep-alive release threads promptly.
+    svr.new_task_queue = [] { return new httplib::ThreadPool(PROXY_THREAD_POOL); };
+    svr.set_keep_alive_timeout(PROXY_KEEPALIVE_SEC);
 
     register_proxy_routes(svr, proj_root);
 
