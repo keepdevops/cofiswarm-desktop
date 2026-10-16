@@ -6,9 +6,13 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
 const here = dirname(fileURLToPath(import.meta.url));
+// Repo checkout, npm package, dist tarball — in that order. The npm package
+// ships dist/config/ but not ccc_config/, so without the middle entry an
+// installed cofiswarm-desktop exited at import time.
 const candidates = [
-  join(here, '..', '..', 'ccc_config', 'stack-defaults.json'),
-  join(here, 'config', 'stack-defaults.json'),
+  join(here, '..', '..', 'ccc_config', 'stack-defaults.json'),  // repo: ccc_scripts/bin/
+  join(here, '..', '..', 'dist', 'config', 'stack-defaults.json'),  // npm: ccc_scripts/bin/
+  join(here, 'config', 'stack-defaults.json'),  // tarball: dist/
 ];
 const defaultsPath = candidates.find((path) => {
   try {
