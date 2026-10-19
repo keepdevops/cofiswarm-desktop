@@ -232,6 +232,9 @@ PortBuildResult proxy_configure_build_port_groups(
             if (preferred > 0 && ports_assign::is_port_available(preferred) && !fixed_ports.count(preferred))
                 return preferred;
             while (fixed_ports.count(next_port) || !ports_assign::is_port_available(next_port)) ++next_port;
+            // Reserve it: nothing listens on it yet, so a later agent's affinity
+            // would otherwise see it free and put a second model on the same port.
+            fixed_ports.insert(next_port);
             return next_port++;
         };
 
@@ -278,8 +281,10 @@ PortBuildResult proxy_configure_build_port_groups(
 
         int port = key_to_port[key];
         a["port"] = port;
-        if (!ports_assign::merge_group(result.pgs[port], a, bk, model, port, result))
+        if (!ports_assign::merge_group(result.pgs[port], a, bk, model, port, result)) {
+            std::cerr << "[Configure] REJECTED: " << result.body.dump() << std::endl;
             return result;
+        }
     }
 
     result.ok = true;

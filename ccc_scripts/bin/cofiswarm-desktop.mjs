@@ -112,13 +112,15 @@ const env = {
   RAG_EMBED_URL: `http://127.0.0.1:${ragPort}/embed`, // coordinator query embedding
 };
 
+// detached: own process group, so a terminal Ctrl-C reaches only this launcher,
+// which must ask the proxy to reap its servers before the proxy is stopped.
 console.log(`[cofiswarm-desktop] coordinator: http://127.0.0.1:${coordPort}`);
 const coordinator = spawn(coordBin, ['--config', join(runDir, 'swarm-config.json')], {
-  cwd: runDir, env, stdio: 'inherit',
+  cwd: runDir, env, stdio: 'inherit', detached: true,
 });
 
 console.log(`[cofiswarm-desktop] proxy:       http://127.0.0.1:${proxyPort}`);
-const proxy = spawn(proxyBin, [], { cwd: runDir, env, stdio: 'inherit' });
+const proxy = spawn(proxyBin, [], { cwd: runDir, env, stdio: 'inherit', detached: true });
 
 // Optional Python sidecars: orchestrate modes (:3003) + RAG embed/index (:8001).
 // Launched only when the bundled venv is present; otherwise the app runs C++-only.
@@ -145,8 +147,21 @@ if (pyAvailable) {
 const ui = startUiServer(webDir, uiPort);
 console.log(`[cofiswarm-desktop] UI:          http://localhost:${uiPort}`);
 
-const shutdown = (sig) => {
+let shuttingDown = false;
+const shutdown = async (sig) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
   console.log(`\n[cofiswarm-desktop] received ${sig}, shutting down`);
+  // The proxy's servers (llama-server etc.) and the coordinator it respawns on
+  // configure are detached from us; only the proxy can stop them.
+  if (proxy.exitCode === null && proxy.signalCode === null) {
+    try {
+      await fetch(`http://127.0.0.1:${proxyPort}/api/shutdown-swarm`,
+        { method: 'POST', signal: AbortSignal.timeout(10000) });
+    } catch (err) {
+      console.error(`[cofiswarm-desktop] shutdown-swarm failed, model servers may still be running: ${err.message}`);
+    }
+  }
   for (const c of [coordinator, proxy, ...pyChildren.map(([, c]) => c)]) {
     try { c.kill('SIGTERM'); } catch (err) { console.error(`[cofiswarm-desktop] failed to stop child: ${err.message}`); }
   }
@@ -156,12 +171,39 @@ const shutdown = (sig) => {
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 
-// C++ services are critical — their exit shuts the app down.
-for (const [name, child] of [['coordinator', coordinator], ['proxy', proxy]]) {
-  child.on('exit', (code) => {
-    console.error(`[cofiswarm-desktop] ${name} exited with code ${code}`);
-    shutdown(`${name}-exit`);
-  });
+// C++ services are critical. The proxy's exit shuts the app down. The coordinator
+// is replaced by the proxy on every configure (kill by port, respawn detached), so
+// its exit is fatal only if nothing is answering on its port shortly after.
+proxy.on('exit', (code, signal) => {
+  console.error(`[cofiswarm-desktop] proxy exited with code ${code}${signal ? ` (${signal})` : ''}`);
+  shutdown('proxy-exit');
+});
+coordinator.on('exit', async (code, signal) => {
+  if (shuttingDown) return;
+  console.warn(`[cofiswarm-desktop] coordinator exited with code ${code}${signal ? ` (${signal})` : ''} — waiting for the proxy's replacement`);
+  if (await coordinatorAnswers(15000)) {
+    console.log('[cofiswarm-desktop] coordinator replaced by the proxy — continuing');
+  } else {
+    console.error(`[cofiswarm-desktop] no coordinator on :${coordPort} after 15 s`);
+    shutdown('coordinator-exit');
+  }
+});
+
+async function coordinatorAnswers(timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  let last = 'no answer';
+  while (Date.now() < deadline) {
+    try {
+      const r = await fetch(`http://127.0.0.1:${coordPort}/api/health`, { signal: AbortSignal.timeout(1000) });
+      if (r.ok) return true;
+      last = `HTTP ${r.status}`;
+    } catch (err) {
+      last = err.message;  // expected while the replacement starts; reported below if it never does
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  console.error(`[cofiswarm-desktop] coordinator health: ${last}`);
+  return false;
 }
 // Python sidecars are optional — log their exit but keep the app running.
 for (const [name, child] of pyChildren) {
