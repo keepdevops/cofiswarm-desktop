@@ -20,13 +20,14 @@ mkdir -p "$DIST/web" "$DIST/config"
 
 cp -R "$ROOT/build"/* "$DIST/web/"
 
-# Regenerate swarm-config.json from per-agent files in config/agents/
-python3 "$ROOT/ccc_scripts/build_swarm_config.py"
+# The shipped default roster: a fresh stock build from tracked config only. Not
+# the live ./swarm-config.json — that carries this machine's default profile and
+# every mode/preset saved at runtime, so dist/ would differ per builder.
+python3 "$ROOT/ccc_scripts/build_swarm_config.py" --stock --output "$DIST/config/default.json"
 
 # Remove source maps — they expose original source code in the published package.
 find "$DIST/web" -name '*.map' -delete
 
-cp "$ROOT/swarm-config.json"                    "$DIST/config/default.json"
 # coordinator.json — the launcher stages this into the run dir so the proxy's
 # configure + port-write paths (config/coordinator.json) resolve.
 cp "$ROOT/ccc_config/coordinator.json"              "$DIST/config/coordinator.json"
@@ -48,7 +49,9 @@ cp "$ROOT/ccc_scripts/rag-ingest-server.py"   "$DIST/python/scripts/"
 cp "$ROOT/ccc_inf/orchestration/requirements.txt" "$DIST/python/requirements.txt"
 find "$DIST/python" -type d -name '__pycache__' -prune -exec rm -rf {} +
 find "$DIST/python" -type d -name 'tests'        -prune -exec rm -rf {} +
-find "$DIST/python" -type f \( -name 'test_*.py' -o -name '*_test.py' \) -delete
+find "$DIST/python" -type f \( -name 'test_*.py' -o -name '*_test.py' -o -name 'conftest.py' \) -delete
+# Per-machine roster markers (gitignored) and editor/OS litter never ship.
+find "$DIST/python" -type f \( -name '.default*' -o -name '.DS_Store' -o -name '*.pyc' \) -delete
 
 # ── Node launcher + its deps ─────────────────────────────────────────────────
 # cofiswarm-desktop.mjs resolves pkgRoot = <its dir>/..  then loads <pkgRoot>/dist/*, so it

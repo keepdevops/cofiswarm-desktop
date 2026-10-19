@@ -69,6 +69,11 @@ find_package(Threads REQUIRED)
 add_library(matrix_common INTERFACE)
 target_include_directories(matrix_common INTERFACE "${MATRIX_CORE}")
 target_link_libraries(matrix_common INTERFACE Threads::Threads)
+if(APPLE)
+  # Room in the header for bundle_native_libs.sh to rewrite the absolute
+  # Homebrew dylib paths to @rpath ones when installing into dist/bin.
+  target_link_options(matrix_common INTERFACE -Wl,-headerpad_max_install_names)
+endif()
 if(MATRIX_SANITIZE_ADDRESS)
   # LeakSanitizer is unavailable on macOS arm64; ASan still catches
   # use-after-free and overflows there.

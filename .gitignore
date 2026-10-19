@@ -33,13 +33,25 @@ ccc_code/cpp/yyyyy/matrix_config_service
 swarm_config_store_test
 rag_embed_test
 code_fence_normalize_test
-# Compiled C++ test binaries (built by scripts/build_cpp_binaries.sh).
-# Match at any depth — a root-anchored /test_* let xxxxx/test_* get committed.
+# Tests are local-only: never committed, pushed, or shipped. They live on the
+# developer's machine (ccc_test/, ccc_ui/src/**/*.test.js) and run from there.
+ccc_test/
+conftest.py
+setupTests.js
+__tests__/
+*.test.js
+*.test.jsx
+*.test.ts
+*.test.tsx
+*.spec.js
+*.spec.ts
+# Test sources, test build scripts and test binaries at any depth.
+ccc_scripts/yyyyy/build_cpp_tests.sh
+ccc_code/cpp/yyyyy/build-tests/
 test_[a-z]*
-!test_*.py
-!test_*.sh
-!test_*.cpp
-!test_*.h
+*_test
+*_test.py
+*_test.cpp
 # Parked / stray local binary dirs (e.g. an alternate MATRIX_BIN_DIR build)
 zzzzzz/
 
@@ -115,7 +127,6 @@ ccc_code/cpp/yyyyy/build-cmake/
 # Shared C++ compile (dev `npm run build:bin` and dist build-dist.sh both run it)
 !ccc_scripts/yyyyy/build_cpp_binaries.sh
 !ccc_scripts/yyyyy/install_cpp_binaries.sh
-!ccc_scripts/yyyyy/build_cpp_tests.sh
 # CMake compile (`npm run build:bin:cmake`)
 !CMakeLists.txt
 !ccc_code/cpp/yyyyy/cmake/

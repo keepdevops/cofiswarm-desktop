@@ -7,7 +7,10 @@ echo "ROOT=${ROOT}"
 mkdir -p "$ROOT/build/modes"
 
 # C++ sources live under cpp_core/src/ (moved from src2/ in Phase 1).
+# ROOT is ccc_code/cpp/yyyyy: build:bin and build-dist.sh run this script from
+# a copy in ccc_code/cpp/yyyyy/_distbuild/, never from ccc_scripts/yyyyy/.
 CPP_SRC="$ROOT/cpp_core/src"
+[ -d "$CPP_SRC" ] || { echo "❌ $CPP_SRC not found — run via 'npm run build:bin', not from ccc_scripts/yyyyy/" >&2; exit 1; }
 
 # Source lists live in build_cpp_sources.sh. This script is usually run from a
 # copy in a temp dir (build:bin, build-dist.sh, brewctl's auto-rebuild), so look
@@ -148,6 +151,8 @@ uname_s="$(uname -s)"
 MOD_LINK=()
 if [ "$uname_s" = "Darwin" ]; then
   MOD_LINK+=( -Wl,-force_load,"$ROOT/build/libmatrix_modes.a" )
+  # Room in the header for bundle_native_libs.sh to rewrite dylib paths.
+  MOD_LINK+=( -Wl,-headerpad_max_install_names )
 else
   MOD_LINK+=( -Wl,--whole-archive "$ROOT/build/libmatrix_modes.a" -Wl,--no-whole-archive )
 fi
@@ -283,5 +288,4 @@ echo "Building matrix_config_service..."
 ls -lart "$ROOT/matrix_config_service"
 
 echo "Production build complete: coordinator + proxy + matrix_config_service + libmatrix_modes.a."
-echo "C++ unit-test binaries are built separately by build_cpp_tests.sh."
 # EOF

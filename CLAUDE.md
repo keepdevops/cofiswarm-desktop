@@ -47,7 +47,7 @@ ccc_config/         agents/, rosters/, model-catalog.json, coordinator.json, sys
 ccc_docker/         Dockerfiles (dev, metal, vllm-metal), pgvector/, production/
 ccc_inf/            backends/ + orchestration/ (Python: lifecycle, rag/store.py)
 ccc_scripts/        brewctl, bin/cofiswarm-desktop.mjs, build + launch scripts, bench/
-ccc_test/           every non-UI test: python/ cpp/ catalog/ launcher/ licensing/ — see ccc_test/README.md
+ccc_test/           every non-UI test (local-only, gitignored): python/ cpp/ catalog/ launcher/ licensing/
 ccc_ui/             React app (src/, public/ — incl. the splash.html landing page)
 coordinator/ proxy/ built C++ services
 licensing/ legal/ licensing-server/   license issue + verify + activation server
@@ -145,6 +145,16 @@ Dev UI only: `npm start` (craco, :3000). C++ binaries: `npm run build:bin`.
 into the same `dist/bin/`, which is where `brewctl` and `cofiswarm-desktop` both run
 them from (`MATRIX_BIN_DIR` overrides for brewctl). The proxy respawns the
 coordinator from its own directory, not the project root.
+
+**The distributable is clean and repeatable.** `build-dist.sh` wipes `dist/`, builds the UI,
+runs `build-dist-bin.sh` (clean CMake rebuild, `--bash-build` for the shell build;
+`SOURCE_DATE_EPOCH` = commit time, so binaries are byte-identical per commit), stages,
+writes `BUILD_INFO.json` + `SHA256SUMS`, and gates on `verify-dist.sh` (no tests, maps,
+`.default*` markers, host paths or absolute dylib links). Homebrew dylibs are bundled into
+`dist/bin/lib` by `bundle_native_libs.sh` (`@rpath`), so dist runs on a Mac without Homebrew.
+`dist/config/default.json` is a fresh `build_swarm_config.py --stock --output` — never the
+live `swarm-config.json` with its saved modes/presets. Tarballs refuse a dirty tree
+(`--allow-dirty` overrides).
 
 `npm publish` is deliberately blocked by `prepublishOnly`.
 
@@ -471,4 +481,8 @@ Some Go-side release gates in `cofiswarm-deploy/test/scripts/` may still read
   marker): a pattern nominates candidates, and only this stack's processes are signalled.
   The retitled `VLLM::` worker has no owner marker, so it is named explicitly. Do not go
   back to a blanket `pkill` by engine name or port.
+- **Tests are local-only — never committed, pushed or shipped.** `ccc_test/`, `conftest.py`
+  every `ccc_ui/src/**/*.test.js` and `ccc_scripts/yyyyy/build_cpp_tests.sh` are gitignored (untracked 2026-10-19); they exist only
+  on the developer's machine. Do not `git add -f` them. C++ test binaries build into
+  `ccc_code/cpp/yyyyy/build-tests/`, never beside the production binaries.
 - 250–300 LOC per file; no silent failures — every error path logs explicitly.

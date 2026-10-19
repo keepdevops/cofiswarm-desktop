@@ -14,7 +14,6 @@ export function parseModelSizeBillions(modelPath) {
  * a UI-only label: the same GGUF is one server regardless of it, and keying on
  * it here made the risk estimate count one shared load once per label.
  * Other backends keep server_group in the key, as the C++ does.
- * Pinned by ccc_test/cpp/test_port_assign.cpp.
  */
 export function agentGroupKey(engine, modelPath, serverGroup) {
   if (engine === 'llama') return `${engine}:${modelPath}`;

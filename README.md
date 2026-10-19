@@ -238,8 +238,6 @@ See **[INSTALL.md](INSTALL.md)** for step-by-step new-machine setup, or
 ```bash
 # 1. Build the C++ production binaries (coordinator + proxy; modes → build/libmatrix_modes.a; matrix_config_service)
 npm run build:bin    # shipped build (native-sources.list + build_cpp_binaries.sh) → dist/bin/
-#    (C++ unit-test binaries are built separately — and only when you need them — via:)
-#    bash ccc_scripts/yyyyy/build_cpp_tests.sh
 
 # 2. (optional) load env defaults — bind host 127.0.0.1, per-OS llama-server, FlashInfer sampler off
 source ccc_scripts/matrix-env.sh
@@ -414,10 +412,9 @@ ccc_scripts/
   ├─ yyyyy/native-sources.list  One list for bash + CMake coordinator/proxy sources
   ├─ yyyyy/build_cpp_binaries.sh  C++ shipped build (`npm run build:bin`, build-dist.sh)
   ├─ yyyyy/build_cpp_cmake.sh     Same build via CMake (`npm run build:bin:cmake`)
-  ├─ yyyyy/build_cpp_tests.sh     C++ unit-test binaries (built separately)
   ├─ build_swarm_config.py  Merge ccc_config/agents/*.json → swarm-config.json
   └─ rag-docker-compose.sh  pgvector stack wrapper (up/down/psql/nuke/…)
-ccc_test/           All non-UI tests: python/, cpp/, catalog/, launcher/, licensing/ (see ccc_test/README.md)
+ccc_test/           Local-only tests — gitignored, never committed or shipped
 licensing/ legal/ licensing-server/
 craco.config.js     CRA override — relocates the app to ccc_ui/ (incl. jest paths)
 swarm-config.json   Generated merged agent config (gitignored)
@@ -471,7 +468,6 @@ RAG_ALLOW_FILE_INGEST=1 python3 ccc_scripts/brewctl rag index . --embedder hash 
 Auto-detects `docker compose` vs legacy `docker-compose`.
 
 Conda env: `conda env update -n vllm-env -f environment.yml`.
-Tests: `pytest ccc_test/python/modes ccc_test/python/telemetry ccc_test/python/rag`.
 
 ### Coordinator RAG hook (opt-in)
 
@@ -552,49 +548,8 @@ python3 ccc_scripts/brewctl launch
 
 ## Tests
 
-```bash
-# C++ coordinator integration suite (mock agents, no real models, ~30 s)
-bash ccc_test/python/run.sh                 # full suite
-bash ccc_test/python/run.sh -k breaker      # filter by name
-bash ccc_test/python/run.sh -x              # stop on first failure
-
-# Python unit + integration tests
-pytest ccc_test/python/modes ccc_test/python/telemetry ccc_test/python/rag
-
-# Native MLX coordinator route tests
-pytest ccc_test/python/mlx_coordinator
-
-# Chaos suite (llama-server + MLX coordinator fault injection)
-pytest ccc_test/python/test_chaos.py
-
-# React UI (coordinator pathways, resize, …)
-npm test
-
-# Launcher / package-root
-node --test ccc_test/launcher/*.test.mjs
-```
-
-The C++ integration harness (`ccc_test/python/conftest.py`) spins up
-mock agents on isolated ports and runs the real coordinator binary — no real
-models needed.
-
-| File | Coverage |
-|---|---|
-| `test_modes.py` | Dispatch shape for all four modes, roster overrides, synthesis. |
-| `test_streaming.py` | SSE event taxonomy per mode, breaker × stream interaction. |
-| `test_breaker.py` | 3-failure trip, cooldown, exclusion in `meta.excluded_unhealthy`. |
-| `test_presets.py` | CRUD + apply + unknown-agent dropping. |
-| `test_resilience.py` | Retry-on-transient, pipeline skip-with-warning, cascade filtering. |
-| `test_metrics.py` | `meta.timings` population, reset between dispatches, streaming `metrics` event. |
-| `test_prompts.py` | Live prompt edit takes effect on next dispatch. |
-| `test_kv_pressure.py` | KV / queue pressure endpoint and router load hint. |
-| `test_chaos.py` | Fault injection for llama-server + MLX coordinator (timeouts, crashes, port conflicts). |
-| `test_build_swarm_config.py` | Config generation from `ccc_config/agents/*.json`. |
-| `test_port_sweep_ownership.py` / `test_shutdown_name_kills.py` | Shutdown and port sweep only signal owned processes. |
-| `tests/mlx_coordinator/` | MLX coordinator serialisation, session management, service helpers. |
-| `tests/modes/` | Python orchestration mode plugins (flat/pipeline/cascade/router + speculative/map_reduce/…). |
-| `tests/rag/` | pgvector chunker, embedder, store, retrieve, hash embedder byte-match. |
-| `tests/telemetry/` | structlog JSON output, Prometheus `/metrics` endpoint. |
+Tests are local-only: they are gitignored, never committed, pushed, or shipped in
+`dist/`. Run them from your own checkout.
 
 ## Documentation
 
