@@ -31,16 +31,25 @@ Install these first. The exact versions matter for the binaries to load.
 
 | Tool | Version | Why | Install |
 |---|---|---|---|
-| **Node.js** | ≥ 18 | CLI launcher, React UI, proxy/coordinator orchestration | `brew install node` / [nodejs.org](https://nodejs.org) |
-| **npm** | ≥ 9 | Package install | ships with Node |
-| **Python** | ≥ 3.10 | `brewctl`, orchestration sidecars, RAG pipeline | `brew install python` |
+| **macOS** | Apple Silicon | Intel Macs are refused. Tested on macOS 26–27 | — |
+| **Command Line Tools** | — | macOS: clang (C++17), git, SDK | `xcode-select --install` |
+| **Homebrew** | — | macOS: installs the libraries below | [brew.sh](https://brew.sh) |
+| **Node.js** | ≥ 22 | CLI launcher, React UI (`package.json` `engines`) | `brew install node` / [nodejs.org](https://nodejs.org) |
+| **npm** | ≥ 10 | Package install | ships with Node |
+| **conda** (Miniforge) | — | **Path B** — the `vllm-env` env: Python 3.11, `brewctl`, sidecars, RAG | `brew install --cask miniforge` |
+| **Python** | ≥ 3.10 | **Path A** — the tarball's sidecar venv | `brew install python` |
 | **Docker** | any recent | pgvector container for RAG (optional but recommended) | [docker.com](https://www.docker.com) |
-| **C++17 toolchain** | — | **Path B only** — builds `coordinator` + `proxy` | `xcode-select --install` (macOS) / `apt install build-essential` (Linux) |
+| **C++17 toolchain** | — | **Path B only** — builds `coordinator` + `proxy` | Command Line Tools (macOS) / `apt install build-essential` (Linux) |
 | **CMake** | ≥ 3.20 | **Path B only** — the native build is CMake-driven | `brew install cmake` / `apt install cmake` |
 | **Ninja** | any | **Path B only**, optional — much faster builds (falls back to Make) | `brew install ninja` / `apt install ninja-build` |
 | **libpq** | — | **Path B only** — the coordinator links it (RAG retrieval) | macOS: `brew install libpq`<br>Linux: `apt install libpq-dev` |
 | **prometheus-cpp** | — | **Path B only** — coordinator `/metrics`; built in-tree if absent | macOS: `brew install prometheus-cpp`<br>Linux: `apt install prometheus-cpp-dev` (optional) |
-| **MLX** (`mlx-lm`) | — | **Apple Silicon only**, optional — MLX inference backends | `pip install mlx-lm` |
+| **MLX** (`mlx-lm`) | — | **Apple Silicon only** — MLX backends + embedder | included in `environment.yml` |
+| **llama.cpp** | — | The model server (`llama-server`), built static with Metal | `bash ccc_scripts/llama.sh` (macOS) / `install-linux.sh` (Linux) |
+
+> **macOS shortcut:** `bash ccc_scripts/install-macos.sh --check-only` reports
+> everything missing from this table with the command that fixes it; `--yes`
+> installs it. **Linux:** `bash ccc_scripts/install-linux.sh`.
 
 > **Linux note:** if `prometheus-cpp` is unavailable for your distro, the build
 > fetches and compiles it in-tree automatically; no action needed.
@@ -48,9 +57,10 @@ Install these first. The exact versions matter for the binaries to load.
 Verify the basics:
 
 ```bash
-node -v        # v18+ (e.g. v25.x)
-npm -v         # 9+
-python3 --version   # 3.10+
+node -v        # v22+
+npm -v         # 10+
+conda --version     # Path B (Miniforge)
+python3 --version   # 3.10+ (Path A)
 docker --version    # optional, for RAG
 ```
 
@@ -129,15 +139,29 @@ git clone https://github.com/keepdevops/cofiswarmdev.git
 cd cofiswarmdev
 ```
 
+**macOS — one command.** From the clone, this runs every step below (brew
+packages, the `vllm-env` conda env, `npm ci`, the native build, llama.cpp) and a
+pre-flight check:
+
+```bash
+bash ccc_scripts/install-macos.sh --check-only   # report what is missing
+bash ccc_scripts/install-macos.sh --yes          # install + build
+bash ccc_scripts/install-macos.sh --yes --models # also fetch the default GGUF models
+```
+
+On Linux the equivalent is `bash ccc_scripts/install-linux.sh`. The manual
+steps follow.
+
 ### 2. Install Node dependencies
 
 ```bash
-npm install
+npm ci
 ```
 
-This installs the React/CRA toolchain and runs `postinstall` (patch-package +
-Python venv setup). It does **not** build the C++ binaries from source — do that
-next.
+`npm ci` installs exactly what `package-lock.json` pins. It also runs
+`postinstall` (patch-package + a sidecar venv, which the source checkout does not
+use — `MATRIX_SKIP_POSTINSTALL=1` skips it). It does **not** build the C++
+binaries — do that next.
 
 ### 3. Build the C++ production binaries
 
@@ -169,19 +193,20 @@ C++ **unit-test** binaries are built separately and only when needed.
 > ad-hoc sign it: `codesign --force --sign - dist/bin/proxy` (same for
 > `coordinator`).
 
-### 4. Set up the Python orchestration / RAG venv (optional)
+### 4. Create the Python control-plane env `vllm-env`
 
-Needed for orchestrate modes and the RAG pipeline:
+`brewctl`, the orchestrate modes and the RAG pipeline run in the conda env
+**`vllm-env`**, whichever engine serves the models:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r ccc_inf/orchestration/requirements.txt
+conda env create -n vllm-env -f environment.yml          # macOS (adds MLX)
+conda env create -n vllm-env -f environment-linux.yml    # Linux
+conda activate vllm-env
 ```
 
-`requirements.txt` carries PEP 508 markers on `mlx` / `mlx-lm`, so pip installs
-them on Apple Silicon and skips them everywhere else — the same file works on
-Linux with no edits. On Linux you lose the MLX embedder and MLX backends; use the
+The name is load-bearing: `cofiswarm-2-launch.sh` refuses any other env. Despite
+the name it is **not** the vLLM backend — that optional env is `matrix-vllm`
+(Linux/NVIDIA only). On Linux you lose the MLX embedder and MLX backends; use the
 `hash` embedder with GGUF/llama.cpp or vLLM agents.
 
 ### 5. Pre-flight check
@@ -195,12 +220,16 @@ python3 ccc_scripts/brewctl check
 ### 6. Launch the stack
 
 ```bash
-# Full stack — pgvector (Docker) + RAG sidecar + proxy + UI
-python3 ccc_scripts/brewctl up
+conda activate vllm-env
+./ccc_scripts/cofiswarm-2-launch.sh       # checks the env, then brewctl up --no-index
 
-# …or proxy + UI only (no pgvector, no RAG sidecar)
-python3 ccc_scripts/brewctl launch
+# …or directly: pgvector (Docker) + RAG sidecar + proxy + UI
+./ccc_scripts/brewctl up --no-index
 ```
+
+Keep `--no-index`: it stops the repo being crawled into the vector store, so
+application source never reaches RAG. Index a directory only deliberately, with
+`--index-path DIR`.
 
 | Service | Port |
 |---|---|
@@ -218,8 +247,8 @@ python3 ccc_scripts/brewctl launch
 ### 8. Stop
 
 ```bash
-python3 ccc_scripts/brewctl shutdown    # stop UI/proxy/coordinator/workers
-python3 ccc_scripts/brewctl down --full # also stop the pgvector container
+./ccc_scripts/brewctl down          # stop UI/proxy/coordinator/workers/sidecars
+./ccc_scripts/cofiswarm-3-down.sh   # same, plus the pgvector container
 ```
 
 ---
@@ -236,7 +265,16 @@ the first request.
    /opt/cofiswarm-desktop/models/...      # every OS; override with MATRIX_MODEL_DIR
    ```
 
-2. **Point at your `llama-server` binary** (from a working llama.cpp build):
+   Fetch the default set (upstream filenames, skipped when already present):
+
+   ```bash
+   bash ccc_scripts/models_hf.sh --list   # what the catalogue offers
+   bash ccc_scripts/models_hf.sh          # the defaults (several GB)
+   ```
+
+2. **Build `llama-server`** — on macOS `bash ccc_scripts/llama.sh` builds a static
+   Metal binary at the default path below (`install-linux.sh` does this on Linux).
+   Or point at a build of your own:
 
    ```bash
    export MATRIX_LLAMA_SERVER=/path/to/llama.cpp/build/bin/llama-server

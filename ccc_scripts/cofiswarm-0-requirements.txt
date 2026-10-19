@@ -1,45 +1,28 @@
-(1) -LIBRARIES------------------------------------------------
-# as ADMIN
-brew install promethus-cpp
-brew install libpq
+Cofiswarm Desktop — requirements checklist (macOS, Apple Silicon)
+=================================================================
+Full table with versions and install commands: INSTALL.md → "Prerequisites".
+Linux: bash ccc_scripts/install-linux.sh
 
-(2) -MAKE------------------------------------------------
+Automated (recommended):
+    bash ccc_scripts/install-macos.sh --check-only   # report what is missing
+    bash ccc_scripts/install-macos.sh --yes          # install + build
+    bash ccc_scripts/install-macos.sh --yes --models # also fetch default models
 
-cd ./cofiswarm<env>/scripts
-./build_cpp_binaries.sh
+Manual, in order, from the repo root:
 
-(3) -DOCKER------------------------------------------------
+(1) Platform    Apple Silicon Mac (Intel is refused). Tested on macOS 26-27.
+(2) Compiler    xcode-select --install
+(3) Libraries   brew install cmake libpq prometheus-cpp     (ninja optional)
+(4) Node        Node >= 22, npm >= 10                        brew install node
+(5) Python      brew install --cask miniforge
+                conda env create -n vllm-env -f environment.yml
+                conda activate vllm-env       (the launcher requires this exact name)
+(6) Node deps   npm ci
+(7) Binaries    npm run build:bin             -> dist/bin/{proxy,coordinator}
+(8) llama.cpp   bash ccc_scripts/llama.sh     -> /opt/cofiswarm-desktop/llama.cpp (static, Metal)
+(9) Models      bash ccc_scripts/models_hf.sh -> /opt/cofiswarm-desktop/models (MATRIX_MODEL_DIR)
+(10) Docker     Docker Desktop, running — pgvector for RAG (optional)
 
-cd ./cofiswarm<env>/
-docker compose -f   docker/pgvector/docker-compose.yml up -d).
-### docker build -f docker/Dockerfile.metal -t matrix-metal-build .
-
-(3) -CONDA------------------------------------------------
-
-cd ./cofiswarm<env>/
-conda env update -n mlx-env -f environment.yml
-conda activate mlx-env
-
-(4) -NPM------------------------------------------------
-
-cd ./cofiswarm<env>/
-MATRIX_SKIP_POSTINSTALL=1 npm install 
-#npm install 
-
-(5) -LLM MODELS------------------------------------------------
-
-ls -laR /opt/cofiswarm-desktop/models
-
-(6) -Requirements------------------------------------------
-
-    macOS (Apple Silicon recommended; Intel Macs can run LLAMA-only swarms).
-    Node ≥ 18 < 23, npm ≥ 9 — React UI and proxy.
-    Python ≥ 3.10 — brewctl, orchestration layer, MLX coordinator, and RAG pipeline.
-    C++17 toolchain (clang) — xcode-select --install builds coordinator and proxy.
-    For LLAMA: llama-server from llama.cpp on PATH.
-    For MLX: pip install mlx-lm (Apple Silicon only). MLX routes are handled natively by the C++ coordinator — no separate Python process required.
-    For vLLM: Docker Desktop with Model Runner enabled (GPU-accelerated containers on ports 8080–8083).
-    For RAG: Docker Desktop for the pgvector container (docker compose -f docker/pgvector/docker-compose.yml up -d).
-    GGUF / MLX model files on disk. Agent profiles reference models via ${MATRIX_MODEL_DIR}/... (defaults to /opt/cofiswarm-desktop/models, from ccc_config/stack-defaults.json). 
-              Override with export MATRIX_MODEL_DIR=/your/path, or set per-agent in the UI.
-
+Launch:         ./ccc_scripts/cofiswarm-2-launch.sh   then open http://localhost:3000
+Stop:           ./ccc_scripts/cofiswarm-3-down.sh
+Distribution:   bash ccc_scripts/build-dist.sh        -> dist/ (clean, verified)

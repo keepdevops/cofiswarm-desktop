@@ -123,7 +123,7 @@ case "$PY_MODE" in
 esac
 
 # ── 1/9  Platform gate ───────────────────────────────────────────────────────
-[ "$(uname -s)" = "Linux" ] || { err "this installer is Linux-only (found $(uname -s)). On macOS use: npm install && npm run build:bin"; exit 1; }
+[ "$(uname -s)" = "Linux" ] || { err "this installer is Linux-only (found $(uname -s)). On macOS use: bash ccc_scripts/install-macos.sh"; exit 1; }
 case "$(uname -m)" in
   x86_64|aarch64|arm64) : ;;
   *) err "unsupported arch $(uname -m) — need x86_64 or aarch64."; exit 1 ;;
@@ -181,19 +181,19 @@ if [ "$DO_BUILD" -eq 1 ]; then
     || { err "C++ build failed. Check that libpq/prometheus-cpp dev headers are visible to pkg-config."; exit 1; }
 
   # "file exists and is executable" is NOT enough: a working tree synced from a
-  # Mac can already carry Mach-O 'coordinator'/'proxy' at the repo root, so a
-  # build that silently produced nothing would still pass. Require a Linux ELF.
+  # Mac can already carry Mach-O binaries, so a build that silently produced
+  # nothing would still pass. Require a Linux ELF where build:bin installs them
+  # (install_cpp_binaries.sh -> dist/bin/, or MATRIX_BIN_DIR, relative to ROOT).
+  BIN_DIR="${MATRIX_BIN_DIR:-dist/bin}"
+  case "$BIN_DIR" in /*) ;; *) BIN_DIR="$ROOT/$BIN_DIR" ;; esac
   for b in coordinator proxy; do
-    found=""
-    for cand in "$ROOT/$b" "$ROOT/bin/$b"; do
-      [ -x "$cand" ] || continue
-      if [ "$(head -c 4 "$cand" | tr -d '\0')" = "$(printf '\177ELF')" ]; then
-        found="$cand"; break
-      fi
-      warn "$cand exists but is not a Linux ELF binary (stale build from another OS?)"
-    done
-    [ -n "$found" ] \
-      || { err "build reported success but no Linux ELF '$b' was produced — aborting."; exit 1; }
+    cand="$BIN_DIR/$b"
+    if [ ! -x "$cand" ]; then
+      err "build reported success but $cand was not produced — aborting."; exit 1
+    fi
+    if [ "$(head -c 4 "$cand" | tr -d '\0')" != "$(printf '\177ELF')" ]; then
+      err "$cand is not a Linux ELF binary (stale build from another OS?) — aborting."; exit 1
+    fi
   done
   log "native binaries built ✓"
 else
