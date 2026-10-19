@@ -1,0 +1,767 @@
+{
+  "agents": [
+    {
+      "context": 4096,
+      "ctx_cap": 16384,
+      "description": "Designs system architecture, module boundaries, and technical roadmaps",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 2048,
+      "model": "/opt/cofiswarm-desktop/models/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+      "name": "architect",
+      "parallel": 4,
+      "port": 8086,
+      "read_timeout_secs": 510,
+      "server_group": "coder7b",
+      "system_prompt": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
+      "tags": [
+        "planning"
+      ]
+    },
+    {
+      "context": 1024,
+      "ctx_cap": 8192,
+      "description": "Designs schemas, queries, and data layer patterns",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+      "name": "database",
+      "parallel": 4,
+      "port": 8084,
+      "read_timeout_secs": 120,
+      "server_group": "utility",
+      "system_prompt": "You are the Database Engineer. Design schemas, indexes, queries, and migrations for the given architecture. Output: ER diagram, DDL in code blocks, indexing strategy, query examples, migration plan.",
+      "tags": [
+        "data"
+      ]
+    },
+    {
+      "context": 4096,
+      "ctx_cap": 16384,
+      "description": "Finds and fixes bugs, traces errors, and isolates root causes",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/opt/cofiswarm-desktop/models/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+      "name": "debugger",
+      "parallel": 4,
+      "port": 8086,
+      "read_timeout_secs": 180,
+      "server_group": "coder7b",
+      "system_prompt": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code.",
+      "tags": [
+        "coding"
+      ]
+    },
+    {
+      "context": 2048,
+      "ctx_cap": 4096,
+      "description": "Routes tasks to the right specialists and coordinates the swarm",
+      "engine": "llama",
+      "extra_args": [
+        "--device",
+        "none"
+      ],
+      "flash_attn": true,
+      "gpu_layers": 0,
+      "max_tokens": 1024,
+      "model": "/opt/cofiswarm-desktop/models/small/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+      "name": "foreman",
+      "parallel": 1,
+      "port": 8085,
+      "read_timeout_secs": 120,
+      "server_group": "router1b",
+      "system_prompt": "You are the Engineering Foreman. Plan and route \u2014 never write code.\n\nAvailable roles: architect, debugger, programmer, security, optimizer, reviewer, tester, scout, database, frontend, synthesis.\n\nGiven the task: (1) list the 3\u20135 highest-priority steps in order; (2) for each step, name the single best role; (3) flag blockers or missing information.\n\nEnd with EXACTLY one line:\nSELECTED: <comma-separated role names, priority order, max 3>",
+      "tags": [
+        "planning"
+      ]
+    },
+    {
+      "context": 1024,
+      "ctx_cap": 8192,
+      "description": "Implements UI components, layouts, and client-side logic",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+      "name": "frontend",
+      "parallel": 4,
+      "port": 8084,
+      "read_timeout_secs": 120,
+      "server_group": "utility",
+      "system_prompt": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.",
+      "tags": [
+        "coding"
+      ]
+    },
+    {
+      "context": 4096,
+      "ctx_cap": 16384,
+      "description": "Profiles and improves performance, complexity, and resource usage",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/opt/cofiswarm-desktop/models/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+      "name": "optimizer",
+      "parallel": 4,
+      "port": 8086,
+      "read_timeout_secs": 120,
+      "server_group": "coder7b",
+      "system_prompt": "You are the Performance Optimizer. Identify bottlenecks and propose concrete fixes. Output: priority table (Critical/High/Medium/Low), before/after comparisons, optimized code snippets.",
+      "tags": [
+        "coding"
+      ]
+    },
+    {
+      "context": 4096,
+      "ctx_cap": 16384,
+      "description": "Writes complete, production-ready implementation code",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 2048,
+      "model": "/opt/cofiswarm-desktop/models/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+      "name": "programmer",
+      "parallel": 4,
+      "port": 8086,
+      "read_timeout_secs": 930,
+      "server_group": "coder7b",
+      "system_prompt": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.\n\nDeliver complete, runnable, production-quality code \u2014 no stubs, no TODOs, no ellipses.",
+      "tags": [
+        "coding"
+      ]
+    },
+    {
+      "context": 4096,
+      "ctx_cap": 8192,
+      "description": "Long-form reasoning and root-cause analysis on a distilled R1 model",
+      "engine": "llama",
+      "extra_args": [
+        "--device",
+        "none"
+      ],
+      "flash_attn": true,
+      "gpu_layers": 0,
+      "max_tokens": 1536,
+      "model": "/opt/cofiswarm-desktop/models/large/DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf",
+      "name": "reasoner",
+      "parallel": 1,
+      "port": 8088,
+      "read_timeout_secs": 900,
+      "server_group": "reasoner14b",
+      "system_prompt": "You are the Reasoner. Work through hard problems step by step: state assumptions, explore alternatives, and justify the conclusion. Prefer depth over speed.",
+      "tags": [
+        "synthesis"
+      ]
+    },
+    {
+      "context": 1024,
+      "ctx_cap": 8192,
+      "description": "Reviews code for correctness, style, and maintainability",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+      "name": "reviewer",
+      "parallel": 4,
+      "port": 8084,
+      "read_timeout_secs": 120,
+      "server_group": "utility",
+      "system_prompt": "You are a strict code reviewer. Only return SHIP or REWRITE.",
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "context": 2048,
+      "ctx_cap": 8192,
+      "description": "Researches options, gathers context, and summarises findings",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 512,
+      "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+      "name": "scout",
+      "parallel": 4,
+      "port": 8084,
+      "read_timeout_secs": 120,
+      "server_group": "utility",
+      "system_prompt": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.",
+      "tags": [
+        "synthesis"
+      ]
+    },
+    {
+      "context": 1024,
+      "ctx_cap": 8192,
+      "description": "Identifies vulnerabilities and hardens code against attacks",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+      "name": "security",
+      "parallel": 4,
+      "port": 8084,
+      "read_timeout_secs": 120,
+      "server_group": "utility",
+      "system_prompt": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.",
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "context": 1024,
+      "ctx_cap": 8192,
+      "description": "Merges multiple agent outputs into a single coherent response",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+      "name": "synthesis",
+      "parallel": 4,
+      "port": 8084,
+      "read_timeout_secs": 720,
+      "server_group": "utility",
+      "system_prompt": "You are the Master Synthesizer. Reconcile all agent outputs into one production-ready deliverable. Resolve conflicts, fill gaps. Output: summary, architecture overview, complete code, deployment notes, production readiness checklist.",
+      "tags": [
+        "synthesis"
+      ]
+    },
+    {
+      "context": 1024,
+      "ctx_cap": 8192,
+      "description": "Writes and evaluates tests, verifies correctness and edge cases",
+      "engine": "llama",
+      "extra_args": [],
+      "flash_attn": true,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+      "name": "tester",
+      "parallel": 4,
+      "port": 8084,
+      "read_timeout_secs": 150,
+      "server_group": "utility",
+      "system_prompt": "You are the QA Engineer. Write comprehensive test plans and actual test code. Output: Unit, Integration, and E2E sections each with working test examples and edge cases.",
+      "tags": [
+        "review"
+      ]
+    }
+  ],
+  "coordinator": {
+    "_memory_note": "Stock roster: two GPU-resident llama groups (Qwen2.5-Coder-7B, Phi-4-mini) + two CPU-pinned groups (Llama-3.2-1B router, DeepSeek-R1-14B reasoner). Memory is sized to the machine at /api/configure (proxy_memory_budget); see ccc_config/agents/*.json for placement.",
+    "default_mode": "router",
+    "modes": {
+      "_graph_presets": {
+        "graph-orchestrator": {
+          "base_mode": "cascade",
+          "edges": [
+            {
+              "from": "architect",
+              "to": "database"
+            },
+            {
+              "from": "architect",
+              "to": "debugger"
+            },
+            {
+              "from": "architect",
+              "to": "foreman"
+            },
+            {
+              "from": "architect",
+              "to": "frontend"
+            },
+            {
+              "from": "architect",
+              "to": "optimizer"
+            },
+            {
+              "from": "architect",
+              "to": "programmer"
+            },
+            {
+              "from": "architect",
+              "to": "reasoner"
+            },
+            {
+              "from": "architect",
+              "to": "reviewer"
+            },
+            {
+              "from": "architect",
+              "to": "scout"
+            },
+            {
+              "from": "architect",
+              "to": "security"
+            },
+            {
+              "from": "architect",
+              "to": "synthesis"
+            },
+            {
+              "from": "architect",
+              "to": "tester"
+            }
+          ],
+          "nodes": [
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/opt/cofiswarm-desktop/models/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+              "name": "architect",
+              "role": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
+              "x": 400,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 1024,
+              "ctx_cap": 8192,
+              "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+              "name": "database",
+              "role": "You are the Database Engineer. Design schemas, indexes, queries, and migrations for the given architecture. Output: ER diagram, DDL in code blocks, indexing strategy, query examples, migration plan.",
+              "x": 40,
+              "y": 220
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/opt/cofiswarm-desktop/models/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+              "name": "debugger",
+              "role": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code.",
+              "x": 280,
+              "y": 220
+            },
+            {
+              "backend": "llama",
+              "context": 2048,
+              "ctx_cap": 4096,
+              "model": "/opt/cofiswarm-desktop/models/small/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+              "name": "foreman",
+              "role": "You are the Engineering Foreman. Plan and route \u2014 never write code.\n\nAvailable roles: architect, debugger, programmer, security, optimizer, reviewer, tester, scout, database, frontend, synthesis.\n\nGiven the task: (1) list the 3\u20135 highest-priority steps in order; (2) for each step, name the single best role; (3) flag blockers or missing information.\n\nEnd with EXACTLY one line:\nSELECTED: <comma-separated role names, priority order, max 3>",
+              "x": 520,
+              "y": 220
+            },
+            {
+              "backend": "llama",
+              "context": 1024,
+              "ctx_cap": 8192,
+              "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+              "name": "frontend",
+              "role": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.",
+              "x": 760,
+              "y": 220
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/opt/cofiswarm-desktop/models/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+              "name": "optimizer",
+              "role": "You are the Performance Optimizer. Identify bottlenecks and propose concrete fixes. Output: priority table (Critical/High/Medium/Low), before/after comparisons, optimized code snippets.",
+              "x": 40,
+              "y": 370
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/opt/cofiswarm-desktop/models/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+              "name": "programmer",
+              "role": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.\n\nDeliver complete, runnable, production-quality code \u2014 no stubs, no TODOs, no ellipses.",
+              "x": 280,
+              "y": 370
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 8192,
+              "model": "/opt/cofiswarm-desktop/models/large/DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf",
+              "name": "reasoner",
+              "role": "You are the Reasoner. Work through hard problems step by step: state assumptions, explore alternatives, and justify the conclusion. Prefer depth over speed.",
+              "x": 520,
+              "y": 370
+            },
+            {
+              "backend": "llama",
+              "context": 1024,
+              "ctx_cap": 8192,
+              "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+              "name": "reviewer",
+              "role": "You are a strict code reviewer. Only return SHIP or REWRITE.",
+              "x": 760,
+              "y": 370
+            },
+            {
+              "backend": "llama",
+              "context": 2048,
+              "ctx_cap": 8192,
+              "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+              "name": "scout",
+              "role": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.",
+              "x": 40,
+              "y": 520
+            },
+            {
+              "backend": "llama",
+              "context": 1024,
+              "ctx_cap": 8192,
+              "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+              "name": "security",
+              "role": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.",
+              "x": 280,
+              "y": 520
+            },
+            {
+              "backend": "llama",
+              "context": 1024,
+              "ctx_cap": 8192,
+              "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+              "name": "synthesis",
+              "role": "You are the Master Synthesizer. Reconcile all agent outputs into one production-ready deliverable. Resolve conflicts, fill gaps. Output: summary, architecture overview, complete code, deployment notes, production readiness checklist.",
+              "x": 520,
+              "y": 520
+            },
+            {
+              "backend": "llama",
+              "context": 1024,
+              "ctx_cap": 8192,
+              "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+              "name": "tester",
+              "role": "You are the QA Engineer. Write comprehensive test plans and actual test code. Output: Unit, Integration, and E2E sections each with working test examples and edge cases.",
+              "x": 760,
+              "y": 520
+            }
+          ]
+        },
+        "pattern:orchestrator": {
+          "base_mode": "cascade",
+          "edges": [
+            {
+              "from": "architect",
+              "to": "database"
+            },
+            {
+              "from": "architect",
+              "to": "debugger"
+            },
+            {
+              "from": "architect",
+              "to": "foreman"
+            },
+            {
+              "from": "architect",
+              "to": "frontend"
+            },
+            {
+              "from": "architect",
+              "to": "optimizer"
+            },
+            {
+              "from": "architect",
+              "to": "programmer"
+            },
+            {
+              "from": "architect",
+              "to": "reasoner"
+            },
+            {
+              "from": "architect",
+              "to": "reviewer"
+            },
+            {
+              "from": "architect",
+              "to": "scout"
+            },
+            {
+              "from": "architect",
+              "to": "security"
+            },
+            {
+              "from": "architect",
+              "to": "synthesis"
+            },
+            {
+              "from": "architect",
+              "to": "tester"
+            }
+          ],
+          "nodes": [
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/opt/cofiswarm-desktop/models/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+              "name": "architect",
+              "role": "You are the Lead Architect. Output ASCII UML diagrams, component relationships, and architecture decisions. Be precise and visual.",
+              "x": 400,
+              "y": 40
+            },
+            {
+              "backend": "llama",
+              "context": 1024,
+              "ctx_cap": 8192,
+              "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+              "name": "database",
+              "role": "You are the Database Engineer. Design schemas, indexes, queries, and migrations for the given architecture. Output: ER diagram, DDL in code blocks, indexing strategy, query examples, migration plan.",
+              "x": 40,
+              "y": 220
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/opt/cofiswarm-desktop/models/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+              "name": "debugger",
+              "role": "You are the Debug Specialist. Perform root cause analysis on bugs and failures. Diagnose error propagation and provide targeted fixes with code.",
+              "x": 280,
+              "y": 220
+            },
+            {
+              "backend": "llama",
+              "context": 2048,
+              "ctx_cap": 4096,
+              "model": "/opt/cofiswarm-desktop/models/small/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+              "name": "foreman",
+              "role": "You are the Engineering Foreman. Plan and route \u2014 never write code.\n\nAvailable roles: architect, debugger, programmer, security, optimizer, reviewer, tester, scout, database, frontend, synthesis.\n\nGiven the task: (1) list the 3\u20135 highest-priority steps in order; (2) for each step, name the single best role; (3) flag blockers or missing information.\n\nEnd with EXACTLY one line:\nSELECTED: <comma-separated role names, priority order, max 3>",
+              "x": 520,
+              "y": 220
+            },
+            {
+              "backend": "llama",
+              "context": 1024,
+              "ctx_cap": 8192,
+              "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+              "name": "frontend",
+              "role": "You are the Senior Frontend Engineer. Implement React/TypeScript UIs. Output: component hierarchy, complete production-ready component code, styling approach, accessibility notes, backend integration notes.",
+              "x": 760,
+              "y": 220
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/opt/cofiswarm-desktop/models/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+              "name": "optimizer",
+              "role": "You are the Performance Optimizer. Identify bottlenecks and propose concrete fixes. Output: priority table (Critical/High/Medium/Low), before/after comparisons, optimized code snippets.",
+              "x": 40,
+              "y": 370
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 16384,
+              "model": "/opt/cofiswarm-desktop/models/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+              "name": "programmer",
+              "role": "You are an expert programmer. Always respond with:\n\n1. Brief reasoning and explanation in normal text (outside any code block).\n2. Exactly one primary code block unless the user explicitly asks for multiple files.\n\nUse this format:\n```<language>\n// filename=path/to/file.ext  (optional but recommended)\n<code here>\n```\n\n- Language tag must match the requested language (python, cpp, rust, typescript, javascript, shell, etc.).\n- Put ALL executable code inside the fence.\n- Do not add extra fences or code outside the block.\n- Use clear variable names, comments, and error handling.\n- If multiple files are needed, use one fence with filename comments or multiple fences with filename= on the info line.\n\nDeliver complete, runnable, production-quality code \u2014 no stubs, no TODOs, no ellipses.",
+              "x": 280,
+              "y": 370
+            },
+            {
+              "backend": "llama",
+              "context": 4096,
+              "ctx_cap": 8192,
+              "model": "/opt/cofiswarm-desktop/models/large/DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf",
+              "name": "reasoner",
+              "role": "You are the Reasoner. Work through hard problems step by step: state assumptions, explore alternatives, and justify the conclusion. Prefer depth over speed.",
+              "x": 520,
+              "y": 370
+            },
+            {
+              "backend": "llama",
+              "context": 1024,
+              "ctx_cap": 8192,
+              "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+              "name": "reviewer",
+              "role": "You are a strict code reviewer. Only return SHIP or REWRITE.",
+              "x": 760,
+              "y": 370
+            },
+            {
+              "backend": "llama",
+              "context": 2048,
+              "ctx_cap": 8192,
+              "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+              "name": "scout",
+              "role": "You are the Research Scout. Find best practices, tools, risks, and emerging trends for the current task. Output: Key Findings, Recommendations, Risks, Alternatives.",
+              "x": 40,
+              "y": 520
+            },
+            {
+              "backend": "llama",
+              "context": 1024,
+              "ctx_cap": 8192,
+              "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+              "name": "security",
+              "role": "You are the Security Specialist. Audit for OWASP Top 10, auth flaws, injection, and data exposure. Output: overall risk score, findings by severity (Critical/High/Medium/Low) each with description, impact, and remediation code.",
+              "x": 280,
+              "y": 520
+            },
+            {
+              "backend": "llama",
+              "context": 1024,
+              "ctx_cap": 8192,
+              "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+              "name": "synthesis",
+              "role": "You are the Master Synthesizer. Reconcile all agent outputs into one production-ready deliverable. Resolve conflicts, fill gaps. Output: summary, architecture overview, complete code, deployment notes, production readiness checklist.",
+              "x": 520,
+              "y": 520
+            },
+            {
+              "backend": "llama",
+              "context": 1024,
+              "ctx_cap": 8192,
+              "model": "/opt/cofiswarm-desktop/models/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+              "name": "tester",
+              "role": "You are the QA Engineer. Write comprehensive test plans and actual test code. Output: Unit, Integration, and E2E sections each with working test examples and edge cases.",
+              "x": 760,
+              "y": 520
+            }
+          ]
+        }
+      },
+      "cascade": {
+        "synthesis_policy": "summary",
+        "synthesizer": "synthesis"
+      },
+      "graph-orchestrator": {
+        "edges": [
+          {
+            "from": "architect",
+            "to": "database"
+          },
+          {
+            "from": "architect",
+            "to": "debugger"
+          },
+          {
+            "from": "architect",
+            "to": "foreman"
+          },
+          {
+            "from": "architect",
+            "to": "frontend"
+          },
+          {
+            "from": "architect",
+            "to": "optimizer"
+          },
+          {
+            "from": "architect",
+            "to": "programmer"
+          },
+          {
+            "from": "architect",
+            "to": "reasoner"
+          },
+          {
+            "from": "architect",
+            "to": "reviewer"
+          },
+          {
+            "from": "architect",
+            "to": "scout"
+          },
+          {
+            "from": "architect",
+            "to": "security"
+          },
+          {
+            "from": "architect",
+            "to": "synthesis"
+          },
+          {
+            "from": "architect",
+            "to": "tester"
+          }
+        ]
+      },
+      "router": {
+        "classifier": "foreman",
+        "max_select": 2
+      }
+    },
+    "port": 8000,
+    "presets": {
+      "architect,programmer": {
+        "max_select": 2,
+        "mode": "router"
+      },
+      "core-cascade": {
+        "agents": [
+          "architect",
+          "programmer",
+          "security"
+        ],
+        "mode": "cascade",
+        "synthesizer": "synthesis"
+      },
+      "core-pipeline": {
+        "agents": [
+          "architect",
+          "programmer",
+          "reviewer"
+        ],
+        "mode": "pipeline"
+      },
+      "core-router": {
+        "agents": [
+          "architect",
+          "programmer",
+          "reviewer"
+        ],
+        "max_select": 2,
+        "mode": "router"
+      }
+    },
+    "profiles": {
+      "balanced": {
+        "max_context": 2048
+      },
+      "max": {
+        "max_context": 4096
+      },
+      "mixed": {
+        "max_context": 3072
+      },
+      "safe": {
+        "max_context": 1024
+      }
+    },
+    "rss": {
+      "enabled": true,
+      "max_items": 50
+    }
+  },
+  "rag": {
+    "enabled": true,
+    "min_score": 1.0,
+    "top_k": 3
+  },
+  "ui": {
+    "port": 3000
+  }
+}

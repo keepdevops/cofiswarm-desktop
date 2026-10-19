@@ -1,0 +1,39 @@
+{
+  "ports": [
+    {"name": "MATRIX_UI_PORT", "default": 3000, "label": "UI server"},
+    {"name": "MATRIX_PROXY_PORT", "default": 3002, "label": "proxy"},
+    {"name": "ORCH_SIDECAR_PORT", "default": 3003, "label": "orchestrate sidecar", "aliases": ["MLX_COORD_PORT"]},
+    {"name": "MATRIX_COORDINATOR_PORT", "default": 8000, "label": "coordinator"},
+    {"name": "RAG_INGEST_PORT", "default": 8001, "label": "RAG ingest"},
+    {"name": "FILES_SIDECAR_PORT", "default": 8002, "label": "files sidecar"}
+  ],
+  "dynamicPortBase": 8080,
+  "prefix": "/opt/cofiswarm-desktop",
+  "llamaServer": {
+    "suffix": "/llama.cpp/build/bin/llama-server"
+  },
+  "modelDir": {
+    "default": "/opt/cofiswarm-desktop/models",
+    "legacy": ["/opt/matrix/models", "/Users/Shared/llama/models"]
+  },
+  "slotsDir": {
+    "homeRelative": ".matrix/slots",
+    "fallback": "/tmp/matrix-slots"
+  },
+  "mlxPrefix": {
+    "homeRelative": "miniforge3/envs/mlx-env"
+  },
+  "mlxSearchRoots": [
+    "~/miniforge3",
+    "~/mambaforge",
+    "~/miniconda3",
+    "~/anaconda3",
+    "/opt/homebrew/Caskroom/miniforge/base",
+    "/opt/conda"
+  ],
+  "mlxEnvNames": ["matrix-mlx", "mlx-env", "mlx"],
+  "vllmEnvName": "matrix-vllm",
+  "activeConfig": "/tmp/matrix-active-config.json",
+  "ownedLlama": "llama-server.*--slot-save-path {slots}( |$)",
+  "ownedMarker": "-X matrix_owner={slots}( |$)"
+}
