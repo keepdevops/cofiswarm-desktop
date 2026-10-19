@@ -123,8 +123,8 @@ def run_launch() -> int:
         return 2
 
     # Auto-rebuild + install the C++ binaries if any source is newer than the
-    # deployed proxy. The build lives in _build.rebuild_if_stale so it runs the
-    # build script from the one location where its ROOT resolves correctly.
+    # deployed proxy, with the same build script npm run build:bin and
+    # build-dist.sh use (_build.rebuild_if_stale).
     from ._build import rebuild_if_stale
     rc = rebuild_if_stale(REPO, bin_dir, env)
     if rc != 0:

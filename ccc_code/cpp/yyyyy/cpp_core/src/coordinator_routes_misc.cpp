@@ -40,11 +40,16 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
 #ifndef MATRIX_VERSION
 #define MATRIX_VERSION "dev"
 #endif
+// The commit time, passed in by the build (CMakeLists.txt). Not __DATE__/__TIME__:
+// a wall-clock stamp made every rebuild of identical source a different binary.
+#ifndef MATRIX_BUILD_DATE
+#define MATRIX_BUILD_DATE ""
+#endif
         const char* env = std::getenv("MATRIX_VERSION");
         json out;
         out["version"]   = (env && env[0]) ? env : MATRIX_VERSION;
         out["component"] = "coordinator";
-        out["built"]     = std::string(__DATE__) + " " + __TIME__;
+        out["built"]     = MATRIX_BUILD_DATE;
         out["httplib"]   = CPPHTTPLIB_VERSION;
         res.set_content(out.dump(), "application/json");
     });

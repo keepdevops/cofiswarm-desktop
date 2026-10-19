@@ -1,11 +1,13 @@
 #!/bin/bash
 # llama.sh — build llama.cpp (Metal) for Apple Silicon into the install tree.
 #
-#   bash ccc_scripts/llama.sh            # rebuild the checkout as it is
-#   bash ccc_scripts/llama.sh --pull     # update the source first (an upgrade)
+#   bash ccc_scripts/llama.sh            # build the pinned commit + llama-patches/
 #
 # Builds ${MATRIX_PREFIX:-/opt/cofiswarm-desktop}/llama.cpp, the tree the
-# default MATRIX_LLAMA_SERVER names (llama-bin.sh), cloning it if absent.
+# default MATRIX_LLAMA_SERVER names (llama-bin.sh), cloning it if absent. The
+# source is the commit pinned in llama-source.sh with llama-patches/ applied;
+# upgrading means bumping that pin and rebasing the patches (MATRIX_LLAMA_REF
+# overrides it for a one-off build).
 # The result is a STATIC llama-server (-DBUILD_SHARED_LIBS=OFF): libllama and
 # libggml are linked in and the Metal shaders embedded, so the binary has no
 # build-tree LC_RPATH and still runs after the tree moves or the file is copied.
@@ -22,10 +24,11 @@ if [ "$(uname -s)" != "Darwin" ]; then
     exit 1
 fi
 
-PULL=0
 for arg in "$@"; do
     case "$arg" in
-        --pull)    PULL=1 ;;
+        --pull)    echo "❌ --pull is gone: llama.cpp is pinned in llama-source.sh so llama-patches/ apply." >&2
+                   echo "   Bump the pin and rebase the patches, or set MATRIX_LLAMA_REF for a one-off." >&2
+                   exit 1 ;;
         -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
         *)         echo "❌ unknown argument: $arg" >&2; exit 1 ;;
     esac
@@ -63,20 +66,10 @@ CC="$(xcrun -find clang)"; CXX="$(xcrun -find clang++)"
 export CC CXX
 echo "Using compiler: $CC"
 
-# === Source ===
-if [ ! -d "$LLAMA_DIR" ]; then
-    echo "📥 cloning llama.cpp into $LLAMA_DIR…"
-    git clone https://github.com/ggml-org/llama.cpp.git "$LLAMA_DIR" \
-        || { echo "❌ git clone failed" >&2; exit 1; }
-elif [ ! -d "$LLAMA_DIR/.git" ]; then
-    echo "❌ $LLAMA_DIR exists but is not a git checkout — move it aside and re-run." >&2
-    exit 1
-elif [ "$PULL" -eq 1 ]; then
-    echo "📥 updating source (--pull)…"
-    git -C "$LLAMA_DIR" pull --ff-only || { echo "❌ git pull failed" >&2; exit 1; }
-else
-    echo "📁 building $LLAMA_DIR at $(git -C "$LLAMA_DIR" log -1 --format='%h %cs') (use --pull to update)"
-fi
+# === Source: pinned commit + llama-patches/ ===
+# shellcheck source=llama-source.sh
+. "$SCRIPT_DIR/llama-source.sh"
+llama_source_prepare "$LLAMA_DIR" || exit 1
 
 # === Build ===
 cd "$LLAMA_DIR"

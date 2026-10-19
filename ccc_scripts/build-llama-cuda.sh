@@ -12,12 +12,10 @@ JOBS="${JOBS:-$(nproc)}"
 CUDA_ARCH="86"          # RTX 3080 / 3080 Ti / 3090
 INSTALL_BIN="${INSTALL_BIN:-$HOME/.local/bin}"
 
-echo "==> Cloning / updating llama.cpp"
-if [[ ! -d "$REPO_DIR/.git" ]]; then
-  git clone --depth 1 https://github.com/ggml-org/llama.cpp.git "$REPO_DIR"
-else
-  git -C "$REPO_DIR" pull --ff-only || true
-fi
+echo "==> Preparing llama.cpp (pinned commit + llama-patches/)"
+# shellcheck source=llama-source.sh
+. "$(dirname "${BASH_SOURCE[0]}")/llama-source.sh"
+llama_source_prepare "$REPO_DIR"
 
 cd "$REPO_DIR"
 

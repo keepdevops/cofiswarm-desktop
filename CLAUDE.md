@@ -139,12 +139,17 @@ deliberately: `./brewctl up --index-path DIR`.
 
 Dev UI only: `npm start` (craco, :3000). C++ binaries: `npm run build:bin`.
 
-**Dev builds what ships.** `build-dist.sh` is the reference build; `npm run build:bin`,
-`build:bin:cmake` and `brewctl up`'s auto-rebuild produce the same binaries
-(native MLX coordinator routes on — `MATRIX_MLX_NATIVE_COORD` defaults to 1)
-into the same `dist/bin/`, which is where `brewctl` and `cofiswarm-desktop` both run
-them from (`MATRIX_BIN_DIR` overrides for brewctl). The proxy respawns the
-coordinator from its own directory, not the project root.
+**Dev builds what ships, byte for byte.** There is one native build,
+`ccc_scripts/yyyyy/build_cpp_cmake.sh`; `npm run build:bin`, `build-dist.sh` and
+`brewctl up`'s auto-rebuild all run it with the same flags (native MLX coordinator
+routes on everywhere — no caller overrides `MATRIX_MLX_NATIVE_COORD`). Output depends
+only on source, version and compiler: `-ffile-prefix-map` strips build paths and
+`/api/version` `built` is the HEAD commit time, not `__DATE__`. `build-dist.sh`
+installs into both `dist/bin/` (where `brewctl` and `cofiswarm-desktop` run them;
+`MATRIX_BIN_DIR` overrides for brewctl) and the sibling `cofiswarm-dist/dist/bin/`,
+and fails unless both match one `SHA256SUMS`. `build_cpp_binaries.sh` is legacy,
+kept only for `MATRIX_MLX_INPROC=1`. The proxy respawns the coordinator from its own
+directory, not the project root.
 
 `npm publish` is deliberately blocked by `prepublishOnly`.
 
@@ -414,13 +419,18 @@ Some Go-side release gates in `cofiswarm-deploy/test/scripts/` may still read
   - **Build llama.cpp static** (`-DBUILD_SHARED_LIBS=OFF`, in `install-linux-llama.sh`,
     `llama.sh`, `build-llama-cuda.sh`). A *shared* build links libllama/libggml through an
     absolute build-tree RPATH / `LC_RPATH`, so moving or copying the tree breaks it unless a
-    symlink stays at the old path. `llama.sh` rebuilds in place without upgrading
-    (`--pull` to update the source). The static binary carries its libraries
+    symlink stays at the old path. The static binary carries its libraries
     (Metal and CUDA alike) and runs from anywhere. `migrate-opt-prefix.sh` moves an old
     `/opt/matrix` tree and rewrites a shared build's path to `$ORIGIN` / `@loader_path`
     (patchelf; install_name_tool + codesign), leaving a symlink only if it cannot.
     Do *not* use `/Users/Shared/llama/llama-server` (Apr 2026) — a dangling `@rpath`
     to `libmtmd.0.dylib`; it crashes on load.
+  - **llama.cpp is pinned, and patched by the builders.** All three run
+    `llama_source_prepare` (`llama-source.sh`): the commit in `LLAMA_PIN_DEFAULT` plus
+    `llama-patches/*.patch` (the KV-cache `/metrics` gauges and `id_slot`). They used to
+    `git pull`, which moved the tree past the patch's commit and broke it. Upgrading means
+    bumping the pin and rebasing the patches together; `MATRIX_LLAMA_REF` overrides for a
+    one-off. Local edits that are not the patches stop the build rather than get lost.
 - `cofiswarm-desktop` exits 1 if `dist/bin/proxy` or `dist/bin/coordinator` are missing — run `npm run build:bin`.
   Binaries at the repo root (`./proxy`, `./coordinator`) are from the old dev layout and are no longer used.
 - There is no `Makefile`; build/test logic is in `ccc_scripts/`. Do not look for `make test` here.

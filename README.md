@@ -237,7 +237,7 @@ See **[INSTALL.md](INSTALL.md)** for step-by-step new-machine setup, or
 
 ```bash
 # 1. Build the C++ production binaries (coordinator + proxy; modes → build/libmatrix_modes.a; matrix_config_service)
-npm run build:bin    # shipped build (native-sources.list + build_cpp_binaries.sh) → dist/bin/
+npm run build:bin    # the shipped build (build_cpp_cmake.sh) → dist/bin/
 #    (C++ unit-test binaries are built separately — and only when you need them — via:)
 #    bash ccc_scripts/yyyyy/build_cpp_tests.sh
 
@@ -319,8 +319,8 @@ normalised and saved as `swarm-config.validated.json`.
 |---|---|
 | `npm start` | React dev server on `:3000` |
 | `npm run build` | Production React build |
-| `npm run build:bin` | Build C++ coordinator + proxy into `dist/bin/` — the shipped build (`build_cpp_binaries.sh`) |
-| `npm run build:bin:cmake` | Same binaries, same place, via CMake (`build_cpp_cmake.sh`) |
+| `npm run build:bin` | Build C++ coordinator + proxy into `dist/bin/` — the shipped build (`build_cpp_cmake.sh`) |
+| `npm run build:bin:cmake` | Alias of `build:bin` |
 | `npm run stage:dist` | Stage web/config/python/launcher into `dist/` (`ccc_scripts/xxxxx/stage-dist.sh`) |
 | `npm test` | Run the component test suite once (no watch) |
 
@@ -412,8 +412,8 @@ ccc_scripts/
   ├─ brewctl.py           Symlink to brewctl — do not resurrect a second copy
   ├─ bin/cofiswarm-desktop.mjs  npm CLI launcher (`cofiswarm-desktop`)
   ├─ yyyyy/native-sources.list  One list for bash + CMake coordinator/proxy sources
-  ├─ yyyyy/build_cpp_binaries.sh  C++ shipped build (`npm run build:bin`, build-dist.sh)
-  ├─ yyyyy/build_cpp_cmake.sh     Same build via CMake (`npm run build:bin:cmake`)
+  ├─ yyyyy/build_cpp_cmake.sh     The C++ build (`npm run build:bin`, build-dist.sh, brewctl auto-rebuild)
+  ├─ yyyyy/build_cpp_binaries.sh  Legacy serial build, kept only for MATRIX_MLX_INPROC=1
   ├─ yyyyy/build_cpp_tests.sh     C++ unit-test binaries (built separately)
   ├─ build_swarm_config.py  Merge ccc_config/agents/*.json → swarm-config.json
   └─ rag-docker-compose.sh  pgvector stack wrapper (up/down/psql/nuke/…)

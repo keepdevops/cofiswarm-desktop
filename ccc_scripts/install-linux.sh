@@ -36,6 +36,8 @@
 #   MATRIX_CUDA_HOST_CXX host compiler handed to nvcc (default: probed, since
 #                        distro CUDA is often older than the distro gcc)
 #   MATRIX_LLAMA_REPO    llama.cpp git remote (default: ggml-org/llama.cpp)
+#   MATRIX_LLAMA_REF     llama.cpp commit to build (default: the pin in
+#                        llama-source.sh, which llama-patches/ applies to)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

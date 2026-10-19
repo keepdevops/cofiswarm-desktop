@@ -25,20 +25,22 @@ slots. The first version of this patch (prompt.tokens + n_decoded of the
 fullest slot) double-counted generated tokens and read 43% on a full pool.
 
 Recovered from the retired /Users/Shared/llama/llama.cpp checkout and fixed.
-Applies cleanly to 52b3df002, the commit /opt/cofiswarm-desktop/llama.cpp builds.
+Rebased onto 6420cf5dd (2026-10-16), where upstream moved /metrics rendering into
+server_task_result_metrics::to_metrics(); it no longer applies to 52b3df002.
+Verified there: builds, and /metrics + id_slot read correctly on a 2-slot
+--kv-unified server.
 
-Apply before building (git apply skips this header):
-    git -C "${MATRIX_PREFIX:-/opt/cofiswarm-desktop}/llama.cpp" apply \
-        "$PWD/ccc_scripts/llama-patches/kv-cache-metrics.patch"
-    bash ccc_scripts/llama.sh
+Applied automatically by every llama builder (install-linux-llama.sh,
+build-llama-cuda.sh, llama.sh) via llama-source.sh, on top of the commit pinned
+there. Bump that pin only together with a rebase of this patch.
 
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 3f9391cac..8c651dceb 100644
+index a18b754..e275837 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -2468,10 +2468,37 @@ private:
- 
-                     int n_idle_slots       = 0;
+@@ -2948,8 +2948,35 @@ private:
+             case SERVER_TASK_TYPE_METRICS:
+                 {
                      int n_processing_slots = 0;
 +                    // KV held = the cells each slot's sequence occupies in the cache,
 +                    // summed over slots and divided by the WHOLE context. Not
@@ -52,8 +54,6 @@ index 3f9391cac..8c651dceb 100644
 +                    std::vector<uint64_t> kv_bytes_per_slot(slots.size(), 0);
  
                      for (server_slot & slot : slots) {
-                         json slot_data = slot.to_json(slots_debug == 0);
- 
 +                        if (kv_mem) {
 +                            const llama_pos p0 = llama_memory_seq_pos_min(kv_mem, slot.id);
 +                            const llama_pos p1 = llama_memory_seq_pos_max(kv_mem, slot.id);
@@ -73,11 +73,11 @@ index 3f9391cac..8c651dceb 100644
 +
                          if (slot.is_processing()) {
                              n_processing_slots++;
-                         } else {
-@@ -2504,6 +2531,13 @@ private:
- 
-                     res->n_decode_total          = metrics.n_decode_total;
-                     res->n_busy_slots_total      = metrics.n_busy_slots_total;
+                         }
+@@ -2961,6 +2988,13 @@ private:
+                     res->n_processing_slots  = n_processing_slots;
+                     res->n_tasks_deferred    = queue_tasks.queue_tasks_deferred_size();
+                     res->metrics             = metrics;
 +                    const uint32_t kv_n_ctx      = ctx_tgt ? llama_n_ctx(ctx_tgt) : 0;
 +                    res->kv_cache_usage_ratio    = kv_n_ctx > 0
 +                        ? std::min(1.0, (double) kv_tokens_all / (double) kv_n_ctx) : 0.0;
@@ -88,74 +88,74 @@ index 3f9391cac..8c651dceb 100644
  
                      if (task.metrics_reset_bucket) {
                          metrics.reset_bucket();
-@@ -4472,6 +4506,18 @@ void server_routes::init_routes() {
-                     {"name",  "n_busy_slots_per_decode"},
-                     {"help",  "Average number of busy slots per llama_decode() call"},
-                     {"value",  (float) res_task->n_busy_slots_total / std::max((float) res_task->n_decode_total, 1.f)}
-+            },{
-+                    {"name",  "kv_cache_usage_ratio"},
-+                    {"help",  "KV-cache usage. 1 means 100 percent usage."},
-+                    {"value",  res_task->kv_cache_usage_ratio}
-+            },{
-+                    {"name",  "kv_cache_tokens"},
-+                    {"help",  "KV-cache tokens held across all slots."},
-+                    {"value",  res_task->kv_cache_tokens}
-+            },{
-+                    {"name",  "kv_cache_capacity"},
-+                    {"help",  "KV-cache size in tokens (the whole pool, all slots)."},
-+                    {"value",  res_task->kv_cache_capacity}
-             }}}
-         };
- 
-@@ -4492,6 +4538,21 @@ void server_routes::init_routes() {
-             }
-         }
- 
-+        // One labelled series per slot: the cells that slot's sequence holds. The
-+        // generator above has no labels, so these are written directly.
-+        prometheus << "# HELP llamacpp:kv_cache_slot_tokens KV-cache tokens held by one slot.\n"
-+                   << "# TYPE llamacpp:kv_cache_slot_tokens gauge\n";
-+        for (size_t i = 0; i < res_task->kv_cache_slot_tokens.size(); ++i) {
-+            prometheus << "llamacpp:kv_cache_slot_tokens{slot=\"" << i << "\"} "
-+                       << res_task->kv_cache_slot_tokens[i] << "\n";
-+        }
-+        prometheus << "# HELP llamacpp:kv_cache_slot_bytes KV-cache bytes held by one slot.\n"
-+                   << "# TYPE llamacpp:kv_cache_slot_bytes gauge\n";
-+        for (size_t i = 0; i < res_task->kv_cache_slot_bytes.size(); ++i) {
-+            prometheus << "llamacpp:kv_cache_slot_bytes{slot=\"" << i << "\"} "
-+                       << res_task->kv_cache_slot_bytes[i] << "\n";
-+        }
-+
-         res->headers["Process-Start-Time-Unix"] = std::to_string(res_task->t_start);
-         res->content_type = "text/plain; version=0.0.4";
-         res->status = 200;
 diff --git a/tools/server/server-task.cpp b/tools/server/server-task.cpp
-index 9ba039c8b..de6607f98 100644
+index 3f30da2..ce9a818 100644
 --- a/tools/server/server-task.cpp
 +++ b/tools/server/server-task.cpp
-@@ -479,6 +479,7 @@ json server_task_result_cmpl_final::to_json_oaicompat_chat() {
-     if (timings.prompt_n >= 0) {
-         res.push_back({"timings", timings.to_json()});
+@@ -447,6 +447,7 @@ json server_task_result_cmpl_final::to_json_oaicompat_chat() {
+     if (stats.is_set()) {
+         res["timings"] = stats.to_json();
      }
-+    res.push_back({"id_slot", id_slot});  // which slot (and so which KV) served it
++    res["id_slot"] = id_slot;  // which slot (and so which KV) served it
  
      return res;
  }
-@@ -540,6 +541,7 @@ json server_task_result_cmpl_final::to_json_oaicompat_chat_stream() {
-     if (timings.prompt_n >= 0) {
-         deltas.back().push_back({"timings", timings.to_json()});
+@@ -508,6 +509,7 @@ json server_task_result_cmpl_final::to_json_oaicompat_chat_stream() {
+     if (stats.is_set()) {
+         deltas.back()["timings"] = stats.to_json();
      }
-+    deltas.back().push_back({"id_slot", id_slot});
++    deltas.back()["id_slot"] = id_slot;
  
      // extra fields for debugging purposes
      if (verbose && !deltas.empty()) {
+@@ -1589,6 +1591,18 @@ std::string server_task_result_metrics::to_metrics() {
+             "n_busy_slots_per_decode",
+             "Average number of busy slots per llama_decode() call",
+             (double) metrics.n_busy_slots / std::max((double) metrics.n_decode, 1.0)
++        }, {
++            "kv_cache_usage_ratio",
++            "KV-cache usage. 1 means 100 percent usage.",
++            kv_cache_usage_ratio
++        }, {
++            "kv_cache_tokens",
++            "KV-cache tokens held across all slots.",
++            (double) kv_cache_tokens
++        }, {
++            "kv_cache_capacity",
++            "KV-cache size in tokens (the whole pool, all slots).",
++            (double) kv_cache_capacity
+         },
+     };
+ 
+@@ -1616,6 +1630,21 @@ std::string server_task_result_metrics::to_metrics() {
+         }
+     }
+ 
++    // One labelled series per slot: the cells that slot's sequence holds. The
++    // generator above has no labels, so these are written directly.
++    prometheus << "# HELP llamacpp:kv_cache_slot_tokens KV-cache tokens held by one slot.\n"
++               << "# TYPE llamacpp:kv_cache_slot_tokens gauge\n";
++    for (size_t i = 0; i < kv_cache_slot_tokens.size(); ++i) {
++        prometheus << "llamacpp:kv_cache_slot_tokens{slot=\"" << i << "\"} "
++                   << kv_cache_slot_tokens[i] << "\n";
++    }
++    prometheus << "# HELP llamacpp:kv_cache_slot_bytes KV-cache bytes held by one slot.\n"
++               << "# TYPE llamacpp:kv_cache_slot_bytes gauge\n";
++    for (size_t i = 0; i < kv_cache_slot_bytes.size(); ++i) {
++        prometheus << "llamacpp:kv_cache_slot_bytes{slot=\"" << i << "\"} "
++                   << kv_cache_slot_bytes[i] << "\n";
++    }
++
+     return prometheus.str();
+ }
+ 
 diff --git a/tools/server/server-task.h b/tools/server/server-task.h
-index 299c279d7..4d30612bc 100644
+index e7bb043..4a9da78 100644
 --- a/tools/server/server-task.h
 +++ b/tools/server/server-task.h
-@@ -528,6 +528,12 @@ struct server_task_result_metrics : server_task_result {
-     uint64_t n_decode_total     = 0;
-     uint64_t n_busy_slots_total = 0;
+@@ -551,6 +551,12 @@ struct server_task_result_metrics : server_task_result {
+     int n_processing_slots = 0;
+     int n_tasks_deferred = 0;
  
 +    double   kv_cache_usage_ratio = 0.0;
 +    uint64_t kv_cache_tokens      = 0;
@@ -163,6 +163,6 @@ index 299c279d7..4d30612bc 100644
 +    std::vector<uint64_t> kv_cache_slot_tokens;      // cells held, indexed by slot id
 +    std::vector<uint64_t> kv_cache_slot_bytes;       // bytes of that slot's state, by slot id
 +
-     // while we can also use std::vector<server_slot> this requires copying the slot object which can be quite messy
-     // therefore, we use json to temporarily store the slot.to_json() result
-     json slots_data = json::array();
+     server_metrics metrics;
+ 
+     virtual json to_json() override;

@@ -14,7 +14,8 @@
 # CPU-only binary silently ignores it. install-linux-cuda.sh decides that by
 # setting CUDA_NVCC; this file only consumes it.
 
-LLAMA_REPO_URL="${MATRIX_LLAMA_REPO:-https://github.com/ggml-org/llama.cpp}"
+# shellcheck source=llama-source.sh
+. "$(dirname "${BASH_SOURCE[0]}")/llama-source.sh"
 LLAMA_SRC=""
 LLAMA_BUILD=""
 LLAMA_BIN=""
@@ -42,18 +43,9 @@ llama_binary_backend() {
   echo cpu
 }
 
+# The pinned commit + llama-patches/ (llama-source.sh), cloned if absent.
 _llama_clone() {
-  if [ -d "$LLAMA_SRC/.git" ]; then
-    log "llama.cpp source already at $LLAMA_SRC ✓ (update it yourself: git -C $LLAMA_SRC pull)"
-    return 0
-  fi
-  # A non-empty directory that is not a checkout belongs to someone else's build.
-  if [ -d "$LLAMA_SRC" ] && [ -n "$(ls -A "$LLAMA_SRC" 2>/dev/null)" ]; then
-    err "$LLAMA_SRC is not a git checkout and is not empty — refusing to clone over it."
-    err "Move it aside, or point MATRIX_PREFIX somewhere else."
-    return 1
-  fi
-  if [ ! -w "$MATRIX_PREFIX" ]; then
+  if [ ! -d "$LLAMA_SRC/.git" ] && [ ! -w "$MATRIX_PREFIX" ]; then
     err "$MATRIX_PREFIX is not writable by $(id -un) — cannot build llama.cpp there."
     err "This is what a tree created under sudo looks like. Fix it with:"
     hint ""
@@ -61,11 +53,7 @@ _llama_clone() {
     hint ""
     return 1
   fi
-  # Shallow: this is a build input, not a repo to work in. `git -C … pull` still
-  # updates it, and a full history costs minutes and ~1GB for nothing.
-  log "cloning llama.cpp (shallow) into $LLAMA_SRC …"
-  git clone --depth 1 "$LLAMA_REPO_URL" "$LLAMA_SRC" \
-    || { err "git clone of $LLAMA_REPO_URL failed."; return 1; }
+  llama_source_prepare "$LLAMA_SRC"
 }
 
 _llama_args() {  # $1 = cuda|cpu

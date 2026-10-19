@@ -39,6 +39,8 @@ set(CMAKE_CXX_FLAGS_RELEASE "-O2" CACHE STRING "" FORCE)
 # ── Options ──────────────────────────────────────────────────────────────────
 set(MATRIX_VERSION "dev" CACHE STRING
     "Version stamped into the coordinator and reported by /api/version")
+set(MATRIX_BUILD_DATE "" CACHE STRING
+    "Build stamp reported as /api/version 'built'; build_cpp_cmake.sh passes the git commit time. Empty = unstamped")
 set(MATRIX_PROMETHEUS_TAG "v1.3.0" CACHE STRING
     "prometheus-cpp git tag used when it must be fetched and built in-tree")
 option(MATRIX_FETCH_PROMETHEUS
@@ -69,6 +71,11 @@ find_package(Threads REQUIRED)
 add_library(matrix_common INTERFACE)
 target_include_directories(matrix_common INTERFACE "${MATRIX_CORE}")
 target_link_libraries(matrix_common INTERFACE Threads::Threads)
+# Reproducible output: the vendored httplib.h / json.hpp asserts embed __FILE__,
+# which would otherwise bake this checkout's absolute path into every binary,
+# so the same source built in two directories differed byte for byte.
+target_compile_options(matrix_common INTERFACE
+  "-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=.")
 if(MATRIX_SANITIZE_ADDRESS)
   # LeakSanitizer is unavailable on macOS arm64; ASan still catches
   # use-after-free and overflows there.
@@ -102,6 +109,9 @@ add_executable(coordinator
 target_link_libraries(coordinator PRIVATE
   matrix_common matrix::prometheus matrix::pq)
 target_compile_definitions(coordinator PRIVATE MATRIX_VERSION="${MATRIX_VERSION}")
+# On the one file that reads it, so a new stamp recompiles one unit, not all.
+set_property(SOURCE "${MATRIX_CORE}/coordinator_routes_misc.cpp" APPEND PROPERTY
+  COMPILE_DEFINITIONS MATRIX_BUILD_DATE="${MATRIX_BUILD_DATE}")
 if(MATRIX_MLX_NATIVE_COORD)
   target_sources(coordinator PRIVATE ${MATRIX_MLX_NATIVE_SOURCES})
   target_compile_definitions(coordinator PRIVATE MATRIX_MLX_NATIVE_COORD=1)

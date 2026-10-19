@@ -1,16 +1,10 @@
 """C++ binary (re)build helper for the launcher.
 
-The production build entry point is ``npm run build:bin`` (and build-dist.sh
-for the shipped tarball), which copies
-``ccc_scripts/yyyyy/build_cpp_binaries.sh`` into the C++ source tree and runs it
-there so the script's ``ROOT=$(dirname)/..`` resolves to
-``ccc_code/cpp/yyyyy`` (where ``cpp_core/src`` lives). Running the script from
-anywhere else makes ``ROOT`` wrong and the build fails.
-
-This module mirrors that one working path so the launcher can auto-rebuild when
-sources are newer than the deployed binary, then installs the fresh binaries
-into ``bin_dir`` (codesigned on macOS — an unsigned coordinator/proxy is
-SIGKILLed on arm64 with "Code Signature Invalid").
+Runs the one native build, ``ccc_scripts/yyyyy/build_cpp_cmake.sh`` — the same
+script ``npm run build:bin`` and build-dist.sh run — so an auto-rebuilt binary is
+the one that ships. It stages its outputs in ``ccc_code/cpp/yyyyy``; this module
+then installs them into ``bin_dir`` (codesigned on macOS — an unsigned
+coordinator/proxy is SIGKILLed on arm64 with "Code Signature Invalid").
 """
 from __future__ import annotations
 
@@ -22,9 +16,9 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-# Source tree the build script expects as its ROOT (see module docstring).
+# Where the build script stages its outputs (see module docstring).
 _CPP_ROOT_REL = ("ccc_code", "cpp", "yyyyy")
-_BUILD_SCRIPT_REL = ("ccc_scripts", "yyyyy", "build_cpp_binaries.sh")
+_BUILD_SCRIPT_REL = ("ccc_scripts", "yyyyy", "build_cpp_cmake.sh")
 _BINARIES = ("coordinator", "proxy", "matrix_config_service")
 
 
@@ -72,19 +66,11 @@ def rebuild_if_stale(repo: Path, bin_dir: Path, env: dict[str, str]) -> int:
         print(f"FATAL: {script_src} not found — cannot rebuild")
         return 2
 
-    # Run the script from inside the C++ root so its ROOT resolves correctly.
-    work = cpp_root / "_distbuild"
-    work.mkdir(parents=True, exist_ok=True)
-    try:
-        script = work / script_src.name
-        shutil.copy2(script_src, script)
-        rc = subprocess.run(["bash", str(script)], cwd=work, env=env).returncode
-        if rc != 0:
-            logger.error("auto-rebuild failed rc=%d", rc)
-            print("FATAL: C++ rebuild failed — check cpp_core build errors")
-            return 2
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
+    rc = subprocess.run(["bash", str(script_src)], cwd=repo, env=env).returncode
+    if rc != 0:
+        logger.error("auto-rebuild failed rc=%d", rc)
+        print("FATAL: C++ rebuild failed — check cpp_core build errors")
+        return 2
 
     # Install fresh binaries into bin_dir (skip when bin_dir IS the build root).
     bin_dir.mkdir(parents=True, exist_ok=True)

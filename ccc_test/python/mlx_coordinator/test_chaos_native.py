@@ -12,10 +12,8 @@ What's being hardened:
 The four tests that drove sustained live /api/mlx/* traffic (50x sequential
 submit/stream, concurrent mode switches, concurrent session writes) were
 removed in Aug 2026: they required a coordinator built with
-MATRIX_MLX_NATIVE_COORD=1, which only build_cpp_binaries.sh sets and only on
-Apple Silicon — the cmake build behind `npm run build:bin` cannot set it at
-all, so off Darwin every one of those routes 404s. Recover from git history
-if the MLX native coordinator is revived.
+MATRIX_MLX_NATIVE_COORD=1 and live MLX servers, which exist only on Apple
+Silicon. Recover from git history if the MLX native coordinator is revived.
 """
 from __future__ import annotations
 

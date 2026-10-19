@@ -8,7 +8,9 @@ set -euo pipefail
 # Resolve the repo root by walking up to the package.json — robust to where this
 # script is located (works from scripts/ or scripts/<subdir>/).
 ROOT="$(cd "$(dirname "$0")" && while [ ! -f package.json ] && [ "$PWD" != / ]; do cd ..; done && pwd)"
-DIST="$ROOT/dist"
+# build-dist.sh exports MATRIX_DIST_DIR (the sibling cofiswarm-dist/dist);
+# `npm run stage:dist` alone stages the repo's own dist/.
+DIST="${MATRIX_DIST_DIR:-$ROOT/dist}"
 
 if [[ ! -d "$ROOT/build" ]]; then
   echo "[stage-dist] $ROOT/build missing — run 'npm run build' first" >&2

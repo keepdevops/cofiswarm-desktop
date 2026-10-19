@@ -1,17 +1,26 @@
 #!/bin/bash
+# NOT the shipped build — build_cpp_cmake.sh is (npm run build:bin, build-dist.sh,
+# brewctl's auto-rebuild). This serial build is kept only for the Darwin-only
+# MATRIX_MLX_INPROC=1 experiment, which the CMake build does not cover.
 set -e
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# ROOT = the C++ tree (ccc_code/cpp/yyyyy) of the checkout this script is in,
+# wherever it is run from, so its outputs never land beside the script.
+_repo="$(cd "$(dirname "$0")" && pwd)"
+while [ "$_repo" != "/" ] && [ ! -d "$_repo/ccc_code/cpp/yyyyy/cpp_core/src" ]; do
+  _repo="$(dirname "$_repo")"
+done
+[ -d "$_repo/ccc_code/cpp/yyyyy/cpp_core/src" ] \
+  || { echo "❌ ccc_code/cpp/yyyyy/cpp_core/src not found above $0" >&2; exit 1; }
+ROOT="$_repo/ccc_code/cpp/yyyyy"
 echo "ROOT=${ROOT}"
 
 mkdir -p "$ROOT/build/modes"
 
-# C++ sources live under cpp_core/src/ (moved from src2/ in Phase 1).
 CPP_SRC="$ROOT/cpp_core/src"
 
-# Source lists live in build_cpp_sources.sh. This script is usually run from a
-# copy in a temp dir (build:bin, build-dist.sh, brewctl's auto-rebuild), so look
-# next to it first, then walk up from ROOT to the repo's ccc_scripts/yyyyy/.
+# Source lists live in build_cpp_sources.sh. Look next to this script first
+# (it may be run from a copy), then walk up from ROOT to ccc_scripts/yyyyy/.
 SOURCES_FILE="$(dirname "$0")/build_cpp_sources.sh"
 if [ ! -f "$SOURCES_FILE" ]; then
   d="$ROOT"
@@ -26,11 +35,8 @@ fi
 # into the coordinator as MATRIX_VERSION so /api/version reports the version
 # installs resolve from.
 #
-# It is NOT simply "$ROOT/.." — `npm run build:bin` copies this script into
-# ccc_code/cpp/yyyyy/_distbuild/, which makes ROOT=ccc_code/cpp/yyyyy and
-# ROOT/../package.json a path that does not exist. That silently stamped every
-# npm-driven build as "dev". Resolve it by walking up to the package.json that
-# actually belongs to this product, and say so loudly when it can't be found.
+# Walk up from ROOT to the package.json that belongs to this product, and say
+# so loudly when it can't be found — a missing one once stamped builds "dev".
 MATRIX_VERSION="${MATRIX_VERSION:-${npm_package_version:-}}"
 if [ -z "$MATRIX_VERSION" ]; then
   d="$ROOT"
@@ -54,8 +60,8 @@ fi
 VERSION_FLAG=(-DMATRIX_VERSION="\"${MATRIX_VERSION}\"")
 echo "MATRIX_VERSION=${MATRIX_VERSION}"
 
-# One compiler rule for every build path (this script — dev build:bin and
-# build-dist.sh — and build_cpp_cmake.sh): MATRIX_CC / MATRIX_CXX when set, else
+# One compiler rule for every build path (this script and build_cpp_cmake.sh):
+# MATRIX_CC / MATRIX_CXX when set, else
 # the plain cc / c++ on PATH. CC/CXX from the environment are ignored on purpose:
 # conda's mlx-env exports CC=Homebrew clang, which made builds differ by shell.
 CC_BIN="${MATRIX_CC:-cc}"
@@ -152,8 +158,8 @@ else
   MOD_LINK+=( -Wl,--whole-archive "$ROOT/build/libmatrix_modes.a" -Wl,--no-whole-archive )
 fi
 
-# MS-132: native MLX coordinator routes. ON by default — this is the shipped
-# build (build-dist.sh), and dev builds must match it. MATRIX_MLX_NATIVE_COORD=0 opts out.
+# MS-132: native MLX coordinator routes. ON by default, matching the shipped
+# build (build_cpp_cmake.sh). MATRIX_MLX_NATIVE_COORD=0 opts out.
 MLX_FLAGS=()
 MLX_SOURCES=()
 if [ "${MATRIX_MLX_NATIVE_COORD:-1}" = "1" ]; then
