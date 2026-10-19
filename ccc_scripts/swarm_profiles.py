@@ -26,6 +26,8 @@ from __future__ import annotations
 
 import json
 import logging
+import platform
+import sys
 from pathlib import Path
 
 log = logging.getLogger("swarm_profiles")
@@ -46,6 +48,18 @@ DEFAULT_MARKER = ROSTERS_SUBDIR / ".default"
 # Engine ids the proxy understands. docker / docker-vllm exist in the C++ but
 # are deployment wrappers rather than things a user picks as "the engine".
 ENGINES = ("llama", "vllm", "mlx")
+
+
+def mlx_unsupported_reason() -> str | None:
+    """Why MLX cannot run on this host, or None where it can (Apple Silicon only).
+
+    Mirrored in orchestration/lifecycle/_env.py for the RAG embedder; kept as
+    two copies because tests import this module without ccc_inf on the path.
+    """
+    if sys.platform == "darwin" and platform.machine() == "arm64":
+        return None
+    return (f"MLX runs only on Apple Silicon macOS; this host is "
+            f"{platform.system()}/{platform.machine()}. Use the llama or vllm engine.")
 
 MIXED = "mixed"
 
@@ -175,6 +189,8 @@ def resolve_engine(root: Path, engine: str) -> tuple[str | None, str]:
     """
     if engine not in ENGINES:
         return None, f"unknown engine {engine!r} (known: {', '.join(ENGINES)})"
+    if engine == "mlx" and mlx_unsupported_reason():
+        return None, mlx_unsupported_reason()
     recorded = _read_marker(root, engine_marker(engine))
     if recorded:
         return recorded, f"recorded default for {engine}"

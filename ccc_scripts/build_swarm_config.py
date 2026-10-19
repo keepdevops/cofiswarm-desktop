@@ -44,7 +44,7 @@ from roster_load import (  # noqa: E402,F401  (re-exported: callers and tests us
 )
 from swarm_profiles import (  # noqa: E402
     ENGINES, MIXED, ROSTERS_SUBDIR, list_profiles, profile_engine,
-    read_default_profile, resolve_engine, safe_profile as _safe_profile,
+    mlx_unsupported_reason, read_default_profile, resolve_engine, safe_profile as _safe_profile,
     write_default_profile,
 )
 
@@ -210,6 +210,15 @@ def main(argv: list[str] | None = None) -> int:
 
     config = build(root, profile)
     n = len(config["agents"])
+
+    # Before anything is written or spawned: an MLX agent on a host without MLX
+    # would only fail later, as an opaque spawn error from the proxy.
+    mlx_agents = [a.get("name") for a in config["agents"]
+                  if "mlx" in (a.get("backend"), a.get("engine"))]
+    if mlx_agents and mlx_unsupported_reason():
+        log.error("roster %r has MLX agents (%s): %s", profile or "stock",
+                  ", ".join(map(str, mlx_agents)), mlx_unsupported_reason())
+        return 2
 
     if profile is None:
         # Not emit(): rewriting the whole file from coordinator.json deleted every

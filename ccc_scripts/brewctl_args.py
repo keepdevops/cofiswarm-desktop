@@ -9,7 +9,12 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from swarm_profiles import ENGINES
+from swarm_profiles import ENGINES, mlx_unsupported_reason
+
+
+def _embedders() -> list[str]:
+    """Embedders that can run here; llama is the Linux default, mlx is Apple-only."""
+    return ["hash", "llama"] + ([] if mlx_unsupported_reason() else ["mlx"])
 
 
 def build_parser(rag_default: str) -> argparse.ArgumentParser:
@@ -59,12 +64,12 @@ def build_parser(rag_default: str) -> argparse.ArgumentParser:
         "index",
         help="Index a directory (requires RAG_ALLOW_FILE_INGEST=1)")
     idx.add_argument("path", type=Path)
-    idx.add_argument("--embedder", choices=["hash", "mlx"], default=rag_default)
+    idx.add_argument("--embedder", choices=_embedders(), default=rag_default)
 
     qry = rag_sub.add_parser("query", help="Top-k retrieval")
     qry.add_argument("text")
     qry.add_argument("-k", type=int, default=3)
-    qry.add_argument("--embedder", choices=["hash", "mlx"], default=rag_default)
+    qry.add_argument("--embedder", choices=_embedders(), default=rag_default)
 
     rag_sub.add_parser("sources", help="List ingested sources")
 
