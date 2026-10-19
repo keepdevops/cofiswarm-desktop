@@ -8,6 +8,9 @@
 # $MATRIX_BIN_DIR overrides it. This script bridges that gap so `npm run build:bin`
 # and build-dist.sh leave a ready-to-run stack with no manual copy step.
 #
+# Third-party libraries are bundled into $DEST/lib by bundle_native_libs.sh so
+# the binaries carry no absolute paths to the build host's Homebrew.
+#
 # macOS: each binary is ad-hoc codesigned — an unsigned coordinator/proxy is
 # SIGKILLed on arm64 with "Code Signature Invalid".
 set -euo pipefail
@@ -30,8 +33,8 @@ case "$DEST" in
 esac
 mkdir -p "$DEST"
 
-uname_s="$(uname -s)"
-for name in coordinator proxy matrix_config_service; do
+BINARIES=(coordinator proxy matrix_config_service)
+for name in "${BINARIES[@]}"; do
   built="$SRC/$name"
   if [ ! -f "$built" ]; then
     echo "[install-bin] FATAL: $built not found — run the build first" >&2
@@ -43,10 +46,20 @@ for name in coordinator proxy matrix_config_service; do
   else
     cp -f "$built" "$DEST/$name"
   fi
+done
+
+# Copy third-party dylibs into $DEST/lib and point the binaries at them
+# relatively, so dist/ runs on a machine without the build host's Homebrew.
+bash "$(dirname "$0")/bundle_native_libs.sh" "$DEST" "${BINARIES[@]}"
+
+# Sign last — bundling rewrites load commands, which invalidates a signature.
+uname_s="$(uname -s)"
+for name in "${BINARIES[@]}"; do
   if [ "$uname_s" = "Darwin" ]; then
     codesign --force --sign - "$DEST/$name"
   fi
   echo "[install-bin] installed $name -> $DEST/$name"
 done
 
+ls -la "$DEST"
 echo "[install-bin] done."

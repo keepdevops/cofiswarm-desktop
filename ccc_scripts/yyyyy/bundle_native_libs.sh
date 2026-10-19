@@ -1,0 +1,147 @@
+#!/bin/bash
+# bundle_native_libs.sh — make the installed native binaries relocatable.
+#
+# Usage: bundle_native_libs.sh <bin-dir> <binary>...
+#
+# macOS: the coordinator links Homebrew dylibs (libpq → openssl, krb5;
+# prometheus-cpp) by ABSOLUTE path, e.g. /opt/homebrew/opt/libpq/lib/libpq.5.dylib
+# and /opt/homebrew/Cellar/krb5/<ver>/lib/…, plus an LC_RPATH of /opt/homebrew/lib.
+# A dist/ tarball built that way only runs on a Mac with the same Homebrew
+# layout and versions. This copies every non-system dylib (transitively) into
+# <bin-dir>/lib/, rewrites each reference to @rpath/<name>, gives binaries an
+# @executable_path/lib rpath and the libs an @loader_path one, and ad-hoc signs
+# the libs. The caller signs the binaries afterwards (install_name_tool
+# invalidates their signature). Fails if any absolute non-system path remains.
+#
+# Linux: binaries reference libraries by soname, resolved by ld.so — there is no
+# absolute path to rewrite. This only fails if a dependency does not resolve.
+set -euo pipefail
+
+log() { echo "[bundle-libs] $*"; }
+err() { echo "[bundle-libs] ERROR: $*" >&2; }
+
+[ $# -ge 2 ] || { err "usage: $0 <bin-dir> <binary>..."; exit 2; }
+BIN_DIR="$1"; shift
+
+if [ "$(uname -s)" != "Darwin" ]; then
+  for b in "$@"; do
+    missing="$(ldd "$BIN_DIR/$b" 2>&1 | grep 'not found' || true)"
+    if [ -n "$missing" ]; then
+      err "$b has unresolved libraries:"; echo "$missing" >&2; exit 1
+    fi
+  done
+  log "Linux: all dependencies resolve by soname — nothing to bundle."
+  exit 0
+fi
+
+for tool in otool install_name_tool codesign; do
+  command -v "$tool" >/dev/null 2>&1 || { err "$tool not found — install the Xcode command line tools"; exit 1; }
+done
+
+LIB_DIR="$BIN_DIR/lib"
+rm -rf "$LIB_DIR"
+mkdir -p "$LIB_DIR"
+
+# System libraries stay as they are — they exist on every macOS install.
+is_system() { case "$1" in /usr/lib/*|/System/*) return 0 ;; *) return 1 ;; esac; }
+
+# Dependency install names of a Mach-O file (first line of otool -L is the file
+# itself; for a dylib the second is its own id, which we skip by name).
+deps_of() {
+  local self_id
+  self_id="$(otool -D "$1" | sed -n 2p)"
+  otool -L "$1" | tail -n +2 | awk '{print $1}' | while read -r d; do
+    [ "$d" = "$self_id" ] || echo "$d"
+  done
+}
+
+# LC_RPATH entries of a Mach-O file.
+rpaths_of() {
+  otool -l "$1" | awk '/cmd LC_RPATH/{f=1} f&&/ path /{print $2; f=0}'
+}
+
+# Resolve an install name (absolute, @rpath/, @loader_path/) to a real file.
+resolve() {
+  local ref="$1" from="$2" rp cand
+  case "$ref" in
+    @rpath/*)
+      for rp in $(rpaths_of "$from"); do
+        rp="${rp/@loader_path/$(dirname "$from")}"
+        rp="${rp/@executable_path/$(dirname "$from")}"
+        cand="$rp/${ref#@rpath/}"
+        [ -f "$cand" ] && { echo "$cand"; return 0; }
+      done ;;
+    @loader_path/*|@executable_path/*)
+      cand="$(dirname "$from")/${ref#@*_path/}"
+      [ -f "$cand" ] && { echo "$cand"; return 0; } ;;
+    *) [ -f "$ref" ] && { echo "$ref"; return 0; } ;;
+  esac
+  return 1
+}
+
+# Breadth-first walk. QUEUE holds files still to scan (originals for libs, so
+# @rpath refs resolve against the Homebrew tree they came from).
+QUEUE=()
+for b in "$@"; do
+  [ -f "$BIN_DIR/$b" ] || { err "missing binary: $BIN_DIR/$b"; exit 1; }
+  QUEUE+=("$BIN_DIR/$b")
+done
+BUNDLED=" "
+i=0
+while [ $i -lt ${#QUEUE[@]} ]; do
+  f="${QUEUE[$i]}"; i=$((i + 1))
+  for d in $(deps_of "$f"); do
+    is_system "$d" && continue
+    name="$(basename "$d")"
+    case "$BUNDLED" in *" $name "*) continue ;; esac
+    real="$(resolve "$d" "$f")" || { err "cannot resolve $d (needed by $f)"; exit 1; }
+    cp -L "$real" "$LIB_DIR/$name"
+    chmod u+w "$LIB_DIR/$name"
+    BUNDLED="$BUNDLED$name "
+    QUEUE+=("$real")
+    log "bundled $name  <- $real"
+  done
+done
+
+# Rewrite every non-system reference in a file to @rpath/<basename>, and replace
+# its rpaths with the single relative one given.
+relink() {
+  local f="$1" rpath="$2" d rp
+  # Drop the old signature first: rewriting would invalidate it anyway, and
+  # install_name_tool warns on every edit of a signed file.
+  codesign --remove-signature "$f"
+  for d in $(deps_of "$f"); do
+    is_system "$d" && continue
+    install_name_tool -change "$d" "@rpath/$(basename "$d")" "$f"
+  done
+  for rp in $(rpaths_of "$f"); do
+    install_name_tool -delete_rpath "$rp" "$f"
+  done
+  install_name_tool -add_rpath "$rpath" "$f"
+}
+
+for lib in "$LIB_DIR"/*.dylib; do
+  [ -f "$lib" ] || continue
+  relink "$lib" "@loader_path"
+  install_name_tool -id "@rpath/$(basename "$lib")" "$lib"
+  codesign --force --sign - "$lib"
+done
+for b in "$@"; do
+  relink "$BIN_DIR/$b" "@executable_path/lib"
+done
+
+# Fail loudly if anything absolute and non-system survived the rewrite.
+bad=0
+CHECK=()
+for b in "$@"; do CHECK+=("$BIN_DIR/$b"); done
+for lib in "$LIB_DIR"/*.dylib; do [ -f "$lib" ] && CHECK+=("$lib"); done
+for f in "${CHECK[@]}"; do
+  for d in $(deps_of "$f") $(rpaths_of "$f"); do
+    case "$d" in @*) continue ;; esac
+    is_system "$d" && continue
+    err "$f still references $d"; bad=1
+  done
+done
+[ $bad -eq 0 ] || exit 1
+[ "$BUNDLED" = " " ] && rmdir "$LIB_DIR"
+log "done — no absolute library paths remain."
