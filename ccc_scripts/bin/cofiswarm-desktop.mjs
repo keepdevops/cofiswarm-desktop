@@ -170,6 +170,8 @@ const shutdown = async (sig) => {
 };
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
+// Closing the terminal: the detached services no longer get the HUP themselves.
+process.on('SIGHUP', () => shutdown('SIGHUP'));
 
 // C++ services are critical. The proxy's exit shuts the app down. The coordinator
 // is replaced by the proxy on every configure (kill by port, respawn detached), so
