@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -38,8 +39,11 @@ inline std::string join_names(const std::vector<std::string>& v) {
 // (never -1, never SIGCHLD=SIG_IGN) keeps it from stealing exit statuses that
 // other code waits for, such as the convert jobs' waitpid(j.pid, WNOHANG).
 // Without this, every exited server/coordinator stays a zombie under the proxy.
-inline void reap_in_background(pid_t pid, const std::string& bin) {
-    std::thread([pid, bin] {
+// on_exit (optional) runs on this thread after the exit is logged — the only
+// way to observe it, since a second waitpid on the pid would race this one.
+inline void reap_in_background(pid_t pid, const std::string& bin,
+                               std::function<void(pid_t)> on_exit = {}) {
+    std::thread([pid, bin, on_exit] {
         int status = 0;
         pid_t r;
         do { r = waitpid(pid, &status, 0); } while (r == -1 && errno == EINTR);
@@ -52,6 +56,7 @@ inline void reap_in_background(pid_t pid, const std::string& bin) {
             std::cerr << "[spawn] " << bin << " (pid " << pid << ") killed by signal "
                       << WTERMSIG(status) << " (" << strsignal(WTERMSIG(status)) << ")\n";
         }
+        if (r != -1 && on_exit) on_exit(pid);
     }).detach();
 }
 
@@ -60,7 +65,8 @@ inline void reap_in_background(pid_t pid, const std::string& bin) {
 inline pid_t spawn_detached(const std::string& bin,
                             const std::vector<std::string>& args,
                             const std::string& log_path,
-                            bool use_path_search = false)
+                            bool use_path_search = false,
+                            std::function<void(pid_t)> on_exit = {})
 {
     int fd = open(log_path.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0644);
     if (fd < 0) fd = open("/dev/null", O_WRONLY);
@@ -88,7 +94,7 @@ inline pid_t spawn_detached(const std::string& bin,
         std::cerr << "[spawn] " << bin << ": " << strerror(rc) << "\n";
         pid = -1;
     } else {
-        reap_in_background(pid, bin);
+        reap_in_background(pid, bin, std::move(on_exit));
     }
 
     posix_spawn_file_actions_destroy(&fa);

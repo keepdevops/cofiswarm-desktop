@@ -3,6 +3,7 @@
 #include "httplib.h"
 #include "matrix_env.h"
 #include "proxy_configure_health.h"
+#include "proxy_coordinator_supervisor.h"
 #include "proxy_reap.h"
 
 #include <cerrno>
@@ -104,6 +105,7 @@ nlohmann::json proxy_shutdown_swarm() {
 
     const bool coord_was_up = coordinator_is_up();
     reap_inference_servers();
+    coord_supervisor::retire();  // a deliberate stop must not be restarted
     kill_coordinator();
     // Give SIGKILL a moment to drop the slot files before we unlink them.
     usleep(200 * 1000);

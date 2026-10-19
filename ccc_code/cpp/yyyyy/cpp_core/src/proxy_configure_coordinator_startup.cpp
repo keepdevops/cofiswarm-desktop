@@ -1,7 +1,7 @@
 #include "proxy_configure_coordinator_startup.h"
 
 #include "matrix_env.h"
-#include "proxy_configure.h"
+#include "proxy_coordinator_supervisor.h"
 
 #include "httplib.h"
 
@@ -24,6 +24,7 @@ void proxy_configure_spawn_coordinator(const std::string& proj) {
     // port — including the proxy's own forwarded connection to the coordinator —
     // so an unfiltered kill -9 can take the proxy down mid-reconfigure. Filtering
     // to the listening socket kills exactly the (old) coordinator.
+    coord_supervisor::retire();  // this kill is ours, not a crash
     std::string kill_cmd = "lsof -nP -iTCP:" + std::to_string(g_env.coordinator_port) +
                            " -sTCP:LISTEN -t | xargs kill -9 2>/dev/null";
     if (system(kill_cmd.c_str()) == -1)
@@ -39,8 +40,9 @@ void proxy_configure_spawn_coordinator(const std::string& proj) {
     if (access(coord_bin.c_str(), X_OK) != 0)
         std::cerr << "[Configure] ERROR: coordinator binary not executable at "
                   << coord_bin << " — run `npm run build:bin`\n";
-    spawn_detached(coord_bin, {"--config", g_env.active_config_path},
-                   proj + "/agent_logs/coordinator.log");
+    // Supervised: restarted if it dies on its own (proxy_coordinator_supervisor.h).
+    coord_supervisor::start(coord_bin, {"--config", g_env.active_config_path},
+                            proj + "/agent_logs/coordinator.log");
 
     auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(8);
     bool coord_ready = false;
