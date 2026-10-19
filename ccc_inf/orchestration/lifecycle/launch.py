@@ -21,22 +21,31 @@ REPO = Path(__file__).resolve().parents[3]
 
 
 def _source_env_file(path: Path) -> dict[str, str]:
-    """Run `bash -c 'source <path> && env'` to capture exported vars."""
+    """Run `bash -c 'set -a; source <path>; env -0'` to capture exported vars.
+
+    `set -a` exports the file's shell functions too (llama-bin.sh's
+    default_llama_server), and `env` prints them as multi-line BASH_FUNC_*%%
+    entries. Splitting on newlines kept only the first line of the body, so
+    every /bin/sh the proxy later ran failed to import the truncated function.
+    NUL-separated output keeps multi-line values whole; functions are dropped.
+    """
     if not path.is_file():
         return {}
     try:
         out = subprocess.run(
-            ["bash", "-c", f"set -a; source {path}; env"],
+            ["bash", "-c", f"set -a; source {path}; env -0"],
             capture_output=True, text=True, check=True,
         )
     except subprocess.CalledProcessError as exc:
         logger.error("sourcing %s failed: %s", path, exc)
         return {}
     env: dict[str, str] = {}
-    for line in out.stdout.splitlines():
-        if "=" not in line:
+    for entry in out.stdout.split("\0"):
+        if "=" not in entry:
             continue
-        k, v = line.split("=", 1)
+        k, v = entry.split("=", 1)
+        if k.startswith("BASH_FUNC_"):
+            continue
         env[k] = v
     return env
 
