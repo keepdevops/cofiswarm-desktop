@@ -53,14 +53,6 @@ brewctl rag health                   # probe pgvector connectivity
 accidental file ingest). It keeps `agent://…` history and removes everything
 else.
 
-## Tests
-
-- `ccc_test/python/rag/test_rag.py` — store guard: file paths dropped by
-  default, kept under override, pool never touched when all rows blocked.
-- `ccc_test/python/test_brewctl_rag.py` — `_index` no-op when ingest
-  disabled, `purge-files` dry-run/apply/no-op paths, and the launch script's
-  `--no-index` invocation.
-
 ## Plan in swarm, build in OpenHands
 
 1. Plan the feature in the swarm, then find its **full** session ID

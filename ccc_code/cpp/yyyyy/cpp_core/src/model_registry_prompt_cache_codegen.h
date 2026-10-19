@@ -4,7 +4,7 @@
 // Deliberately NOT behind MATRIX_MLX_EMBED and NOT dependent on <Python.h>:
 // build_stream_setup only assembles the Python *source* that the embed runtime
 // later executes. Keeping it Python-free lets it be unit-tested standalone
-// (ccc_test/cpp/test_prompt_cache_codegen.cpp) — the #291 regression (kv_bits being
+// — the #291 regression (kv_bits being
 // passed to make_prompt_cache, which has no such kwarg) is a codegen mistake, so
 // the guard belongs here, not in a live-MLX integration test.
 

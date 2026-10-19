@@ -97,16 +97,25 @@ target_link_libraries(matrix_mlx_embed_lib PUBLIC
   "${ACCEL_FW}"
   "${FOUNDATION_FW}")
 
-# ── Probe binary (MS-151) ────────────────────────────────────────────────────
-add_executable(mlx_embed_probe
-  ../../../../ccc_test/cpp/mlx_embed_probe.cpp)
+# ── Probe binaries (MS-151) ──────────────────────────────────────────────────
+# Probe sources are local-only test tooling (gitignored ccc_test/cpp/), so a
+# checkout without them builds the libraries and skips the probes.
+set(MATRIX_PROBE_SRC "${CMAKE_CURRENT_SOURCE_DIR}/../../../../ccc_test/cpp")
+if(EXISTS "${MATRIX_PROBE_SRC}/mlx_embed_probe.cpp")
+  set(MATRIX_HAVE_PROBES ON)
+else()
+  set(MATRIX_HAVE_PROBES OFF)
+  message(WARNING "MLX probe sources not found in ${MATRIX_PROBE_SRC} (local-only) — skipping probes")
+endif()
 
-target_link_libraries(mlx_embed_probe PRIVATE matrix_mlx_embed_lib)
-target_compile_definitions(mlx_embed_probe PRIVATE MATRIX_MLX_EMBED=1)
-
-set_target_properties(mlx_embed_probe PROPERTIES
-  BUILD_RPATH  "${MLX_PREFIX}/lib/python3.12/site-packages/mlx/lib;${MLX_PREFIX}/lib"
-  INSTALL_RPATH "${MLX_PREFIX}/lib/python3.12/site-packages/mlx/lib;${MLX_PREFIX}/lib")
+if(MATRIX_HAVE_PROBES)
+  add_executable(mlx_embed_probe "${MATRIX_PROBE_SRC}/mlx_embed_probe.cpp")
+  target_link_libraries(mlx_embed_probe PRIVATE matrix_mlx_embed_lib)
+  target_compile_definitions(mlx_embed_probe PRIVATE MATRIX_MLX_EMBED=1)
+  set_target_properties(mlx_embed_probe PROPERTIES
+    BUILD_RPATH  "${MLX_PREFIX}/lib/python3.12/site-packages/mlx/lib;${MLX_PREFIX}/lib"
+    INSTALL_RPATH "${MLX_PREFIX}/lib/python3.12/site-packages/mlx/lib;${MLX_PREFIX}/lib")
+endif()
 
 # ── CPython embedding (MS-152) ────────────────────────────────────────────────
 # Locate the Python 3.12 shared library and headers inside MLX_PREFIX (the
@@ -131,42 +140,44 @@ if(EXISTS "${PY_INCLUDE}/Python.h" AND EXISTS "${PY_LIB}")
     matrix_mlx_embed_lib
     "${PY_LIB}")
 
-  add_executable(mlx_generate_probe
-    ../../../../ccc_test/cpp/mlx_generate_probe.cpp)
+  if(MATRIX_HAVE_PROBES)
+    add_executable(mlx_generate_probe
+      "${MATRIX_PROBE_SRC}/mlx_generate_probe.cpp")
 
-  target_link_libraries(mlx_generate_probe PRIVATE matrix_mlx_generate_lib)
-  target_compile_definitions(mlx_generate_probe PRIVATE MATRIX_MLX_EMBED=1)
+    target_link_libraries(mlx_generate_probe PRIVATE matrix_mlx_generate_lib)
+    target_compile_definitions(mlx_generate_probe PRIVATE MATRIX_MLX_EMBED=1)
 
-  set_target_properties(mlx_generate_probe PROPERTIES
-    BUILD_RPATH  "${MLX_PREFIX}/lib"
-    INSTALL_RPATH "${MLX_PREFIX}/lib")
+    set_target_properties(mlx_generate_probe PROPERTIES
+      BUILD_RPATH  "${MLX_PREFIX}/lib"
+      INSTALL_RPATH "${MLX_PREFIX}/lib")
 
-  # MS-153: warm/cold/RSS benchmark probe (reuses matrix_mlx_generate_lib).
-  add_executable(mlx_bench_probe
-    ../../../../ccc_test/cpp/mlx_bench_probe.cpp)
-  target_link_libraries(mlx_bench_probe PRIVATE matrix_mlx_generate_lib)
-  target_compile_definitions(mlx_bench_probe PRIVATE MATRIX_MLX_EMBED=1)
-  set_target_properties(mlx_bench_probe PROPERTIES
-    BUILD_RPATH  "${MLX_PREFIX}/lib"
-    INSTALL_RPATH "${MLX_PREFIX}/lib")
+    # MS-153: warm/cold/RSS benchmark probe (reuses matrix_mlx_generate_lib).
+    add_executable(mlx_bench_probe
+      "${MATRIX_PROBE_SRC}/mlx_bench_probe.cpp")
+    target_link_libraries(mlx_bench_probe PRIVATE matrix_mlx_generate_lib)
+    target_compile_definitions(mlx_bench_probe PRIVATE MATRIX_MLX_EMBED=1)
+    set_target_properties(mlx_bench_probe PROPERTIES
+      BUILD_RPATH  "${MLX_PREFIX}/lib"
+      INSTALL_RPATH "${MLX_PREFIX}/lib")
 
-  # MS-161 Phase B: model registry probe (load-once + resident reuse).
-  add_executable(mlx_registry_probe
-    ../../../../ccc_test/cpp/mlx_registry_probe.cpp)
-  target_link_libraries(mlx_registry_probe PRIVATE matrix_mlx_generate_lib)
-  target_compile_definitions(mlx_registry_probe PRIVATE MATRIX_MLX_EMBED=1)
-  set_target_properties(mlx_registry_probe PROPERTIES
-    BUILD_RPATH  "${MLX_PREFIX}/lib"
-    INSTALL_RPATH "${MLX_PREFIX}/lib")
+    # MS-161 Phase B: model registry probe (load-once + resident reuse).
+    add_executable(mlx_registry_probe
+      "${MATRIX_PROBE_SRC}/mlx_registry_probe.cpp")
+    target_link_libraries(mlx_registry_probe PRIVATE matrix_mlx_generate_lib)
+    target_compile_definitions(mlx_registry_probe PRIVATE MATRIX_MLX_EMBED=1)
+    set_target_properties(mlx_registry_probe PROPERTIES
+      BUILD_RPATH  "${MLX_PREFIX}/lib"
+      INSTALL_RPATH "${MLX_PREFIX}/lib")
 
-  # MS-160: concurrency efficiency probe (GIL under multi-agent load).
-  add_executable(mlx_concurrency_probe
-    ../../../../ccc_test/cpp/mlx_concurrency_probe.cpp)
-  target_link_libraries(mlx_concurrency_probe PRIVATE matrix_mlx_generate_lib)
-  target_compile_definitions(mlx_concurrency_probe PRIVATE MATRIX_MLX_EMBED=1)
-  set_target_properties(mlx_concurrency_probe PROPERTIES
-    BUILD_RPATH  "${MLX_PREFIX}/lib"
-    INSTALL_RPATH "${MLX_PREFIX}/lib")
+    # MS-160: concurrency efficiency probe (GIL under multi-agent load).
+    add_executable(mlx_concurrency_probe
+      "${MATRIX_PROBE_SRC}/mlx_concurrency_probe.cpp")
+    target_link_libraries(mlx_concurrency_probe PRIVATE matrix_mlx_generate_lib)
+    target_compile_definitions(mlx_concurrency_probe PRIVATE MATRIX_MLX_EMBED=1)
+    set_target_properties(mlx_concurrency_probe PROPERTIES
+      BUILD_RPATH  "${MLX_PREFIX}/lib"
+      INSTALL_RPATH "${MLX_PREFIX}/lib")
+  endif()
 else()
   message(WARNING
     "Python 3.12 not found at ${MLX_PREFIX} — skipping mlx_generate_probe. "

@@ -288,5 +288,4 @@ echo "Building matrix_config_service..."
 ls -lart "$ROOT/matrix_config_service"
 
 echo "Production build complete: coordinator + proxy + matrix_config_service + libmatrix_modes.a."
-echo "C++ unit-test binaries are built separately by build_cpp_tests.sh."
 # EOF

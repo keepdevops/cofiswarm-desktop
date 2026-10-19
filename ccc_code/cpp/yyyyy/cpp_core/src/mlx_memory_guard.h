@@ -53,7 +53,7 @@ inline json check(const Config& cfg) {
 // MS-171 Phase B: PURE eviction decision — given a config and a memory reading,
 // should proactive eviction fire? Guard must be enabled, evict_at_pct in (0,100],
 // telemetry sane (total>0), and pressure% at/above the mark. No I/O, so it is
-// unit-tested directly (ccc_test/cpp/test_mlx_mem_guard.cpp) instead of grep-asserted.
+// unit-tested directly instead of grep-asserted.
 inline bool pressure_exceeds_at(const Config& cfg, double total_gb, double free_gb) {
     if (!cfg.enabled || cfg.evict_at_pct <= 0 || cfg.evict_at_pct > 100)
         return false;
