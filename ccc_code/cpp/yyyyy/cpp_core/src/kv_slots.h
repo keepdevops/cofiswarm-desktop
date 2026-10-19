@@ -23,6 +23,12 @@
 
 namespace kv_slots {
 
+/**
+ * Log PORT's probe result only when it changes: ERROR, or "" once it answers
+ * again. Thread-safe; snapshot() probes ports concurrently.
+ */
+void report_port(int port, const std::string& error);
+
 /** Record that AGENT's request was served by SLOT on PORT. */
 void note(int port, int slot, const std::string& agent,
           long prompt_tokens, long completion_tokens, long cached_tokens);

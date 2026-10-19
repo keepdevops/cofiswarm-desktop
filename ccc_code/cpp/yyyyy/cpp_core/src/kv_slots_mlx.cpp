@@ -4,7 +4,6 @@
 // at GET /kv; this joins each cached session to an agent on the port.
 #include "kv_slots.h"
 
-#include <iostream>
 #include <map>
 
 using json = nlohmann::json;
@@ -42,7 +41,7 @@ json query_mlx_port(int port, const std::vector<const Agent*>& agents) {
                      : r->status == 404
                          ? std::string("no /kv: MLX server not started via mlx_lm_metrics_server.py")
                          : "/kv returned HTTP " + std::to_string(r->status);
-        std::cerr << "⚠️  [kv/slots:" << port << "] " << out["error"].get<std::string>() << std::endl;
+        report_port(port, out["error"].get<std::string>());
         return out;
     }
     json kv;
@@ -50,9 +49,10 @@ json query_mlx_port(int port, const std::vector<const Agent*>& agents) {
         kv = json::parse(r->body);
     } catch (const std::exception& e) {
         out["error"] = std::string("unparseable /kv: ") + e.what();
-        std::cerr << "⚠️  [kv/slots:" << port << "] " << out["error"].get<std::string>() << std::endl;
+        report_port(port, out["error"].get<std::string>());
         return out;
     }
+    report_port(port, "");
     if (!kv.value("ok", false)) {
         out["error"] = kv.value("error", std::string("MLX /kv reported failure"));
         return out;

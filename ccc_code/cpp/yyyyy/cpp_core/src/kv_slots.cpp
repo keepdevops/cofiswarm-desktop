@@ -21,6 +21,12 @@ struct Entry {
 std::mutex g_mu;
 std::map<std::pair<int, int>, Entry> g_ledger;   // (port, slot) -> last request
 
+// Last error logged per port ("" = reachable). The UI polls /api/kv/slots every
+// few seconds, and before Launch no roster port answers, so logging each failed
+// probe flooded the console. Only changes of state are logged.
+std::mutex g_state_mu;
+std::map<int, std::string> g_port_state;
+
 long now_ms_since(std::chrono::steady_clock::time_point t) {
     return static_cast<long>(std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - t).count());
@@ -35,9 +41,10 @@ json query_port(int port, const std::vector<std::string>& names) {
     if (!r || r->status != 200) {
         out["error"] = r ? "/metrics returned HTTP " + std::to_string(r->status)
                          : std::string("llama-server unreachable");
-        std::cerr << "⚠️  [kv/slots:" << port << "] " << out["error"].get<std::string>() << std::endl;
+        report_port(port, out["error"].get<std::string>());
         return out;
     }
+    report_port(port, "");
     const SlotMetrics m = parse_metrics(r->body);
     if (!m.ok) {
         out["error"] = "no per-slot KV series: build llama-server with "
@@ -88,6 +95,20 @@ json query_port(int port, const std::vector<std::string>& names) {
 }
 
 }  // namespace
+
+void report_port(int port, const std::string& error) {
+    std::lock_guard<std::mutex> lk(g_state_mu);
+    auto it = g_port_state.find(port);
+    const bool seen = it != g_port_state.end();
+    if (seen && it->second == error) return;
+    if (!error.empty()) {
+        std::cerr << "⚠️  [kv/slots:" << port << "] " << error
+                  << " (logged once until it changes)" << std::endl;
+    } else if (seen) {
+        std::cerr << "✅ [kv/slots:" << port << "] reachable again" << std::endl;
+    }
+    g_port_state[port] = error;
+}
 
 void note(int port, int slot, const std::string& agent,
           long prompt_tokens, long completion_tokens, long cached_tokens) {
