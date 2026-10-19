@@ -18,6 +18,7 @@ choice, not a code change.
     build_swarm_config.py --list                # show available profiles
     build_swarm_config.py --profile NAME        # build + validate, write nothing
     build_swarm_config.py --profile NAME --activate     # -> swarm-config.json
+    build_swarm_config.py --stock --output FILE # fresh, from tracked config only
 
 Only --activate changes what the stack boots with: the proxy serves
 <repo>/swarm-config.json as the default roster (proxy_routes.cpp:55) until a
@@ -149,8 +150,24 @@ def main(argv: list[str] | None = None) -> int:
                         help="select the stack-wide inference engine "
                              f"({'|'.join(ENGINES)}); resolves to that engine's "
                              "roster profile and activates it")
+    parser.add_argument("--output", type=Path, metavar="FILE", default=None,
+                        help="write a fresh build (stock, or --profile) to FILE from "
+                             "tracked config only — never reads or writes the live "
+                             "swarm-config.json, nor the default marker. For dist.")
     args = parser.parse_args(argv)
     root = args.root.resolve()
+
+    if args.output:
+        if args.engine or args.activate or args.set_default:
+            log.error("--output takes only --stock or --profile")
+            return 2
+        profile = safe_profile(args.profile) if args.profile else None
+        config = build(root, profile)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(config, indent=2, sort_keys=True) + "\n")
+        log.info("wrote %s: %d agents (%s)", args.output, len(config["agents"]),
+                 f"profile {profile}" if profile else "stock")
+        return 0
 
     if args.set_default:
         name = safe_profile(args.set_default)

@@ -5,12 +5,20 @@
 # This is the reference build: `npm run build:bin` produces the same binaries into
 # the same dist/bin/, so dev runs what ships.
 #
+# Every run starts from an empty dist/ and ends with verify-dist.sh, so a build
+# either produces the complete, clean tree or fails — never a half-updated one.
+# dist/BUILD_INFO.json records what it was built from; dist/SHA256SUMS lists
+# every shipped file. Tarballs need a committed tree (--allow-dirty overrides),
+# so a shipped artifact can always be traced to, and rebuilt from, one commit.
+#
 # Usage:
 #   bash ccc_scripts/build-dist.sh                  # build dist/
 #   bash ccc_scripts/build-dist.sh --dist-tarball   # also emit cofiswarm-desktop-<plat>-dist-<stamp>.tar.gz (the shippable distribution)
-#   bash ccc_scripts/build-dist.sh --release-tarball # also emit dist/cofiswarm-desktop-<plat>-<stamp>.tar.gz (binaries only; legacy)
+#   bash ccc_scripts/build-dist.sh --release-tarball # also emit cofiswarm-desktop-<plat>-<stamp>.tar.gz (binaries only; legacy)
 # <stamp> is the build's UTC date+time, YYYYMMDD-HHMMSSZ — one per run, shared by both.
-# Both flags may be combined.
+#   bash ccc_scripts/build-dist.sh --bash-build     # binaries via build_cpp_binaries.sh instead of CMake
+#   bash ccc_scripts/build-dist.sh --allow-dirty    # allow tarballs from uncommitted changes
+# Both tarball flags may be combined.
 set -euo pipefail
 
 # Repo root — robust to where this script is invoked from.
@@ -20,59 +28,97 @@ cd "$ROOT"
 # ── options ──────────────────────────────────────────────────────────────────
 RELEASE_TARBALL=0   # binaries-only cofiswarm-desktop-<plat>-<stamp>.tar.gz (legacy)
 DIST_TARBALL=0      # self-contained tarball of the whole dist/ tree (the deliverable)
+BIN_BUILDER=""      # build-dist-bin.sh builder: CMake by default, --bash-build for build_cpp_binaries.sh
+ALLOW_DIRTY=0
 for arg in "$@"; do
   case "$arg" in
     --release-tarball) RELEASE_TARBALL=1 ;;
     --dist-tarball)    DIST_TARBALL=1 ;;
-    *) echo "[build-dist] unknown option: $arg (expected --dist-tarball / --release-tarball)" >&2; exit 2 ;;
+    --bash-build)      BIN_BUILDER=--bash ;;
+    --allow-dirty)     ALLOW_DIRTY=1 ;;
+    *) echo "[build-dist] unknown option: $arg (expected --dist-tarball / --release-tarball / --bash-build / --allow-dirty)" >&2; exit 2 ;;
   esac
 done
 
-VERSION="$(node -p "require('./package.json').version" 2>/dev/null || echo dev)"
+# ── preflight: fail before touching dist/, not halfway through ───────────────
+die() { echo "[build-dist] ERROR: $*" >&2; exit 1; }
+for tool in node npx python3 git; do
+  command -v "$tool" >/dev/null 2>&1 || die "$tool not found"
+done
+if [ -n "$BIN_BUILDER" ]; then command -v c++ >/dev/null 2>&1 || die "c++ not found"
+else command -v cmake >/dev/null 2>&1 || die "cmake not found (or pass --bash-build)"; fi
+[ -d "$ROOT/node_modules/@craco" ] || die "node_modules missing — run 'npm ci' first"
+
+VERSION="$(node -p "require('./package.json').version")" || die "cannot read version from package.json"
+[ -n "$VERSION" ] || die "package.json has no version"
+COMMIT="$(git rev-parse HEAD)"
+DIRTY=false
+[ -z "$(git status --porcelain)" ] || DIRTY=true
+if [ "$DIRTY" = true ]; then
+  if [ $((DIST_TARBALL + RELEASE_TARBALL)) -gt 0 ] && [ "$ALLOW_DIRTY" = 0 ]; then
+    die "uncommitted changes — a tarball must be rebuildable from commit ${COMMIT:0:7}. Commit, or pass --allow-dirty."
+  fi
+  echo "[build-dist] WARNING: building from uncommitted changes (recorded in BUILD_INFO.json)" >&2
+fi
+
 # Taken once, at start, so every tarball from this run carries the same stamp.
 STAMP="$(date -u +%Y%m%d-%H%M%SZ)"
-echo "[build-dist] Cofiswarm/Matrix v${VERSION} — compiling distribution into dist/"
+echo "[build-dist] Cofiswarm/Matrix v${VERSION} @ ${COMMIT:0:7}$([ "$DIRTY" = true ] && echo ' (dirty)') — compiling distribution into dist/"
 
-# ── 1/4  Web UI ──────────────────────────────────────────────────────────────
-echo "[build-dist] 1/4  building web UI (craco build)…"
+# Start from nothing: no file from an earlier build may survive into this one.
+rm -rf "$ROOT/dist"
+mkdir -p "$ROOT/dist"
+
+# ── 1/3  Web UI ──────────────────────────────────────────────────────────────
+echo "[build-dist] 1/3  building web UI (craco build)…"
 # craco (not bare react-scripts) — craco.config.js remaps CRA's src/+public/ to
 # the post-reorg ccc_ui/ tree, which react-scripts wouldn't find.
 REACT_APP_VERSION="$VERSION" npx --no-install craco build
 
-# ── 2/4  Native C++ binaries ─────────────────────────────────────────────────
-# build_cpp_binaries.sh derives ROOT from its own dir/.. — run it from a temp
-# subdir of the yyyyy tree so ROOT lands on yyyyy and the outputs go there
-# (leaving the repo-root binaries untouched).
-echo "[build-dist] 2/4  building C++ binaries (MATRIX_MLX_NATIVE_COORD=1)…"
-# Post-reorg the cpp tree lives under ccc_code/cpp/yyyyy (was $ROOT/yyyyy).
-CPP_TREE="$ROOT/ccc_code/cpp/yyyyy"
-BUILD_TMP="$CPP_TREE/_distbuild"
-mkdir -p "$BUILD_TMP"
-cp "$ROOT/ccc_scripts/yyyyy/build_cpp_binaries.sh" "$BUILD_TMP/"
-( cd "$BUILD_TMP" && MATRIX_MLX_NATIVE_COORD=1 bash build_cpp_binaries.sh )
-rm -rf "$BUILD_TMP"
+# ── 2/3  Native C++ binaries → dist/bin/ ─────────────────────────────────────
+# Clean rebuild of coordinator / proxy / matrix_config_service, installed with
+# their dylibs bundled into dist/bin/lib and verified. See build-dist-bin.sh.
+echo "[build-dist] 2/3  rebuilding C++ binaries into dist/bin/…"
+bash "$ROOT/ccc_scripts/build-dist-bin.sh" ${BIN_BUILDER:+"$BIN_BUILDER"}
 
-# ── 3/4  Stage web + config + python + INSTALL.md ────────────────────────────
-echo "[build-dist] 3/4  staging web + config + python…"
+# ── 3/3  Stage web + config + python + INSTALL.md ────────────────────────────
+echo "[build-dist] 3/3  staging web + config + python…"
 bash "$ROOT/ccc_scripts/xxxxx/stage-dist.sh"
 
-# ── 4/4  Place the native binaries into dist/bin/ ────────────────────────────
-echo "[build-dist] 4/4  placing binaries into dist/bin/…"
-# Same installer as `npm run build:bin`: exits non-zero if any binary is missing,
-# and ad-hoc codesigns on macOS. Pinned to dist/bin regardless of the caller's env.
-MATRIX_BIN_DIR="$ROOT/dist/bin" bash "$ROOT/ccc_scripts/yyyyy/install_cpp_binaries.sh"
+# ── provenance + gate ────────────────────────────────────────────────────────
+python3 - "$ROOT/dist/BUILD_INFO.json" "$VERSION" "$COMMIT" "$DIRTY" "$STAMP" \
+          "${BIN_BUILDER:-cmake}" <<'PY'
+import json, platform, subprocess, sys
+out, version, commit, dirty, stamp, builder = sys.argv[1:]
+def ver(*cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, check=True).stdout.splitlines()[0]
+    except Exception as exc:  # recorded, not fatal: provenance is best-effort per tool
+        print(f"[build-dist] could not query {cmd[0]}: {exc}", file=sys.stderr)
+        return None
+info = {
+    "product": "cofiswarm-desktop", "version": version, "commit": commit,
+    "dirty": dirty == "true", "built_utc": stamp,
+    "platform": f"{platform.system().lower()}-{platform.machine()}",
+    "native_builder": builder.lstrip("-"),
+    "toolchain": {"node": ver("node", "--version"), "python": platform.python_version(),
+                  "cxx": ver("c++", "--version"), "cmake": ver("cmake", "--version")},
+}
+open(out, "w").write(json.dumps(info, indent=2, sort_keys=True) + "\n")
+PY
+bash "$ROOT/ccc_scripts/verify-dist.sh" "$ROOT/dist"
+( cd "$ROOT/dist" && find . -type f ! -path './python/.venv/*' ! -name SHA256SUMS -print0 \
+    | LC_ALL=C sort -z | xargs -0 shasum -a 256 > SHA256SUMS )
+echo "[build-dist] wrote dist/BUILD_INFO.json + dist/SHA256SUMS ($(wc -l < "$ROOT/dist/SHA256SUMS" | tr -d ' ') files)"
 
 # Optional: emit the self-contained distribution tarball — the actual deliverable.
 # Packs the whole dist/ tree so it extracts to dist/ (matching dist/INSTALL.md's
-# `cd dist`). Excludes the machine-specific venv (install.sh rebuilds it) and any
-# sibling tarballs left in dist/ from a previous run.
+# `cd dist`). Excludes the machine-specific venv (install.sh rebuilds it).
 if [ "$DIST_TARBALL" = 1 ]; then
   PLAT="$(node -p 'process.platform + "-" + process.arch')"
   TAR="$ROOT/cofiswarm-desktop-${PLAT}-dist-${STAMP}.tar.gz"
   tar -czf "$TAR" -C "$ROOT" \
     --exclude='dist/python/.venv' \
-    --exclude='dist/cofiswarm-desktop-*.tar.gz' \
-    --exclude='dist/cofiswarm-desktop-*.tar.gz.sha256' \
     dist
   ( cd "$(dirname "$TAR")" && shasum -a 256 "$(basename "$TAR")" > "$(basename "$TAR").sha256" )
   echo "[build-dist] dist tarball: $TAR (+ .sha256)"
@@ -83,9 +129,9 @@ fi
 # Wrapped in a top dir so it extracts with --strip-components=1.
 if [ "$RELEASE_TARBALL" = 1 ]; then
   PLAT="$(node -p 'process.platform + "-" + process.arch')"
-  TAR="$ROOT/dist/cofiswarm-desktop-${PLAT}-${STAMP}.tar.gz"
+  TAR="$ROOT/cofiswarm-desktop-${PLAT}-${STAMP}.tar.gz"
   TMP="$(mktemp -d)"; mkdir -p "$TMP/cofiswarm-desktop-${PLAT}/bin"
-  cp "$ROOT/dist/bin/"* "$TMP/cofiswarm-desktop-${PLAT}/bin/"
+  cp -R "$ROOT/dist/bin/"* "$TMP/cofiswarm-desktop-${PLAT}/bin/"
   tar -czf "$TAR" -C "$TMP" "cofiswarm-desktop-${PLAT}"
   ( cd "$(dirname "$TAR")" && shasum -a 256 "$(basename "$TAR")" > "$(basename "$TAR").sha256" )
   rm -rf "$TMP"

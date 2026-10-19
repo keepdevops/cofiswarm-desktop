@@ -1,0 +1,67 @@
+#!/bin/bash
+# verify-dist.sh — refuse a dist/ that is incomplete or carries anything that
+# must not ship. build-dist.sh runs it last; it also runs on its own:
+#   bash ccc_scripts/verify-dist.sh [DIST_DIR]
+#
+# Checks: every required file present; config JSON parses; nothing test-related,
+# no source maps, per-machine markers, caches, or repo-only licensing tooling;
+# no text file names the build host's repo path; on macOS no binary or bundled
+# dylib links an absolute non-system path. dist/python/.venv (created on the
+# target by install.sh) is ignored.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && while [ ! -f package.json ] && [ "$PWD" != / ]; do cd ..; done && pwd)"
+DIST="${1:-$ROOT/dist}"
+[ -d "$DIST" ] || { echo "[verify-dist] ERROR: $DIST does not exist" >&2; exit 1; }
+
+fail=0
+bad() { echo "[verify-dist] FAIL: $*" >&2; fail=1; }
+
+# ── required ─────────────────────────────────────────────────────────────────
+for f in bin/coordinator bin/proxy bin/matrix_config_service \
+         web/index.html config/default.json config/coordinator.json \
+         config/stack-defaults.json python/requirements.txt \
+         python/scripts/rag-ingest-server.py \
+         cofiswarm-desktop.mjs stack-ports.mjs cofiswarm-desktop-uninstall.mjs \
+         install.sh INSTALL.md LICENSE-DESKTOP.md BUILD_INFO.json; do
+  [ -e "$DIST/$f" ] || bad "missing $f"
+done
+for b in coordinator proxy matrix_config_service; do
+  [ -x "$DIST/bin/$b" ] || bad "bin/$b is not executable"
+done
+for j in "$DIST"/config/*.json "$DIST/BUILD_INFO.json"; do
+  [ -f "$j" ] || continue
+  python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$j" 2>/dev/null \
+    || bad "invalid JSON: ${j#$DIST/}"
+done
+
+# ── forbidden ────────────────────────────────────────────────────────────────
+forbidden="$(cd "$DIST" && find . -path ./python/.venv -prune -o \( \
+    -name 'test_*' -o -name '*_test' -o -name '*_test.*' -o -name '*.test.*' \
+    -o -name '*.spec.*' -o -name 'conftest.py' -o -name 'setupTests.js' \
+    -o -name tests -o -name __tests__ -o -name build-tests \
+    -o -name '*.map' -o -name '*.dSYM' -o -name '.default*' \
+    -o -name __pycache__ -o -name '*.pyc' -o -name '.DS_Store' \
+    -o -name license.mjs -o -name pubkey.pem -o -name '*.tar.gz' -o -name '*.sha256' \
+    \) -print)"
+if [ -n "$forbidden" ]; then
+  bad "files that must not ship:"; echo "$forbidden" | sed 's/^/    /' >&2
+fi
+
+# ── build-host paths ─────────────────────────────────────────────────────────
+leaks="$(grep -rIl --exclude-dir=.venv -F "$ROOT" "$DIST" 2>/dev/null || true)"
+if [ -n "$leaks" ]; then
+  bad "text files name the build host's repo path ($ROOT):"; echo "$leaks" | sed 's/^/    /' >&2
+fi
+
+if [ "$(uname -s)" = Darwin ]; then
+  for f in "$DIST"/bin/coordinator "$DIST"/bin/proxy "$DIST"/bin/matrix_config_service "$DIST"/bin/lib/*.dylib; do
+    [ -f "$f" ] || continue
+    abs="$(otool -L "$f" | tail -n +2 | awk '{print $1}' | grep -Ev '^(@|/usr/lib/|/System/)' || true)"
+    [ -z "$abs" ] || bad "${f#$DIST/} links absolute path(s): $abs"
+    codesign -v "$f" 2>/dev/null || bad "${f#$DIST/} has an invalid signature"
+  done
+fi
+
+[ $fail -eq 0 ] || { echo "[verify-dist] dist/ is NOT shippable" >&2; exit 1; }
+echo "[verify-dist] OK — $DIST is complete and clean."
