@@ -1,0 +1,30 @@
+---
+- name: Scan summary
+  ansible.builtin.debug:
+    msg: >-
+      {{ scan_results | map(attribute='status')
+         | zip(scan_results | map(attribute='area'),
+               scan_results | map(attribute='tool'),
+               scan_results | map(attribute='detail'))
+         | map('join', '  |  ') | list }}
+
+- name: Write summary file
+  ansible.builtin.copy:
+    dest: "{{ reports_dir }}/SUMMARY.json"
+    content: "{{ scan_results | to_nice_json }}\n"
+    mode: '0644'
+
+- name: Gate on {{ severities }} findings and scanner errors
+  ansible.builtin.fail:
+    msg: >-
+      {{ failed | length }} of {{ scan_results | length }} scans not clean:
+      {{ failed | map(attribute='area') | zip(failed | map(attribute='tool'),
+         failed | map(attribute='status')) | map('join', ' ') | join(', ') }}.
+      Per-scan tables: {{ reports_dir }}/<area>.<tool>.txt
+  vars:
+    failed: "{{ scan_results | rejectattr('status', 'equalto', 'clean') | list }}"
+  when: failed | length > 0
+
+- name: Log compliance approval
+  ansible.builtin.debug:
+    msg: "SUCCESS: every area clean of {{ severities }} findings ({{ scan_results | length }} scans)."

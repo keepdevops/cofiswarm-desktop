@@ -1,0 +1,57 @@
+---
+# Full vulnerability audit of what a Cofiswarm Desktop production install runs.
+# Entry point: ./cofiswarm-ansible-scan.sh (runs the host inventory first, then
+# this playbook inside the workspace-scanner image).
+#
+# Every area is scanned even when an earlier one has findings; the gate is the
+# last task, so one run shows the whole picture.
+- name: Audit the full Cofiswarm Desktop production payload
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    payload_dir: "./dist"   # build-dist.sh output; override with -e payload_dir=...
+    reports_dir: "./build_reports"
+    host_dir: "{{ reports_dir }}/host"   # written on the Mac by inventory_host.py
+    scan_dir: "./ccc_scripts/scan"
+    severities: "HIGH,CRITICAL"
+    pgvector_image: "pgvector/pgvector:pg16"   # ccc_docker/pgvector/docker-compose.yml
+    pgvector_platform: "linux/arm64"
+    linux_arches: [x86_64, aarch64]
+    linux_python: "3.11"
+    scan_results: []
+
+  tasks:
+    - name: Preflight
+      ansible.builtin.import_tasks: ccc_scripts/scan/tasks/preflight.yml
+
+    - name: Generate SBOMs
+      ansible.builtin.import_tasks: ccc_scripts/scan/tasks/sboms.yml
+
+    - name: Scan every area
+      ansible.builtin.include_tasks: ccc_scripts/scan/tasks/scan_one.yml
+      loop: "{{ scans }}"
+      loop_control:
+        loop_var: scan
+        label: "{{ scan.area }} · {{ scan.tool }}"
+      vars:
+        scans:
+          - {area: dist, tool: trivy-sbom, target: "{{ reports_dir }}/dist.cdx.json"}
+          - {area: dist, tool: grype-sbom, target: "{{ reports_dir }}/dist.cdx.json"}
+          - {area: npm-runtime, tool: trivy-sbom, target: "{{ reports_dir }}/npm-runtime.cdx.json"}
+          - {area: npm-runtime, tool: grype-sbom, target: "{{ reports_dir }}/npm-runtime.cdx.json"}
+          - {area: npm-full, tool: trivy-sbom, target: "{{ reports_dir }}/npm-full.cdx.json"}
+          - {area: npm-full, tool: grype-sbom, target: "{{ reports_dir }}/npm-full.cdx.json"}
+          - {area: python-macos, tool: trivy-sbom, target: "{{ host_dir }}/python-macos.cdx.json"}
+          - {area: python-macos, tool: grype-sbom, target: "{{ host_dir }}/python-macos.cdx.json"}
+          - {area: python-linux-x86_64, tool: trivy-sbom, target: "{{ reports_dir }}/python-linux-x86_64.cdx.json"}
+          - {area: python-linux-x86_64, tool: grype-sbom, target: "{{ reports_dir }}/python-linux-x86_64.cdx.json"}
+          - {area: python-linux-aarch64, tool: trivy-sbom, target: "{{ reports_dir }}/python-linux-aarch64.cdx.json"}
+          - {area: python-linux-aarch64, tool: grype-sbom, target: "{{ reports_dir }}/python-linux-aarch64.cdx.json"}
+          # C/C++ is CPE-matched: Trivy cannot, so Grype alone covers native + runtime
+          - {area: native, tool: grype-sbom, target: "{{ host_dir }}/native.cdx.json"}
+          - {area: runtime, tool: grype-sbom, target: "{{ host_dir }}/runtime.cdx.json"}
+          - {area: pgvector-image, tool: trivy-image, target: "{{ pgvector_image }}"}
+
+    - name: Summary and gate
+      ansible.builtin.import_tasks: ccc_scripts/scan/tasks/summary.yml
