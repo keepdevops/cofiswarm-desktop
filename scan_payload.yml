@@ -5,6 +5,17 @@
 #
 # Every area is scanned even when an earlier one has findings; the gate is the
 # last task, so one run shows the whole picture.
+
+# Linux installs are built from source on the box, so their C/C++ and runtime
+# can only be read there: inventory each Linux target (the wrapper's scan-linux
+# containers, plus any hosts in scan_inventory.ini) and fetch the SBOMs back.
+- name: Inventory the Linux installs
+  hosts: linux_targets
+  gather_facts: false
+  tasks:
+    - name: Inventory one Linux target
+      ansible.builtin.import_tasks: ccc_scripts/scan/tasks/linux_inventory.yml
+
 - name: Audit the full Cofiswarm Desktop production payload
   hosts: localhost
   connection: local
@@ -19,6 +30,8 @@
     pgvector_archive: "{{ reports_dir }}/pgvector-image.tar"
     linux_arches: [x86_64, aarch64]
     linux_python: "3.11"
+    linux_dir: "{{ reports_dir }}/linux"   # fetched by the first play
+    linux_targets: "{{ groups['linux_targets'] | default([]) }}"
     scan_results: []
 
   tasks:
@@ -28,9 +41,21 @@
     - name: Generate SBOMs
       ansible.builtin.import_tasks: ccc_scripts/scan/tasks/sboms.yml
 
+    # Per Linux target, both tools on both SBOMs: each mixes distro packages
+    # (purl - Trivy and Grype) with upstream builds matched by CPE (Grype only).
+    - name: Plan the Linux scans
+      ansible.builtin.set_fact:
+        linux_scans: >-
+          {{ linux_scans | default([]) + [
+               {'area': 'linux-' ~ item ~ '-native', 'tool': 'trivy-sbom', 'target': linux_dir ~ '/' ~ item ~ '/native.cdx.json'},
+               {'area': 'linux-' ~ item ~ '-native', 'tool': 'grype-sbom', 'target': linux_dir ~ '/' ~ item ~ '/native.cdx.json'},
+               {'area': 'linux-' ~ item ~ '-runtime', 'tool': 'trivy-sbom', 'target': linux_dir ~ '/' ~ item ~ '/runtime.cdx.json'},
+               {'area': 'linux-' ~ item ~ '-runtime', 'tool': 'grype-sbom', 'target': linux_dir ~ '/' ~ item ~ '/runtime.cdx.json'}] }}
+      loop: "{{ linux_targets }}"
+
     - name: Scan every area
       ansible.builtin.include_tasks: ccc_scripts/scan/tasks/scan_one.yml
-      loop: "{{ scans }}"
+      loop: "{{ scans + linux_scans }}"
       loop_control:
         loop_var: scan
         label: "{{ scan.area }} · {{ scan.tool }}"

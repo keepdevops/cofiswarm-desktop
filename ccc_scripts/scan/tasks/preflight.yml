@@ -55,6 +55,31 @@
     label: "{{ item.item }}"
   when: not item.stat.exists
 
+# A Linux target that failed its inventory (or a playbook run without the
+# wrapper's containers) must not pass as "nothing to scan".
+- name: Fail if no Linux target was inventoried
+  ansible.builtin.fail:
+    msg: >-
+      No hosts in linux_targets. The wrapper adds the scan-linux containers -
+      run ./cofiswarm-ansible-scan.sh, not the playbook directly.
+  when: linux_targets | length == 0
+
+- name: Check every Linux target's SBOMs were fetched
+  ansible.builtin.stat:
+    path: "{{ linux_dir }}/{{ item.0 }}/{{ item.1 }}.cdx.json"
+  loop: "{{ linux_targets | product(['native', 'runtime']) | list }}"
+  register: linux_sboms
+
+- name: Fail if a Linux target was not inventoried
+  ansible.builtin.fail:
+    msg: >-
+      {{ linux_dir }}/{{ item.item.0 }}/{{ item.item.1 }}.cdx.json missing - the
+      inventory of {{ item.item.0 }} failed; see the "Inventory the Linux installs" play above.
+  loop: "{{ linux_sboms.results }}"
+  loop_control:
+    label: "{{ item.item.0 }} {{ item.item.1 }}"
+  when: not item.stat.exists
+
 - name: Check the pgvector image archive exists
   ansible.builtin.stat:
     path: "{{ pgvector_archive }}"

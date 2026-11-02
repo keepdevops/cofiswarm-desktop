@@ -1,10 +1,12 @@
 FROM alpine:3.20
 
-# Install Ansible and core system dependencies
+# Install Ansible and core system dependencies. docker-cli: Ansible's
+# community.docker.docker connection drives the scan-linux containers through it.
 RUN apk add --no-cache \
     ansible \
     bash \
     curl \
+    docker-cli \
     git \
     jq \
     openssh-client \
