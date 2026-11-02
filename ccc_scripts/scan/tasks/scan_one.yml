@@ -1,0 +1,27 @@
+---
+# One scanner against one target. Never fails here: the outcome is recorded
+# and summary.yml gates on all of them at the end.
+- name: "{{ scan.area }} · {{ scan.tool }}"
+  ansible.builtin.command:
+    argv:
+      - "{{ scan_dir }}/run_scanner.sh"
+      - "{{ scan.tool }}"
+      - "{{ scan.target }}"
+      - "{{ scan.area }}"
+      - "{{ reports_dir }}"
+      - "{{ severities }}"
+      - "{{ pgvector_platform if scan.tool == 'trivy-image' else '' }}"
+  register: scan_run
+  changed_when: false
+  failed_when: false
+
+- name: "Record {{ scan.area }} · {{ scan.tool }}"
+  ansible.builtin.set_fact:
+    scan_results: >-
+      {{ scan_results + [{
+           'area': scan.area,
+           'tool': scan.tool,
+           'status': {0: 'clean', 1: 'FINDINGS'}.get(scan_run.rc, 'SCAN ERROR'),
+           'detail': (scan_run.stdout | trim) or (scan_run.stderr | trim),
+           'report': reports_dir ~ '/' ~ scan.area ~ '.' ~ scan.tool ~ '.txt'
+         }] }}

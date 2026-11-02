@@ -150,3 +150,6 @@ ccc_scripts/matrix-env.local.sh
 # never shipped: a committed one imposed one box's roster on every checkout.
 /ccc_config/rosters/.default
 /ccc_config/rosters/.default-*
+
+# Payload-scan output (cofiswarm-ansible-scan.sh): SBOMs + scanner reports, regenerated each run
+/build_reports/

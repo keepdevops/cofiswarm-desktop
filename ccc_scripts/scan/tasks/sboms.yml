@@ -1,0 +1,47 @@
+---
+# SBOMs the container can build itself. The host-only ones (native, runtime,
+# python-macos) come from inventory_host.py and are checked in preflight.
+
+- name: SBOM of the payload directory (catch-all)
+  ansible.builtin.command: >
+    syft scan dir:{{ payload_dir }} -q
+    --output cyclonedx-json={{ reports_dir }}/dist.cdx.json
+  changed_when: true
+
+# React and the rest of the UI are devDependencies that webpack bundles into
+# dist/web, so the shipped JS is the FULL lockfile, not just `dependencies`.
+- name: SBOM of npm dependencies installed with the package
+  ansible.builtin.command: >
+    syft scan file:package-lock.json -q
+    --output cyclonedx-json={{ reports_dir }}/npm-runtime.cdx.json
+  changed_when: true
+
+- name: SBOM of the full npm lockfile (bundled UI + build chain)
+  ansible.builtin.command: >
+    syft scan file:package-lock.json -q
+    --output cyclonedx-json={{ reports_dir }}/npm-full.cdx.json
+  environment:
+    SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES: "true"
+  changed_when: true
+
+# requirements.txt pins direct deps only; resolve the transitive set a Linux
+# install would get today. Markers evaluate as Linux here, so mlx drops out.
+- name: Resolve full Linux Python dependency set
+  ansible.builtin.command: >
+    pip install --dry-run --ignore-installed --quiet --break-system-packages
+    --only-binary=:all: --python-version {{ linux_python }}
+    {% for tag in ['manylinux_2_28', 'manylinux_2_17', 'manylinux2014'] %}--platform {{ tag }}_{{ item }} {% endfor %}
+    --target /tmp/pip-target-linux-{{ item }}
+    --report {{ reports_dir }}/pip-report-linux-{{ item }}.json
+    -r {{ payload_dir }}/python/requirements.txt
+  loop: "{{ linux_arches }}"
+  changed_when: true
+
+- name: Convert Linux pip reports to CycloneDX
+  ansible.builtin.command: >
+    python3 {{ scan_dir }}/pip_report_to_cdx.py
+    {{ reports_dir }}/pip-report-linux-{{ item }}.json
+    {{ reports_dir }}/python-linux-{{ item }}.cdx.json
+    python-linux-{{ item }}
+  loop: "{{ linux_arches }}"
+  changed_when: true

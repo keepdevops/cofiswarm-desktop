@@ -1,0 +1,48 @@
+---
+- name: Check payload directory exists
+  ansible.builtin.stat:
+    path: "{{ payload_dir }}"
+  register: payload_stat
+
+- name: Fail if payload directory is missing
+  ansible.builtin.fail:
+    msg: "Payload dir {{ payload_dir }} not found. Run ccc_scripts/build-dist.sh first."
+  when: not payload_stat.stat.exists or not payload_stat.stat.isdir
+
+- name: Check host inventory exists
+  ansible.builtin.stat:
+    path: "{{ host_dir }}/{{ item }}.cdx.json"
+  loop: [native, runtime, python-macos]
+  register: host_sboms
+
+- name: Fail if host inventory is missing
+  ansible.builtin.fail:
+    msg: >-
+      {{ host_dir }}/{{ item.item }}.cdx.json missing. The C/C++, runtime and macOS
+      Python SBOMs are built on the Mac - run ./cofiswarm-ansible-scan.sh, not the
+      playbook directly (or run ccc_scripts/scan/inventory_host.py first).
+  loop: "{{ host_sboms.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: not item.stat.exists
+
+- name: Check scanners are installed
+  ansible.builtin.command: "which {{ item }}"
+  loop: [syft, trivy, grype, jq, pip]
+  changed_when: false
+  failed_when: false
+  register: tool_check
+
+- name: Fail if a scanner is missing
+  ansible.builtin.fail:
+    msg: "{{ item.item }} is not in the image - rebuild it: docker build -t workspace-scanner ccc_docker/scanner"
+  loop: "{{ tool_check.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.rc != 0
+
+- name: Ensure reports directory exists
+  ansible.builtin.file:
+    path: "{{ reports_dir }}"
+    state: directory
+    mode: '0755'
