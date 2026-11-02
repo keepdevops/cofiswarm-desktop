@@ -14,7 +14,7 @@
 # Without mlx the MLX RAG embedder and the MLX agent backends are unavailable
 # (use the hash embedder + GGUF/llama.cpp or vLLM agents). Nothing else is lost:
 # the sidecars never import mlx at module scope.
-aiohttp==3.14.0
+aiohttp==3.14.5
 asyncpg==0.31.0
 pydantic==2.13.4
 structlog==25.5.0
