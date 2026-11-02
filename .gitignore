@@ -153,3 +153,7 @@ ccc_scripts/matrix-env.local.sh
 
 # Payload-scan output (cofiswarm-ansible-scan.sh): SBOMs + scanner reports, regenerated each run
 /build_reports/
+
+# Playwright MCP session output (snapshots, screenshots, console logs).
+# Untracked files make build-dist.sh stamp BUILD_INFO dirty.
+.playwright-mcp/

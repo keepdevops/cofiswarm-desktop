@@ -6,7 +6,7 @@
 #     SEVERITIES  comma list, e.g. HIGH,CRITICAL
 #
 # Writes OUT_DIR/AREA.TOOL.{json,txt} and prints one line:
-#   "<n> findings (<f> with a fix)"
+#   "<n> findings (<f> with a fix)[, <i> ignored]"  (i: grype-ignore.yaml)
 # Exit 0 = clean, 1 = findings at SEVERITIES, 2 = the scanner itself failed.
 set -uo pipefail
 
@@ -31,7 +31,9 @@ case "$tool" in
       || fail "trivy image --input failed"
     ;;
   grype-sbom)
-    grype "sbom:$target" -q -o "json=$base.json" -o "table=$base.txt" >"$log" 2>&1 \
+    # Reviewed, version-pinned ignores (each with a reason); see the file.
+    grype "sbom:$target" -q -c "$(dirname "$0")/grype-ignore.yaml" \
+      -o "json=$base.json" -o "table=$base.txt" >"$log" 2>&1 \
       || fail "grype failed"
     ;;
   *)
@@ -48,15 +50,18 @@ case "$tool" in
       || fail "trivy convert failed"
     filter='[.Results[]?.Vulnerabilities[]?]'
     fixed='map(select((.FixedVersion // "") != ""))'
+    ignored='0'
     ;;
   grype-sbom)
     # grype has no severity filter on output; apply SEVERITIES here
     filter='[.matches[] | select(.vulnerability.severity | ascii_upcase | IN($sev | split(",")[]))]'
     fixed='map(select(.vulnerability.fix.state == "fixed"))'
+    ignored='[.ignoredMatches[]? | select(.vulnerability.severity | ascii_upcase | IN($sev | split(",")[]))] | length'
     ;;
 esac
 
 n=$(jq --arg sev "$sev" "$filter | length" "$base.json") || fail "cannot parse $base.json"
 f=$(jq --arg sev "$sev" "$filter | $fixed | length" "$base.json") || fail "cannot parse $base.json"
-echo "$n findings ($f with a fix)"
+i=$(jq --arg sev "$sev" "$ignored" "$base.json") || fail "cannot parse $base.json"
+echo "$n findings ($f with a fix)$([ "$i" -gt 0 ] && echo ", $i ignored")"
 [ "$n" -eq 0 ]
