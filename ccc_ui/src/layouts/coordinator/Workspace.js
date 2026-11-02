@@ -284,7 +284,7 @@ export default function Workspace({
           </div>
         </div>
       ) : (
-        <>
+        <div className="cf-stats">
           <WorkspaceAutotuneTable
             agents={agents} plan={autotunePlan} models={models} mapReady={mapReady}
             onChange={onEditProposal} onDelete={onDropProposal}
@@ -293,7 +293,7 @@ export default function Workspace({
           <CoordinatorMemoryPanel risk={risk} kvReadings={kvReadings} />
           <KvSlotsPanel active={kvReadings.length > 0} />
           <WorkspaceAgents roster={roster} kvReadings={kvReadings} kvHistory={kvHistory} />
-        </>
+        </div>
       )}
     </div>
   );

@@ -78,7 +78,9 @@ export default function WorkspaceAgents({ roster, kvReadings = [], kvHistory = n
   const q = query.trim().toLowerCase();
 
   // Which per-agent / per-engine history charts are expanded (ids in a Set).
-  const [openIds, setOpenIds] = useState(() => new Set());
+  // Engine history charts start open — they are the tab's graphs; per-agent
+  // charts stay behind their toggle so a long roster is not a wall of charts.
+  const [openIds, setOpenIds] = useState(() => new Set(['engine-kv', 'engine-mlx', 'engine-vllm']));
   const toggleOpen = useCallback((id) => setOpenIds((prev) => {
     const next = new Set(prev);
     if (next.has(id)) next.delete(id); else next.add(id);

@@ -405,6 +405,11 @@ body[data-theme="light"] .cf-session__title { color: var(--color-text-body); }
 /* Workspace Agents tab — Active Agents with per-agent cache usage. Fills the
    column and scrolls internally so the header stays pinned. */
 .cf-agents { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+/* Live Statistics: the memory + KV-slot tables and the charts scroll as one.
+   Left as flex siblings, the tables took the whole column and .cf-agents (the
+   only shrinkable child) collapsed to 0px — the history graphs vanished. */
+.cf-stats { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.cf-stats .cf-agents { overflow-y: visible; }
 .cf-agents__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-lg); margin-bottom: var(--space-md); flex-wrap: wrap; }
 .cf-agents__title { font-size: 1.4rem; font-weight: 700; color: #fff; margin: 0; }
 body[data-theme="light"] .cf-agents__title { color: var(--color-text-body); }
