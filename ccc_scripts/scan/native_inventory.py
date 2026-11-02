@@ -124,14 +124,24 @@ def vendored_headers(src_dir):
     return comps
 
 
-def llama_server(repo):
+def llama_server_path(repo):
+    """MATRIX_LLAMA_SERVER, else the stack default (ccc_config/stack-defaults.json)."""
     with open(os.path.join(repo, "ccc_config", "stack-defaults.json")) as fh:
         defaults = json.load(fh)
     default = os.environ.get("MATRIX_PREFIX", defaults["prefix"]) + defaults["llamaServer"]["suffix"]
-    binary = os.environ.get("MATRIX_LLAMA_SERVER", default)
+    return os.environ.get("MATRIX_LLAMA_SERVER", default)
+
+
+def llama_server(repo):
+    binary = llama_server_path(repo)
     if not os.path.isfile(binary):
         die(f"llama-server not found at {binary} - production serves models with it;"
             " build it (ccc_scripts/llama.sh) or set MATRIX_LLAMA_SERVER")
+    return llama_component(binary)
+
+
+def llama_component(binary):
+    """llama.cpp as one component, versioned by the binary's own build number."""
     proc = subprocess.run([binary, "--version"], capture_output=True, text=True)
     out = proc.stdout + proc.stderr
     # "version: 9754 (52b3df002)" before b12xxx; "version: 0.8.0-dev (build 12062, commit 29c720eaf)" after

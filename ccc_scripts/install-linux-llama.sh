@@ -61,10 +61,12 @@ _llama_clone() {
     hint ""
     return 1
   fi
-  # Shallow: this is a build input, not a repo to work in. `git -C … pull` still
-  # updates it, and a full history costs minutes and ~1GB for nothing.
-  log "cloning llama.cpp (shallow) into $LLAMA_SRC …"
-  git clone --depth 1 "$LLAMA_REPO_URL" "$LLAMA_SRC" \
+  # Treeless (--filter=tree:0), not shallow: a build input, not a repo to work
+  # in, so no file history - but every commit, because llama.cpp's build number
+  # (`llama-server --version`, bNNNNN) is the commit count. A --depth 1 clone
+  # built "b1", which no scanner or bug report can place. `git pull` still works.
+  log "cloning llama.cpp (treeless) into $LLAMA_SRC …"
+  git clone --filter=tree:0 "$LLAMA_REPO_URL" "$LLAMA_SRC" \
     || { err "git clone of $LLAMA_REPO_URL failed."; return 1; }
 }
 

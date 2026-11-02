@@ -1,0 +1,60 @@
+---
+# Runs on one Linux target (a scan-linux container or a real host from
+# scan_inventory.ini): copies the stdlib-only inventory script over, runs it
+# against the install there, and fetches the two SBOMs back to the controller.
+# Host vars (all optional except where the install differs from the defaults):
+#   cofiswarm_repo          checkout the install was built from (required)
+#   cofiswarm_bin_dir       proxy + coordinator dir (default REPO/dist/bin)
+#   cofiswarm_llama_server  llama-server path (default MATRIX_LLAMA_SERVER or
+#                           the stack default under /opt/cofiswarm-desktop)
+#   cofiswarm_node / cofiswarm_python   interpreters the stack runs on
+- name: Require the repo path for {{ inventory_hostname }}
+  ansible.builtin.assert:
+    that: cofiswarm_repo is defined and cofiswarm_repo | length > 0
+    fail_msg: >-
+      {{ inventory_hostname }} has no cofiswarm_repo - set it in
+      scan_inventory.ini to the checkout the install was built from.
+
+- name: Inventory {{ inventory_hostname }}
+  block:
+    - name: Make a work dir on the target
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: cofiswarm-scan.
+      register: work
+
+    - name: Copy the inventory scripts
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/ccc_scripts/scan/{{ item }}"
+        dest: "{{ work.path }}/{{ item }}"
+        mode: '0644'
+      loop: [cdx.py, native_inventory.py, linux_inventory.py]
+
+    - name: Run the inventory
+      ansible.builtin.command:
+        argv: >-
+          {{ ['python3', work.path ~ '/linux_inventory.py',
+              '--repo', cofiswarm_repo, '--out', work.path ~ '/out']
+             + (['--bin-dir', cofiswarm_bin_dir] if cofiswarm_bin_dir is defined else [])
+             + (['--llama-server', cofiswarm_llama_server] if cofiswarm_llama_server is defined else [])
+             + (['--node', cofiswarm_node] if cofiswarm_node is defined else [])
+             + (['--python', cofiswarm_python] if cofiswarm_python is defined else []) }}
+      register: inv
+      changed_when: false
+
+    - name: Show what was inventoried
+      ansible.builtin.debug:
+        msg: "{{ inv.stderr_lines }}"
+
+    - name: Fetch the SBOMs
+      ansible.builtin.fetch:
+        src: "{{ work.path }}/out/{{ item }}"
+        dest: "{{ playbook_dir }}/build_reports/linux/{{ inventory_hostname }}/{{ item }}"
+        flat: true
+      loop: [native.cdx.json, runtime.cdx.json]
+  always:
+    - name: Remove the work dir
+      ansible.builtin.file:
+        path: "{{ work.path }}"
+        state: absent
+      when: work.path is defined
