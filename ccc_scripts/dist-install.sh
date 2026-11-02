@@ -8,19 +8,20 @@
 #
 # Flags:
 #   --no-python    skip the venv (run C++-only)
-#   --python BIN   use a specific python interpreter (default: python3)
+#   --python BIN   use a specific python interpreter (default: the first of
+#                  python3, python3.14 … python3.11 that is >= 3.11)
 set -euo pipefail
 
 # dist/ root = the directory this script lives in.
 DIST="$(cd "$(dirname "$0")" && pwd)"
 WITH_PYTHON=1
-PY=python3
+PY=""   # empty: probe for a new enough interpreter (step 3)
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-python)   WITH_PYTHON=0 ;;
     --python)      shift; PY="${1:?--python needs an interpreter}" ;;
-    -h|--help)     sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)     sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "[install] unknown flag: $1" >&2; exit 2 ;;
   esac
   shift
@@ -55,12 +56,41 @@ chmod +x "$DIST"/bin/* 2>/dev/null || fail "could not chmod bin/* — check perm
 echo "[install] native binaries are executable ✓"
 
 # ── 3/3  Python sidecar venv (optional) ──────────────────────────────────────
+# The pinned requirements resolve on Python >= 3.11 only (numpy 2.4.x). Stock
+# macOS python3 is the Command Line Tools 3.9, so probe rather than trust it.
+PY_MIN_MINOR=11
+py_ver() { "$1" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null; }
+new_enough() { [ "${1%%.*}" -gt 3 ] 2>/dev/null || { [ "${1%%.*}" = 3 ] && [ "${1#*.}" -ge "$PY_MIN_MINOR" ]; }; }
+
 if [ "$WITH_PYTHON" -eq 1 ]; then
-  if command -v "$PY" >/dev/null 2>&1; then
-    echo "[install] building Python venv (orchestrate modes + RAG)…"
+  found=""
+  if [ -n "$PY" ]; then
+    # Explicit --python: the user chose it, so a wrong one is an error, not a skip.
+    v="$(py_ver "$PY")" || fail "--python $PY cannot be run."
+    new_enough "$v" || fail "--python $PY is Python $v; the sidecars need >= 3.$PY_MIN_MINOR."
+  else
+    for c in python3 python3.14 python3.13 python3.12 python3.11; do
+      v="$(py_ver "$c")" || continue
+      if new_enough "$v"; then PY="$c"; break; fi
+      found="$found $c=$v"
+    done
+  fi
+  if [ -n "$PY" ]; then
+    echo "[install] building Python venv with $PY $(py_ver "$PY") (orchestrate modes + RAG)…"
+    # A venv left by an earlier run on too old a Python can never take the
+    # requirements; rebuild it.
+    if [ -x "$DIST/python/.venv/bin/python" ]; then
+      vv="$(py_ver "$DIST/python/.venv/bin/python")" || vv="unrunnable"
+      if ! new_enough "$vv"; then
+        echo "[install]   existing venv is Python $vv (< 3.$PY_MIN_MINOR) — rebuilding it"
+        rm -rf "$DIST/python/.venv" || fail "could not remove the old python/.venv"
+      fi
+    fi
+    # pip/setuptools are seeded from the host Python's ensurepip and can be old
+    # enough to carry known CVEs: upgrade both before the requirements.
     ( cd "$DIST/python" \
       && "$PY" -m venv .venv \
-      && .venv/bin/pip install --upgrade pip >/dev/null \
+      && .venv/bin/pip install -q --upgrade pip setuptools \
       && .venv/bin/pip install -r requirements.txt ) \
       || fail "venv setup failed — re-run with --no-python to skip, or fix the error above."
     # Precompile the sidecar sources to bytecode with the venv's own interpreter
@@ -71,8 +101,8 @@ if [ "$WITH_PYTHON" -eq 1 ]; then
       || fail "bytecode compile failed — a sidecar source file has an error (see above)."
     echo "[install] Python sidecars ready ✓ (bytecode precompiled)"
   else
-    echo "[install]   '$PY' not found — skipping Python venv (orchestrate modes + RAG disabled)."
-    echo "[install]   enable later: cd python && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt"
+    echo "[install]   no Python >= 3.$PY_MIN_MINOR on PATH${found:+ (found:$found)} — skipping venv (orchestrate modes + RAG disabled)."
+    echo "[install]   enable later: install one (macOS: brew install python@3.12), then re-run: bash install.sh"
   fi
 else
   echo "[install] --no-python: skipping venv (C++-only mode)."

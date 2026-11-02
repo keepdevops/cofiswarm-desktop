@@ -140,7 +140,11 @@ if (pyAvailable) {
 } else {
   console.warn(
     '[cofiswarm-desktop] Python venv not found (dist/python/.venv) — orchestrate modes + RAG disabled.\n' +
-    '         Enable: cd dist/python && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt',
+    '         Needs Python >= 3.11 (stock macOS python3 is 3.9: brew install python@3.12). Enable: ' +
+      // tarball layout ships dist/install.sh; the npm package ships postinstall.mjs
+      (existsSync(join(pkgRoot, 'dist', 'install.sh'))
+        ? `cd ${join(pkgRoot, 'dist')} && bash install.sh`
+        : `node ${join(pkgRoot, 'ccc_scripts', 'postinstall.mjs')}`),
   );
 }
 
