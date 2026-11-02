@@ -6,17 +6,22 @@
 
 #include <chrono>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <string>
-#include <sys/stat.h>
 #include <thread>
 #include <unistd.h>
 
 void proxy_configure_prepare_and_kill_ports(const std::vector<int>& ports,
                                             const std::string& proj) {
-    mkdir(g_env.matrix_slots_dir.c_str(), 0755);
-    mkdir((proj + "/logs").c_str(), 0755);
-    mkdir((proj + "/agent_logs").c_str(), 0755);
+    // Recursive: a missing ~/.matrix made a plain mkdir fail silently, and every
+    // llama-server then exited on "--slot-save-path: not a directory".
+    for (const std::string& dir : {g_env.matrix_slots_dir, proj + "/logs", proj + "/agent_logs"}) {
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        if (ec)
+            std::cerr << "[Configure] cannot create " << dir << ": " << ec.message() << "\n";
+    }
     if (ports.empty()) return;
 
     // Kill by PORT only — leaves servers on every other port running. This is
