@@ -76,6 +76,14 @@ in this repo is normal work.
 Verified in code: `ccc_inf/orchestration/rag/store.py`, `ccc_code/cpp/yyyyy/cpp_core/src/rag_client.cpp`.
 Zero `sqlite-vec` references in this repo. It runs as a **Docker container** (`ccc_docker/pgvector/`).
 
+The image is **built locally** (`ccc_docker/pgvector/Dockerfile`: PostgreSQL 16 on Alpine + pgvector
+from a checksummed tarball, no `gosu`, runs as uid 70), not pulled — every upstream
+`pgvector/pgvector` tag is Debian-based and carried unfixable HIGH/CRITICAL CVEs. Its data lives in
+the `matrix-rag_pgvector_data_alpine` volume. A store still on the old Debian volume
+(`matrix-rag_pgvector_data`) must be moved with `ccc_scripts/pgvector-migrate.sh` (stack down;
+dump + restore + row-count check, old volume kept); `rag-docker-compose.sh up` refuses to start an
+empty store over an un-migrated one.
+
 The `~/cofiswarm` Go lineage went serverless sqlite-vec and purged pgvector; **that migration
 did not happen here.** Do not "fix" this repo to sqlite-vec.
 

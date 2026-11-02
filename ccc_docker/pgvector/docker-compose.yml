@@ -1,6 +1,13 @@
 services:
   pgvector:
-    image: pgvector/pgvector:pg16
+    # Built from ./Dockerfile (PostgreSQL 16 on Alpine + pgvector, no gosu,
+    # runs as postgres) instead of pulling pgvector/pgvector:pg16; see the
+    # Dockerfile for why. pull_policy: build rebuilds on every `up`, from cache
+    # unless the Dockerfile changed, so the store always matches the repo.
+    build:
+      context: .
+    image: cofiswarm-desktop/pgvector:0.8.7-pg16-alpine
+    pull_policy: build
     container_name: matrix-pgvector
     restart: unless-stopped
     environment:
@@ -10,7 +17,7 @@ services:
     ports:
       - "5433:5432"   # host:container — 5433 avoids clashes with a local Postgres
     volumes:
-      - pgvector_data:/var/lib/postgresql/data
+      - pgvector_data_alpine:/var/lib/postgresql/data
       - ../../ccc_inf/orchestration/rag/migrations:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U matrix -d matrix_rag"]
@@ -19,4 +26,8 @@ services:
       retries: 10
 
 volumes:
-  pgvector_data:
+  # A new volume, not pgvector_data: the Debian image's data dir is owned by
+  # uid 999 with glibc collations, and this image runs as uid 70 on musl. The
+  # store moves across with pg_dump/pg_restore (ccc_scripts/pgvector-migrate.sh);
+  # the old matrix-rag_pgvector_data volume is left in place as the backup.
+  pgvector_data_alpine:

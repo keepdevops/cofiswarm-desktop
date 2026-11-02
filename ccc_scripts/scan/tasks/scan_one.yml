@@ -10,7 +10,6 @@
       - "{{ scan.area }}"
       - "{{ reports_dir }}"
       - "{{ severities }}"
-      - "{{ pgvector_platform if scan.tool == 'trivy-image' else '' }}"
   register: scan_run
   changed_when: false
   failed_when: false

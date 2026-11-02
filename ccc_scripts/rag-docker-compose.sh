@@ -65,9 +65,17 @@ cmd_up() {
         echo "pgvector already running (container=$CONTAINER)"
         return 0
     fi
-    # First run pulls pgvector/pgvector:pg16 (~150MB) and seeds the DB from
-    # ccc_inf/orchestration/rag/migrations via /docker-entrypoint-initdb.d, so
-    # this can take a couple of minutes before the port opens. Not a hang.
+    # The store moved from the Debian pgvector image to an Alpine build on a new
+    # volume. Starting it over an un-migrated old volume would silently bring
+    # RAG up empty, so refuse and name the migration (which sets the bypass).
+    if [ "${RAG_PG_MIGRATING:-0}" != "1" ] \
+       && docker volume inspect "${PROJECT}_pgvector_data" >/dev/null 2>&1 \
+       && ! docker volume inspect "${PROJECT}_pgvector_data_alpine" >/dev/null 2>&1; then
+        die "the RAG store is still on the old volume ${PROJECT}_pgvector_data — migrate it first: bash $REPO/ccc_scripts/pgvector-migrate.sh (stack down)" 2
+    fi
+    # First run builds the image from ccc_docker/pgvector/Dockerfile (a minute
+    # or two) and seeds the DB from ccc_inf/orchestration/rag/migrations via
+    # /docker-entrypoint-initdb.d, so the port can take a while. Not a hang.
     echo "  compose up -d (project=$PROJECT)"
     "${COMPOSE[@]}" up -d || die "compose up failed — see the output above"
     echo "  container=$CONTAINER started"
@@ -158,7 +166,7 @@ usage() {
     cat <<EOF
 usage: $(basename "${BASH_SOURCE[0]}") <command>
 
-  up       Start the pgvector container (pulls the image on first run)
+  up       Start the pgvector container (builds the image on first run)
   wait     Block until postgres accepts connections (${WAIT_SECS}s cap)
   status   Show compose state + readiness
   logs     Tail compose logs (extra args passed through, e.g. -f)
