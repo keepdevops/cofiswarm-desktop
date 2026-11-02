@@ -98,7 +98,8 @@
     "yaml": "^1.10.3",
     "webpack-dev-server": {
       ".": "^5.2.4",
-      "ws": ">=8.20.1"
+      "ws": ">=8.20.1",
+      "webpack-dev-middleware": "^7.4.6"
     },
     "lodash": ">=4.18.1",
     "follow-redirects": ">=1.16.0",
@@ -107,7 +108,11 @@
     "tmp": ">=0.2.6",
     "@babel/plugin-transform-modules-systemjs": ">=7.29.4",
     "fast-uri": ">=3.1.2",
-    "qs": ">=6.15.2"
+    "qs": ">=6.15.2",
+    "@svgr/webpack": "^8.1.0",
+    "jsdom": {
+      "ws": "^7.5.11"
+    }
   },
   "browserslist": {
     "production": [
