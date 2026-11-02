@@ -15,8 +15,8 @@
     host_dir: "{{ reports_dir }}/host"   # written on the Mac by inventory_host.py
     scan_dir: "./ccc_scripts/scan"
     severities: "HIGH,CRITICAL"
-    pgvector_image: "pgvector/pgvector:pg16"   # ccc_docker/pgvector/docker-compose.yml
-    pgvector_platform: "linux/arm64"
+    # the RAG store image, built from ccc_docker/pgvector and saved by the wrapper
+    pgvector_archive: "{{ reports_dir }}/pgvector-image.tar"
     linux_arches: [x86_64, aarch64]
     linux_python: "3.11"
     scan_results: []
@@ -51,7 +51,7 @@
           # C/C++ is CPE-matched: Trivy cannot, so Grype alone covers native + runtime
           - {area: native, tool: grype-sbom, target: "{{ host_dir }}/native.cdx.json"}
           - {area: runtime, tool: grype-sbom, target: "{{ host_dir }}/runtime.cdx.json"}
-          - {area: pgvector-image, tool: trivy-image, target: "{{ pgvector_image }}"}
+          - {area: pgvector-image, tool: trivy-archive, target: "{{ pgvector_archive }}"}
 
     - name: Summary and gate
       ansible.builtin.import_tasks: ccc_scripts/scan/tasks/summary.yml

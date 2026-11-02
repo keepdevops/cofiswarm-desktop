@@ -1,8 +1,8 @@
 #!/bin/bash
 # Run one vulnerability scanner against one target and record the result.
 #
-#   run_scanner.sh TOOL TARGET AREA OUT_DIR SEVERITIES [PLATFORM]
-#     TOOL        trivy-sbom | grype-sbom | trivy-image
+#   run_scanner.sh TOOL TARGET AREA OUT_DIR SEVERITIES
+#     TOOL        trivy-sbom | grype-sbom | trivy-archive (a `docker save` tar)
 #     SEVERITIES  comma list, e.g. HIGH,CRITICAL
 #
 # Writes OUT_DIR/AREA.TOOL.{json,txt} and prints one line:
@@ -11,10 +11,10 @@
 set -uo pipefail
 
 if [ $# -lt 5 ]; then
-  echo "usage: $0 TOOL TARGET AREA OUT_DIR SEVERITIES [PLATFORM]" >&2
+  echo "usage: $0 TOOL TARGET AREA OUT_DIR SEVERITIES" >&2
   exit 2
 fi
-tool=$1 target=$2 area=$3 out=$4 sev=$5 plat=${6:-}
+tool=$1 target=$2 area=$3 out=$4 sev=$5
 base="$out/$area.$tool"
 log="$base.log"
 
@@ -25,10 +25,10 @@ case "$tool" in
     trivy sbom "$target" --severity "$sev" --format json --output "$base.json" >"$log" 2>&1 \
       || fail "trivy sbom failed"
     ;;
-  trivy-image)
-    trivy image --image-src remote ${plat:+--platform "$plat"} --severity "$sev" \
-      --format json --output "$base.json" "$target" >"$log" 2>&1 \
-      || fail "trivy image failed"
+  trivy-archive)
+    trivy image --input "$target" --severity "$sev" \
+      --format json --output "$base.json" >"$log" 2>&1 \
+      || fail "trivy image --input failed"
     ;;
   grype-sbom)
     grype "sbom:$target" -q -o "json=$base.json" -o "table=$base.txt" >"$log" 2>&1 \

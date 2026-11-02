@@ -55,6 +55,18 @@
     label: "{{ item.item }}"
   when: not item.stat.exists
 
+- name: Check the pgvector image archive exists
+  ansible.builtin.stat:
+    path: "{{ pgvector_archive }}"
+  register: pgvector_archive_stat
+
+- name: Fail if the pgvector image archive is missing
+  ansible.builtin.fail:
+    msg: >-
+      {{ pgvector_archive }} missing. The wrapper builds ccc_docker/pgvector and
+      saves it there - run ./cofiswarm-ansible-scan.sh, not the playbook directly.
+  when: not pgvector_archive_stat.stat.exists
+
 - name: Check scanners are installed
   ansible.builtin.command: "which {{ item }}"
   loop: [syft, trivy, grype, jq, pip]

@@ -51,6 +51,20 @@ if ! docker image inspect workspace-scanner >/dev/null 2>&1; then
   docker build -t workspace-scanner ccc_docker/scanner
 fi
 
+# The RAG store image is built locally (ccc_docker/pgvector), so the container
+# cannot pull it: build it from the repo's Dockerfile and hand it over as a tar.
+# --build also refreshes its base layers (--pull).
+mkdir -p build_reports
+pg_compose=(docker compose -f ccc_docker/pgvector/docker-compose.yml -p "${RAG_PG_PROJECT:-matrix-rag}")
+pg_build_args=()
+[ "$build" = 1 ] && pg_build_args=(--pull)
+"${pg_compose[@]}" build ${pg_build_args[@]+"${pg_build_args[@]}"} pgvector \
+  || { echo "[scan] ERROR: building the pgvector image failed" >&2; exit 1; }
+pg_image=$("${pg_compose[@]}" config --images pgvector) \
+  || { echo "[scan] ERROR: cannot resolve the pgvector image name" >&2; exit 1; }
+docker save "$pg_image" -o build_reports/pgvector-image.tar \
+  || { echo "[scan] ERROR: docker save $pg_image failed" >&2; exit 1; }
+
 # bash -c takes one string: quote each forwarded arg so spaces survive
 quoted_args=""
 if [ ${#playbook_args[@]} -gt 0 ]; then
