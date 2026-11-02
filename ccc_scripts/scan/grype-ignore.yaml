@@ -1,0 +1,56 @@
+# Grype ignore rules for the payload scan (run_scanner.sh grype-sbom).
+#
+# Every rule names the CVE, the package AND its exact version, and says why.
+# Pinning the version is deliberate: when llama.cpp or krb5 is upgraded the
+# rule stops matching and the finding comes back for review, instead of an
+# ignore silently outliving the reason it was written for. Ignored matches
+# still land in <area>.grype-sbom.json under .ignoredMatches and are counted
+# in the scan summary - nothing here makes a finding invisible.
+#
+# Reviewed 2026-11-02 against dist/ built from ef8576a.
+ignore:
+  # --- llama.cpp b12062: CPE false positives -------------------------------
+  # The native inventory reports llama.cpp by build number (bNNNNN). Grype
+  # cannot order that against the date/commit "fixed in" values in these
+  # advisories, so it flags every build. Each fix was checked against the
+  # tree at /opt/cofiswarm-desktop/llama.cpp (29c720eaf).
+  - vulnerability: CVE-2024-21802
+    package: { name: llama.cpp, version: b12062 }
+    reason: "GGUF info->ne overflow, affects commit 18c2e17; the 2024-01-09 fix is an ancestor of b12062"
+  - vulnerability: CVE-2024-21825
+    package: { name: llama.cpp, version: b12062 }
+    reason: "GGUF array/string parsing overflow, affects commit 18c2e17; the 2024-01-09 fix is an ancestor of b12062"
+  - vulnerability: CVE-2024-21836
+    package: { name: llama.cpp, version: b12062 }
+    reason: "GGUF header.n_tensors overflow, affects commit 18c2e17; the 2024-01-09 fix is an ancestor of b12062"
+  - vulnerability: CVE-2024-23496
+    package: { name: llama.cpp, version: b12062 }
+    reason: "GGUF gguf_fread_str overflow, affects commit 18c2e17; the 2024-01-09 fix is an ancestor of b12062"
+  - vulnerability: CVE-2024-23605
+    package: { name: llama.cpp, version: b12062 }
+    reason: "GGUF header.n_kv overflow, affects commit 18c2e17; the 2024-01-09 fix is an ancestor of b12062"
+  - vulnerability: CVE-2025-53630
+    package: { name: llama.cpp, version: b12062 }
+    reason: "gguf_init_from_file_impl integer overflow; fix commit 26a48ad is an ancestor of b12062"
+  - vulnerability: CVE-2026-21869
+    package: { name: llama.cpp, version: b12062 }
+    reason: "unvalidated n_discard from JSON; b12062 clamps it to [0, n_left-1] before use (tools/server/server-context.cpp)"
+
+  # --- krb5 1.22.2: bundled into dist/bin/lib as a libpq dependency ---------
+  # Homebrew's stable krb5 is 1.22.2 (2026-11-02), so there is no upgrade to
+  # take. libpq links only the GSSAPI/krb5 client libraries.
+  - vulnerability: CVE-2007-5894
+    package: { name: krb5, version: 1.22.2 }
+    reason: "gssftp ftpd bug from 2007; only the krb5 libraries are shipped, not ftpd"
+  - vulnerability: CVE-2007-3149
+    package: { name: krb5, version: 1.22.2 }
+    reason: "a sudo bug when sudo is linked with krb5; sudo is not shipped"
+  - vulnerability: CVE-2026-40355
+    package: { name: krb5, version: 1.22.2 }
+    reason: "gss_accept_sec_context (acceptor/server side) NULL deref, fixed in 1.22.3 which Homebrew does not ship yet; libpq is a GSSAPI client"
+  - vulnerability: CVE-2026-40356
+    package: { name: krb5, version: 1.22.2 }
+    reason: "gss_accept_sec_context (acceptor/server side) out-of-bounds read, fixed in 1.22.3 which Homebrew does not ship yet; libpq is a GSSAPI client"
+  - vulnerability: CVE-2026-107778
+    package: { name: krb5, version: 1.22.2 }
+    reason: "make_cred_list in rd_cred.c (receiving forwarded credentials) NULL deref, no upstream fix yet; libpq as a client does not receive KRB-CRED messages"
