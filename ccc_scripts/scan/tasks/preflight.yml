@@ -9,6 +9,35 @@
     msg: "Payload dir {{ payload_dir }} not found. Run ccc_scripts/build-dist.sh first."
   when: not payload_stat.stat.exists or not payload_stat.stat.isdir
 
+# A stale dist/ would scan clean while describing old code. The wrapper passes
+# the checkout's HEAD; BUILD_INFO.json (build-dist.sh) records what was built.
+- name: Read dist build info
+  ansible.builtin.slurp:
+    src: "{{ payload_dir }}/BUILD_INFO.json"
+  register: build_info_raw
+  failed_when: false
+
+- name: Fail if dist was not built from the current commit
+  ansible.builtin.fail:
+    msg: >-
+      {{ payload_dir }} is not a clean build of the checked-out commit
+      ({{ expected_commit | default('unknown - run ./cofiswarm-ansible-scan.sh') }}):
+      {{ 'BUILD_INFO.json missing or unreadable'
+         if build_info is none else
+         'built from ' ~ (build_info.commit | default('?')) ~ ', dirty=' ~ (build_info.dirty | default('?')) }}.
+      Rebuild with ./cofiswarm-ansible-scan.sh --build (stack down first),
+      or pass -e allow_stale_dist=true to scan it anyway.
+  vars:
+    build_info: >-
+      {{ (build_info_raw.content | b64decode | from_json)
+         if build_info_raw.content is defined else none }}
+  when:
+    - not (allow_stale_dist | default(false) | bool)
+    - build_info is none
+      or expected_commit is not defined
+      or build_info.commit | default('') != expected_commit
+      or build_info.dirty | default(true) | bool
+
 - name: Check host inventory exists
   ansible.builtin.stat:
     path: "{{ host_dir }}/{{ item }}.cdx.json"
