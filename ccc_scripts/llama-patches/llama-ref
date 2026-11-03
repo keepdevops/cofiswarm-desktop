@@ -1,0 +1,4 @@
+# The llama.cpp commit every patch in this directory is written for, and the one
+# install-linux-llama.sh checks out (build 12062). Change it only together with
+# the patches: re-port them, re-verify /metrics, then bump this line.
+29c720eaf72fcf8e4e61a56a88b994d92668261d

@@ -1,49 +1,70 @@
 ---
 # llama.cpp lives in the shared tree ({{ matrix_prefix }}/llama.cpp), not in the
-# release, and install-linux.sh keeps an existing build. A box installed before
-# the treeless clone has a shallow one whose build reports "b1" - meaningless to
-# the scan (which refuses it) and to any bug report.
+# release, and install-linux.sh keeps an existing build. So a box can hold a
+# llama-server the release does not expect:
+#   - built from a shallow clone: it reports "b1", meaningless to the scan
+#     (which refuses it) and to any bug report
+#   - built from another commit than ccc_scripts/llama-patches/llama-ref (boxes
+#     installed before the pin got upstream HEAD), so without the patched KV
+#     gauges the proxy reads from /metrics
 #
-# Fixing it rebuilds llama-server in place: the running stack loses it until the
-# build finishes (10-20 min with CUDA). So it is opt-in: -e fix_llama_version=true.
+# Fixing it rebuilds llama-server in place at the pin: the running stack loses it
+# until the build finishes (10-20 min with CUDA). So it is opt-in:
+# -e fix_llama_version=true.
 - name: Read llama-server's version
   ansible.builtin.command: "{{ llama_server }} --version"
   register: llama_ver
   changed_when: false
   failed_when: false
 
-- name: Parse the build number
+- name: Read the release's pinned llama.cpp commit
+  ansible.builtin.slurp:
+    src: "{{ release_dir }}/ccc_scripts/llama-patches/llama-ref"
+  register: llama_ref_file
+
+# --version: "version: … (build N, commit abcdef123)"; older "version: N (abcdef123)"
+- name: Parse the build number and commit
   ansible.builtin.set_fact:
     llama_build: >-
       {{ (llama_ver.stdout ~ llama_ver.stderr)
          | regex_findall('\(build\s+(\d+)|version:\s*(\d+)\s*\(')
          | flatten | select | first | default(0) | int }}
+    llama_commit: >-
+      {{ (llama_ver.stdout ~ llama_ver.stderr)
+         | regex_findall('commit\s+([0-9a-f]{7,})|version:\s*\d+\s*\(([0-9a-f]{7,})\)')
+         | flatten | select | first | default('') }}
+    llama_ref: >-
+      {{ llama_ref_file.content | b64decode | split('\n')
+         | reject('match', '^#') | map('trim') | select | first | default('') }}
 
-- name: Fail if llama-server is missing or unreadable
+- name: Fail if llama-server is missing or unreadable, or the release has no pin
   ansible.builtin.fail:
     msg: >-
-      {{ llama_server }} --version gave no build number (rc {{ llama_ver.rc }}:
-      {{ (llama_ver.stdout ~ llama_ver.stderr)[:200] }}). See install.log in the release.
-  when: llama_build | int == 0
+      {% if llama_ref | length != 40 %}{{ release_dir }}/ccc_scripts/llama-patches/llama-ref
+      names no commit ({{ llama_ref }}).{% else %}{{ llama_server }} --version gave no
+      build number (rc {{ llama_ver.rc }}: {{ (llama_ver.stdout ~ llama_ver.stderr)[:200] }}).
+      See install.log in the release.{% endif %}
+  when: llama_build | int == 0 or llama_ref | length != 40
 
-- name: Report a shallow-clone llama.cpp
+- name: Is llama-server the pinned, real build?
+  ansible.builtin.set_fact:
+    llama_ok: "{{ llama_build | int >= 1000 and llama_commit | length > 0 and llama_ref.startswith(llama_commit) }}"
+
+- name: Report a llama-server that is not the pinned build
   ansible.builtin.debug:
     msg:
-      - "WARNING: llama-server reports b{{ llama_build }} - built from a shallow clone, so the version means nothing."
-      - "The payload scan will refuse this box until it is rebuilt. Re-run the deploy with -e fix_llama_version=true"
+      - "WARNING: llama-server is b{{ llama_build }} ({{ llama_commit or 'no commit' }}); this release pins {{ llama_ref[:9] }}."
+      - "{{ 'Built from a shallow clone: the payload scan will refuse this box.' if llama_build | int < 1000
+            else 'It may lack the KV-cache gauges the proxy reads from /metrics.' }}"
+      - "Re-run the deploy with -e fix_llama_version=true to rebuild it at the pin"
       - "(llama-server is rebuilt in place; the running stack has none until the build ends)."
-  when: llama_build | int < 1000 and not fix_llama_version | bool
+  when: not llama_ok | bool and not fix_llama_version | bool
 
-- name: Rebuild llama.cpp with its real build number
-  when: llama_build | int < 1000 and fix_llama_version | bool
+# The installer does the rest: unshallow, check out the pin, apply the patches.
+# It refuses a llama.cpp tree with local changes other than our own patch.
+- name: Rebuild llama.cpp at the pinned commit
+  when: not llama_ok | bool and fix_llama_version | bool
   block:
-    - name: Fetch llama.cpp's commit history (treeless)
-      ansible.builtin.command: git -C {{ matrix_prefix }}/llama.cpp fetch --unshallow --filter=tree:0
-      register: unshallow
-      changed_when: true
-      # already complete = nothing to unshallow; anything else is a real failure
-      failed_when: unshallow.rc != 0 and 'on a complete repository' not in unshallow.stderr
-
     - name: Remove the old build
       ansible.builtin.file:
         path: "{{ matrix_prefix }}/llama.cpp/build"
@@ -61,10 +82,10 @@
       register: llama_ver2
       changed_when: false
 
-    - name: Fail if the rebuild still has no real build number
+    - name: Fail unless the rebuild is the pinned commit
       ansible.builtin.assert:
         that: >-
-          (llama_ver2.stdout ~ llama_ver2.stderr)
-          | regex_findall('\(build\s+(\d+)|version:\s*(\d+)\s*\(')
-          | flatten | select | first | default(0) | int >= 1000
-        fail_msg: "llama-server still reports no real build number: {{ (llama_ver2.stdout ~ llama_ver2.stderr)[:200] }}"
+          llama_ref.startswith((llama_ver2.stdout ~ llama_ver2.stderr)
+          | regex_findall('commit\s+([0-9a-f]{7,})|version:\s*\d+\s*\(([0-9a-f]{7,})\)')
+          | flatten | select | first | default('NONE'))
+        fail_msg: "llama-server is still not {{ llama_ref[:9] }}: {{ (llama_ver2.stdout ~ llama_ver2.stderr)[:200] }}"

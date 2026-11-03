@@ -10,7 +10,7 @@
 #     --ref COMMIT   what to ship (default HEAD; uncommitted changes never ship)
 #   e.g. -l rtx3080              one host only
 #        -e redeploy=true        rebuild a release that is already there
-#        -e fix_llama_version=true   rebuild a shallow-clone llama.cpp ("b1")
+#        -e fix_llama_version=true   rebuild llama.cpp at the pinned commit
 #
 # Ansible asks for your sudo password on the box once (-K); see deploy_linux.yml
 # for exactly what it is used for. The running stack on the box is not touched.
