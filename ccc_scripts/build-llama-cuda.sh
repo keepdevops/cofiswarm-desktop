@@ -12,12 +12,23 @@ JOBS="${JOBS:-$(nproc)}"
 CUDA_ARCH="86"          # RTX 3080 / 3080 Ti / 3090
 INSTALL_BIN="${INSTALL_BIN:-$HOME/.local/bin}"
 
-echo "==> Cloning / updating llama.cpp"
+log()  { echo "==> $*"; }
+err()  { echo "ERROR: $*" >&2; }
+hint() { echo "$*" >&2; }
+# The pinned commit + patches (llama-patches/), shared with llama.sh and
+# install-linux-llama.sh; upgrading llama.cpp means moving that pin, not pulling.
+# shellcheck source=llama-pin.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/llama-pin.sh"
+
 if [[ ! -d "$REPO_DIR/.git" ]]; then
-  git clone --depth 1 https://github.com/ggml-org/llama.cpp.git "$REPO_DIR"
-else
-  git -C "$REPO_DIR" pull --ff-only || true
+  # Treeless, not shallow: llama.cpp's build number is the commit count.
+  log "Cloning llama.cpp (treeless) into $REPO_DIR"
+  git clone --filter=tree:0 --no-checkout https://github.com/ggml-org/llama.cpp.git "$REPO_DIR" \
+    || { err "git clone failed"; exit 1; }
+  LLAMA_CLONED=1
 fi
+llama_pin "$REPO_DIR" || exit 1
+llama_patch "$REPO_DIR" || exit 1
 
 cd "$REPO_DIR"
 

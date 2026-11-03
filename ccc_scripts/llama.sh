@@ -1,11 +1,13 @@
 #!/bin/bash
 # llama.sh — build llama.cpp (Metal) for Apple Silicon into the install tree.
 #
-#   bash ccc_scripts/llama.sh            # rebuild the checkout as it is
-#   bash ccc_scripts/llama.sh --pull     # update the source first (an upgrade)
+#   bash ccc_scripts/llama.sh            # clone if absent, pin, patch, build
 #
 # Builds ${MATRIX_PREFIX:-/opt/cofiswarm-desktop}/llama.cpp, the tree the
 # default MATRIX_LLAMA_SERVER names (llama-bin.sh), cloning it if absent.
+# The source is the commit pinned in llama-patches/llama-ref with the patches
+# beside it applied (llama-pin.sh, shared with the Linux installer); upgrading
+# llama.cpp means moving that pin, not pulling.
 # The result is a STATIC llama-server (-DBUILD_SHARED_LIBS=OFF): libllama and
 # libggml are linked in and the Metal shaders embedded, so the binary has no
 # build-tree LC_RPATH and still runs after the tree moves or the file is copied.
@@ -22,11 +24,12 @@ if [ "$(uname -s)" != "Darwin" ]; then
     exit 1
 fi
 
-PULL=0
 for arg in "$@"; do
     case "$arg" in
-        --pull)    PULL=1 ;;
-        -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+        --pull)    echo "❌ --pull is gone: llama.cpp is pinned in ccc_scripts/llama-patches/llama-ref." >&2
+                   echo "   To upgrade, move the pin (see llama-pin.sh), then re-run llama.sh." >&2
+                   exit 1 ;;
+        -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
         *)         echo "❌ unknown argument: $arg" >&2; exit 1 ;;
     esac
 done
@@ -36,6 +39,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPT_DIR/llama-bin.sh"
 # Ignore MATRIX_LLAMA_SERVER: this script creates the tree the default names.
 LLAMA_BIN="$(MATRIX_LLAMA_SERVER='' default_llama_server)"
+log()  { echo "$*"; }
+err()  { echo "❌ $*" >&2; }
+hint() { echo "$*" >&2; }
+# shellcheck source=llama-pin.sh
+. "$SCRIPT_DIR/llama-pin.sh"
 # .../llama.cpp/build/bin/llama-server -> .../llama.cpp
 LLAMA_DIR="$(dirname "$(dirname "$(dirname "$LLAMA_BIN")")")"
 case "$LLAMA_DIR" in
@@ -65,18 +73,18 @@ echo "Using compiler: $CC"
 
 # === Source ===
 if [ ! -d "$LLAMA_DIR" ]; then
-    echo "📥 cloning llama.cpp into $LLAMA_DIR…"
-    git clone https://github.com/ggml-org/llama.cpp.git "$LLAMA_DIR" \
+    # Treeless, not shallow: llama.cpp's build number is the commit count.
+    echo "📥 cloning llama.cpp (treeless) into $LLAMA_DIR…"
+    git clone --filter=tree:0 --no-checkout https://github.com/ggml-org/llama.cpp.git "$LLAMA_DIR" \
         || { echo "❌ git clone failed" >&2; exit 1; }
+    LLAMA_CLONED=1
 elif [ ! -d "$LLAMA_DIR/.git" ]; then
     echo "❌ $LLAMA_DIR exists but is not a git checkout — move it aside and re-run." >&2
     exit 1
-elif [ "$PULL" -eq 1 ]; then
-    echo "📥 updating source (--pull)…"
-    git -C "$LLAMA_DIR" pull --ff-only || { echo "❌ git pull failed" >&2; exit 1; }
-else
-    echo "📁 building $LLAMA_DIR at $(git -C "$LLAMA_DIR" log -1 --format='%h %cs') (use --pull to update)"
 fi
+llama_pin "$LLAMA_DIR" || exit 1
+llama_patch "$LLAMA_DIR" || exit 1
+echo "📁 building $LLAMA_DIR at $(git -C "$LLAMA_DIR" log -1 --format='%h %cs')"
 
 # === Build ===
 cd "$LLAMA_DIR"
