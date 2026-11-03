@@ -27,7 +27,7 @@
     llama_server: "{{ matrix_prefix }}/llama.cpp/build/bin/llama-server"
     sudoers_file: /etc/sudoers.d/cofiswarm-deploy
     redeploy: false          # -e redeploy=true builds the commit again, in a new dir
-    fix_llama_version: false # -e fix_llama_version=true: see "llama.cpp version" below
+    fix_llama_version: false # -e fix_llama_version=true: see ccc_scripts/deploy/llama_version.yml
 
   tasks:
     - name: Check what we were given and where we are

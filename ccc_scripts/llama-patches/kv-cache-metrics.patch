@@ -25,8 +25,8 @@ slots. The first version of this patch (prompt.tokens + n_decoded of the
 fullest slot) double-counted generated tokens and read 43% on a full pool.
 
 Recovered from the retired /Users/Shared/llama/llama.cpp checkout and fixed.
-Applies cleanly to 29c720eaf (build 12062), the commit /opt/cofiswarm-desktop/llama.cpp
-builds. Ported there from 52b3df002 (b9754, Nov 2026, for upstream CVE fixes):
+Applies cleanly to 29c720eaf (build 12062), the commit pinned in llama-ref beside
+this file; on Linux, install-linux-llama.sh checks it out and applies this patch. Ported there from 52b3df002 (b9754, Nov 2026, for upstream CVE fixes):
 upstream moved /metrics rendering into server_task_result_metrics::to_metrics()
 and the server off nlohmann::json onto common_json, so the gauges are now
 emitted in to_metrics() and id_slot is set with operator[]. Re-verified on the

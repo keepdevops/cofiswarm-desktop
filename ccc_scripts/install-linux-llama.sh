@@ -15,9 +15,16 @@
 # setting CUDA_NVCC; this file only consumes it.
 
 LLAMA_REPO_URL="${MATRIX_LLAMA_REPO:-https://github.com/ggml-org/llama.cpp}"
+# Pinned, not upstream HEAD: the patches in llama-patches/ (the KV-cache gauges
+# the proxy reads from /metrics) are written for one commit, recorded beside
+# them in llama-patches/llama-ref. MATRIX_LLAMA_REF builds another; a patch
+# that does not apply there stops the build.
+LLAMA_PATCH_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/llama-patches"
+LLAMA_REF="${MATRIX_LLAMA_REF:-$(grep -v '^#' "$LLAMA_PATCH_DIR/llama-ref" 2>/dev/null | head -1)}"
 LLAMA_SRC=""
 LLAMA_BUILD=""
 LLAMA_BIN=""
+LLAMA_CLONED=""         # set by _llama_clone: the work tree is still empty
 LLAMA_BACKEND=""        # cuda | cpu — what was actually built, not what was asked for
 LLAMA_CMAKE_ARGS=()
 
@@ -44,7 +51,7 @@ llama_binary_backend() {
 
 _llama_clone() {
   if [ -d "$LLAMA_SRC/.git" ]; then
-    log "llama.cpp source already at $LLAMA_SRC ✓ (update it yourself: git -C $LLAMA_SRC pull)"
+    log "llama.cpp source already at $LLAMA_SRC ✓"
     return 0
   fi
   # A non-empty directory that is not a checkout belongs to someone else's build.
@@ -65,9 +72,84 @@ _llama_clone() {
   # in, so no file history - but every commit, because llama.cpp's build number
   # (`llama-server --version`, bNNNNN) is the commit count. A --depth 1 clone
   # built "b1", which no scanner or bug report can place. `git pull` still works.
+  # --no-checkout: _llama_pin checks out the pinned commit, not HEAD first.
   log "cloning llama.cpp (treeless) into $LLAMA_SRC …"
-  git clone --filter=tree:0 "$LLAMA_REPO_URL" "$LLAMA_SRC" \
+  git clone --filter=tree:0 --no-checkout "$LLAMA_REPO_URL" "$LLAMA_SRC" \
     || { err "git clone of $LLAMA_REPO_URL failed."; return 1; }
+  LLAMA_CLONED=1
+}
+
+# Put the checkout on LLAMA_REF. Our own patch on top of it is the only local
+# change this installer makes; anything else in the tree is someone's work, and
+# is never checked out over.
+_llama_pin() {
+  local g=(git -C "$LLAMA_SRC") head
+  case "$LLAMA_REF" in
+    [0-9a-f]*) ;;
+    *) err "no llama.cpp commit to build: $LLAMA_PATCH_DIR/llama-ref is missing or empty."; return 1 ;;
+  esac
+  # A tree cloned with --depth 1 (older installers) builds "b1" even at the
+  # pin: fetch the commit history (treeless) so the build number is real.
+  if [ "$("${g[@]}" rev-parse --is-shallow-repository)" = true ]; then
+    log "fetching llama.cpp's commit history (treeless)…"
+    "${g[@]}" fetch --quiet --unshallow --filter=tree:0 origin \
+      || { err "git fetch --unshallow in $LLAMA_SRC failed."; return 1; }
+  fi
+  head="$("${g[@]}" rev-parse --verify --quiet HEAD)" || head=""
+  # After --no-checkout HEAD names upstream's tip, which may BE the pin, but
+  # nothing is on disk yet: a fresh clone always checks out.
+  if [ -z "$LLAMA_CLONED" ] && [ -n "$head" ] && [ "$head" = "$("${g[@]}" rev-parse --verify --quiet "$LLAMA_REF^{commit}")" ]; then
+    log "llama.cpp at the pinned ${LLAMA_REF:0:9} ✓"
+    return 0
+  fi
+  if [ -z "$LLAMA_CLONED" ] && [ -n "$("${g[@]}" status --porcelain --untracked-files=no)" ]; then
+    err "$LLAMA_SRC has local changes and is at ${head:0:9}, not the pinned ${LLAMA_REF:0:9}."
+    err "Refusing to check out over them. If they are an old copy of our patch:"
+    hint ""
+    hint "    git -C $LLAMA_SRC apply --reverse $LLAMA_PATCH_DIR/<patch>"
+    hint ""
+    return 1
+  fi
+  if ! "${g[@]}" rev-parse --verify --quiet "$LLAMA_REF^{commit}" >/dev/null; then
+    log "fetching llama.cpp ${LLAMA_REF:0:9}…"
+    "${g[@]}" fetch --quiet --filter=tree:0 origin \
+      || { err "git fetch in $LLAMA_SRC failed."; return 1; }
+  fi
+  log "checking out llama.cpp ${LLAMA_REF:0:9}…"
+  "${g[@]}" -c advice.detachedHead=false checkout --detach "$LLAMA_REF" \
+    || { err "git checkout of $LLAMA_REF in $LLAMA_SRC failed."; return 1; }
+}
+
+# Apply every llama-patches/*.patch, once. git apply is all-or-nothing per patch.
+_llama_patch() {
+  local p name
+  for p in "$LLAMA_PATCH_DIR"/*.patch; do
+    [ -e "$p" ] || { err "no patches in $LLAMA_PATCH_DIR — the stack needs kv-cache-metrics.patch."; return 1; }
+    name="$(basename "$p")"
+    # Reverse applies cleanly = already in the tree (a rerun after a failed build).
+    if git -C "$LLAMA_SRC" apply --reverse --check "$p" 2>/dev/null; then
+      log "$name already applied ✓"
+      continue
+    fi
+    git -C "$LLAMA_SRC" apply "$p" \
+      || { err "$name does not apply to llama.cpp $(git -C "$LLAMA_SRC" rev-parse --short HEAD) — see above."
+           err "It is written for ${LLAMA_REF:0:9} (llama-patches/llama-ref)."; return 1; }
+    log "applied $name ✓"
+  done
+}
+
+# Where the binary on disk came from, against the pin. `--version` prints
+# "version: … (build N, commit abcdef123)"; older builds "version: N (abcdef123)".
+_llama_check_built() {
+  local ver commit
+  ver="$("$LLAMA_BIN" --version 2>&1)" || { warn "$LLAMA_BIN --version failed: ${ver:0:200}"; return 0; }
+  commit="$(printf '%s' "$ver" | sed -nE 's/.*(commit |\()([0-9a-f]{7,}).*/\2/p' | head -1)"
+  case "$LLAMA_REF" in
+    "$commit"*) [ -n "$commit" ] && return 0 ;;
+  esac
+  warn "llama-server was built from ${commit:-an unknown commit}, not the pinned ${LLAMA_REF:0:9};"
+  warn "  it may lack the KV-cache gauges the proxy reads (kv-cache-metrics.patch)."
+  warn "  To rebuild at the pin: rm -rf $LLAMA_BUILD && re-run this installer."
 }
 
 _llama_args() {  # $1 = cuda|cpu
@@ -106,10 +188,13 @@ build_llama_cpp() {
     LLAMA_BACKEND="$(llama_binary_backend)"
     log "llama-server already built: $LLAMA_BIN ($LLAMA_BACKEND) ✓"
     log "  to rebuild (e.g. to add CUDA): rm -rf $LLAMA_BUILD && re-run this installer."
+    _llama_check_built
     return 0
   fi
 
   _llama_clone || return 1
+  _llama_pin || return 1
+  _llama_patch || return 1
 
   local want=cpu
   [ -n "${CUDA_NVCC:-}" ] && want=cuda
