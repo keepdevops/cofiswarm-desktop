@@ -1,0 +1,61 @@
+---
+# Run install-linux.sh INSTALLER_ARGS in the release, as the login user, inside
+# a window where sudo allows exactly `apt-get update` / `apt-get install -y ...`
+# without a password (install-linux.sh calls sudo itself; Ansible cannot answer
+# its prompt). The rule is validated by visudo and removed whatever happens.
+# Needs: installer_args, installer_what, installer_log (in the release dir),
+# release_dir, matrix_prefix, sudoers_file.
+- name: Run install-linux.sh {{ installer_args }} for {{ installer_what }}
+  block:
+    - name: Allow exactly apt-get update / install without a password, for this install only
+      ansible.builtin.copy:
+        dest: "{{ sudoers_file }}"
+        content: |
+          # Added by cofiswarm deploy_linux.yml for the length of one install; removed after.
+          {{ ansible_user_id }} ALL=(root) NOPASSWD: /usr/bin/apt-get update, /usr/bin/apt-get install -y *
+        owner: root
+        group: root
+        mode: '0440'
+        validate: /usr/sbin/visudo -cf %s
+      become: true
+
+    # Long: npm install, the C++ build, and llama.cpp (with CUDA: 10-20 min).
+    # Output goes to a log in the release dir, so a failure can be read later.
+    - name: Run install-linux.sh {{ installer_args }} (logs to {{ release_dir }}/{{ installer_log }})
+      ansible.builtin.shell: bash ccc_scripts/install-linux.sh {{ installer_args }} > {{ installer_log }} 2>&1
+      args:
+        chdir: "{{ release_dir }}"
+      environment:
+        MATRIX_PREFIX: "{{ matrix_prefix }}"
+      async: 7200
+      poll: 30
+      register: install
+      failed_when: false
+      changed_when: true
+
+    - name: Read the end of {{ installer_log }}
+      ansible.builtin.command: tail -n 60 {{ installer_log }}
+      args:
+        chdir: "{{ release_dir }}"
+      register: install_tail
+      changed_when: false
+
+    - name: Fail if install-linux.sh failed
+      ansible.builtin.fail:
+        msg: "install-linux.sh exited {{ install.rc }}; last lines of {{ release_dir }}/{{ installer_log }} follow."
+      when: install.rc != 0
+  rescue:
+    - name: Show the end of {{ installer_log }}
+      ansible.builtin.debug:
+        msg: "{{ install_tail.stdout_lines | default(['(no ' ~ installer_log ~ ')']) }}"
+
+    - name: Stop here - current still points at the previous release
+      ansible.builtin.fail:
+        msg: "install-linux.sh failed for {{ installer_what }}; current was not switched. Full log: {{ release_dir }}/{{ installer_log }}"
+  always:
+    - name: Remove the temporary sudoers rule
+      ansible.builtin.file:
+        path: "{{ sudoers_file }}"
+        state: absent
+      become: true
+

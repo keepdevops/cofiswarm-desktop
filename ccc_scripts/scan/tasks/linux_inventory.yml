@@ -1,6 +1,6 @@
 ---
 # Runs on one Linux target (a scan-linux container or a real host from
-# scan_inventory.ini): copies the stdlib-only inventory script over, runs it
+# linux_hosts.ini): copies the stdlib-only inventory script over, runs it
 # against the install there, and fetches the two SBOMs back to the controller.
 # Host vars (all optional except where the install differs from the defaults):
 #   cofiswarm_repo          checkout the install was built from (required)
@@ -13,7 +13,7 @@
     that: cofiswarm_repo is defined and cofiswarm_repo | length > 0
     fail_msg: >-
       {{ inventory_hostname }} has no cofiswarm_repo - set it in
-      scan_inventory.ini to the checkout the install was built from.
+      linux_hosts.ini to the checkout the install was built from.
 
 - name: Inventory {{ inventory_hostname }}
   block:

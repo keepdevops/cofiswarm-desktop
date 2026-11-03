@@ -5,7 +5,7 @@
 #      vendored C++ headers, llama.cpp, node/python, macOS Python resolution)
 #   2. Linux: build the stack in a scan-linux container per arch (the way
 #      install-linux.sh builds it on a customer box); Ansible inventories each
-#      one, and every real host listed in scan_inventory.ini, over SSH
+#      one, and every real host listed in linux_hosts.ini, over SSH
 #   3. in workspace-scanner: Syft SBOMs + Trivy/Grype scans of every area,
 #      gated on HIGH/CRITICAL (see scan_payload.yml)
 #
@@ -96,13 +96,13 @@ for arch in "${linux_arches[@]}"; do
        "ansible_python_interpreter=/usr/bin/python3 cofiswarm_repo=/src" >> "$inv"
 done
 
-# Real Linux installs (CUDA builds included) come from scan_inventory.ini - see
-# scan_inventory.example.ini. Ansible reaches them over SSH with ~/.ssh (read-only).
+# Real Linux installs (CUDA builds included) come from linux_hosts.ini - see
+# linux_hosts.example.ini. Ansible reaches them over SSH with ~/.ssh (read-only).
 inv_args=(-i localhost, -i "$inv")
 ssh_mount=()
-if [ -f scan_inventory.ini ]; then
-  echo "[scan] adding the hosts in scan_inventory.ini" >&2
-  inv_args+=(-i scan_inventory.ini)
+if [ -f linux_hosts.ini ]; then
+  echo "[scan] adding the hosts in linux_hosts.ini" >&2
+  inv_args+=(-i linux_hosts.ini)
   ssh_mount=(-v "$HOME/.ssh":/ssh-host:ro)
 fi
 
@@ -129,10 +129,9 @@ fi
 mkdir -p "$HOME/.cache/trivy" "$HOME/.cache/grype"
 tty_flag=""
 [ -t 0 ] && tty_flag="-it"
-# ssh refuses keys owned by another uid, as a bind mount from the Mac is: copy
-# them into place with root ownership and private modes first.
+# ccc_scripts/deploy/ssh_setup.sh puts ~/.ssh where ssh will accept it.
 ssh_setup=""
-[ ${#ssh_mount[@]} -eq 0 ] || ssh_setup='cp -R /ssh-host /root/.ssh && chmod 700 /root/.ssh && chmod 600 /root/.ssh/* &&'
+[ ${#ssh_mount[@]} -eq 0 ] || ssh_setup='sh /workspace/ccc_scripts/deploy/ssh_setup.sh &&'
 # The docker socket lets Ansible's docker connection reach the scan-linux containers.
 docker run --rm $tty_flag \
   -v "$(pwd)":/workspace \

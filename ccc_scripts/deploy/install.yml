@@ -1,0 +1,54 @@
+---
+# Unpack one release and build it with install-linux.sh (deploy_linux.yml).
+- name: Make the releases dir
+  ansible.builtin.file:
+    path: "{{ release_root }}/releases"
+    state: directory
+    mode: '0755'
+
+# A dir without .deploy-ok is a failed attempt, never `current` (that only
+# moves after success), so it is safe to clear.
+- name: Clear a half-built {{ release_dir | basename }} from an earlier attempt
+  ansible.builtin.file:
+    path: "{{ release_dir }}"
+    state: absent
+
+- name: Make {{ release_dir | basename }}
+  ansible.builtin.file:
+    path: "{{ release_dir }}"
+    state: directory
+    mode: '0755'
+
+# The tarball's paths start with <sha12>/; strip that so it lands in release_dir.
+- name: Unpack {{ release_id }} into {{ release_dir | basename }}
+  ansible.builtin.unarchive:
+    src: "{{ release_tarball }}"
+    dest: "{{ release_dir }}"
+    extra_opts: [--strip-components=1]
+
+- name: Build {{ release_id }}
+  ansible.builtin.include_tasks: run_installer.yml
+  vars:
+    installer_args: --yes --venv
+    installer_what: "{{ release_id }}"
+    installer_log: install.log
+
+- name: Check the binaries were built
+  ansible.builtin.stat:
+    path: "{{ release_dir }}/dist/bin/{{ item }}"
+  loop: [proxy, coordinator]
+  register: bins
+
+- name: Fail if a binary is missing
+  ansible.builtin.fail:
+    msg: "{{ release_dir }}/dist/bin/{{ item.item }} missing after install - see install.log"
+  loop: "{{ bins.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: not (item.stat.exists and item.stat.executable)
+
+- name: Mark {{ release_id }} deployed
+  ansible.builtin.copy:
+    dest: "{{ release_dir }}/.deploy-ok"
+    content: "{{ release_sha }}\n"
+    mode: '0644'

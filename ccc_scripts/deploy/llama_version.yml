@@ -1,0 +1,70 @@
+---
+# llama.cpp lives in the shared tree ({{ matrix_prefix }}/llama.cpp), not in the
+# release, and install-linux.sh keeps an existing build. A box installed before
+# the treeless clone has a shallow one whose build reports "b1" - meaningless to
+# the scan (which refuses it) and to any bug report.
+#
+# Fixing it rebuilds llama-server in place: the running stack loses it until the
+# build finishes (10-20 min with CUDA). So it is opt-in: -e fix_llama_version=true.
+- name: Read llama-server's version
+  ansible.builtin.command: "{{ llama_server }} --version"
+  register: llama_ver
+  changed_when: false
+  failed_when: false
+
+- name: Parse the build number
+  ansible.builtin.set_fact:
+    llama_build: >-
+      {{ (llama_ver.stdout ~ llama_ver.stderr)
+         | regex_findall('\(build\s+(\d+)|version:\s*(\d+)\s*\(')
+         | flatten | select | first | default(0) | int }}
+
+- name: Fail if llama-server is missing or unreadable
+  ansible.builtin.fail:
+    msg: >-
+      {{ llama_server }} --version gave no build number (rc {{ llama_ver.rc }}:
+      {{ (llama_ver.stdout ~ llama_ver.stderr)[:200] }}). See install.log in the release.
+  when: llama_build | int == 0
+
+- name: Report a shallow-clone llama.cpp
+  ansible.builtin.debug:
+    msg:
+      - "WARNING: llama-server reports b{{ llama_build }} - built from a shallow clone, so the version means nothing."
+      - "The payload scan will refuse this box until it is rebuilt. Re-run the deploy with -e fix_llama_version=true"
+      - "(llama-server is rebuilt in place; the running stack has none until the build ends)."
+  when: llama_build | int < 1000 and not fix_llama_version | bool
+
+- name: Rebuild llama.cpp with its real build number
+  when: llama_build | int < 1000 and fix_llama_version | bool
+  block:
+    - name: Fetch llama.cpp's commit history (treeless)
+      ansible.builtin.command: git -C {{ matrix_prefix }}/llama.cpp fetch --unshallow --filter=tree:0
+      register: unshallow
+      changed_when: true
+      # already complete = nothing to unshallow; anything else is a real failure
+      failed_when: unshallow.rc != 0 and 'on a complete repository' not in unshallow.stderr
+
+    - name: Remove the old build
+      ansible.builtin.file:
+        path: "{{ matrix_prefix }}/llama.cpp/build"
+        state: absent
+
+    - name: Rebuild llama.cpp
+      ansible.builtin.include_tasks: run_installer.yml
+      vars:
+        installer_args: --yes --venv --no-build --no-python
+        installer_what: llama.cpp
+        installer_log: llama-rebuild.log
+
+    - name: Read the rebuilt version
+      ansible.builtin.command: "{{ llama_server }} --version"
+      register: llama_ver2
+      changed_when: false
+
+    - name: Fail if the rebuild still has no real build number
+      ansible.builtin.assert:
+        that: >-
+          (llama_ver2.stdout ~ llama_ver2.stderr)
+          | regex_findall('\(build\s+(\d+)|version:\s*(\d+)\s*\(')
+          | flatten | select | first | default(0) | int >= 1000
+        fail_msg: "llama-server still reports no real build number: {{ (llama_ver2.stdout ~ llama_ver2.stderr)[:200] }}"
