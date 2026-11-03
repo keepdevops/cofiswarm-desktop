@@ -8,7 +8,7 @@
 
 # Linux installs are built from source on the box, so their C/C++ and runtime
 # can only be read there: inventory each Linux target (the wrapper's scan-linux
-# containers, plus any hosts in scan_inventory.ini) and fetch the SBOMs back.
+# containers, plus any hosts in linux_hosts.ini) and fetch the SBOMs back.
 - name: Inventory the Linux installs
   hosts: linux_targets
   gather_facts: false

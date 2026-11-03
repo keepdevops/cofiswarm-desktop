@@ -4,7 +4,7 @@
 # (scan_payload.yml, linux_targets), and the wrapper removes it.
 #
 # CPU-only (--no-cuda): there is no GPU in the build, so CUDA libraries are
-# covered by scanning a real host instead (scan_inventory.ini).
+# covered by scanning a real host instead (linux_hosts.ini).
 #
 # The build context is the checkout's tracked files (the wrapper streams them as
 # a tar), so nothing untracked or gitignored - tests, dist/, node_modules - gets in.
