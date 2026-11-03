@@ -26,20 +26,15 @@ fullest slot) double-counted generated tokens and read 43% on a full pool.
 
 Recovered from the retired /Users/Shared/llama/llama.cpp checkout and fixed.
 Applies cleanly to 29c720eaf (build 12062), the commit pinned in llama-ref beside
-this file; on Linux, install-linux-llama.sh checks it out and applies this patch. Ported there from 52b3df002 (b9754, Nov 2026, for upstream CVE fixes):
+this file. Ported there from 52b3df002 (b9754, Nov 2026, for upstream CVE fixes):
 upstream moved /metrics rendering into server_task_result_metrics::to_metrics()
 and the server off nlohmann::json onto common_json, so the gauges are now
 emitted in to_metrics() and id_slot is set with operator[]. Re-verified on the
 M3 36 GB at 29c720eaf: 10 prompt + 4 generated tokens -> 13 cells, per-slot
 bytes non-zero only on the slot that served it, /api/kv/slots joins them.
 
-`llama.sh --pull` refuses to update a patched tree: reverse the patch first
-(git apply --reverse), pull, re-apply, then build.
-
-Apply before building (git apply skips this header):
-    git -C "${MATRIX_PREFIX:-/opt/cofiswarm-desktop}/llama.cpp" apply \
-        "$PWD/ccc_scripts/llama-patches/kv-cache-metrics.patch"
-    bash ccc_scripts/llama.sh
+llama.sh (macOS), install-linux-llama.sh and build-llama-cuda.sh check out the
+pin and apply this patch themselves (llama-pin.sh); git apply skips this header.
 
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
 index 48f1e93a2..6a22aa7d8 100644

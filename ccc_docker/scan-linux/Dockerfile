@@ -23,7 +23,7 @@ WORKDIR /src
 # installer scripts, so editing application code does not rebuild llama.cpp.
 # llama.cpp is the commit pinned in llama-patches/llama-ref, patched, exactly
 # as on a customer box.
-COPY ccc_scripts/install-linux*.sh ccc_scripts/
+COPY ccc_scripts/install-linux*.sh ccc_scripts/llama-pin.sh ccc_scripts/
 COPY ccc_scripts/llama-patches/ ccc_scripts/llama-patches/
 COPY ccc_config/stack-defaults.json ccc_config/
 RUN bash ccc_scripts/install-linux.sh --yes --no-build --no-python --no-cuda

@@ -434,8 +434,9 @@ Some Go-side release gates in `cofiswarm-deploy/test/scripts/` may still read
   - **Build llama.cpp static** (`-DBUILD_SHARED_LIBS=OFF`, in `install-linux-llama.sh`,
     `llama.sh`, `build-llama-cuda.sh`). A *shared* build links libllama/libggml through an
     absolute build-tree RPATH / `LC_RPATH`, so moving or copying the tree breaks it unless a
-    symlink stays at the old path. `llama.sh` rebuilds in place without upgrading
-    (`--pull` to update the source). The static binary carries its libraries
+    symlink stays at the old path. All three build the commit pinned in
+    `ccc_scripts/llama-patches/llama-ref` with the patches beside it applied
+    (`llama-pin.sh`); upgrading llama.cpp means moving that pin, not pulling. The static binary carries its libraries
     (Metal and CUDA alike) and runs from anywhere. `migrate-opt-prefix.sh` moves an old
     `/opt/matrix` tree and rewrites a shared build's path to `$ORIGIN` / `@loader_path`
     (patchelf; install_name_tool + codesign), leaving a symlink only if it cannot.
