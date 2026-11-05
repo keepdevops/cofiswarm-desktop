@@ -174,10 +174,10 @@ Then set `MATRIX_SWARM_CONFIG_SERVICE=http://host:8011` in the coordinator's env
 ## 12. Verify
 
 ```bash
-bash tests/run.sh
+python3 -m pytest ccc_test/python
 ```
 
-Runs ~30 integration tests against mock agents (no real models needed, ~30 s). All should pass before deploying to a shared environment.
+Tests are local-only, so this needs a checkout that has `ccc_test/`. Runs integration tests against mock agents (no real models needed). All should pass before deploying to a shared environment.
 
 ---
 
@@ -191,4 +191,4 @@ Runs ~30 integration tests against mock agents (no real models needed, ~30 s). A
 | MLX server not responding | Check `logs/mlx_coordinator.log`; ensure `mlx_lm` is installed in the active Python env. |
 | vLLM containers not starting | Open Docker Desktop → Model Runner; verify GPU is available. |
 | Build fails: missing headers | Run `xcode-select --install`; ensure `clang++` supports C++17. |
-| Tests fail on port reuse | Run `python3 scripts/brewctl shutdown` first, then re-run `bash tests/run.sh`. |
+| Tests fail on port reuse | Run `./ccc_scripts/brewctl shutdown` first, then re-run `python3 -m pytest ccc_test/python`. |

@@ -325,6 +325,7 @@ normalised and saved as `swarm-config.validated.json`.
 | `npm run build:bin` | Build C++ coordinator + proxy into `dist/bin/` — the shipped build (`build_cpp_binaries.sh`) |
 | `npm run build:bin:cmake` | Same binaries, same place, via CMake (`build_cpp_cmake.sh`) |
 | `npm run stage:dist` | Stage web/config/python/launcher into `dist/` (`ccc_scripts/xxxxx/stage-dist.sh`) |
+| `npm pack` | Ship the existing `dist/` build unchanged, refusing one that is stale, dirty or altered (`ccc_scripts/xxxxx/prepack.sh`). With no finished build, it stages one first |
 | `npm test` | Run the component test suite once (no watch) |
 | `npm run lint` | Lint the UI source with Oxlint; warnings fail |
 

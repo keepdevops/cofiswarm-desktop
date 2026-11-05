@@ -339,24 +339,21 @@ Coordinator port defaults to 8000; override with `MATRIX_COORDINATOR_PORT`.
 ## 9. Tests
 
 ```bash
-# C++ coordinator integration suite (mock agents, no real models, ~30 s)
-bash tests/run.sh                          # full suite
-bash tests/run.sh -k breaker               # filter by name
-bash tests/run.sh -x                       # stop on first failure
-bash tests/run.sh tests/test_streaming.py  # one file
+# Tests are local-only: run these from a checkout that has ccc_test/.
+# Coordinator, proxy, modes, RAG and lifecycle (mock agents, no real models).
+# Isolated from a running stack. Tests that need Postgres skip unless RAG_DSN names
+# a throwaway database.
+python3 -m pytest ccc_test/python                # full suite
+python3 -m pytest ccc_test/python -k breaker     # filter by name
+python3 -m pytest ccc_test/python -x             # stop on first failure
+python3 -m pytest ccc_test/python/test_chaos.py  # one file
 
-# Python unit + integration tests
-pytest tests/modes tests/telemetry tests/rag
-
-# MLX coordinator tests
-pytest tests/mlx_coordinator
-
-# Chaos suite (fault injection for llama-server + MLX coordinator)
-pytest tests/test_chaos.py
+# Tests against a running coordinator are opt-in
+MATRIX_COORD_URL=http://localhost:8000 python3 -m pytest ccc_test/python/mlx_coordinator/test_chaos_native.py
 ```
 
-The C++ harness (`tests/conftest.py`) starts mock agents on isolated ports and
-runs the real coordinator binary on port 18000. No real models needed — runs in ~30 s.
+The C++ harness (`ccc_test/python/conftest.py`) starts mock agents on isolated ports and
+runs the real coordinator binary on port 18000. No real models needed.
 
 | File | Coverage |
 |---|---|
@@ -369,11 +366,11 @@ runs the real coordinator binary on port 18000. No real models needed — runs i
 | `test_prompts.py` | Live prompt edit takes effect on next dispatch. |
 | `test_kv_pressure.py` | KV / queue pressure endpoint and router load hint. |
 | `test_chaos.py` | Fault injection for llama-server + MLX coordinator (timeouts, crashes, port conflicts). |
-| `test_build_swarm_config.py` | Config generation from `config/agents/*.json`. |
-| `tests/mlx_coordinator/` | MLX coordinator serialisation, session management, service helpers. |
-| `tests/modes/` | Python orchestration mode plugins (flat/pipeline/cascade/router + speculative/map_reduce/…). |
-| `tests/rag/` | pgvector chunker, embedder, store, retrieve, hash embedder byte-match. |
-| `tests/telemetry/` | structlog JSON output, Prometheus `/metrics` endpoint. |
+| `test_build_swarm_config.py` | Config generation from `ccc_config/agents/*.json`. |
+| `mlx_coordinator/` | MLX coordinator serialisation, session management, service helpers. |
+| `modes/` | Python orchestration mode plugins (flat/pipeline/cascade/router + speculative/map_reduce/…). |
+| `rag/` | pgvector chunker, embedder, store, retrieve, hash embedder byte-match. |
+| `telemetry/` | structlog JSON output, Prometheus `/metrics` endpoint. |
 
 ---
 

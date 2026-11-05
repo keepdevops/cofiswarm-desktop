@@ -59,6 +59,9 @@ npm run build:bin                              # C++ binaries
   without Homebrew.
 - `dist/config/default.json` is a fresh `build_swarm_config.py --stock --output`, never the live
   `swarm-config.json` with its saved modes and presets.
+- `npm pack` never rewrites a finished `dist/`. `xxxxx/prepack.sh` ships it as built and refuses one that is
+  stale, dirty or altered, so a dirty tree cannot pack, even with `--dry-run`. `verify-dist.sh` and the scan
+  preflight check `SHA256SUMS`, so `--dry-run` needs a clean build too; only a missing `dist/` stages one.
 - Tarballs refuse a dirty tree (`--allow-dirty` overrides).
 
 ## Model catalog
