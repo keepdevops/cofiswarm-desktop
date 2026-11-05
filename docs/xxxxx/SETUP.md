@@ -32,18 +32,18 @@ npm install
 ## 2. Build C++ binaries
 
 ```bash
-bash scripts/build_cpp_binaries.sh
+npm run build:bin
 ```
 
-This compiles the **coordinator** (`build/coordinator`) and **proxy** (`build/proxy`) from `cpp_core/src/`. The optional `matrix_config_service` binary is built if CMake finds its sources.
+This compiles the **coordinator**, **proxy** and **matrix_config_service** from `ccc_code/cpp/yyyyy/cpp_core/src/` and installs them in `dist/bin/`.
 
-Re-run after any change under `cpp_core/src/`.
+Re-run after any change under `ccc_code/cpp/yyyyy/cpp_core/src/`.
 
 ---
 
 ## 3. Model paths
 
-Agent profiles in `config/agents/*.json` reference models as:
+Agent profiles in `ccc_config/agents/*.json` reference models as:
 
 ```
 "${MATRIX_MODEL_DIR}/path/to/model.gguf"
@@ -57,31 +57,27 @@ export MATRIX_MODEL_DIR=/your/models/root
 
 Place GGUF files under that directory. MLX model directories (not single files) go anywhere — set the path explicitly per agent in the UI or in the agent JSON.
 
-The build script (`scripts/build_swarm_config.py`) expands `${MATRIX_MODEL_DIR}` at build time and fails loudly if any variable is unresolved.
+The build script (`ccc_scripts/build_swarm_config.py`) expands `${MATRIX_MODEL_DIR}` at build time and fails loudly if any variable is unresolved.
 
 ---
 
 ## 4. Environment defaults (optional)
 
 ```bash
-source scripts/matrix-env.sh
+source ccc_scripts/matrix-env.sh
 ```
 
 Sets `MATRIX_MODEL_DIR`, `MATRIX_LLAMA_SERVER`, `MATRIX_MLX_PYTHON`, and conda/venv activation if present. Safe to source in your shell profile.
 
 ---
 
-## 5. Pre-flight check
+## 5. Check for running servers
 
 ```bash
-python3 scripts/brewctl check
+./ccc_scripts/brewctl check
 ```
 
-Verifies:
-- Required ports are free (3000, 3002, 8000).
-- `llama-server` and/or `mlx_lm` binaries are on PATH.
-- At least one model file is accessible under `MATRIX_MODEL_DIR`.
-- Node / npm versions satisfy requirements.
+Lists running `llama-server` processes with their port, memory and model. It does not check ports, binaries or models, and vLLM and MLX engines do not appear.
 
 Fix any reported issues before proceeding.
 
@@ -90,10 +86,10 @@ Fix any reported issues before proceeding.
 ## 6. Generate swarm config
 
 ```bash
-python3 scripts/build_swarm_config.py
+python3 ccc_scripts/build_swarm_config.py
 ```
 
-Merges `config/coordinator.json` and all `config/agents/*.json` into `swarm-config.json` (and `public/swarm-config.json`). Run after editing any agent file or the coordinator config.
+Merges `ccc_config/coordinator.json` and all `ccc_config/agents/*.json` into `swarm-config.json`. Run after editing any agent file or the coordinator config.
 
 There is one generated `swarm-config.json`. The Workspace auto-tune table sizes that roster from this machine's memory map (`GET /api/memory`).
 
@@ -102,22 +98,24 @@ There is one generated `swarm-config.json`. The Workspace auto-tune table sizes 
 ## 7. Launch
 
 ```bash
-python3 scripts/brewctl launch
+./ccc_scripts/cofiswarm-2-launch.sh
 ```
 
 Starts:
 - **React UI** on `:3000`
-- **Node proxy** on `:3002`
-- **C++ coordinator** at `:3002` handles MLX agents natively (no separate `:3003` process).
+- **C++ proxy** on `:3002`
+- **C++ coordinator** on `:8000`
+- **Python sidecars**: orchestrate on `:3003`, RAG ingest on `:8001`, files on `:8002`
+- **Model servers** for the configured roster
 
-Open `http://localhost:3000` → **CONFIGURE** → choose engine + agents → **LAUNCH SWARM** → wait for ONLINE.
+Open `http://localhost:3000`. To change the roster: **CONFIGURE** → choose engine + agents → **LAUNCH SWARM** → wait for ONLINE.
 
 ---
 
 ## 8. Shutdown
 
 ```bash
-python3 scripts/brewctl shutdown
+./ccc_scripts/brewctl shutdown
 ```
 
 ---
@@ -137,25 +135,21 @@ The `environment.yml` pins `mlx-lm`, `pydantic`, `structlog`, `psycopg2`, and ot
 
 ```bash
 # Start pgvector (convenience wrapper)
-bash scripts/rag-docker-compose.sh up
+bash ccc_scripts/rag-docker-compose.sh up
 
-# Index a directory (auto-runs on `brewctl launch` when container is running)
-python3 scripts/brewctl rag index ./cpp_core --embedder hash
-
-# Index multiple directories
-python3 scripts/brewctl rag index ./cpp_core ./orchestration --embedder hash
-
-# Re-index after code changes
-python3 scripts/brewctl rag index . --embedder hash --force
+# Index a directory (one path per run)
+./ccc_scripts/brewctl rag index ./ccc_code/cpp/yyyyy/cpp_core --embedder hash
+./ccc_scripts/brewctl rag index ./ccc_inf/orchestration --embedder hash
 
 # Query the index
-python3 scripts/brewctl rag query "kv router" --embedder hash
-python3 scripts/brewctl rag query "session management" --top-k 5 --embedder hash
+./ccc_scripts/brewctl rag query "kv router" --embedder hash
+./ccc_scripts/brewctl rag query "session management" -k 5 --embedder hash
 ```
 
-`brewctl launch` auto-indexes when the container is running. Override the DSN with `RAG_DSN=postgresql://...`.
+`brewctl up` indexes nothing unless you name a directory with `--index-path DIR`. Leave that out, or pass
+`--no-index`, to keep application source out of the vector store. Override the DSN with `RAG_DSN=postgresql://...`.
 
-`scripts/rag-docker-compose.sh` subcommands: `up`, `down`, `restart`, `logs`, `status`, `wait` (blocks until `pg_isready`), `psql` (shell into `matrix_rag`), `nuke` (down + volume wipe). Auto-detects `docker compose` vs legacy `docker-compose`.
+`ccc_scripts/rag-docker-compose.sh` subcommands: `up`, `down`, `restart`, `logs`, `status`, `wait` (blocks until `pg_isready`), `psql` (shell into `matrix_rag`), `nuke` (down + volume wipe). Auto-detects `docker compose` vs legacy `docker-compose`.
 
 ---
 

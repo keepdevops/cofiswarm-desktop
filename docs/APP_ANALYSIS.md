@@ -1,5 +1,8 @@
 # Application Analysis — Cofiswarm
 
+> **Point-in-time snapshot, kept for reference.** Its paths, package name, version and licence are out of
+> date. See [README.md](../README.md) and [legal/](../legal/) for the current ones.
+
 > Analysis based on the **running instance** at `http://localhost:3000` plus the
 > live coordinator on `:3002`, cross-checked against the source.
 > Repo: `keepdevops/cofiswarmdev` · npm package: `@keepdevops/matrix` v2.1.0 · License: AGPL-3.0-only

@@ -27,9 +27,9 @@ End-to-end guide covering daily use, advanced workflows, and configuration.
 ## 1. First launch
 
 ```bash
-bash scripts/build_cpp_binaries.sh   # one-time C++ build
-python3 scripts/brewctl check      # verify ports, binaries, models
-python3 scripts/brewctl launch     # start proxy + UI
+npm run build:bin                     # one-time C++ build
+./ccc_scripts/brewctl check           # list running llama-server processes
+./ccc_scripts/cofiswarm-2-launch.sh   # start the stack
 ```
 
 Open `http://localhost:3000`. See [SETUP.md](SETUP.md) for full prerequisites and troubleshooting.
@@ -55,7 +55,7 @@ Check the agents you want active. 5–7 agents is the sweet spot for coding prom
 
 ### 2.3 Override models per agent
 
-Expand any agent row to point it at a specific model file or directory. Leave blank to use the profile default from `config/agents/<name>.json`.
+Expand any agent row to point it at a specific model file or directory. Leave blank to use the profile default from `ccc_config/agents/<name>.json`.
 
 ### 2.4 Launch
 
@@ -201,22 +201,18 @@ When RAG is enabled and the pgvector container is running, the coordinator retri
 
 ```bash
 # Start pgvector
-bash scripts/rag-docker-compose.sh up
+bash ccc_scripts/rag-docker-compose.sh up
 
-# Index a directory
-python3 scripts/brewctl rag index ./cpp_core --embedder hash
+# Index a directory (one path per run)
+./ccc_scripts/brewctl rag index ./ccc_code/cpp/yyyyy/cpp_core --embedder hash
+./ccc_scripts/brewctl rag index ./ccc_inf/orchestration --embedder hash
 
-# Index multiple directories
-python3 scripts/brewctl rag index ./cpp_core ./orchestration --embedder hash
-
-# Re-index after code changes
-python3 scripts/brewctl rag index . --embedder hash --force
-
-# Query to verify
-python3 scripts/brewctl rag query "kv router" --top-k 5 --embedder hash
+# Query the index
+./ccc_scripts/brewctl rag query "kv router" -k 5 --embedder hash
 ```
 
-`brewctl launch` auto-indexes when the container is running. Override the DSN with `RAG_DSN=postgresql://...`.
+`brewctl up` indexes nothing unless you name a directory with `--index-path DIR`. Leave that out, or pass
+`--no-index`, to keep application source out of the vector store. Override the DSN with `RAG_DSN=postgresql://...`.
 
 ### Enable in config
 
@@ -326,9 +322,7 @@ Failed cascade agents are excluded from the synthesizer's input and recorded in 
 A guardrailed editor for `swarm-config.json` outside the main UI:
 
 ```bash
-bash scripts/open-swarmconfig-editor.sh
-# or
-open tools/swarmconfig-editor.html
+open ccc_ui/tools/swarmconfig-editor.html
 ```
 
 **Validation enforced before export:** strict JSON + schema checks, unique/safe agent names, duplicate backend+port collision detection, model/path guardrails (blocks `..`, shell metacharacters). Export is disabled until all blocking errors are resolved. Downloaded file is saved as `swarm-config.validated.json`.

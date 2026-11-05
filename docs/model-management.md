@@ -22,9 +22,9 @@ Two opt-in pieces — both required:
 
 1. **Build flag** — compile the coordinator with in-process support:
    ```bash
-   MATRIX_MLX_NATIVE_COORD=1 MATRIX_MLX_INPROC=1 \
+   MATRIX_MLX_INPROC=1 \
      MLX_ENV_PREFIX=~/miniforge3/envs/mlx-env \
-     bash scripts/build_cpp_binaries.sh
+     npm run build:bin
    ```
    This links `libpython3.12` into the `coordinator` binary (Darwin arm64 only).
    Without `MATRIX_MLX_INPROC`, the coordinator is byte-for-byte the standard
@@ -81,6 +81,6 @@ Idle models are LRU-evicted after 10 min (`MlxModelRegistry::DEFAULT_IDLE_SECS`)
 
 ## References
 
-- Design: [docs/sprints/MS-161-design.md](sprints/MS-161-design.md)
-- Concurrency finding: [docs/sprints/MS-160-concurrency-scope.md](sprints/MS-160-concurrency-scope.md)
-- Single-stream benchmark: [docs/sprints/MS-153.md](sprints/MS-153.md)
+- Design: [docs/sprints/MS-161-design.md](xxxxx/sprints/MS-161-design.md)
+- Concurrency finding: [docs/sprints/MS-160-concurrency-scope.md](xxxxx/sprints/MS-160-concurrency-scope.md)
+- Single-stream benchmark: [docs/sprints/MS-153.md](xxxxx/sprints/MS-153.md)

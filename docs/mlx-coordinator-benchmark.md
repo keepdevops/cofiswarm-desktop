@@ -2,7 +2,7 @@
 
 **Epic:** MS-130 · **Issue:** MS-150 (post-ship)
 **Date:** 2026-06-03
-**Reproduce:** `python3 scripts/benchmark_mlx.py --n 200`
+**Reproduce:** `python3 ccc_scripts/xxxxx/benchmark_mlx.py --n 200`
 
 This report compares the **coordinator overhead** of the native C++ `/api/mlx/*`
 routes (MS-130, port 3002) against the decommissioned Python aiohttp coordinator
@@ -23,9 +23,9 @@ numbers reflect the framework cost, not the model.
 | Config | `swarm-config.json` (1 MLX agent: mlx-scout :8083) |
 | Samples | 200 per metric (TTFB: 20; concurrent: 20 iterations × 10 parallel) |
 
-**Python baseline** is the aiohttp `orchestration/mlx_coordinator/service.py`
+**Python baseline** is the aiohttp `orchestration/mlx_coordinator/service.py` (since removed)
 measured with mock backends before MS-130. It is included as documented
-estimates in `scripts/benchmark_mlx.py` (`PYTHON_BASELINE`), not re-measured here
+estimates in `ccc_scripts/xxxxx/benchmark_mlx.py` (`PYTHON_BASELINE`), not re-measured here
 since the service is decommissioned (MS-144).
 
 ---
