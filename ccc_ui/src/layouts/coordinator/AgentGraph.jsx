@@ -136,11 +136,13 @@ export default function AgentGraph({
     force((n) => n + 1);
   }, [connecting, agents, onMove, toContent]);
 
-  // Delete key removes the selected node (ignored while typing in a field).
+  // Delete key removes the selected node (ignored while typing in a field, or
+  // while a modal dialog is open: the node is behind it).
   useEffect(() => {
     if (!selectedId || !onDeleteNode) return undefined;
     const onKey = (e) => {
       if (e.key !== 'Delete') return;
+      if (document.querySelector('[aria-modal="true"]')) return;
       const t = e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       onDeleteNode(selectedId);

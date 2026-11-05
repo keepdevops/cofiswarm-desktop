@@ -1,4 +1,5 @@
 import React from 'react';
+import useDialogDismiss from '../../hooks/useDialogDismiss';
 
 const STEPS = [
   ['1. Coordinator graph', 'pattern template draws directed pathways on the canvas'],
@@ -23,10 +24,11 @@ const HOPS = [
  * Operator path matches docs/HELP.md § Workspace prompt workflow.
  */
 export default function CoordinatorHelp({ open, onClose }) {
+  const dialogRef = useDialogDismiss(!!open, onClose);
   if (!open) return null;
   return (
-    <div className="help-overlay" role="dialog" aria-labelledby="cf-help-title" onClick={onClose}>
-      <div className="help-modal cf-help-modal" onClick={(e) => e.stopPropagation()}>
+    <div className="help-overlay" role="dialog" aria-modal="true" aria-labelledby="cf-help-title" onClick={onClose}>
+      <div className="help-modal cf-help-modal" ref={dialogRef} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
         <div className="cf-help-head">
           <h2 id="cf-help-title">Workspace prompt — end to end</h2>
           <button type="button" className="cf-help-close" onClick={onClose} aria-label="Close help">×</button>

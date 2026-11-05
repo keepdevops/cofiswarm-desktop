@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BACKENDS, shortModel } from './coordinatorData';
+import useDialogDismiss from '../../hooks/useDialogDismiss';
 
 // Normalise a catalogue entry into a select option. Live models are objects
 // ({ name, path, backend }); the static fallback is a bare string. The option's
@@ -21,6 +22,7 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
   const [error, setError] = useState('');
 
   useEffect(() => { setDraft(agent); setError(''); }, [agent]);
+  const dialogRef = useDialogDismiss(!!(agent && draft), onCancel);
 
   if (!agent || !draft) return null;
 
@@ -87,7 +89,7 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
 
   return (
     <div className="cf-modal-backdrop" onClick={onCancel}>
-      <div className="cf-modal" role="dialog" aria-modal="true"
+      <div className="cf-modal" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true"
         aria-label="Edit agent" onClick={(e) => e.stopPropagation()}>
         <h2 className="cf-modal__title">Edit Agent</h2>
 

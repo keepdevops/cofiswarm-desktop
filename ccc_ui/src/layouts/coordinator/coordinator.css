@@ -68,6 +68,9 @@ body[data-theme="light"] .cf-wordmark__name { color: var(--color-text-body); }
 }
 .cf-theme-toggle:hover { border-color: var(--cf-blue); color: var(--cf-blue); }
 
+.cf-help-modal:focus,
+.cf-modal:focus { outline: none; }
+
 .cf-help-modal {
   max-width: 720px; max-height: 85vh; overflow-y: auto;
   background: var(--cf-card); border: 1px solid var(--cf-card-border);
