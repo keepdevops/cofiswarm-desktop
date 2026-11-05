@@ -85,10 +85,13 @@ class MLXEmbedder(Embedder):
     def _ensure_loaded(self) -> None:
         if self._model is not None:
             return
-        # mlx-embedding-models pulls weights via huggingface_hub, which logs
-        # every probe request through httpx at INFO — including the harmless
-        # `additional_chat_templates` 404 for BGE. Quiet that request log so it
-        # doesn't flood logs/rag-autoindex.log / rag-sidecar.log on every load.
+        # Local-first: load only weights already on disk. brewctl rag does not
+        # source matrix-env.sh, so this cannot rely on it, and huggingface_hub reads
+        # these once at import. Setting either to 0 is the deliberate way to fetch.
+        os.environ.setdefault("HF_HUB_OFFLINE", "1")
+        os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
+        # With fetching allowed, huggingface_hub logs every probe through httpx at
+        # INFO. Quiet that so it doesn't flood the RAG logs on every load.
         logging.getLogger("httpx").setLevel(logging.WARNING)
         try:
             from mlx_embedding_models.embedding import EmbeddingModel
@@ -100,7 +103,16 @@ class MLXEmbedder(Embedder):
         except Exception:
             logger.info("MLXEmbedder: registry miss for %s, trying HF repo id",
                         self.model_id)
-            self._model = EmbeddingModel.from_pretrained(self.model_id)
+            try:
+                self._model = EmbeddingModel.from_pretrained(self.model_id)
+            except Exception as exc:
+                logger.error("MLXEmbedder: cannot load %s: %s", self.model_id, exc)
+                raise RuntimeError(
+                    f"embedding model {self.model_id!r} could not be loaded. If its "
+                    "weights are not on this machine yet, fetch them once with: "
+                    "HF_HUB_OFFLINE=0 TRANSFORMERS_OFFLINE=0 "
+                    "./ccc_scripts/brewctl rag query test"
+                ) from exc
         emitted = getattr(self._model, "dim", None) or getattr(
             self._model, "embedding_dim", None)
         if isinstance(emitted, int) and emitted > 0:

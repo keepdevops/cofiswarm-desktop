@@ -203,7 +203,8 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   proxy, UI, and the orchestrate + RAG-ingest Python sidecars (the latter from a
   venv built on install, or it runs C++-only). `npm i -g @keepdevops/cofiswarm-desktop` ships
   the same layout. Install/run details: `dist/INSTALL.md`.
-- **Integration test suite** — `bash tests/run.sh` runs ~30 end-to-end tests
+- **Integration test suite** — `python3 -m pytest ccc_test/python` (local-only, not
+  in the repo) runs end-to-end tests
   against a coordinator wired to mock agents (no real models needed). Covers
   every mode, streaming, breaker, presets, retry/skip, prompt editing.
 
