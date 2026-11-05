@@ -145,7 +145,10 @@ crawled so application source never leaks into the vector store. RAG is fed only
 `/ingest-agent` (`agent://…`) and the sessions backfill. To index a directory, do it
 deliberately: `./brewctl up --index-path DIR`.
 
-Dev UI only: `npm start` (craco, :3000). C++ binaries: `npm run build:bin`.
+Dev UI only: `npm start` (Vite, :3000 or `MATRIX_UI_PORT`). C++ binaries: `npm run build:bin`.
+The UI toolchain is Vite + Vitest + Oxlint (`vite.config.mjs`, `.oxlintrc.json`); `build-dist.sh` runs the
+lint as an explicit gate because Vite does not lint. Oxlint skips gitignored files, so the local-only
+tests are not linted in place.
 
 **Dev builds what ships.** `build-dist.sh` is the reference build; `npm run build:bin`,
 `build:bin:cmake` and `brewctl up`'s auto-rebuild produce the same binaries

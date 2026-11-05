@@ -325,6 +325,7 @@ normalised and saved as `swarm-config.validated.json`.
 | `npm run build:bin:cmake` | Same binaries, same place, via CMake (`build_cpp_cmake.sh`) |
 | `npm run stage:dist` | Stage web/config/python/launcher into `dist/` (`ccc_scripts/xxxxx/stage-dist.sh`) |
 | `npm test` | Run the component test suite once (no watch) |
+| `npm run lint` | Lint the UI source with Oxlint; warnings fail |
 
 Lifecycle (`check` / `up` / `down` / `launch` / `shutdown` / `rag`) is `./ccc_scripts/brewctl` — see [brewctl quickstart](#brewctl-quickstart). `brewctl.py` is a symlink to that file.
 
@@ -420,7 +421,8 @@ ccc_scripts/
   └─ rag-docker-compose.sh  pgvector stack wrapper (up/down/psql/nuke/…)
 ccc_test/           Local-only tests — gitignored, never committed or shipped
 licensing/ legal/ licensing-server/
-craco.config.js     CRA override — relocates the app to ccc_ui/ (incl. jest paths)
+vite.config.mjs     UI build, dev server and Vitest config (app root is ccc_ui/)
+.oxlintrc.json      UI lint rules (`npm run lint`; build-dist.sh gates on it)
 swarm-config.json   Generated merged agent config (gitignored)
 docs/               Documentation
   ├─ HELP.md        Quick-reference: controls, modes, agents, issues

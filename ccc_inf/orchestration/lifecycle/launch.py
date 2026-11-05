@@ -176,15 +176,6 @@ def run_launch() -> int:
     with pid_file.open("a") as f:
         f.write(f"{proxy_pid}\n")
 
-    # CRA + WDS v5 patch shim — same call the bash launcher made.
-    patch_script = REPO / "ccc_scripts" / "ensure-react-scripts-patch.mjs"
-    if patch_script.is_file() and shutil.which("node"):
-        rc = subprocess.run(["node", str(patch_script)], cwd=REPO, env=env).returncode
-        if rc != 0:
-            logger.error("ensure-react-scripts-patch.mjs failed rc=%d", rc)
-            print("FATAL: react-scripts patch failed — run npm install")
-            return 3
-
     # MS-144: Python mlx-coordinator (:3003) decommissioned for /api/mlx/*.
     # MS-142: thin orchestrate sidecar still needed for /api/orchestrate*.
     # Kill any stale :3003 process before starting the fresh sidecar.
@@ -233,9 +224,9 @@ def run_launch() -> int:
     # without the UI. Idempotent + non-fatal: see _configure.configure_engines.
     from ._configure import configure_engines
     proxy_port = stack_port("MATRIX_PROXY_PORT", env)
-    env.setdefault("REACT_APP_PROXY_PORT", str(proxy_port))
-    env.setdefault("REACT_APP_API_BASE", f"http://127.0.0.1:{proxy_port}/api")
-    env.setdefault("REACT_APP_MLX_API_BASE", f"http://127.0.0.1:{proxy_port}/api/mlx")
+    env.setdefault("VITE_PROXY_PORT", str(proxy_port))
+    env.setdefault("VITE_API_BASE", f"http://127.0.0.1:{proxy_port}/api")
+    env.setdefault("VITE_MLX_API_BASE", f"http://127.0.0.1:{proxy_port}/api/mlx")
     configure_engines(REPO, proxy_port)
 
     print("Starting UI (npm start) ...")

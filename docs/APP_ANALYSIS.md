@@ -80,7 +80,7 @@ real-time React UI.
 
 | Tier | Tech | Role |
 |---|---|---|
-| **UI** | React 18 (CRA / react-scripts), CodeMirror | Browser workbench on `:3000`; dispatches prompts, renders streamed agent output, config panels, metrics. |
+| **UI** | React 18 (Vite), CodeMirror | Browser workbench on `:3000`; dispatches prompts, renders streamed agent output, config panels, metrics. |
 | **proxy** | compiled native binary (`proxy`, Mach-O arm64) | Front door on `:3002`; routes UI requests to the coordinator and MLX native API. |
 | **coordinator** | compiled C++ binary (`coordinator`, Mach-O arm64) | Orchestration engine: runs the modes, manages agent backends, KV-cache, sessions, SSE streaming, and a native MLX path (`/api/mlx/*`). |
 | **orchestration/** | Python | Reference/sidecar orchestration: `SwarmFactory` config loader, RAG service, MLX coordinator sidecar, lifecycle (launch/check/shutdown), telemetry, extra modes. |

@@ -53,14 +53,14 @@ Open **http://localhost** (port 80). The browser calls **`/api/*`**, nginx proxi
 
 | Variable | Where | Purpose |
 |----------|--------|---------|
-| `REACT_APP_API_BASE` | **Build time** (CRA) | e.g. `/api` for same-origin, or `http://localhost:3002/api` for dev |
+| `VITE_API_BASE` | **Build time** (Vite) | e.g. `/api` for same-origin, or `http://localhost:3002/api` for dev |
 | `MATRIX_LAUNCH_MODE` | **Runtime** (shell) | `1` = Docker UI, `2` = bare metal (`ccc_scripts/launch_matrix.sh`) |
 | `MATRIX_MODEL_DIR` | **Runtime** (proxy) | Directory containing `.gguf` files and MLX model folders |
 | `MATRIX_LLAMA_SERVER` | **Runtime** | Path to `llama-server` binary |
 | `MATRIX_ACTIVE_CONFIG` | **Runtime** | Active config (default `/tmp/matrix-active-config.json`) |
 | `MATRIX_SLOTS_DIR` | **Runtime** | llama-server `--slot-save-path` (default `/tmp/matrix-slots`) |
 | `MATRIX_MLX_PYTHON` | **Runtime** | Python for `mlx_lm.server` (defaults to pixi mlx env or `python3`) |
-| `MATRIX_PROXY_PORT` | **Runtime** | Proxy listen port (default **3002**). If changed, update **`production/nginx.conf`** `proxy_pass` and React **`REACT_APP_API_BASE`**. |
+| `MATRIX_PROXY_PORT` | **Runtime** | Proxy listen port (default **3002**). If changed, update **`production/nginx.conf`** `proxy_pass` and **`VITE_API_BASE`**. |
 | `MATRIX_COORDINATOR_PORT` | **Runtime** | Coordinator HTTP port (default **8000**) |
 | `MATRIX_COORDINATOR_URL` | **Runtime** | (`proxy.mjs` only) Full coordinator base URL |
 

@@ -11,15 +11,14 @@ WORKDIR /app
 COPY package.json package-lock.json* ./
 RUN npm ci --ignore-scripts
 
-# craco build relocates appSrc/appPublic into ccc_ui/ (see craco.config.js).
-COPY craco.config.js ./
+COPY vite.config.mjs ./
 COPY ccc_ui ./ccc_ui
+# stackPorts.js imports the port defaults from here.
+COPY ccc_config/stack-defaults.json ./ccc_config/stack-defaults.json
 
-# Same-origin API via nginx → host proxy (set at build for CRA embed)
-ARG REACT_APP_API_BASE=/api
-ENV REACT_APP_API_BASE=$REACT_APP_API_BASE
-ENV CI=true
-ENV GENERATE_SOURCEMAP=false
+# Same-origin API via nginx → host proxy (inlined by Vite at build time)
+ARG VITE_API_BASE=/api
+ENV VITE_API_BASE=$VITE_API_BASE
 
 RUN npm run build
 

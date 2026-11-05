@@ -1,7 +1,7 @@
 ---
 name: react
 description: >-
-  Edit the Cofiswarm Desktop React UI in ccc_ui (CRA + craco, Coordinator
+  Edit the Cofiswarm Desktop React UI in ccc_ui (Vite + Vitest, Coordinator
   layout). Use when changing components, layouts, CSS, Workspace Prompt,
   Configure Agents, Message pathways, SwarmEditor, or when the user mentions
   React, the UI, buttons, screens, or localhost:3000.
@@ -63,7 +63,7 @@ Buttons size to their labels at **36px** height. Title row uses
 From repo root:
 
 ```bash
-CI=true npx craco test --watchAll=false --testPathPattern=layouts/coordinator/<Name>
+npx vitest run layouts/coordinator/<Name>
 ```
 
 Update `Workspace.session.test.js` (and LivePathways tests) when header or

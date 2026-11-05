@@ -8,6 +8,10 @@ RUN npm ci --silent
 
 COPY . .
 
+# Reachable from outside the container; no browser to open in here.
+ENV MATRIX_BIND_HOST=0.0.0.0
+ENV BROWSER=none
+
 EXPOSE 3000
 
 CMD ["npm", "start"]

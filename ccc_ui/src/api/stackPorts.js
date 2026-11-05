@@ -1,6 +1,6 @@
-/** Desktop ports for the UI bundle. CRA only inlines REACT_APP_*.
+/** Desktop ports for the UI bundle. Vite only inlines VITE_*.
  *  Numbers come from ccc_config/stack-defaults.json.
- *  npm start/build forwards MATRIX_PROXY_PORT into REACT_APP_PROXY_PORT.
+ *  npm start/build forwards MATRIX_PROXY_PORT into VITE_PROXY_PORT.
  */
 import defaults from '../../../ccc_config/stack-defaults.json';
 
@@ -17,7 +17,7 @@ function readPort(raw, fallback, label) {
 const proxyDefault = defaults.ports.find((entry) => entry.name === 'MATRIX_PROXY_PORT').default;
 
 export const PROXY_PORT = readPort(
-  process.env.REACT_APP_PROXY_PORT, proxyDefault, 'REACT_APP_PROXY_PORT');
+  import.meta.env.VITE_PROXY_PORT, proxyDefault, 'VITE_PROXY_PORT');
 
 // First port the configure allocator assigns. Layout preview uses the same start.
 export const DYNAMIC_PORT_BASE = defaults.dynamicPortBase;
