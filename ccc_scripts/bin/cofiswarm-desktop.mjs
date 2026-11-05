@@ -148,7 +148,7 @@ if (pyAvailable) {
   );
 }
 
-const ui = startUiServer(webDir, uiPort);
+const ui = startUiServer(webDir, uiPort, bindHost);
 console.log(`[cofiswarm-desktop] UI:          http://localhost:${uiPort}`);
 
 let shuttingDown = false;
@@ -269,7 +269,7 @@ function resolveConfig(args, pkgRoot) {
   process.exit(1);
 }
 
-function startUiServer(root, port) {
+function startUiServer(root, port, host) {
   const mime = {
     '.html': 'text/html', '.js': 'application/javascript',
     '.css': 'text/css',   '.json': 'application/json',
@@ -292,7 +292,7 @@ function startUiServer(root, port) {
       res.end('Internal Server Error');
     }
   });
-  server.listen(port);
+  server.listen(port, host);
   return server;
 }
 
