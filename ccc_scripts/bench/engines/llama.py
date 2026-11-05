@@ -77,7 +77,8 @@ def _server_timings(host: str, port: int, model: str, prompt: str,
                 continue
             try:
                 frame = json.loads(data)
-            except json.JSONDecodeError:
+            except json.JSONDecodeError as exc:
+                logger.warning("skipping unparseable SSE frame: %s", exc)
                 continue
             if frame.get("timings"):
                 timings = frame["timings"]

@@ -16,7 +16,6 @@ bool file_readable(const std::string& path) {
 
 bool open_config_path(const std::string& requested, std::string& resolved_path) {
     static const char* kLocal = "swarm-config.json";
-    static const char* kTemplate = "swarm-config.template.json";
 
     if (file_readable(requested)) {
         resolved_path = requested;
@@ -29,14 +28,8 @@ bool open_config_path(const std::string& requested, std::string& resolved_path) 
         resolved_path = kLocal;
         return true;
     }
-    if (file_readable(kTemplate)) {
-        std::cerr << "   Using template " << kTemplate
-                  << " (run scripts/setup-config.sh for a writable copy)." << std::endl;
-        resolved_path = kTemplate;
-        return true;
-    }
-    std::cerr << "❌ No swarm config found. Copy template: "
-              << "bash scripts/setup-config.sh" << std::endl;
+    std::cerr << "❌ No swarm config found. Generate one: "
+              << "python3 ccc_scripts/build_swarm_config.py" << std::endl;
     return false;
 }
 

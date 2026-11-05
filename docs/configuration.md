@@ -6,7 +6,6 @@
 |------|---------|---------|
 | `ccc_config/coordinator.json` | yes | Coordinator modes, presets, RAG defaults |
 | `ccc_config/agents/*.json` | yes | Per-agent source of truth |
-| `swarm-config.template.json` | yes | MS-68 starter template (safe defaults) |
 | `swarm-config.json` | no (gitignored) | Runtime monolith read by C++ coordinator |
 | `public/swarm-config.json` | no | UI static copy from build script |
 
@@ -21,7 +20,7 @@
 2. **Coordinator fallback order** (file path only; env service unchanged):
    - Path from `--config` (default `swarm-config.json`)
    - Else readable `./swarm-config.json`
-   - Else `swarm-config.template.json` if one exists. None ships, so the coordinator normally reports that no config was found
+   - Else the coordinator exits with an error naming the command above
 
 `MATRIX_SWARM_CONFIG_SERVICE` skips this fallback.
 

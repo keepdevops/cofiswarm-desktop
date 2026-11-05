@@ -18,7 +18,7 @@ work, not the codebase.
 ## Enforcement (defense in depth)
 
 1. **Launch default** — `brewctl up` no longer crawls the repo. Filesystem
-   indexing happens only when `--index-path DIR` is passed
+   indexing happens only when `--index-path DIR` is passed with the env var below
    (`ccc_inf/orchestration/lifecycle/full.py`).
 2. **Launch script** — `cofiswarm-2-launch.sh` calls `brewctl up --no-index`,
    asserted by a test so a regression fails CI.
@@ -38,7 +38,8 @@ RAG_ALLOW_FILE_INGEST=1 brewctl up --index-path path/to/dir
 ```
 
 Without `RAG_ALLOW_FILE_INGEST` set to a truthy value (`1`/`true`/`yes`/`on`),
-`brewctl rag index` is a no-op and the store guard refuses non-history rows.
+`brewctl rag index` and `brewctl up --index-path` exit with an error, and the store
+guard refuses non-history rows.
 
 ## Operations
 

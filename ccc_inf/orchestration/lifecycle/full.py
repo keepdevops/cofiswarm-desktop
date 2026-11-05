@@ -204,6 +204,17 @@ def run_up(no_rag: bool = False, no_index: bool = False, index_path: Path | None
     print("=" * 60)
     print("SWARM MATRIX up" + (" (no-rag)" if no_rag else ""))
     _load_project_env()
+    if index_path is not None and not no_index and not no_rag:
+        # Local import: the rag package pulls in asyncpg, which `down` and
+        # `shutdown` must not need. Checked after the env load because
+        # matrix-env.local.sh may set the flag.
+        from orchestration.rag.store_types import file_ingest_allowed
+        if not file_ingest_allowed():
+            msg = (f"--index-path {index_path} needs RAG_ALLOW_FILE_INGEST=1 "
+                   "(the RAG store is history-only by default); nothing was started")
+            logger.error(msg)
+            print(f"ERROR: {msg}", file=sys.stderr)
+            return 2
     if not no_rag:
         rc = _pgvector_up()
         if rc != 0:

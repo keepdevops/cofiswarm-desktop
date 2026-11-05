@@ -436,7 +436,7 @@ docs/               Documentation
 ### brewctl quickstart
 
 ```bash
-# Pre-flight: verify ports, binaries, and models
+# List running llama-server processes
 ./ccc_scripts/brewctl check
 
 # pgvector + sidecar + proxy + UI (does not index the repo)
@@ -453,21 +453,16 @@ docs/               Documentation
 # Start the pgvector container (or use the convenience wrapper)
 bash ccc_scripts/rag-docker-compose.sh up
 
-# Index a directory (auto-runs on `brewctl launch` when container is running)
-python3 ccc_scripts/brewctl rag index ./ccc_code/cpp --embedder hash
-
-# Index multiple directories
-python3 ccc_scripts/brewctl rag index ./ccc_code/cpp ./ccc_inf/orchestration --embedder hash
+# Index a directory (one path per run; off without RAG_ALLOW_FILE_INGEST=1)
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./ccc_code/cpp/yyyyy/cpp_core --embedder hash
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./ccc_inf/orchestration --embedder hash
 
 # Query the index
-python3 ccc_scripts/brewctl rag query "kv router" --embedder hash
-python3 ccc_scripts/brewctl rag query "session management" --top-k 5 --embedder hash
+./ccc_scripts/brewctl rag query "kv router" --embedder hash
+./ccc_scripts/brewctl rag query "session management" -k 5 --embedder hash
 
 # Export one session's agent notes as Markdown (read-only)
-python3 ccc_scripts/brewctl rag export <session> -o notes.md
-
-# Re-index after code changes (requires RAG_ALLOW_FILE_INGEST=1)
-RAG_ALLOW_FILE_INGEST=1 python3 ccc_scripts/brewctl rag index . --embedder hash --force
+./ccc_scripts/brewctl rag export <session> -o notes.md
 ```
 
 `ccc_scripts/rag-docker-compose.sh` wraps the pgvector stack with subcommands:

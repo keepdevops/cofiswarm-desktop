@@ -203,16 +203,17 @@ When RAG is enabled and the pgvector container is running, the coordinator retri
 # Start pgvector
 bash ccc_scripts/rag-docker-compose.sh up
 
-# Index a directory (one path per run)
-./ccc_scripts/brewctl rag index ./ccc_code/cpp/yyyyy/cpp_core --embedder hash
-./ccc_scripts/brewctl rag index ./ccc_inf/orchestration --embedder hash
+# Index a directory (one path per run; off without RAG_ALLOW_FILE_INGEST=1)
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./ccc_code/cpp/yyyyy/cpp_core --embedder hash
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./ccc_inf/orchestration --embedder hash
 
 # Query the index
 ./ccc_scripts/brewctl rag query "kv router" -k 5 --embedder hash
 ```
 
-`brewctl up` indexes nothing unless you name a directory with `--index-path DIR`. Leave that out, or pass
-`--no-index`, to keep application source out of the vector store. Override the DSN with `RAG_DSN=postgresql://...`.
+Filesystem indexing is off by default, which keeps application source out of the vector store. `rag index` and
+`brewctl up --index-path DIR` both need `RAG_ALLOW_FILE_INGEST=1`, and exit with an error without it. A plain
+`brewctl up` indexes nothing. Override the DSN with `RAG_DSN=postgresql://...`.
 
 ### Enable in config
 
@@ -322,7 +323,7 @@ Failed cascade agents are excluded from the synthesizer's input and recorded in 
 A guardrailed editor for `swarm-config.json` outside the main UI:
 
 ```bash
-open ccc_ui/tools/swarmconfig-editor.html
+bash ccc_scripts/open-swarmconfig-editor.sh
 ```
 
 **Validation enforced before export:** strict JSON + schema checks, unique/safe agent names, duplicate backend+port collision detection, model/path guardrails (blocks `..`, shell metacharacters). Export is disabled until all blocking errors are resolved. Downloaded file is saved as `swarm-config.validated.json`.

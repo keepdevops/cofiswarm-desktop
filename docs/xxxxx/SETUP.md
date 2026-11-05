@@ -137,17 +137,18 @@ The `environment.yml` pins `mlx-lm`, `pydantic`, `structlog`, `psycopg2`, and ot
 # Start pgvector (convenience wrapper)
 bash ccc_scripts/rag-docker-compose.sh up
 
-# Index a directory (one path per run)
-./ccc_scripts/brewctl rag index ./ccc_code/cpp/yyyyy/cpp_core --embedder hash
-./ccc_scripts/brewctl rag index ./ccc_inf/orchestration --embedder hash
+# Index a directory (one path per run; off without RAG_ALLOW_FILE_INGEST=1)
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./ccc_code/cpp/yyyyy/cpp_core --embedder hash
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./ccc_inf/orchestration --embedder hash
 
 # Query the index
 ./ccc_scripts/brewctl rag query "kv router" --embedder hash
 ./ccc_scripts/brewctl rag query "session management" -k 5 --embedder hash
 ```
 
-`brewctl up` indexes nothing unless you name a directory with `--index-path DIR`. Leave that out, or pass
-`--no-index`, to keep application source out of the vector store. Override the DSN with `RAG_DSN=postgresql://...`.
+Filesystem indexing is off by default, which keeps application source out of the vector store. `rag index` and
+`brewctl up --index-path DIR` both need `RAG_ALLOW_FILE_INGEST=1`, and exit with an error without it. A plain
+`brewctl up` indexes nothing. Override the DSN with `RAG_DSN=postgresql://...`.
 
 `ccc_scripts/rag-docker-compose.sh` subcommands: `up`, `down`, `restart`, `logs`, `status`, `wait` (blocks until `pg_isready`), `psql` (shell into `matrix_rag`), `nuke` (down + volume wipe). Auto-detects `docker compose` vs legacy `docker-compose`.
 

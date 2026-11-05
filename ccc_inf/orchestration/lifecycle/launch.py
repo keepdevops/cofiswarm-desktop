@@ -78,7 +78,7 @@ def _already_running(pid_file: Path) -> list[int]:
             os.kill(pid, 0)
             live.append(pid)
         except ProcessLookupError:
-            pass
+            logger.debug("pid %d exited before the liveness check", pid)
         except PermissionError:
             live.append(pid)  # process exists, owned by another user
     return live

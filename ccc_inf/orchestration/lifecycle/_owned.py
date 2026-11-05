@@ -89,7 +89,7 @@ def process_cwd(pid: int) -> str | None:
     try:
         return os.readlink(f"/proc/{pid}/cwd")
     except FileNotFoundError:
-        pass  # no /proc (macOS) or the pid is gone; lsof answers both
+        logger.debug("no /proc entry for pid %d (macOS, or it exited); asking lsof", pid)
     except OSError as exc:
         logger.error("cannot read cwd of pid %d: %s", pid, exc)
         return None

@@ -64,7 +64,7 @@ catalog, the vLLM backend and the llama.cpp build.
 **`--no-index` is a privacy control, not an optimisation.** It keeps the repo from being
 crawled so application source never leaks into the vector store. RAG is fed only by live
 `/ingest-agent` (`agent://…`) and the sessions backfill. To index a directory, do it
-deliberately: `./brewctl up --index-path DIR`.
+deliberately: `RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl up --index-path DIR`.
 
 `npm publish` is deliberately blocked by `prepublishOnly`.
 
