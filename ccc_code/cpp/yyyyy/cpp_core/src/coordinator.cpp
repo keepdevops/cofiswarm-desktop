@@ -11,7 +11,6 @@
 #include "modes/mode.h"
 
 #include <cstdlib>
-#include <fstream>
 #include <iostream>
 #include <string>
 
@@ -30,14 +29,6 @@ int main(int argc, char* argv[]) {
         state.source_config_path_global = src;
         std::cout << "📎 source config (mirror target): "
                   << state.source_config_path_global << std::endl;
-    } else {
-        const std::string fallback = "swarm-config.json";
-        std::ifstream probe(fallback);
-        if (probe.is_open() && fallback != config_path) {
-            state.source_config_path_global = fallback;
-            std::cout << "📎 source config (mirror target, default): "
-                      << state.source_config_path_global << std::endl;
-        }
     }
 
     coordinator_set_state_paths(state, config_path);
