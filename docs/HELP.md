@@ -8,16 +8,16 @@ Quick answers to common questions. For full detail see `USER_MANUAL.md` and `CAP
 
 ```bash
 # 1. Build C++ binaries (first time only)
-bash scripts/build_cpp_binaries.sh
+npm run build:bin
 
-# 2. Pre-flight check
-python3 scripts/brewctl check
+# 2. List any llama-server processes already running
+./ccc_scripts/brewctl check
 
 # 3. Launch
-python3 scripts/brewctl launch
+./ccc_scripts/cofiswarm-2-launch.sh
 
 # 4. Open http://localhost:3000
-#    CONFIGURE → pick engine + agents → LAUNCH SWARM → wait for ONLINE
+#    To change the roster: CONFIGURE → pick engine + agents → LAUNCH SWARM → wait for ONLINE
 #    Type a prompt → BROADCAST (Cmd+Enter)
 ```
 
@@ -123,9 +123,9 @@ Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage) → `PO
 | Only one agent responds in router mode | `foreman` system prompt may need tuning — edit it with ✏️ in CONFIGURE. |
 | Pipeline output is garbage after stage 2 | A stage failed; check `meta.errors[]` in the API response. The coordinator skips the bad stage automatically. |
 | MLX server not starting | Ensure `mlx_lm` is installed (`pip install mlx-lm`) and `MATRIX_MLX_PYTHON` points to the right interpreter. |
-| RAG returns no results | Check `bash scripts/rag-docker-compose.sh status`; re-index with `python3 scripts/brewctl rag index . --embedder hash --force`. |
+| RAG returns no results | Check `bash ccc_scripts/rag-docker-compose.sh status`; index what you need with `./ccc_scripts/brewctl rag index DIR --embedder hash`. |
 | Out of VRAM / KV overflow | Reduce active agents to 5–7. Click CLEAR KV between prompts. |
-| Cascade taking too long | A slow/runaway proposer is holding the synthesis barrier. Lower `MATRIX_CASCADE_AGENT_DEADLINE_SECS` (default 90s) in `scripts/matrix-env.sh` and relaunch. |
+| Cascade taking too long | A slow/runaway proposer is holding the synthesis barrier. Lower `MATRIX_CASCADE_AGENT_DEADLINE_SECS` (default 90s) in `ccc_scripts/matrix-env.sh` and relaunch. |
 
 ---
 
@@ -145,7 +145,7 @@ Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage) → `PO
 
 ## Further reading
 
-- **[SETUP.md](SETUP.md)** — installation and first-run walkthrough.
-- **[USER_MANUAL.md](USER_MANUAL.md)** — end-to-end usage guide with examples.
+- **[SETUP.md](xxxxx/SETUP.md)** — installation and first-run walkthrough.
+- **[USER_MANUAL.md](xxxxx/USER_MANUAL.md)** — end-to-end usage guide with examples.
 - **[CAPABILITIES.md](CAPABILITIES.md)** — full API, event taxonomy, env vars, and internals reference.
 - **README.md** — project overview, feature list, and repo layout.

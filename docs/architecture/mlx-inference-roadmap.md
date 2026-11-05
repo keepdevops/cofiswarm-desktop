@@ -18,7 +18,7 @@ No pybind in Phase 1. Policy reads **telemetry**, not tensors.
 
 ### MS-161 — Sequential in-process win (10–15 pts)
 
-**Design:** [docs/sprints/MS-161-design.md](../sprints/MS-161-design.md)
+**Design:** [docs/sprints/MS-161-design.md](../xxxxx/sprints/MS-161-design.md)
 
 Grounded in MS-160: **one GPU → no concurrent in-process throughput**; **+107% single-stream**; intermittent OOM under concurrent submission → **one `MlxGpuLane` mutex**.
 
@@ -35,7 +35,7 @@ call_agent / stream_agent
 
 ### MS-68 — Memory foundation (34 pts, after MS-161-B)
 
-**Spec:** [docs/sprints/MS-68-mlx-model-memory.md](../sprints/MS-68-mlx-model-memory.md)
+**Spec:** [docs/sprints/MS-68-mlx-model-memory.md](../xxxxx/sprints/MS-68-mlx-model-memory.md)
 
 MS-68 **extends** MS-161 primitives; does not replace them:
 

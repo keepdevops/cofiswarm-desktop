@@ -4,32 +4,26 @@
 
 | File | Tracked | Purpose |
 |------|---------|---------|
-| `config/coordinator.json` | yes | Coordinator modes, presets, RAG defaults |
-| `config/agents/*.json` | yes | Per-agent source of truth |
+| `ccc_config/coordinator.json` | yes | Coordinator modes, presets, RAG defaults |
+| `ccc_config/agents/*.json` | yes | Per-agent source of truth |
 | `swarm-config.template.json` | yes | MS-68 starter template (safe defaults) |
 | `swarm-config.json` | no (gitignored) | Runtime monolith read by C++ coordinator |
 | `public/swarm-config.json` | no | UI static copy from build script |
 
 ## MS-68 migration (local setup)
 
-1. **Bootstrap local config** (if you have no `swarm-config.json`):
+1. **Generate it from the per-agent files** (if you have no `swarm-config.json`, or after editing them):
 
    ```bash
-   bash scripts/setup-config.sh
+   python3 ccc_scripts/build_swarm_config.py
    ```
 
-2. **Or regenerate from per-agent files** (recommended for development):
-
-   ```bash
-   python3 scripts/build_swarm_config.py
-   ```
-
-3. **Coordinator fallback order** (file path only; env service unchanged):
+2. **Coordinator fallback order** (file path only; env service unchanged):
    - Path from `--config` (default `swarm-config.json`)
    - Else readable `./swarm-config.json`
-   - Else `swarm-config.template.json` (stderr explains copy via `setup-config.sh`)
+   - Else `swarm-config.template.json` if one exists. None ships, so the coordinator normally reports that no config was found
 
-`MATRIX_SWARM_CONFIG_SERVICE` and `config/` directory layouts skip this fallback.
+`MATRIX_SWARM_CONFIG_SERVICE` skips this fallback.
 
 ## MS-68 agent fields (MLX memory foundation)
 
@@ -46,7 +40,7 @@ Optional per-agent keys (defaults preserve existing HTTP dispatch):
 
 ## Related docs
 
-- [SETUP.md](./SETUP.md) — full install and launch
+- [SETUP.md](./xxxxx/SETUP.md) — full install and launch
 - [BACKEND_ROUTING.md](./BACKEND_ROUTING.md) — `inference_backend` / `MATRIX_BACKEND_ROUTING`
 - [model-management.md](./model-management.md) — MS-161 `dispatch: inproc`
-- [sprints/ms-68-sprint.md](./sprints/ms-68-sprint.md) — sprint tracker
+- [sprints/ms-68-sprint.md](./xxxxx/sprints/ms-68-sprint.md) — sprint tracker

@@ -4,9 +4,9 @@
 **Status:** Living document — update on every API change  
 **MVP platform:** macOS Apple Silicon · HTTP → `mlx_lm.server`  
 **Deferred:** Metal/CUDA/CPU native columns → epic **MS-170** (see §2 note)  
-**Baseline (Python):** `orchestration/mlx_coordinator/service.py`, `service_orchestrate.py`  
-**Target (C++):** `cpp_core/src/coordinator_routes_mlx.*` (MS-132+)  
-**Validation:** `scripts/validate_mlx_parity_schema.sh`
+**Baseline (Python):** `service.py` (since removed), `ccc_inf/orchestration/orchestrate/service_orchestrate.py`  
+**Target (C++):** `ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_mlx.*` (MS-132+)  
+**Validation:** `ccc_scripts/xxxxx/validate_mlx_parity_schema.sh`
 
 ---
 
@@ -258,7 +258,7 @@ C++ must expose equivalent fields: `name`, `port`, `engine`, `model`, `system_pr
 
 **Decision: Option A — minimal Python sidecar for `/api/orchestrate*` only.**
 
-`orchestration/mlx_coordinator/sidecar.py` — a lean aiohttp process started by
+`ccc_inf/orchestration/orchestrate/sidecar.py` — a lean aiohttp process started by
 `brewctl launch` — serves only `POST /api/orchestrate` and
 `POST /api/orchestrate/stream`. No `/api/mlx/*` traffic reaches Python.
 Port: `ORCH_SIDECAR_PORT` (default **3003**); proxy forwards via `g_env.python_coord_port`.
@@ -342,7 +342,7 @@ All routes: `Access-Control-Allow-Origin: *`, methods `GET, POST, OPTIONS`, head
 | `/pressure` | `test_backend.py`, `test_chaos.py` | — | MS-135 |
 | `/session/clear` | `test_session.py` | `swarmApi.test.js` | MS-141 |
 | `/modes/*` | `test_service.py` | — | MS-141 |
-| orchestrate | `tests/test_orchestrate.py` | `orchestrateApi` | MS-146 |
+| orchestrate | `ccc_test/python/test_orchestrate.py` | `orchestrateApi` | MS-146 |
 | VRAM guard | `test_vram_guard.py` (new) | — | MS-155 |
 | 10-stream sync | `test_chaos.py` | — | MS-157 |
 
@@ -350,7 +350,7 @@ All routes: `Access-Control-Allow-Origin: *`, methods `GET, POST, OPTIONS`, head
 ```bash
 export MLX_COORD_BASE_URL=http://127.0.0.1:3002/api/mlx
 export MATRIX_MLX_NATIVE_COORD=1
-pytest tests/mlx_coordinator -v
+python3 -m pytest ccc_test/python/mlx_coordinator -v
 ```
 
 ---
@@ -363,7 +363,7 @@ pytest tests/mlx_coordinator -v
 - [ ] §5 sample payloads match golden fixtures in `tests/fixtures/mlx_parity/`
 - [ ] §6 mode map accurate after MS-142 routing decision
 - [ ] §7 serialization rules reflected in `agent_client_http.cpp` / native path
-- [ ] `scripts/validate_mlx_parity_schema.sh` passes in pre-commit or CI
+- [ ] `ccc_scripts/xxxxx/validate_mlx_parity_schema.sh` passes locally
 
 ---
 

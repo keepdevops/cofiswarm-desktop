@@ -53,7 +53,7 @@ Every `POST /api/architect` response is shaped as:
 }
 ```
 
-`Mode.run` in C++ (`cpp_core/src/modes/mode.h`) defines this contract. Session continuation and follow-ups reuse the same envelope on each run.
+`Mode.run` in C++ (`ccc_code/cpp/yyyyy/cpp_core/src/modes/mode.h`) defines this contract. Session continuation and follow-ups reuse the same envelope on each run.
 
 ### Per-mode config keys (`coordinator.modes.<mode>`)
 
@@ -69,7 +69,7 @@ Every `POST /api/architect` response is shaped as:
 | `max_select` | router | Max agents the classifier may choose. |
 | `classifier_policy` | router | Hint text for the classifier (`code`, `debug`, `docs`, `ops`, …). |
 
-The namespace `mode_module` in C++ (`cpp_core/src/mode_module.h`) holds **shared helpers** (preset text, policy snippets). It is not the `Mode` struct — each mode still registers a `modes::register_mode({...})` entry.
+The namespace `mode_module` in C++ (`ccc_code/cpp/yyyyy/cpp_core/src/mode_module.h`) holds **shared helpers** (preset text, policy snippets). It is not the `Mode` struct — each mode still registers a `modes::register_mode({...})` entry.
 
 ### Stable `meta` fields (debugging / UI)
 
@@ -85,7 +85,7 @@ The namespace `mode_module` in C++ (`cpp_core/src/mode_module.h`) holds **shared
 
 On boot the coordinator logs **`[config] …`** for malformed types (for example `agents` not an array of strings, invalid `max_select`). An unknown **key** under `coordinator.modes` (a name that does not match a registered mode) produces a warning but the file still loads.
 
-- C++: `cpp_core/src/config/coordinator_config_validate.cpp`
+- C++: `ccc_code/cpp/yyyyy/cpp_core/src/config/coordinator_config_validate.cpp`
 - UI reference (doc only): `src/config/coordinatorSchema.js`
 
 ### Optional config HTTP service (`matrix_config_service`)
@@ -93,10 +93,10 @@ On boot the coordinator logs **`[config] …`** for malformed types (for example
 A separate process that **owns** one `swarm-config.json` path, useful for
 multi-process setups, CI pipelines, or shared config across machines.
 
-**Build** (produced by `bash scripts/build_cpp_binaries.sh` when CMake finds its sources):
+**Build** (`npm run build:bin` installs it in `dist/bin/`):
 
 ```bash
-./build/matrix_config_service --config /path/to/swarm-config.json --port 8011
+./dist/bin/matrix_config_service --config /path/to/swarm-config.json --port 8011
 ```
 
 **Endpoints:**
@@ -118,7 +118,7 @@ Set `MATRIX_SWARM_CONFIG_SERVICE=http://host:8011` in the coordinator's environm
 
 ```bash
 export MATRIX_SWARM_CONFIG_SERVICE=http://localhost:8011
-python3 scripts/brewctl launch
+./ccc_scripts/brewctl up --no-index
 ```
 
 ### Pipeline staging prompt
@@ -384,8 +384,8 @@ runs the real coordinator binary on port 18000. No real models needed.
 | `MATRIX_MLX_COORDINATOR_PORT` | *(removed)* | Decommissioned — MLX routes served by C++ coordinator at `:3002` (MS-144). |
 | `MATRIX_ACTIVE_CONFIG` | `~/.matrix/run/matrix-active-config.json` | Where the proxy stages the deployed config. |
 | `MATRIX_SOURCE_CONFIG` | (unset) | If set, coordinator mirrors per-mode + preset edits to this path so they survive UI redeploy. |
-| `MATRIX_MODEL_DIR` | `/opt/cofiswarm-desktop/models` (every OS) | Root for model paths. Agent profiles under `config/agents/*.json` reference models via `${MATRIX_MODEL_DIR}/...`; the loader (`orchestration/manager.py`) and `scripts/build_swarm_config.py` expand the variable at load time and fail loudly on unresolved `${VAR}`. Also scanned by the proxy for model discovery. |
-| `MATRIX_LLAMA_SERVER` | (resolved from PATH) | Path to `llama-server` binary. Also probed by `orchestration/memory_utils.py` before `PATH`, since the blessed Linux install lives at `$MATRIX_PREFIX/llama.cpp/build/bin/llama-server` and is never symlinked. |
+| `MATRIX_MODEL_DIR` | `/opt/cofiswarm-desktop/models` (every OS) | Root for model paths. Agent profiles under `ccc_config/agents/*.json` reference models via `${MATRIX_MODEL_DIR}/...`; the loader (`ccc_inf/orchestration/manager.py`) and `ccc_scripts/build_swarm_config.py` expand the variable at load time and fail loudly on unresolved `${VAR}`. Also scanned by the proxy for model discovery. |
+| `MATRIX_LLAMA_SERVER` | (resolved from PATH) | Path to `llama-server` binary. Also probed by `ccc_inf/orchestration/memory_utils.py` before `PATH`, since the blessed Linux install lives at `$MATRIX_PREFIX/llama.cpp/build/bin/llama-server` and is never symlinked. |
 | `MATRIX_DEFAULT_GPU_LAYERS` | (host-detected) | Default `--n-gpu-layers` for llama groups when an agent has no `gpu_layers` key. Unset, the proxy detects the host (`gpu_detect.h`): `99` on Apple Silicon (Metal) or when an NVIDIA/ROCm device is present, `0` on a CPU-only host. Set this when you have a GPU the device-node probe can't see (e.g. Vulkan on an iGPU). An explicit per-agent `gpu_layers` still wins over both. |
 | `MATRIX_MLX_PYTHON` | (resolved) | Python interpreter that has `mlx_lm` installed. |
 | `MATRIX_SYNTHESIS_MAX_PROMPT_TOKENS` | `1400` | Approximate max prompt size for pipeline/cascade/stream **synthesis** (concatenated agent outputs). Lower if synthesizer uses a small `--ctx-size`; raise when you increase model context. |
@@ -441,26 +441,21 @@ Matrix Swarm supports multi-turn conversations per agent session.
 
 ```bash
 # Start pgvector (convenience wrapper)
-bash scripts/rag-docker-compose.sh up
+bash ccc_scripts/rag-docker-compose.sh up
 
-# Index a directory (auto-runs on `brewctl launch` when container is running)
-python3 scripts/brewctl rag index ./cpp_core --embedder hash
-
-# Index multiple directories
-python3 scripts/brewctl rag index ./cpp_core ./orchestration --embedder hash
-
-# Re-index after code changes
-python3 scripts/brewctl rag index . --embedder hash --force
+# Index a directory (one path per run)
+./ccc_scripts/brewctl rag index ./ccc_code/cpp/yyyyy/cpp_core --embedder hash
+./ccc_scripts/brewctl rag index ./ccc_inf/orchestration --embedder hash
 
 # Query the index
-python3 scripts/brewctl rag query "kv router" --embedder hash
-python3 scripts/brewctl rag query "session management" --top-k 5 --embedder hash
+./ccc_scripts/brewctl rag query "kv router" --embedder hash
+./ccc_scripts/brewctl rag query "session management" -k 5 --embedder hash
 ```
 
-`brewctl launch` auto-indexes the repo when the pgvector container is running.
-Override the DSN with `RAG_DSN=postgresql://...`.
+`brewctl up` indexes nothing unless you name a directory with `--index-path DIR`. Leave that out, or pass
+`--no-index`, to keep application source out of the vector store. Override the DSN with `RAG_DSN=postgresql://...`.
 
-`scripts/rag-docker-compose.sh` subcommands: `up`, `down`, `restart`, `logs`,
+`ccc_scripts/rag-docker-compose.sh` subcommands: `up`, `down`, `restart`, `logs`,
 `status`, `wait` (blocks until `pg_isready`), `psql` (shell into `matrix_rag`),
 `nuke` (down + volume wipe). Auto-detects `docker compose` vs legacy `docker-compose`.
 
