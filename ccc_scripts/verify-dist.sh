@@ -6,7 +6,8 @@
 # Checks: every required file present; config JSON parses; nothing test-related,
 # no source maps, per-machine markers, caches, or repo-only licensing tooling;
 # no text file names the build host's repo path; on macOS no binary or bundled
-# dylib links an absolute non-system path. dist/python/.venv (created on the
+# dylib links an absolute non-system path; every file SHA256SUMS lists still
+# matches, once build-dist.sh has written it. dist/python/.venv (created on the
 # target by install.sh) is ignored.
 set -euo pipefail
 
@@ -61,6 +62,15 @@ if [ "$(uname -s)" = Darwin ]; then
     [ -z "$abs" ] || bad "${f#$DIST/} links absolute path(s): $abs"
     codesign -v "$f" 2>/dev/null || bad "${f#$DIST/} has an invalid signature"
   done
+fi
+
+# ── checksums ────────────────────────────────────────────────────────────────
+# build-dist.sh writes SHA256SUMS after its own run of this script.
+if [ -f "$DIST/SHA256SUMS" ]; then
+  if ! sums="$(cd "$DIST" && shasum -a 256 -c SHA256SUMS 2>&1)"; then
+    bad "SHA256SUMS check failed:"
+    echo "$sums" | grep -v ': OK$' | sed 's/^/    /' >&2
+  fi
 fi
 
 [ $fail -eq 0 ] || { echo "[verify-dist] dist/ is NOT shippable" >&2; exit 1; }

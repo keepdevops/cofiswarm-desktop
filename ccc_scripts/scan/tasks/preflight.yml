@@ -38,6 +38,28 @@
       or build_info.commit | default('') != expected_commit
       or build_info.dirty | default(true) | bool
 
+# BUILD_INFO.json only says what was built. This catches a dist/ changed since.
+- name: Check dist files against SHA256SUMS
+  ansible.builtin.command:
+    cmd: sha256sum -c SHA256SUMS
+    chdir: "{{ payload_dir }}"
+  register: dist_sums
+  changed_when: false
+  failed_when: false
+  when: not (allow_stale_dist | default(false) | bool)
+
+- name: Fail if dist changed after it was built
+  ansible.builtin.fail:
+    msg: >-
+      {{ payload_dir }} no longer matches its SHA256SUMS:
+      {{ (dist_sums.stdout_lines + dist_sums.stderr_lines)
+         | reject('search', ': OK$') | join('; ') }}.
+      Rebuild with ./cofiswarm-ansible-scan.sh --build (stack down first),
+      or pass -e allow_stale_dist=true to scan it anyway.
+  when:
+    - not (allow_stale_dist | default(false) | bool)
+    - dist_sums.rc != 0
+
 - name: Check host inventory exists
   ansible.builtin.stat:
     path: "{{ host_dir }}/{{ item }}.cdx.json"

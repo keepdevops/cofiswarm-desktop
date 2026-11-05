@@ -1,5 +1,6 @@
 #!/bin/bash
-# Stages the publishable dist/ tree before `npm pack` / `npm publish`.
+# Stages the publishable dist/ tree: for build-dist.sh, and for `npm pack` when no
+# finished build exists (xxxxx/prepack.sh).
 # Binaries are NOT staged here — build-dist.sh (or `npm run build:bin`) installs
 # them into dist/bin/. This script stages everything else: web, configs, python,
 # launcher, installer, docs.

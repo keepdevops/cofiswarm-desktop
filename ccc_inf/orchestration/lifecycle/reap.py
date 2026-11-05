@@ -20,6 +20,10 @@ Three roster states, deliberately treated differently:
     something POSTs /api/configure, and /api/configure spawns engines before the
     coordinator has them. Killing there would shoot down servers that are still
     being brought up, so this state kills nothing and says so.
+
+In all three, a server this stack did not start is never a target. Other tools
+run mlx_lm and llama-server too, so a name and a port do not make it ours: it is
+listed, reported and left running (_owned.py decides).
 """
 from __future__ import annotations
 
@@ -31,6 +35,7 @@ import urllib.error
 import urllib.request
 from typing import NamedTuple
 
+from ._owned import pid_is_owned
 from ._proc import kill_pids, pgrep_pids, ps_command, ps_rss_mb
 
 logger = logging.getLogger(__name__)
@@ -72,6 +77,7 @@ class Server(NamedTuple):
     port: int | None  # None = no --port on the command line
     model: str
     rss_mb: int
+    owned: bool  # False = another tool's server, which this sweep never touches
 
 
 def _roster_url() -> str:
@@ -134,6 +140,7 @@ def _model_servers() -> list[Server]:
             port=int(port.group(1)) if port else None,
             model=model.group(1) if model else "-",
             rss_mb=ps_rss_mb(pid),
+            owned=pid_is_owned(pid),
         ))
     return servers
 
@@ -165,10 +172,12 @@ def run_reap(apply: bool = True) -> int:
         print("'brewctl shutdown' and re-run this sweep.")
         return 1
 
-    orphans, live, portless = [], [], []
+    orphans, live, portless, foreign = [], [], [], []
     for server in servers:
         if server.port is None:
             portless.append(server)
+        elif not server.owned:
+            foreign.append(server)
         elif server.port in roster.ports:
             live.append(server)
         else:
@@ -176,7 +185,12 @@ def run_reap(apply: bool = True) -> int:
 
     _print_table([(s, "ORPHAN") for s in orphans]
                  + [(s, "in use") for s in live]
-                 + [(s, "no port") for s in portless])
+                 + [(s, "no port") for s in portless]
+                 + [(s, "NOT OURS") for s in foreign])
+
+    if foreign:
+        logger.warning("leaving servers this stack did not start: %s", [s.pid for s in foreign])
+        print(f"{len(foreign)} server(s) not started by this stack were LEFT RUNNING")
 
     for server in portless:
         # Never killed: no --port means this sweep cannot tie the process to an

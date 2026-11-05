@@ -53,7 +53,7 @@
     "build:bin": "d=ccc_code/cpp/yyyyy/_distbuild && mkdir -p \"$d\" && cp ccc_scripts/yyyyy/build_cpp_binaries.sh \"$d/\" && ( cd \"$d\" && MATRIX_MLX_NATIVE_COORD=1 bash build_cpp_binaries.sh ) && rm -rf \"$d\" && bash ccc_scripts/yyyyy/install_cpp_binaries.sh",
     "build:bin:cmake": "bash ccc_scripts/yyyyy/build_cpp_cmake.sh && bash ccc_scripts/yyyyy/install_cpp_binaries.sh",
     "stage:dist": "bash ccc_scripts/xxxxx/stage-dist.sh",
-    "prepack": "npm run build && npm run stage:dist",
+    "prepack": "bash ccc_scripts/xxxxx/prepack.sh",
     "prepublishOnly": "echo 'Publishing to npm is disabled for this project.' && exit 1",
     "postinstall": "node ccc_scripts/postinstall.mjs"
   },

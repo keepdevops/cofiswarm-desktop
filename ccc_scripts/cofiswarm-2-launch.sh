@@ -83,8 +83,10 @@ fi
 # path on every OS, $MATRIX_PREFIX/llama.cpp/build/bin/llama-server (default
 # prefix /opt/cofiswarm-desktop). An existing MATRIX_LLAMA_SERVER always wins;
 # so does matrix-env.local.sh, which brewctl sources later.
+# Relative to the cd above, not to BASH_SOURCE: a relative invocation path no
+# longer resolves from here.
 # shellcheck source=llama-bin.sh
-. "$(dirname "${BASH_SOURCE[0]}")/llama-bin.sh"
+. ./llama-bin.sh
 case "$(uname -s)" in
     Darwin|Linux) ;;
     *) echo "Unsupported OS: $(uname -s) (need Darwin or Linux)"; exit 1 ;;
