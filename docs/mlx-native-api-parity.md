@@ -327,7 +327,7 @@ All routes: `Access-Control-Allow-Origin: *`, methods `GET, POST, OPTIONS`, head
 | `MLX_BACKEND_CPU` | fallback | — | — | `1` |
 | `MATRIX_MLX_VRAM_CAP_BYTES` | model-specific | unified cap | device cap | RAM cap |
 | `MATRIX_MLX_CONTEXT_SAFETY` | `0.85` | free×factor | free×factor | free×factor |
-| `REACT_APP_MLX_API_BASE` | `:3002/api/mlx` | dev/prod | same | same |
+| `VITE_MLX_API_BASE` | `:3002/api/mlx` | dev/prod | same | same |
 | `MLX_COORD_PORT` | `3003` | **deprecated** MS-144 | deprecated | deprecated |
 
 ---

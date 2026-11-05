@@ -5,7 +5,7 @@
 import { devProxyUrl } from './stackPorts';
 
 function normalizeApiBase() {
-  const raw = process.env.REACT_APP_API_BASE;
+  const raw = import.meta.env.VITE_API_BASE;
   if (raw === undefined || raw === '') {
     return devProxyUrl('/api');
   }
@@ -21,14 +21,14 @@ export const API_BASE = normalizeApiBase();
 /**
  * Base URL for the native C++ MLX coordinator routes on :3002.
  * MS-143: dev default moved from :3003 (Python) to :3002 (C++ coordinator).
- * Production: same-origin /api/mlx via nginx → :3002. Override with REACT_APP_MLX_API_BASE.
+ * Production: same-origin /api/mlx via nginx → :3002. Override with VITE_MLX_API_BASE.
  */
 function normalizeMlxApiBase() {
-  const raw = process.env.REACT_APP_MLX_API_BASE;
+  const raw = import.meta.env.VITE_MLX_API_BASE;
   if (raw !== undefined && raw !== '') {
     return raw.trim().replace(/\/+$/, '');
   }
-  if (process.env.NODE_ENV === 'development') {
+  if (import.meta.env.DEV) {
     return devProxyUrl('/api/mlx');
   }
   return '/api/mlx';

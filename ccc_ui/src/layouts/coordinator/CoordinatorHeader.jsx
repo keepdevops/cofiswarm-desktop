@@ -8,7 +8,7 @@ export default function CoordinatorHeader({ theme, onSetTheme, onOpenHelp }) {
   return (
     <header className="cf-header">
       <img
-        src={`${process.env.PUBLIC_URL || ''}/coficube.png`}
+        src={`${import.meta.env.BASE_URL}coficube.png`}
         alt="Coficube"
         className="cf-logo-img"
         draggable={false}

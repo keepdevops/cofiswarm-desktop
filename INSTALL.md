@@ -159,7 +159,7 @@ npm ci
 ```
 
 `npm ci` installs exactly what `package-lock.json` pins. It also runs
-`postinstall` (patch-package + a sidecar venv, which the source checkout does not
+`postinstall` (a sidecar venv, which the source checkout does not
 use — `MATRIX_SKIP_POSTINSTALL=1` skips it). It does **not** build the C++
 binaries — do that next.
 

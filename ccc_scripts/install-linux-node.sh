@@ -14,8 +14,8 @@
 # Why Node 22 and not the newest release: Node 20 reached end-of-life on
 # 2026-04-30, so it is the deprecated line we must clear. Of what remains, 22
 # ('Jod', supported to 2027-04-30) is the version this repo's toolchain is
-# actually proven against — react-scripts 5.0.1 and craco are from the Node 18
-# era, and 22 is the conservative choice above the EOL line. 24 is a valid Active
+# actually proven against, and the conservative choice above the EOL line
+# (Vite needs 22.12 or later). 24 is a valid Active
 # LTS; set MATRIX_NODE_VERSION=24 to take it.
 #
 # Policy matches install-linux-pkgs.sh and install-linux-tree.sh: this library

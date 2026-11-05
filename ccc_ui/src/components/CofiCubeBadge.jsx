@@ -5,7 +5,7 @@ import './CofiCubeBadge.css';
 export default function CofiCubeBadge() {
   return (
     <img
-      src={`${process.env.PUBLIC_URL || ''}/coficube.png`}
+      src={`${import.meta.env.BASE_URL}coficube.png`}
       alt="CofiCube"
       className="coficube-badge"
       draggable={false}

@@ -47,7 +47,7 @@ for tool in node npx python3 git; do
 done
 if [ -n "$BIN_BUILDER" ]; then command -v c++ >/dev/null 2>&1 || die "c++ not found"
 else command -v cmake >/dev/null 2>&1 || die "cmake not found (or pass --bash-build)"; fi
-[ -d "$ROOT/node_modules/@craco" ] || die "node_modules missing — run 'npm ci' first"
+[ -x "$ROOT/node_modules/.bin/vite" ] || die "node_modules missing — run 'npm ci' first"
 
 VERSION="$(node -p "require('./package.json').version")" || die "cannot read version from package.json"
 [ -n "$VERSION" ] || die "package.json has no version"
@@ -70,10 +70,10 @@ rm -rf "$ROOT/dist"
 mkdir -p "$ROOT/dist"
 
 # ── 1/3  Web UI ──────────────────────────────────────────────────────────────
-echo "[build-dist] 1/3  building web UI (craco build)…"
-# craco (not bare react-scripts) — craco.config.js remaps CRA's src/+public/ to
-# the post-reorg ccc_ui/ tree, which react-scripts wouldn't find.
-REACT_APP_VERSION="$VERSION" npx --no-install craco build
+echo "[build-dist] 1/3  linting and building web UI (oxlint, vite build)…"
+# Vite does not lint, so the gate CRA ran during its build is an explicit step.
+npx --no-install oxlint -c .oxlintrc.json --deny-warnings ccc_ui/src || die "lint failed"
+npx --no-install vite build || die "vite build failed"
 
 # ── 2/3  Native C++ binaries → dist/bin/ ─────────────────────────────────────
 # Clean rebuild of coordinator / proxy / matrix_config_service, installed with
