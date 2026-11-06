@@ -178,8 +178,8 @@ Named bundles of `(mode, agents, synthesizer?, max_select?)`. Saved under
 | `DELETE /api/presets/<name>` | Remove. |
 | `POST /api/presets/<name>/apply` | Copy bundle into `modes_config[mode]`, set that mode active. Unknown agents are dropped and reported in `unknown[]`. |
 
-UI: **PRESETS** panel inside CONFIGURE. "Save active as preset" captures
-the active mode's current state under whatever name you type.
+UI: none for these bundles. On Configure Agents, **Load graph… / 💾 Save… /
+Save As… / Delete** manage saved graphs, which is a separate feature.
 
 ---
 
@@ -191,8 +191,9 @@ response cache (so old cached answers from the old prompt don't leak
 through). Useful for tuning `foreman` — the single biggest lever on router
 quality.
 
-UI: pencil button (✏️) next to each agent in the CONFIGURE roles list opens
-a textarea editor with char/word counter and "Revert to default".
+UI: **✎ Edit** has a **Role / Prompt** field, which sets the system prompt of an
+agent you add. A stock agent keeps its own definition, so change that one in
+`ccc_config/agents/<name>.json` or through this endpoint.
 
 ---
 
@@ -212,7 +213,7 @@ the active mode:
 
 Event payloads:
 
-- `session` — `{session_id}` — fires before the first token; the UI uses this to wire follow-up BROADCASTs to the correct conversation thread.
+- `session` — `{session_id}` — fires before the first token; the UI uses this to wire follow-up prompts to the correct session.
 - `token` — `{agent, delta}`
 - `agent_done` — `{agent}`
 - `stage` — `{step, total, agent}` (pipeline only)
@@ -240,7 +241,6 @@ re-probes (success closes, failure re-opens).
 |---|---|
 | Per-run exclusion | `envelope.meta.excluded_unhealthy: ["name", ...]` |
 | Snapshot endpoint | `GET /api/health/agents` |
-| UI | red banner in PER-MODE ROSTER, polled every 10 s |
 | Coordinator log | `🔴 [health] <name> breaker TRIPPED (...)` / `🟢 [health] <name> breaker reset` |
 
 ### Retry-with-backoff
@@ -288,9 +288,7 @@ Every dispatch envelope carries:
 The streaming endpoint emits the same payload as a final `metrics` event
 before `done`.
 
-UI: **RUN METRICS** strip below FINAL ANSWER. One bar per agent, ranked by
-`total_ms`, with per-agent ms / token counts and percentage of total agent
-time. Themeable — adapts to the dark/light toggle.
+UI: none. The payload is available in the API response and the SSE stream.
 
 Cache hits: `response_cache::lookup` short-circuits without recording, so a
 fully-cached agent shows zero ms. Streaming token counts are word-counts
@@ -306,7 +304,7 @@ count but fine for relative comparison.
 | Per-mode rosters, presets | Active config (`--config <path>`, default `~/.matrix/run/matrix-active-config.json`) | Survives coordinator restart. |
 | Per-mode rosters, presets (durable) | Source config (`MATRIX_SOURCE_CONFIG=<path>`, e.g. `swarm-config.json`) | Survives UI redeploy — `proxy_configure` reads `coordinator.modes` + `coordinator.presets` from source on each deploy. |
 | Agent system prompts | Both active + source config on every `PUT /api/agents/<name>/prompt` | Immediate + durable when `MATRIX_SOURCE_CONFIG` is set. |
-| Conversation sessions | `sessions.json` in the project root | Persists across restarts; cleared per-session by CLEAR KV. |
+| Conversation sessions | `sessions.json` in the project root | Persists across restarts; **+ New Prompt** starts a new session. |
 | Response cache | In-memory; managed via `/api/cache/*` | Cleared on coordinator restart or explicit `POST /api/cache/clear`. |
 | RAG index | pgvector `chunks` table (Docker container) | Persists across restarts; re-index with `brewctl rag index`. |
 
@@ -424,14 +422,14 @@ The legacy Python coordinator (`service.py`, `:3003`) is **decommissioned** as o
 
 ## 12. Conversation / session management
 
-Matrix Swarm supports multi-turn conversations per agent session.
+Cofiswarm supports multi-turn conversations per agent session.
 
 - Each broadcast optionally continues an existing session (auto-continued from the UI after the first prompt).
-- The `ConversationThread` component shows the full turn history in a collapsible panel.
+- The **Prompt Session** panel shows the turns of the current session; **⟲ Prompt History** reopens earlier ones.
 - Session state persists in `sessions.json`; each session has an ID, agent roster, and message history.
 - The streaming route emits a `session` SSE event carrying `{session_id}` before the first token so the UI can wire follow-ups to the correct session.
 - `POST /api/architect/stream` with `{session_id}` continues the thread; without it a new session is created.
-- CLEAR KV resets session state for all MLX servers (llama.cpp KV cache is cleared separately).
+- **🧹 Clear KV cache** restarts MLX servers, which drops their state, and frees llama.cpp KV slots. **+ New Prompt** starts a new session.
 
 ---
 
@@ -475,25 +473,27 @@ When `swarm-config.json` carries `"rag": {"enabled": true}`, the C++ coordinator
 
 Config shape: `"rag": { "enabled": true, "top_k": 3, "min_score": 1.0, "embedder": "hash" }`
 
-## 14. Monitor & live telemetry
+## 14. Live Statistics & telemetry
 
-The Brewlatte **Monitor** popout (header trigger) surfaces live runtime health:
+The **📊 Live Statistics** tab on Workspace Prompt surfaces live runtime health:
 
-| Element | Source | Notes |
-|---|---|---|
-| **KV cache** status/size + **KV pressure gauge** (header) | `/api/kv-pressure` per-port readings | Llama ports show fill %; segments per port. |
-| **Unified Memory** gauge | `/api/mlx/pressure` `unified_memory` → falls back to `/api/memory` | Works on **every** coordinator build: native/INPROC builds report the richer `unified_memory`; plain builds use the always-served host snapshot and compute pressure % from total/free. |
-| **MLX pressure** (per MLX port: Q / W / D) | `/api/mlx/pressure` | Inflight, waiting, decode pressure per `mlx_lm` port. |
-| **Llama ports** | `/api/kv-pressure` (backend ≠ mlx) | Per-port KV readings. |
-| **Clear KV** button | `POST /api/clear-cache` | Drops llama KV, restarts MLX servers, resets sessions. |
-| **RSS feeds** tabs (History / Config / Token Regulation) | `GET /api/rss/<category>` | See below. |
+| Element | Notes |
+|---|---|
+| **Auto-tune table** | Proposed context and model per agent, with advice, when a plan applies. |
+| **Memory by model group** | Memory per model server against this machine's budget. |
+| **KV cache by slot** | Per-port, per-slot KV use, including MLX ports. |
+| **Active Agents** | Real-time cache usage per agent. **💾 Save to file** downloads a JSON snapshot. |
+| **🧹 Clear KV cache** | `POST /api/clear-cache`. Frees KV slots and restarts MLX servers. It does not end the session. |
+
+Telemetry endpoints: `/api/kv-pressure`, `/api/mlx/pressure` (falls back to `/api/memory`
+for host memory on plain builds).
 
 ### RSS event feeds (opt-in)
 
 Set `"coordinator": { "rss": { "enabled": true, "max_items": 100 } }` in
 `swarm-config.json` to register the `/api/rss/*` routes (RSS 2.0 XML). When
-disabled (the default — no `rss` key), the routes return 404 and the Monitor
-shows *"No events yet."*
+disabled (the default — no `rss` key), the routes return 404. No UI panel reads
+these feeds.
 
 **Events are only published by the in-process MLX build** (`MATRIX_MLX_INPROC=1`),
 since the publishers live in `model_registry_embed.cpp` /
