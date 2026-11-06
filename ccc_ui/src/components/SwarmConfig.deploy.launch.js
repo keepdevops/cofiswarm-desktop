@@ -65,7 +65,7 @@ export async function runDeploy({
       if (!model) return null;
       const modelMeta = models.find(m => m.path === model);
       const backend = modelMeta?.backend || r.backend || r.engine;
-      // Per-agent Context/ctx_cap edited in the wizard win over the role defaults.
+      // Per-agent edits made in the wizard win over the role and catalogue defaults.
       const agent = backend
         ? { ...r, model, backend, ...(agentOverrides[r.name] || {}) }
         : { ...r, model, ...(agentOverrides[r.name] || {}) };
@@ -79,7 +79,7 @@ export async function runDeploy({
       //    servers").
       //  Exception: server-only agents (swarm:false, e.g. OpenHands) keep their
       //  pin — an external tool addresses them by that fixed port.
-      const backendChanged = backend && backend !== (r.backend || r.engine);
+      const backendChanged = agent.backend && agent.backend !== (r.backend || r.engine);
       const serverOnly = r.swarm === false;
       if (!serverOnly && (stripPorts || model !== r.model || backendChanged)) {
         delete agent.port;

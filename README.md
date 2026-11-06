@@ -3,7 +3,6 @@
 [![npm version](https://img.shields.io/npm/v/@keepdevops/cofiswarm-desktop?style=flat-square&logo=npm&color=00ccff)](https://www.npmjs.com/package/@keepdevops/cofiswarm-desktop)
 [![npm downloads](https://img.shields.io/npm/dm/@keepdevops/cofiswarm-desktop?style=flat-square&color=8a8a99&label=downloads)](https://www.npmjs.com/package/@keepdevops/cofiswarm-desktop)
 [![GitHub stars](https://img.shields.io/github/stars/keepdevops/cofiswarmdev?style=flat-square&logo=github&color=00ff9d)](https://github.com/keepdevops/cofiswarmdev)
-[![Release](https://img.shields.io/github/actions/workflow/status/keepdevops/cofiswarmdev/release.yml?style=flat-square&label=release%20build)](https://github.com/keepdevops/cofiswarmdev/actions/workflows/release.yml)
 
 A multi-agent local-LLM workbench for **one machine**: Apple Silicon macOS, or
 Linux x64/arm64. Intel macOS is unsupported. Dispatches prompts to specialized
@@ -33,7 +32,7 @@ only (no message bus). The proxy forwards `/api/architect/stream` as it arrives.
 
 | | Cofiswarm Desktop | CrewAI | LangGraph | AutoGen | OpenDevin | MetaGPT |
 |---|---|---|---|---|---|---|
-| Core focus | **Local coding / DevOps swarm** | Role-based crews | Stateful graph workflows | Conversational multi-agent | Autonomous coding agent | Software-company sim |
+| Core focus | **Local coding swarm** | Role-based crews | Stateful graph workflows | Conversational multi-agent | Autonomous coding agent | Software-company sim |
 | Local-first / air-gapped | **Yes (default)** | Optional | Optional | Optional | Strong | Optional |
 | Backends | **MLX + llama.cpp + vLLM mixable per agent** | Any | LangChain ecosystem | Multiple + local | Ollama / local | Any |
 | Pre-built agents | **13 specialised + synthesis** | User-defined | Graph nodes | Dynamic | Single + tools | Fixed dev team |
@@ -153,7 +152,7 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   against this machine's memory and proposes context and model changes so launching
   won't run out of memory. **↺ Restore defaults** undoes it.
 - **Live system-prompt editing** — `PUT /api/agents/<name>/prompt` replaces an
-  agent's `system_prompt` (**✎ Edit → Role / Prompt** sets it for agents you add). Saves
+  agent's `system_prompt` (**✎ Edit → Role / Prompt** changes it at the next launch). Saves
   to active + source config; clears the response cache. The most useful lever
   on router quality is the classifier agent's system prompt (the configured
   `classifier`, else the first `planning`-tagged agent — often `foreman` or
@@ -342,7 +341,8 @@ Lifecycle (`check` / `up` / `down` / `launch` / `shutdown` / `rag`) is `./ccc_sc
   **+ Add Node**, and **Load graph… / 💾 Save… / Save As… / Delete**.
 - **🧹 Clear KV cache** — on Live Statistics: free KV slots and restart MLX servers.
 - **⟲ Prompt History** — reopen earlier sessions; **+ New Prompt** starts one.
-- **Temperature** — per agent under **✎ Edit**; blank uses the model default. Stay in
+- **Temperature** — per agent under **✎ Edit**; blank uses 0.8, and Python modes
+  always use 0.2. Stay in
   `0.10–0.25` for code; `0.40–0.70` only for open-ended brainstorming.
 - **Send (➤) / Enter** — send the prompt under the active mode.
 - **Code block toolbar** — edit, copy, open or save a code block in a reply.
@@ -365,7 +365,7 @@ Lifecycle (`check` / `up` / `down` / `launch` / `shutdown` / `rag`) is `./ccc_sc
   it on Configure Agents and pick it from **Load graph…** or the mode selector.
 - **Tune `foreman` for router quality.** The foreman system prompt is the main
   lever on classification quality — edit
-  `ccc_config/agents/foreman.json` or use `PUT /api/agents/foreman/prompt`.
+  it with **✎ Edit → Role / Prompt**.
 - **Mix llama.cpp and MLX on Apple Silicon.** Set one agent's **Inference Backend**
   to MLX under **✎ Edit** to compare it against llama.cpp on the same prompt.
 

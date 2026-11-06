@@ -2,6 +2,17 @@ import { useEffect, useRef } from 'react';
 
 const META_KEYS = new Set(['prompt', 'temperature', 'timestamp', '_final', '_mode', '_session_id', '_run_id']);
 
+const shortTokens = (n) => (n < 1024 ? String(n) : `${Math.round(n / 1024)}k`);
+
+/** The roster's context window as `8k` or `2k–32k`; null when no agent has one. */
+export function contextLabel(agents) {
+  const sizes = (agents || []).map((a) => Number(a.context)).filter((n) => n > 0);
+  if (!sizes.length) return null;
+  const lo = Math.min(...sizes);
+  const hi = Math.max(...sizes);
+  return lo === hi ? shortTokens(lo) : `${shortTokens(lo)}–${shortTokens(hi)}`;
+}
+
 export function greeting(session, patternName, count) {
   return {
     id: `greet-${session}`,

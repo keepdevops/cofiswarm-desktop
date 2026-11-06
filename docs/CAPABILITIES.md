@@ -191,9 +191,8 @@ response cache (so old cached answers from the old prompt don't leak
 through). Useful for tuning `foreman` — the single biggest lever on router
 quality.
 
-UI: **✎ Edit** has a **Role / Prompt** field, which sets the system prompt of an
-agent you add. A stock agent keeps its own definition, so change that one in
-`ccc_config/agents/<name>.json` or through this endpoint.
+UI: **✎ Edit → Role / Prompt** changes the system prompt at the next launch. Python
+modes don't see it: the sidecar reads `swarm-config.json` when it starts.
 
 ---
 

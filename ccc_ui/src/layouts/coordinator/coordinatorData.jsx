@@ -85,13 +85,16 @@ const shortModel = (m) => (typeof m === 'string' ? m.split('/').pop() : '');
  * shape, laid out on a 4-column grid. No roles (offline, failed load, empty
  * swarm-config) yields an empty roster — there is no stand-in demo roster.
  */
+/** What Role / Prompt starts as. The launch compares against it to spot an edit. */
+export const seedRolePrompt = (r) => r.system_prompt || r.description || `${r.name} agent`;
+
 export function rolesToAgents(roles, roleModels = {}) {
   if (!Array.isArray(roles) || roles.length === 0) return [];
   return roles.map((r, i) => ({
     id: r.name,
     name: r.name,
     model: roleModels[r.name] || r.model || '',
-    role: r.system_prompt || r.description || `${r.name} agent`,
+    role: seedRolePrompt(r),
     backend: normalizeBackend(r.engine || r.backend) || DEFAULT_BACKEND,
     // Per-agent KV levers, seeded from the live role. Editable in the wizard so
     // the OOM gate can be brought under budget without leaving the Coordinator.

@@ -11,7 +11,7 @@ import OrchestrationBar, { modeParamsOpts } from './OrchestrationBar';
 import LivePathways from './LivePathways';
 import { useModeGraph } from './useModeGraph';
 import { updateOrchestrateHistory } from '../../api/orchestrateApi';
-import { entryToReply, greeting, joinAgentReplies, useCreatedGraphReset } from './workspaceSession';
+import { contextLabel, entryToReply, greeting, joinAgentReplies, useCreatedGraphReset } from './workspaceSession';
 
 /**
  * Step 3 — "Workspace". A live coordinator session. Prompts are sent through
@@ -242,7 +242,7 @@ export default function Workspace({
                 {currentSession?.sessionId ? ` · ${String(currentSession.sessionId).slice(0, 8)}` : ''}
               </p>
             </div>
-            <span className="cf-context">🧠 Context: 128k</span>
+            {contextLabel(agents) && <span className="cf-context" title="Context window per agent">🧠 Context: {contextLabel(agents)}</span>}
           </div>
           <LivePathways
             agents={graph.agents} edges={graph.edges} loading={hiddenLive ? false : loading}

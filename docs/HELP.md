@@ -52,7 +52,7 @@ Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage) → `PO
 | **Workspace Prompt →** / **← Configure Agents** | Switch between the two screens. |
 | **Stack engine** | (Configure Agents.) `llama.cpp (llama-server)`, `vLLM` or `MLX` for the whole roster. |
 | **⚡ Auto-tune to fit budget** / **↺ Restore defaults** | (Configure Agents.) Fit the roster to this machine's memory, or undo that. |
-| **+ Add Agent** / **✎ Edit** / **🗑** | (Agents in Workspace.) Add, edit or remove an agent. Edit covers model, context, temperature and inference backend. |
+| **+ Add Agent** / **✎ Edit** / **🗑** | (Agents in Workspace.) Add, edit or remove an agent. Edit covers model, context, temperature, prompt and inference backend, applied at the next launch. |
 | **Agent Execution Graph** | (Configure Agents.) Pick one of eight patterns, then **🔗 Add Edge**, **+ Add Node**, **↺ Reset to Pattern**, **⤺ Restore Defaults**, **↻ Refresh Models**. |
 | **Load graph… / 💾 Save… / Save As… / Delete** | Save a drawn graph under a name and load it again. A saved graph appears in the mode selector. |
 | **LIVE / OFFLINE** | Coordinator status on Workspace Prompt. OFFLINE means no swarm is deployed — click **🚀 Launch Agent Swarm** first. |
@@ -125,7 +125,7 @@ A graph you save on Configure Agents also appears in the mode selector (for exam
 | UI shows OFFLINE | On Workspace Prompt, click **🚀 Launch Agent Swarm**. Check `logs/coordinator.log` if it fails. |
 | Agents seem stuck / contradicting | Click **🧹 Clear KV cache** on Live Statistics, then **+ New Prompt**. |
 | Session not continuing | **+ New Prompt** starts a new session. Reopen the old one from **⟲ Prompt History**. |
-| Only one agent responds in router mode | `foreman` system prompt may need tuning — edit `ccc_config/agents/foreman.json` or use `PUT /api/agents/foreman/prompt`. |
+| Only one agent responds in router mode | `foreman` system prompt may need tuning — edit it with **✎ Edit → Role / Prompt**, then launch again. |
 | Pipeline output is garbage after stage 2 | A stage failed; check `meta.errors[]` in the API response. The coordinator skips the bad stage automatically. |
 | MLX server not starting | Ensure `mlx_lm` is installed (`pip install mlx-lm`) and `MATRIX_MLX_PYTHON` points to the right interpreter. |
 | RAG returns no results | Check `bash ccc_scripts/rag-docker-compose.sh status`; index what you need with `RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index DIR --embedder hash`. |
@@ -151,5 +151,6 @@ A graph you save on Configure Agents also appears in the mode selector (for exam
 
 - **[SETUP.md](xxxxx/SETUP.md)** — installation and first-run walkthrough.
 - **[USER_MANUAL.md](xxxxx/USER_MANUAL.md)** — end-to-end usage guide with examples.
+- **[USER_MANUAL_ADVANCED.md](xxxxx/USER_MANUAL_ADVANCED.md)** — RAG, per-run metrics, resilience and the config editor.
 - **[CAPABILITIES.md](CAPABILITIES.md)** — full API, event taxonomy, env vars, and internals reference.
 - **README.md** — project overview, feature list, and repo layout.
