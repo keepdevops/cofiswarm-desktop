@@ -3,7 +3,7 @@
 > **TEMPLATE — NOT LEGAL ADVICE.** Starting draft only; have a licensed attorney
 > finalize before use. Complete all bracketed `[…]` fields.
 
-**Product:** Cofiswarm / Matrix Swarm (the "**Software**")
+**Product:** Cofiswarm Server (the "**Software**")
 **Licensor:** Coficube — Bret Kuhne, bret@coficube.com (the "**Licensor**")
 **Licensee:** the individual or entity identified at purchase (the "**Licensee**").
 

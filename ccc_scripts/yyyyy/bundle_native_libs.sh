@@ -79,6 +79,24 @@ resolve() {
   return 1
 }
 
+# Redistributing a library means shipping its notices: lib/licenses/<package>/.
+copy_licenses() {
+  local root pkg found="" f
+  root="$(cd "$(dirname "$1")/.." && pwd -P)"
+  case "$root" in
+    */Cellar/*) pkg="$(basename "$(dirname "$root")")" ;;
+    *) pkg="$(basename "$root")" ;;
+  esac
+  [ -d "$LIB_DIR/licenses/$pkg" ] && return 0
+  mkdir -p "$LIB_DIR/licenses/$pkg"
+  for f in "$root"/LICENSE* "$root"/LICENCE* "$root"/COPYING* "$root"/COPYRIGHT* "$root"/NOTICE*; do
+    [ -f "$f" ] || continue
+    cp -L "$f" "$LIB_DIR/licenses/$pkg/"
+    found=1
+  done
+  [ -n "$found" ] || { err "no license file for bundled $pkg under $root"; exit 1; }
+}
+
 # Breadth-first walk. QUEUE holds files still to scan (originals for libs, so
 # @rpath refs resolve against the Homebrew tree they came from).
 QUEUE=()
@@ -100,6 +118,7 @@ while [ $i -lt ${#QUEUE[@]} ]; do
     BUNDLED="$BUNDLED$name "
     QUEUE+=("$real")
     log "bundled $name  <- $real"
+    copy_licenses "$real"
   done
 done
 

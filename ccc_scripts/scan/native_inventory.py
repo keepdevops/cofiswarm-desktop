@@ -61,7 +61,7 @@ def keg_for(dylib):
 def check_linkage(dist):
     """Every non-system library the binaries load must be bundled in dist/bin/lib."""
     lib_dir = os.path.join(dist, "bin", "lib")
-    bundled = set(os.listdir(lib_dir)) if os.path.isdir(lib_dir) else set()
+    bundled = {os.path.basename(p) for p in glob.glob(os.path.join(lib_dir, "*.dylib"))}
     objects = [p for p in glob.glob(os.path.join(dist, "bin", "*"))
                if os.path.isfile(p) and os.access(p, os.X_OK)]
     objects += glob.glob(os.path.join(lib_dir, "*.dylib"))

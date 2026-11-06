@@ -1,0 +1,18 @@
+Cofiswarm Desktop
+Copyright 2026 Coficube (Bret Kuhne)
+
+Licensed under the Apache License, Version 2.0. See LICENSE.md.
+
+Bundled third-party components remain under their own licenses:
+
+- cpp-httplib and nlohmann/json: MIT. See the notices in those files.
+- UI dependencies: see web/THIRD-PARTY-LICENSES.md.
+
+macOS builds of dist/ also bundle these libraries in bin/lib, with their
+license files in bin/lib/licenses:
+
+- OpenSSL: Apache-2.0
+- libpq (PostgreSQL): PostgreSQL License
+- MIT Kerberos (krb5): BSD-style and other permissive licenses, under its
+  BSD option where it offers a choice with the GPL
+- prometheus-cpp: MIT

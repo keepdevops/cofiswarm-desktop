@@ -566,17 +566,12 @@ Tests are local-only: they are gitignored, never committed, pushed, or shipped i
 
 ## License
 
-**Proprietary commercial software — not open source.** All rights reserved
-© 2026 Coficube (Bret Kuhne). Use requires a paid license:
+Cofiswarm Desktop is licensed under the [Apache License 2.0](LICENSE.md).
+© 2026 Coficube (Bret Kuhne). See [NOTICE](NOTICE). Bundled third-party components
+(e.g. cpp-httplib, nlohmann/json) remain under their own MIT licenses.
 
-- **Desktop** — single device, non-networked, **one-time** purchase (perpetual):
-  [legal/LICENSE-DESKTOP.md](legal/LICENSE-DESKTOP.md)
-- **Server** — networked / multi-user, **subscription**:
-  [legal/LICENSE-SERVER.md](legal/LICENSE-SERVER.md)
-
-See [LICENSE.md](LICENSE.md). Purchase / contact: **keepdevops@gmail.com**. Bundled
-third-party components (e.g. cpp-httplib, nlohmann/json) remain under their own MIT
-licenses.
+Cofiswarm Server is a separate product under its own terms:
+[legal/LICENSE-SERVER.md](legal/LICENSE-SERVER.md).
 
 > **Note:** the licence terms above are unchanged, but the runtime **no longer
 > enforces** them — the key check was removed from `cofiswarm-desktop.mjs`, so the stack
