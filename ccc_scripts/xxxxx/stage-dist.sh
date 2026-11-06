@@ -67,7 +67,7 @@ chmod +x "$DIST/install.sh"
 
 # Install instructions for whoever runs the compiled dist/.
 cp "$ROOT/ccc_scripts/dist-INSTALL.md" "$DIST/INSTALL.md"
-# The desktop EULA ships with the product.
-cp "$ROOT/legal/LICENSE-DESKTOP.md" "$DIST/LICENSE-DESKTOP.md"
+# The license and notices ship with the product.
+cp "$ROOT/LICENSE.md" "$ROOT/NOTICE" "$DIST/"
 
 echo "[stage-dist] staged web + configs + python + launcher + install.sh + INSTALL.md + LICENSE into $DIST"

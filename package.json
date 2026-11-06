@@ -2,7 +2,7 @@
   "name": "@keepdevops/cofiswarm-desktop",
   "version": "2.1.4",
   "description": "Cofiswarm Desktop — UI + proxy + coordinator stack — npx-installable on macOS and Linux.",
-  "license": "LicenseRef-Coficube-Proprietary",
+  "license": "Apache-2.0",
   "author": "Bret Kuhne <keepdevops@gmail.com> (Coficube)",
   "repository": {
     "type": "git",
@@ -31,7 +31,7 @@
     "ccc_scripts/postinstall.mjs",
     "README.md",
     "LICENSE.md",
-    "legal/"
+    "NOTICE"
   ],
   "os": [
     "darwin",

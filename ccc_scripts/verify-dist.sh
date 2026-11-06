@@ -24,7 +24,7 @@ for f in bin/coordinator bin/proxy bin/matrix_config_service \
          config/stack-defaults.json python/requirements.txt \
          python/scripts/rag-ingest-server.py \
          cofiswarm-desktop.mjs stack-ports.mjs cofiswarm-desktop-uninstall.mjs \
-         install.sh INSTALL.md LICENSE-DESKTOP.md BUILD_INFO.json; do
+         install.sh INSTALL.md LICENSE.md NOTICE BUILD_INFO.json; do
   [ -e "$DIST/$f" ] || bad "missing $f"
 done
 for b in coordinator proxy matrix_config_service; do
@@ -71,6 +71,11 @@ if [ -f "$DIST/SHA256SUMS" ]; then
     bad "SHA256SUMS check failed:"
     echo "$sums" | grep -v ': OK$' | sed 's/^/    /' >&2
   fi
+fi
+
+# ── bundled library notices ──────────────────────────────────────────────────
+if ls "$DIST"/bin/lib/*.dylib >/dev/null 2>&1 && [ -z "$(ls -A "$DIST/bin/lib/licenses" 2>/dev/null)" ]; then
+  bad "bin/lib bundles libraries but bin/lib/licenses is empty"
 fi
 
 [ $fail -eq 0 ] || { echo "[verify-dist] dist/ is NOT shippable" >&2; exit 1; }

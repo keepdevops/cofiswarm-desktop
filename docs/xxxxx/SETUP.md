@@ -8,7 +8,7 @@ Step-by-step instructions to get from a fresh clone to a running swarm.
 
 | Requirement | Notes |
 |---|---|
-| macOS (Apple Silicon recommended) | MLX requires Metal / Apple Silicon. Intel Macs can run LLAMA-only swarms. |
+| macOS (Apple Silicon recommended) | MLX requires Metal / Apple Silicon. Intel Macs are unsupported. |
 | Node ≥ 18 < 23, npm ≥ 9 | `node --version`, `npm --version` |
 | C++17 toolchain | `xcode-select --install` (macOS) |
 | Python ≥ 3.10 | Used by `brewctl`, orchestration, RAG, and MLX coordinator. |
@@ -22,8 +22,8 @@ Step-by-step instructions to get from a fresh clone to a running swarm.
 ## 1. Clone and install
 
 ```bash
-git clone https://github.com/keepdevops/matrix-project.git
-cd matrix-project
+git clone https://github.com/keepdevops/cofiswarmdev.git
+cd cofiswarmdev
 npm install
 ```
 
@@ -108,7 +108,7 @@ Starts:
 - **Python sidecars**: orchestrate on `:3003`, RAG ingest on `:8001`, files on `:8002`
 - **Model servers** for the configured roster
 
-Open `http://localhost:3000`. To change the roster: **CONFIGURE** → choose engine + agents → **LAUNCH SWARM** → wait for ONLINE.
+Open `http://localhost:3000`. To change the roster: on **Configure Agents** choose an engine and agents → **Workspace Prompt →** → **🚀 Launch Agent Swarm** → wait for **LIVE**.
 
 ---
 
@@ -180,7 +180,7 @@ Tests are local-only, so this needs a checkout that has `ccc_test/`. Runs integr
 
 | Symptom | Fix |
 |---|---|
-| UI shows OFFLINE | LAUNCH SWARM not clicked, or coordinator failed to start — check `logs/coordinator.log`. |
+| UI shows OFFLINE | **🚀 Launch Agent Swarm** not clicked, or coordinator failed to start — check `logs/coordinator.log`. |
 | Port already in use | Another process holds the port; `lsof -i :<port>` to find it. |
 | `${MATRIX_MODEL_DIR}` unresolved | Export the variable before launching; check `matrix-env.sh`. |
 | MLX server not responding | Check `logs/mlx_coordinator.log`; ensure `mlx_lm` is installed in the active Python env. |
