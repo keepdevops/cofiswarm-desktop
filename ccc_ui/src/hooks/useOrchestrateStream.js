@@ -46,6 +46,7 @@ export function runOrchestrateStream({
 }) {
   const { assembled, scheduleFlush, flushNow, cancelFlush } =
     createRafResponseAccumulator(setResponses);
+  const agentFailures = [];
 
   return new Promise((resolve, reject) => {
     cancelRef.current = submitOrchestrateStream(
@@ -68,6 +69,9 @@ export function runOrchestrateStream({
         onDone(data) {
           flushNow();
           if (typeof data?.meta?.tes === 'number') onTes?.(data.meta.tes);
+          // No final answer, and an agent said why: that reason is the outcome. Any
+          // tokens so far are only the steps that ran before it failed.
+          if (!data?.result && agentFailures.length) setError(agentFailures.join('\n'));
           const resultText = data?.result
             || Object.values(assembled).map(a => a.join('')).join('');
           setFinalAnswer(resultText || null);
@@ -104,6 +108,7 @@ export function runOrchestrateStream({
             cancelRef.current = null;
             reject(new Error(message));
           } else {
+            agentFailures.push(message);
             setAgentErrors(prev => ({ ...prev, [agentId]: message }));
           }
         },

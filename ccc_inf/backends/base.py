@@ -27,6 +27,14 @@ class GenerateRequest:
     prefill: str = ""
 
 
+class EngineError(RuntimeError):
+    """The engine answered with an HTTP error, so there is no reply.
+
+    str(exc) is written for the user. Show it to them, but never pass it on as an
+    agent's output: the next agent would take it for work and invent an answer.
+    """
+
+
 @dataclass(frozen=True)
 class TokenChunk:
     text: str

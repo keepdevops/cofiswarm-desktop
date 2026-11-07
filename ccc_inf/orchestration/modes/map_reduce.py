@@ -97,6 +97,12 @@ class MapReduceMode(OrchestrationMode):
                             text=text, meta={"phase": "map", "chunk": idx})
             mapped.append(text)
 
+        if not any(mapped):
+            logger.error("map_reduce: no worker produced a finding (request_id=%s)", ctx.request_id)
+            if not any(err for _, _, err in results):
+                yield Event(kind="error", agent_id=synthesizer, text="No worker produced a finding.")
+            return
+
         synth_cfg = ctx.agent(synthesizer)
         synth_backend = ctx.backend_for(synthesizer)
 

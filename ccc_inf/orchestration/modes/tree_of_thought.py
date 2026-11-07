@@ -65,6 +65,7 @@ class TreeOfThoughtMode(OrchestrationMode):
                         buf.append(c.text)
             except Exception as exc:
                 logger.error("tot: gen failed: %s", exc)
+                gen_errors.append(str(exc))
                 return ""
             return "".join(buf)
 
@@ -96,6 +97,7 @@ class TreeOfThoughtMode(OrchestrationMode):
             return float(m.group(1)) if m else 0.0
 
         best_prefix = ""
+        gen_errors: list[str] = []
         for d in range(depth):
             yield Event(kind="agent_start", agent_id=gen_id,
                         meta={"role": "generator", "depth": d})
@@ -103,13 +105,19 @@ class TreeOfThoughtMode(OrchestrationMode):
                 *[gen_branch(best_prefix, i) for i in range(branching)]
             )
             yield Event(kind="agent_end", agent_id=gen_id)
+            if not any(branches) and gen_errors:
+                # Nothing to score, and any earlier steps can't be continued.
+                yield Event(kind="error", agent_id=gen_id, text=gen_errors[0])
+                return
 
             yield Event(kind="agent_start", agent_id=scorer_id,
                         meta={"role": "scorer", "depth": d})
             scores = await asyncio.gather(*[score(f"{best_prefix}\n\n{b}" if best_prefix else b) for b in branches])
             yield Event(kind="agent_end", agent_id=scorer_id)
 
-            ranked = sorted(zip(scores, branches), key=lambda p: p[0], reverse=True)
+            # A branch that failed is empty, and must not win a tied score.
+            ranked = sorted(((s, b) for s, b in zip(scores, branches) if b),
+                            key=lambda p: p[0], reverse=True) or [(0.0, "")]
             kept = [(s, b) for s, b in ranked if s >= prune_below] or ranked[:1]
             top_score, top_branch = kept[0]
             yield Event(

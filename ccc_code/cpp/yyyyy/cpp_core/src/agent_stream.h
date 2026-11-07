@@ -10,6 +10,7 @@
 
 #include "agent.h"
 
+#include <stdexcept>
 #include <atomic>
 #include <functional>
 #include <string>
@@ -21,7 +22,16 @@ namespace agent_stream {
 // any thread. Empty deltas are not emitted.
 using OnChunk = std::function<void(const std::string& delta)>;
 
-// Stream a single agent. Returns the full assembled response. If `cancel` is
+// The engine answered with an HTTP error, so there is no reply. what() is written
+// for the user. Show it to them, but never pass it on as this agent's output: a
+// later agent or the synthesizer would take it for work and invent an answer.
+class EngineError : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
+
+// Stream a single agent. Returns the full assembled response. Throws EngineError
+// when the engine refuses the request. If `cancel` is
 // flipped to true mid-stream, the call returns early with whatever has been
 // received so far. `cancel` may be null.
 // `session_id` injects mlx_session_store history for MLX engines; ignored otherwise.

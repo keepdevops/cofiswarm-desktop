@@ -218,7 +218,12 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
                 work.emplace_back(g.by_name[name], std::move(node_prompt));
                 if (round == 0) participants.push_back(name); // unique contributors
             }
-            stream_parallel_staged(work, cancel, write_event, outputs, session_id);
+            // A refused node has no output for the layers after it, and they would
+            // invent work from nothing. The user has already seen the refusal.
+            if (!stream_parallel_staged(work, cancel, write_event, outputs, session_id)) {
+                std::cerr << "[graph] stopped: an engine refused a node" << std::endl;
+                return;
+            }
         }
     }
 

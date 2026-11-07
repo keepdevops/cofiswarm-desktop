@@ -15,7 +15,7 @@ from typing import AsyncIterator, Sequence
 
 import aiohttp
 
-from backends.base import GenerateRequest, HealthStatus, InferenceBackend, TokenChunk
+from backends.base import EngineError, GenerateRequest, HealthStatus, InferenceBackend, TokenChunk
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +45,27 @@ async def _dec(port: int) -> None:
 
 def get_pressure() -> dict[int, int]:
     return dict(_inflight)
+
+
+def _engine_error_text(agent_id: str, status: int, body: str) -> str:
+    """The engine's own words for a failed request, or at least its status."""
+    try:
+        data = json.loads(body)
+    except json.JSONDecodeError as exc:
+        logger.error("mlx-backend %s: unreadable error body: %s", agent_id, exc)
+        data = None
+    err = data.get("error") if isinstance(data, dict) else None
+    if isinstance(err, str):
+        return f"Agent {agent_id}: the engine returned HTTP {status}: {err}"
+    if not isinstance(err, dict):
+        return f"Agent {agent_id}: the engine returned HTTP {status}."
+    need, ctx = err.get("n_prompt_tokens"), err.get("n_ctx")
+    if err.get("type") == "exceed_context_size_error" and need and ctx:
+        return (f"Agent {agent_id}: this prompt is too long. It needs {need} tokens, but the "
+                f"model's context holds {ctx}. Shorten the prompt or raise this agent's Context.")
+    message = err.get("message")
+    return (f"Agent {agent_id}: the engine returned HTTP {status}: {message}" if message
+            else f"Agent {agent_id}: the engine returned HTTP {status}.")
 
 
 class _PrefillStripper:
@@ -154,8 +175,7 @@ class MlxBackend(InferenceBackend):
                 if resp.status != 200:
                     body = await resp.text()
                     logger.error("mlx-backend %s: HTTP %d: %s", self.agent_id, resp.status, body)
-                    yield TokenChunk(text=f"[mlx error {resp.status}]", done=True)
-                    return
+                    raise EngineError(_engine_error_text(self.agent_id, resp.status, body))
 
                 async for raw in resp.content:
                     line = raw.decode("utf-8", errors="replace").strip()

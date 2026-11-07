@@ -54,6 +54,13 @@ void run_stream_pipeline_mode(const std::vector<Agent>& agents,
         };
         try {
             agent_stream::stream_agent(*a, a->system_prompt, staged, on_chunk, cancel, session_id);
+        } catch (const agent_stream::EngineError& e) {
+            // The next step needs this step's output, and there is none. Stop here
+            // rather than have the rest of the pipeline invent work from nothing.
+            write_event("token",
+                nlohmann::json({{"agent", a->name}, {"delta", e.what()}}).dump());
+            write_event("agent_done", nlohmann::json({{"agent", a->name}}).dump());
+            return;
         } catch (const std::exception& e) {
             write_event("error",
                 nlohmann::json({{"agent", a->name}, {"error", e.what()}}).dump());

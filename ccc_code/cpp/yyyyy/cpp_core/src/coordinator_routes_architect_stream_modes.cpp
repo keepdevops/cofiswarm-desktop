@@ -40,7 +40,8 @@ void run_agent_turn(const Agent* a, const std::string& prompt,
                     std::map<std::string, std::string>& outputs,
                     std::mutex& out_mu,
                     std::chrono::steady_clock::time_point deadline,
-                    bool deadline_on) {
+                    bool deadline_on,
+                    std::atomic<bool>& engine_refused) {
     std::string assembled;
     std::string batch;
     std::atomic<bool> agent_cancel{cancel && cancel->load()};
@@ -64,6 +65,11 @@ void run_agent_turn(const Agent* a, const std::string& prompt,
     try {
         agent_stream::stream_agent(*a, a->system_prompt, prompt, on_chunk,
                                    &agent_cancel, session_id);
+    } catch (const agent_stream::EngineError& e) {
+        // Shown to the user; `assembled` stays clear of it, so nothing downstream
+        // reads the refusal as this agent's work.
+        engine_refused.store(true);
+        batch += e.what();
     } catch (const std::exception& e) {
         flush_batch();
         write_event("error",
@@ -83,13 +89,14 @@ void run_agent_turn(const Agent* a, const std::string& prompt,
 }
 }  // namespace
 
-void stream_parallel_staged(
+bool stream_parallel_staged(
     const std::vector<std::pair<const Agent*, std::string>>& work,
     std::atomic<bool>* cancel,
     const WriteEventFn& write_event,
     std::map<std::string, std::string>& outputs,
     const std::string& session_id) {
     std::mutex out_mu;
+    std::atomic<bool> engine_refused{false};
     const int deadline_secs = cascade_agent_deadline_secs();
     const auto deadline = std::chrono::steady_clock::now()
         + std::chrono::seconds(deadline_secs > 0 ? deadline_secs : 3600);
@@ -101,12 +108,13 @@ void stream_parallel_staged(
         const Agent* a = item.first;
         const std::string p = item.second;  // copy: outlives the loop iteration
         threads.emplace_back([a, p, &session_id, cancel, &write_event,
-                              &outputs, &out_mu, deadline, deadline_on]() {
+                              &outputs, &out_mu, deadline, deadline_on, &engine_refused]() {
             run_agent_turn(a, p, session_id, cancel, write_event,
-                           outputs, out_mu, deadline, deadline_on);
+                           outputs, out_mu, deadline, deadline_on, engine_refused);
         });
     }
     for (auto& t : threads) t.join();
+    return !engine_refused.load();
 }
 
 void stream_parallel_agents(const std::vector<const Agent*>& parallel_agents,
@@ -116,6 +124,7 @@ void stream_parallel_agents(const std::vector<const Agent*>& parallel_agents,
                             std::map<std::string, std::string>& outputs,
                             const std::string& session_id) {
     std::mutex out_mu;
+    std::atomic<bool> engine_refused{false};
     const int deadline_secs = cascade_agent_deadline_secs();
     const auto deadline = std::chrono::steady_clock::now()
         + std::chrono::seconds(deadline_secs > 0 ? deadline_secs : 3600);
@@ -125,9 +134,9 @@ void stream_parallel_agents(const std::vector<const Agent*>& parallel_agents,
     threads.reserve(parallel_agents.size());
     for (const Agent* a : parallel_agents) {
         threads.emplace_back([a, &prompt, &session_id, cancel, &write_event,
-                              &outputs, &out_mu, deadline, deadline_on]() {
+                              &outputs, &out_mu, deadline, deadline_on, &engine_refused]() {
             run_agent_turn(a, prompt, session_id, cancel, write_event,
-                           outputs, out_mu, deadline, deadline_on);
+                           outputs, out_mu, deadline, deadline_on, engine_refused);
         });
     }
     // Synthesis barrier: each producer commits outputs[name] under out_mu

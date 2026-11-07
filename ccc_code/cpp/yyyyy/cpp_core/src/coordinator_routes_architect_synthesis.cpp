@@ -4,6 +4,8 @@
 #include "synthesis_tiered.h"
 #include "utf8_sanitize.h"
 
+#include <iostream>
+
 void run_stream_synthesis(
     const Agent* synth_agent,
     const std::string& prompt,
@@ -18,7 +20,12 @@ void run_stream_synthesis(
     std::vector<std::pair<std::string, std::string>> pairs;
     pairs.reserve(contributors.size());
     for (const auto& nm : contributors)
-        pairs.push_back({nm, outputs[nm]});
+        if (!outputs[nm].empty()) pairs.push_back({nm, outputs[nm]});
+    if (pairs.empty()) {
+        std::cerr << "[synthesis] " << synth_agent->name
+                  << " skipped: no agent produced a reply" << std::endl;
+        return;
+    }
 
     write_event("synthesis_start",
         json({{"agent", synth_agent->name}}).dump());
@@ -46,6 +53,9 @@ void run_stream_synthesis(
         try {
             agent_stream::stream_agent(*synth_agent,
                 synth_agent->system_prompt, sp, on_chunk, cancel);
+        } catch (const agent_stream::EngineError& e) {
+            write_event("token",
+                json({{"agent", synth_agent->name}, {"delta", e.what()}}).dump());
         } catch (const std::exception& e) {
             write_event("error",
                 json({{"agent", synth_agent->name}, {"error", e.what()}}).dump());

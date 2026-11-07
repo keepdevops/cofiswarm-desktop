@@ -22,7 +22,8 @@ void stream_parallel_agents(const std::vector<const Agent*>& parallel_agents,
 // Like stream_parallel_agents, but each agent gets its OWN prompt (a graph
 // layer where independent nodes run concurrently on distinct fan-in prompts).
 // Thread-join barrier, the same as stream_parallel_agents.
-void stream_parallel_staged(
+// Returns false when an engine refused a node, so the caller can stop there.
+bool stream_parallel_staged(
     const std::vector<std::pair<const Agent*, std::string>>& work,
     std::atomic<bool>* cancel,
     const WriteEventFn& write_event,

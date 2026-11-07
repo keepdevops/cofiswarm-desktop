@@ -4,6 +4,8 @@
 #include "agent_client_pool.h"
 #include "agent_metrics.h"
 #include "agent_client.h"
+#include "agent_stream.h"
+#include "agent_stream_error.h"
 #include "agent_stream_pool.h"
 #include "agent_stream_sse.h"
 #include "httplib.h"
@@ -92,6 +94,9 @@ inline std::string stream_llama(const Agent& agent,
         return fallback;
     }
     stream_pool_checkin(agent.port, std::move(cli_ptr));
+    if (res->status != 200) {
+        throw EngineError(engine_error_text(agent.name, res->status, buf));
+    }
     if (!buf.empty()) {
         buf += "\n\n";
         sse::drain_frames(buf, on_chunk, accumulated, done);
@@ -228,6 +233,9 @@ inline std::string stream_mlx(const Agent& agent,
     }
 
     stream_pool_checkin(agent.port, std::move(cli_ptr));
+    if (res->status != 200) {
+        throw EngineError(engine_error_text(agent.name, res->status, buf));
+    }
     if (!buf.empty()) { buf += "\n\n"; sse::drain_frames(buf, on_chunk, accumulated, done); }
 
     auto t_end = std::chrono::steady_clock::now();

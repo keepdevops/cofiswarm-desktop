@@ -114,8 +114,11 @@ def fit_sections(sections: list[str], budget_tokens: int,
     their unused allowance is redistributed, so one long section is trimmed
     rather than every section being cut to the same length.
     """
-    if not sections or budget_tokens <= 0:
-        return [] if budget_tokens <= 0 else list(sections)
+    if budget_tokens <= 0:
+        # One slot per section, since callers unpack the result by position.
+        return [""] * len(sections)
+    if not sections:
+        return []
     if sum(estimate_tokens(s) for s in sections) <= budget_tokens:
         return list(sections)
 

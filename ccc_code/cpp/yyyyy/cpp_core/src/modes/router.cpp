@@ -88,9 +88,14 @@ json run_router(const ModeContext& ctx) {
     auto on_chunk = router_dispatch::make_on_chunk(
         st, agents, by_name, meta, cc.choice_set, cc.max_select, ctx);
 
-    agent_stream::stream_agent(*by_name[cc.classifier_name],
-                               prompt.system, prompt.user,
-                               on_chunk, /*cancel=*/nullptr);
+    try {
+        agent_stream::stream_agent(*by_name[cc.classifier_name],
+                                   prompt.system, prompt.user,
+                                   on_chunk, /*cancel=*/nullptr);
+    } catch (const agent_stream::EngineError& e) {
+        // No classification came back; the fallback selection below still runs.
+        std::cerr << "[router] classifier refused: " << e.what() << std::endl;
+    }
 
     if (!st.agents_launched) {
         st.agents_launched = true;
