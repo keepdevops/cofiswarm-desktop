@@ -126,15 +126,16 @@ class MlxBackend(InferenceBackend):
             )
         return self._session
 
-    def _build_messages(self, prompt: str, prefill: str = "") -> list[dict]:
+    def _build_messages(self, prompt: str, prefill: str = "", role: str | None = None) -> list[dict]:
         """Merge system_prompt + prompt into a single user message (MLX convention).
 
         A non-empty PREFILL is appended as a trailing assistant turn, which is how
         an OpenAI-compatible endpoint is asked to continue a partial answer rather
         than start a new one.
         """
-        if self.system_prompt:
-            content = f"{self.system_prompt}\n\n{prompt}"
+        system = self.system_prompt if role is None else role
+        if system:
+            content = f"{system}\n\n{prompt}"
         else:
             content = prompt
         messages = [{"role": "user", "content": content}]
@@ -143,7 +144,7 @@ class MlxBackend(InferenceBackend):
         return messages
 
     async def generate_stream(self, req: GenerateRequest) -> AsyncIterator[TokenChunk]:
-        messages = self._build_messages(req.prompt, req.prefill)
+        messages = self._build_messages(req.prompt, req.prefill, req.role)
         # Omit the OpenAI "model" field: mlx_lm.server serves the single model it
         # was launched with and returns 404 for an unknown id like "default". The
         # C++ MLX path (agent_stream_llama.h stream_mlx) omits it for the same reason.
@@ -166,6 +167,7 @@ class MlxBackend(InferenceBackend):
         t_start = time.monotonic()
         completion_tokens = 0
         strip = _PrefillStripper(req.prefill)
+        finish_reason = None
 
         try:
             session = self._get_session()
@@ -189,7 +191,9 @@ class MlxBackend(InferenceBackend):
                     except json.JSONDecodeError as exc:
                         logger.error("mlx-backend %s: bad SSE JSON: %s", self.agent_id, exc)
                         continue
-                    delta = data.get("choices", [{}])[0].get("delta", {})
+                    choice = data.get("choices", [{}])[0]
+                    finish_reason = choice.get("finish_reason") or finish_reason
+                    delta = choice.get("delta", {})
                     text = delta.get("content", "")
                     if text:
                         completion_tokens += 1
@@ -208,7 +212,8 @@ class MlxBackend(InferenceBackend):
             elapsed = time.monotonic() - t_start
             logger.debug("mlx-backend %s: %d tokens in %.2fs", self.agent_id, completion_tokens, elapsed)
 
-        yield TokenChunk(text="", done=True)
+        yield TokenChunk(text="", done=True,
+                         meta={"finish_reason": finish_reason} if finish_reason else None)
 
     async def embed(self, texts: Sequence[str]) -> list[list[float]]:
         logger.error("mlx-backend %s: embed() not supported — use RAG sidecar", self.agent_id)

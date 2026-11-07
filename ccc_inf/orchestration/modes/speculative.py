@@ -1,9 +1,9 @@
-"""Speculative consensus — small drafter generates, large verifier confirms.
+"""Speculative consensus — small drafter generates, large verifier checks.
 
 The drafter (typically a fast local MLX model) emits a block of tokens; the
-verifier (typically a remote vLLM model) re-scores them in a single pass.
-This is a coarse-grained Python implementation: when a token diverges, we
-accept the verifier's correction and continue.
+verifier (typically a remote vLLM model) is shown that block and repeats it if
+it is right or writes the correction if it is not. Only the verifier's text
+reaches the answer.
 """
 from __future__ import annotations
 
@@ -27,8 +27,26 @@ def _common_prefix_len(a: str, b: str) -> int:
     return i
 
 
+def _finished(chunk) -> bool:
+    """The model ended its answer itself, rather than hitting its token limit."""
+    return bool(chunk.meta) and chunk.meta.get("finish_reason") == "stop"
+
+
 class SpeculativeMode(OrchestrationMode):
     mode_id = "speculative"
+    # The answer is whatever the verifier writes, so it can't answer as its usual
+    # self: a database agent asked for a prime number added an ER diagram.
+    VERIFIER_ROLE = ("Answer the request below correctly and directly. Answer only what "
+                     "was asked, then stop. Do not add topics, examples or sections it "
+                     "did not ask for.")
+    DRAFT_LABEL = "Draft of the next part of the answer"
+    # Models approve what they are shown: asked to "check the draft", the verifier
+    # repeated 4 of 6 planted wrong answers. Telling it to work the request out for
+    # itself caught 5 of 6. "Never mention", because a remark about the draft would
+    # become part of the answer.
+    CHECK_TASK = ("The draft may be wrong. Work out the request yourself, then write the "
+                  "correct text. If the draft is already correct, write it again "
+                  "unchanged. Write only the final text and never mention the draft.")
 
     async def execute(self, ctx: ModeContext, query: str) -> AsyncIterator[Event]:
         drafter_id, verifier_id = pick_roles(ctx, self.mode_id, "drafter", "verifier")
@@ -56,8 +74,9 @@ class SpeculativeMode(OrchestrationMode):
         # The prompt also grows by every accepted block with no context check.
         # Both agents see it, so budget against whichever has less room, and keep
         # the TAIL — continuation depends on the most recent text.
+        verifier_sends = verifier_cfg.model_copy(update={"system_prompt": self.VERIFIER_ROLE})
         room = min(prompt_room(drafter_cfg, block_size, prompt),
-                   prompt_room(verifier_cfg, max_total, prompt))
+                   prompt_room(verifier_sends, max_total + block_size, prompt))
         if room <= 0:
             logger.error("speculative: no prompt room (drafter %s context=%d, "
                          "verifier %s context=%d) — emitting without carry-over",
@@ -75,6 +94,7 @@ class SpeculativeMode(OrchestrationMode):
 
         while estimate_tokens("".join(emitted)) < max_total:
             draft: list[str] = []
+            draft_finished = False
             try:
                 async for chunk in drafter.generate_stream(
                     GenerateRequest(
@@ -85,6 +105,7 @@ class SpeculativeMode(OrchestrationMode):
                 ):
                     if chunk.text:
                         draft.append(chunk.text)
+                    draft_finished = draft_finished or _finished(chunk)
                     if estimate_tokens("".join(draft)) >= block_size:
                         break
             except Exception as exc:
@@ -101,34 +122,46 @@ class SpeculativeMode(OrchestrationMode):
                                "verifier %s answers alone", drafter_id, verifier_id)
 
             draft_text = "".join(draft)
-            # Verifier re-generates from the same prefix; on divergence, accept verifier.
-            #
             # Its budget is block_size, not the draft's length: the verifier decides
             # the answer, and a two-character draft ("11") must not cap it at one
             # token. It is also capped at the generation room the verifier's context
             # still has, because a request for more tokens than the model can hold
             # is rejected outright.
             carry = carried()
-            gen_room = (verifier_cfg.context - estimate_tokens(verifier_cfg.system_prompt)
-                        - estimate_tokens(prompt + carry) - 64)
+            # An over-long prompt is refused outright, so the draft gets the room left.
+            # With no draft to show there is nothing to check: the verifier just answers.
+            scaffold = render_prompt(query, rag=rag_block, task=self.CHECK_TASK,
+                                     sections=[(self.DRAFT_LABEL, " ")])
+            draft_room = prompt_room(verifier_sends, block_size, scaffold) - estimate_tokens(carry)
+            shown = clamp_text(draft_text, draft_room)
+            if draft_text and estimate_tokens(shown) < estimate_tokens(draft_text):
+                logger.warning("speculative: showing verifier %s %d of %d draft tokens "
+                               "(context=%d)", verifier_id, estimate_tokens(shown),
+                               estimate_tokens(draft_text), verifier_cfg.context)
+            verify_prompt = render_prompt(
+                query, rag=rag_block, sections=[(self.DRAFT_LABEL, shown)],
+                task=self.CHECK_TASK) if shown else prompt
+            gen_room = (verifier_cfg.context - estimate_tokens(self.VERIFIER_ROLE)
+                        - estimate_tokens(verify_prompt + carry) - 64)
             verify_max = max(1, min(block_size, gen_room))
             if gen_room < block_size:
                 logger.warning("speculative: verifier %s has only %d tokens of "
                                "generation room (context=%d) — verifying a short block",
                                verifier_id, gen_room, verifier_cfg.context)
             verified: list[str] = []
+            verifier_finished = False
             try:
                 async for chunk in verifier.generate_stream(
                     GenerateRequest(
-                        prompt=prompt,
+                        prompt=verify_prompt,
                         prefill=carry,
                         max_tokens=verify_max,
+                        role=self.VERIFIER_ROLE,
                     )
                 ):
                     if chunk.text:
                         verified.append(chunk.text)
-                    if estimate_tokens("".join(verified)) >= verify_max:
-                        break
+                    verifier_finished = verifier_finished or _finished(chunk)
             except Exception as exc:
                 logger.error("speculative verifier failed: %s", exc)
                 yield Event(kind="error", agent_id=verifier_id, text=str(exc))
@@ -149,11 +182,9 @@ class SpeculativeMode(OrchestrationMode):
                             text="verifier returned no output")
                 break
 
-            # THE comparison this mode is named for. The verifier re-generates
-            # from the same prefix; wherever the two agree, the draft was right
-            # and the cheap model did the work. At the first divergence the
-            # verifier's text wins and the rest of the draft is discarded — the
-            # standard accept-longest-agreeing-prefix-then-correct rule.
+            # THE comparison this mode is named for. A verifier that repeats the draft
+            # has accepted it, and the cheap model did the work. Wherever the two
+            # differ, the verifier's text wins.
             #
             # Compared on characters, not tokens: these backends are HTTP
             # endpoints returning text, so token ids are not observable. It
@@ -170,8 +201,12 @@ class SpeculativeMode(OrchestrationMode):
                               "agreed_chars": agreed,
                               "drafted_chars": len(draft_text),
                               "acceptance": round(agreed / max(1, len(draft_text)), 3)})
-            if estimate_tokens(v_text) < block_size:
-                break  # short response — model is done
+            # Asking a model that has finished for more makes it start the answer
+            # over. Repeating a draft that was cut off at the block limit is not
+            # finishing, though: the rest of the answer is still to come.
+            repeated_cut_draft = v_text == draft_text and not draft_finished
+            if (verifier_finished and not repeated_cut_draft) or estimate_tokens(v_text) < block_size:
+                break
 
         yield Event(kind="agent_end", agent_id=drafter_id)
         yield Event(kind="agent_end", agent_id=verifier_id)

@@ -25,6 +25,8 @@ class GenerateRequest:
     # restarting from the top. That is what made speculative emit the same
     # opening nine times in one response.
     prefill: str = ""
+    # Sent instead of the agent's own role for this request. None keeps the role.
+    role: str | None = None
 
 
 class EngineError(RuntimeError):

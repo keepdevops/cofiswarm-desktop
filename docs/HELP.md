@@ -79,7 +79,7 @@ Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage) → `PO
 | `cascade` | Parallel broadcast + synthesizer reduces all answers into one. | Best answer from N models with a coherent final response. |
 | `router` | Classifier (foreman) picks ≤ `max_select` agents from the roster; load-aware. | Save tokens when only a subset of agents is relevant. |
 | `map_reduce` | Splits the prompt into chunks, maps across agents, synthesizes findings. | Long inputs. |
-| `speculative` | Drafter proposes; verifier confirms or corrects. Pick both roles beside the mode selector. | Fast drafts with a check. |
+| `speculative` | Drafter proposes; verifier confirms or corrects. Pick both agents beside the mode selector. The verifier sees each draft block and repeats or corrects it, under a fixed instruction rather than its own role. | Fast drafts with a check. |
 | `critic_debate` | Generator proposes; critic reviews until SHIP or max rounds. Pick both roles beside the mode selector. | Iterative refinement. |
 | `tree_of_thought` | Branches candidates per depth, scores and prunes, returns the best path. Pick generator and scorer. | Open design questions. |
 
