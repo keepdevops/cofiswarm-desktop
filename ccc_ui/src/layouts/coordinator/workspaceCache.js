@@ -9,14 +9,6 @@ export const CACHE_KINDS = [
   { backend: 'vllm', label: 'vLLM CACHE' },
 ];
 
-// Deterministic stand-in cache % for the offline demo (no live readings), so
-// the bars still render with varied colors. Real usage overrides this.
-export function demoPct(key) {
-  let h = 0;
-  for (let i = 0; i < key.length; i += 1) h = (h * 31 + key.charCodeAt(i)) % 1000;
-  return 12 + (h % 80); // 12..91
-}
-
 // Normalize an agent's backend string to one of kv | mlx | vllm.
 export function backendKind(backend) {
   const b = String(backend || 'llama').toLowerCase();
@@ -39,7 +31,7 @@ export function cacheInfo(agent, kvReadings) {
   const kind = backendKind(agent.backend || agent.engine || reading?.backend);
   const label = CACHE_KINDS.find((k) => k.backend === kind)?.label || 'KV CACHE';
   const live = !!reading && Number.isFinite(reading.usage);
-  const pct = live ? Math.round(reading.usage * 100) : demoPct(agent.name || agent.id || '');
+  const pct = live ? Math.round(reading.usage * 100) : 0;
   return { backend: kind, label, pct, live };
 }
 
@@ -67,7 +59,7 @@ export function summarizeCaches(roster, kvReadings) {
   return CACHE_KINDS.map(({ backend, label }) => {
     const items = buckets[backend];
     const live = items.filter((i) => i.live);
-    const pcts = items.map((i) => i.pct);
+    const pcts = live.map((i) => i.pct);
     const avgPct = pcts.length ? Math.round(pcts.reduce((s, p) => s + p, 0) / pcts.length) : 0;
     const maxPct = pcts.length ? Math.max(...pcts) : 0;
     return { backend, label, count: items.length, avgPct, maxPct, live: live.length > 0 };
@@ -92,7 +84,7 @@ export function buildCacheSnapshot(roster, kvReadings, now) {
       model: a.model || a.engine || null,
       port: a.port ?? null,
       cache: info.label,
-      usage_pct: info.pct,
+      usage_pct: info.live ? info.pct : null,
       live: info.live,
     };
   });
