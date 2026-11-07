@@ -244,6 +244,9 @@ _GB_PER_WEIGHT = 4.0
 # host that can run them fine. Scale the unit with the host, capped so 16 GB and
 # larger machines keep the calibrated 4.0 exactly.
 _GB_PER_WEIGHT_REFERENCE_HOST_GB = 16.0
+# Kept free when every engine is already loaded. Live runs on the 36 GB host took
+# about 1 GB beyond the loaded engines.
+_LOADED_ENGINES_FLOOR_GB = 2.0
 
 
 def gb_per_weight(total_gb: float | None = None) -> float:
@@ -263,13 +266,32 @@ def required_memory_gb(mode_id: str) -> float:
     return weight * gb_per_weight() * mode_memory_weight_scale()
 
 
-def check_mode_memory_ok(mode_id: str) -> tuple[bool, str | None]:
-    """Return (ok, error_message). Uses live host snapshot with conservative fallback."""
+def _engines_loaded(backends) -> bool:
+    """True when every backend's engine is already listening on its port."""
+    ports = {getattr(b, "port", None) for b in backends}
+    if not ports or None in ports:
+        return False
+    return all(_port_open("127.0.0.1", port) for port in ports)
+
+
+def check_mode_memory_ok(mode_id: str, backends=()) -> tuple[bool, str | None]:
+    """Return (ok, error_message). Uses live host snapshot with conservative fallback.
+
+    The full need assumes the mode's models still have to fit. Python modes only
+    send requests to the roster's engines, so once all of them are running their
+    memory is already taken and already missing from "free": only a floor is kept.
+    """
     required = required_memory_gb(mode_id)
     free = get_available_memory_gb()
-    if free < required:
-        return False, (
-            f"insufficient host memory for {mode_id!r}: "
-            f"{free:.1f} GB free, ~{required:.1f} GB required"
-        )
-    return True, None
+    if free >= required:
+        return True, None
+    if _engines_loaded(backends):
+        if free >= _LOADED_ENGINES_FLOOR_GB:
+            logger.info("memory guard: %s allowed with %.1f GB free: all engines are loaded",
+                        mode_id, free)
+            return True, None
+        required = _LOADED_ENGINES_FLOOR_GB
+    return False, (
+        f"insufficient host memory for {mode_id!r}: "
+        f"{free:.1f} GB free, ~{required:.1f} GB required"
+    )

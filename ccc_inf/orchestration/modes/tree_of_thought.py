@@ -12,10 +12,14 @@ from typing import AsyncIterator
 
 from backends.base import GenerateRequest
 from .base import Event, ModeContext, OrchestrationMode
-from ._helpers import clamp_text, estimate_tokens, prompt_budget, rag_xml
+from ._helpers import clamp_text, prompt_room, rag_xml, render_prompt
 from ._helpers.roles import pick_roles
 
 logger = logging.getLogger(__name__)
+
+_PRIOR = "Reasoning so far"
+_CANDIDATE = "Candidate answer"
+_SCORE_TASK = "Rate how well the candidate answers the request. Reply with a single number 0-10."
 
 
 class TreeOfThoughtMode(OrchestrationMode):
@@ -37,26 +41,21 @@ class TreeOfThoughtMode(OrchestrationMode):
         # prompt is unbounded in `depth`. Keep the TAIL: the most recent
         # reasoning is what the next step continues from.
         gen_max = gen_cfg.max_tokens // 2  # what gen_branch actually requests
-        gen_scaffold = (
-            f"<system>{gen_cfg.system_prompt}</system>\n{rag_block}"
-            f"<query>{query}</query>\n<prior></prior>\n<seed>0</seed>\n"
-            f"<task>Continue with one alternative next step.</task>"
-        )
-        gen_room = (prompt_budget(gen_cfg.context, gen_max)
-                    - estimate_tokens(gen_scaffold))
+        def gen_task(seed: int) -> str:
+            return (f"Write one next step toward the answer. This is attempt {seed + 1} of "
+                    f"{branching}, so try a different approach. Output only the step.")
+
+        gen_scaffold = render_prompt(query, rag=rag_block, task=gen_task(branching),
+                                     sections=[(_PRIOR, " ")])
+        gen_room = prompt_room(gen_cfg, gen_max, gen_scaffold)
         if gen_room <= 0:
             logger.error("tot: generator %s has no prompt room (context=%d "
                          "max_tokens=%d) — prior reasoning will be dropped",
                          gen_id, gen_cfg.context, gen_max)
 
         async def gen_branch(prefix: str, seed: int) -> str:
-            prompt = (
-                f"<system>{gen_cfg.system_prompt}</system>\n{rag_block}"
-                f"<query>{query}</query>\n"
-                f"<prior>{clamp_text(prefix, gen_room, keep='tail')}</prior>\n"
-                f"<seed>{seed}</seed>\n"
-                f"<task>Continue with one alternative next step.</task>"
-            )
+            prompt = render_prompt(query, rag=rag_block, task=gen_task(seed),
+                                   sections=[(_PRIOR, clamp_text(prefix, gen_room, keep="tail"))])
             buf: list[str] = []
             try:
                 async for c in gen_backend.generate_stream(
@@ -73,23 +72,16 @@ class TreeOfThoughtMode(OrchestrationMode):
         # available to the candidate — budget against the REQUESTED max_tokens,
         # not the config's, or a large configured max_tokens would shrink the
         # candidate for generation room this call never uses.
-        score_scaffold = (
-            f"<system>{scorer_cfg.system_prompt}</system>\n{rag_block}"
-            f"<query>{query}</query>\n"
-            f"<candidate></candidate>\n<task>Reply with a single number 0-10.</task>"
-        )
-        score_room = prompt_budget(scorer_cfg.context, 8) - estimate_tokens(score_scaffold)
+        score_scaffold = render_prompt(query, rag=rag_block, task=_SCORE_TASK,
+                                       sections=[(_CANDIDATE, " ")])
+        score_room = prompt_room(scorer_cfg, 8, score_scaffold)
         if score_room <= 0:
             logger.error("tot: scorer %s has no prompt room (context=%d)",
                          scorer_id, scorer_cfg.context)
 
         async def score(text: str) -> float:
-            prompt = (
-                f"<system>{scorer_cfg.system_prompt}</system>\n{rag_block}"
-                f"<query>{query}</query>\n"
-                f"<candidate>{clamp_text(text, score_room)}</candidate>\n"
-                f"<task>Reply with a single number 0-10.</task>"
-            )
+            prompt = render_prompt(query, rag=rag_block, task=_SCORE_TASK,
+                                   sections=[(_CANDIDATE, clamp_text(text, score_room))])
             buf: list[str] = []
             try:
                 async for c in scorer_backend.generate_stream(
@@ -114,7 +106,7 @@ class TreeOfThoughtMode(OrchestrationMode):
 
             yield Event(kind="agent_start", agent_id=scorer_id,
                         meta={"role": "scorer", "depth": d})
-            scores = await asyncio.gather(*[score(best_prefix + b) for b in branches])
+            scores = await asyncio.gather(*[score(f"{best_prefix}\n\n{b}" if best_prefix else b) for b in branches])
             yield Event(kind="agent_end", agent_id=scorer_id)
 
             ranked = sorted(zip(scores, branches), key=lambda p: p[0], reverse=True)
@@ -126,9 +118,9 @@ class TreeOfThoughtMode(OrchestrationMode):
                 text=top_branch,
                 meta={"depth": d, "score": top_score, "pruned": len(branches) - len(kept)},
             )
-            best_prefix = best_prefix + top_branch
             if not top_branch:
                 break
+            best_prefix = f"{best_prefix}\n\n{top_branch}" if best_prefix else top_branch
 
         yield Event(
             kind="result",

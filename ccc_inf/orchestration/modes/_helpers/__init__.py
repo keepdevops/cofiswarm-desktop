@@ -62,6 +62,30 @@ def prompt_budget(context: int, max_tokens: int) -> int:
     return max(0, context - reserve - _SAFETY_TOKENS)
 
 
+def prompt_room(cfg, max_tokens: int, scaffold: str) -> int:
+    """Tokens left for variable text once the scaffold and the agent's role fit.
+
+    The backend prepends the agent's system prompt to every prompt, so it uses
+    context even though the modes no longer write it into the prompt themselves.
+    """
+    used = estimate_tokens(cfg.system_prompt) + estimate_tokens(scaffold)
+    return prompt_budget(cfg.context, max_tokens) - used
+
+
+def render_prompt(query: str, *, rag: str = "", sections=(), task: str = "") -> str:
+    """Build a mode prompt as plain labelled text; empty sections are left out.
+
+    Plain on purpose. Pseudo-XML tags (<query>, <chunk>, ...) in a user message are
+    read as a format to imitate: small models answered "<response>13...</response>",
+    and the tags reached the final answer. Budget a prompt by rendering it with " "
+    for each section, so the labels are counted.
+    """
+    parts = [query, *(f"{label}:\n{text}" for label, text in sections if text)]
+    if task:
+        parts.append(task)
+    return rag + "\n\n".join(parts)
+
+
 def clamp_text(text: str, budget_tokens: int, *, keep: str = "head",
                marker: str = "…[truncated]") -> str:
     """Trim one field to BUDGET_TOKENS.

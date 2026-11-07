@@ -117,7 +117,7 @@ async def handle_orchestrate(request: web.Request) -> web.Response:
             reason=f"unknown Python mode {mode_id!r} — choose from {list(_PYTHON_MODES)}"
         )
 
-    mem_ok, mem_err = check_mode_memory_ok(mode_id)
+    mem_ok, mem_err = check_mode_memory_ok(mode_id, request.app["roster"].backends.values())
     if not mem_ok:
         logger.warning("orchestrate: memory guard blocked mode=%s: %s", mode_id, mem_err)
         raise web.HTTPServiceUnavailable(reason=mem_err)
@@ -148,8 +148,9 @@ async def handle_orchestrate(request: web.Request) -> web.Response:
                 parts.append(event.text)
                 if event.agent_id:
                     agent_text[event.agent_id] = agent_text.get(event.agent_id, "") + event.text
-            elif event.kind == "result" and event.meta:
-                meta = dict(event.meta)
+            elif event.kind == "result":
+                parts = [event.text]  # the mode's own answer, not every phase's tokens
+                meta = dict(event.meta or {})
             elif event.kind == "error":
                 logger.error("orchestrate: mode=%s agent=%s error: %s",
                              mode_id, event.agent_id, event.text)
@@ -163,9 +164,7 @@ async def handle_orchestrate(request: web.Request) -> web.Response:
     rag_context = params.get("rag_context") or []
     if rag_context:
         meta = {**meta, "rag_chunks": rag_context}
-    return web.json_response(
-        {"result": "".join(parts), "session_id": session_id, "mode": mode_id, "meta": meta}
-    )
+    return web.json_response({"result": "".join(parts), "session_id": session_id, "mode": mode_id, "meta": meta})
 
 
 async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
@@ -191,7 +190,7 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
             reason=f"unknown Python mode {mode_id!r} — choose from {list(_PYTHON_MODES)}"
         )
 
-    mem_ok, mem_err = check_mode_memory_ok(mode_id)
+    mem_ok, mem_err = check_mode_memory_ok(mode_id, request.app["roster"].backends.values())
     if not mem_ok:
         logger.warning("orchestrate/stream: memory guard blocked mode=%s: %s", mode_id, mem_err)
         raise web.HTTPServiceUnavailable(reason=mem_err)
@@ -254,8 +253,9 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
                     )
                 await send("agent_end", json.dumps(
                     {"agent_id": event.agent_id}))
-            elif event.kind == "result" and event.meta:
-                final_meta = dict(event.meta)
+            elif event.kind == "result":
+                result_parts = [event.text]  # the mode's own answer, not every phase's tokens
+                final_meta = dict(event.meta or {})
             elif event.kind == "error":
                 logger.error("orchestrate/stream: mode=%s agent=%s error: %s",
                              mode_id, event.agent_id, event.text)

@@ -12,7 +12,7 @@ from typing import AsyncIterator
 
 from backends.base import GenerateRequest
 from .base import Event, ModeContext, OrchestrationMode
-from ._helpers import clamp_text, estimate_tokens, prompt_budget, rag_xml
+from ._helpers import clamp_text, estimate_tokens, prompt_room, rag_xml, render_prompt
 from ._helpers.roles import pick_roles
 
 logger = logging.getLogger(__name__)
@@ -40,7 +40,7 @@ class SpeculativeMode(OrchestrationMode):
 
         block_size = int(ctx.params.get("block_size", 32))
         rag_block = rag_xml(ctx.params.get("rag_context") or [])
-        prompt = f"<system>{verifier_cfg.system_prompt}</system>\n{rag_block}<query>{query}</query>"
+        prompt = render_prompt(query, rag=rag_block)
         emitted: list[str] = []
         max_total = verifier_cfg.max_tokens
 
@@ -56,8 +56,8 @@ class SpeculativeMode(OrchestrationMode):
         # The prompt also grows by every accepted block with no context check.
         # Both agents see it, so budget against whichever has less room, and keep
         # the TAIL — continuation depends on the most recent text.
-        room = min(prompt_budget(drafter_cfg.context, block_size),
-                   prompt_budget(verifier_cfg.context, max_total)) - estimate_tokens(prompt)
+        room = min(prompt_room(drafter_cfg, block_size, prompt),
+                   prompt_room(verifier_cfg, max_total, prompt))
         if room <= 0:
             logger.error("speculative: no prompt room (drafter %s context=%d, "
                          "verifier %s context=%d) — emitting without carry-over",
@@ -92,21 +92,26 @@ class SpeculativeMode(OrchestrationMode):
                 yield Event(kind="error", agent_id=drafter_id, text=str(exc))
                 return
 
+            if not draft and emitted:
+                break  # the drafter has nothing to add to the answer so far
             if not draft:
-                break
+                # Common with a reasoning model, whose whole block can be thinking.
+                # The verifier generates on its own, so the run can still answer.
+                logger.warning("speculative: drafter %s produced no text — the "
+                               "verifier %s answers alone", drafter_id, verifier_id)
 
             draft_text = "".join(draft)
             # Verifier re-generates from the same prefix; on divergence, accept verifier.
             #
-            # Its budget is capped at block_size and at whatever generation room
-            # the verifier's context still has after the prompt. The draft can
-            # overrun block_size (a backend may emit a final chunk past the break,
-            # or ignore max_tokens entirely), and asking for a matching number of
-            # tokens then exceeds the verifier's context — a request for more
-            # tokens than the model can hold is rejected outright.
+            # Its budget is block_size, not the draft's length: the verifier decides
+            # the answer, and a two-character draft ("11") must not cap it at one
+            # token. It is also capped at the generation room the verifier's context
+            # still has, because a request for more tokens than the model can hold
+            # is rejected outright.
             carry = carried()
-            gen_room = verifier_cfg.context - estimate_tokens(prompt + carry) - 64
-            verify_max = max(1, min(estimate_tokens(draft_text), block_size, gen_room))
+            gen_room = (verifier_cfg.context - estimate_tokens(verifier_cfg.system_prompt)
+                        - estimate_tokens(prompt + carry) - 64)
+            verify_max = max(1, min(block_size, gen_room))
             if gen_room < block_size:
                 logger.warning("speculative: verifier %s has only %d tokens of "
                                "generation room (context=%d) — verifying a short block",
@@ -122,7 +127,7 @@ class SpeculativeMode(OrchestrationMode):
                 ):
                     if chunk.text:
                         verified.append(chunk.text)
-                    if estimate_tokens("".join(verified)) >= estimate_tokens(draft_text):
+                    if estimate_tokens("".join(verified)) >= verify_max:
                         break
             except Exception as exc:
                 logger.error("speculative verifier failed: %s", exc)
@@ -130,6 +135,8 @@ class SpeculativeMode(OrchestrationMode):
                 return
 
             v_text = "".join(verified)
+            if not v_text and emitted:
+                break  # the verifier considers the answer complete
             if not v_text:
                 # No verification happened. Emitting the draft anyway would ship
                 # unverified small-model output while still reporting the block as

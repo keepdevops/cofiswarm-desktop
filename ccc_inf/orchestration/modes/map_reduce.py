@@ -13,10 +13,15 @@ from typing import AsyncIterator
 from backends.base import GenerateRequest
 from .base import Event, ModeContext, OrchestrationMode
 from ._helpers import (
-    clamp_text, estimate_tokens, fit_sections, prompt_budget, rag_xml,
+    clamp_text, estimate_tokens, fit_sections, prompt_budget, prompt_room, rag_xml,
+    render_prompt,
 )
 
 logger = logging.getLogger(__name__)
+
+_MAP_TASK = "Answer from this part of the input only."
+_REDUCE_TASK = "Combine these findings into one final answer. Do not list them part by part."
+_FINDINGS = "Findings from each part"
 
 
 def _widest_agent(ctx: ModeContext, candidates: list[str]) -> str:
@@ -55,21 +60,15 @@ class MapReduceMode(OrchestrationMode):
             # The chunk is caller-supplied and arbitrarily large — budget it too,
             # not just the reduce step. A chunk bigger than the worker's context
             # fails the map, and a failed map silently shrinks the synthesis.
-            scaffold = (
-                f"<system>{cfg.system_prompt}</system>\n{rag_block}"
-                f"<query>{query}</query>\n<chunk idx={idx}>\n\n</chunk>"
-            )
-            room = prompt_budget(cfg.context, cfg.max_tokens) - estimate_tokens(scaffold)
+            label = f"Part {idx + 1} of the input"
+            scaffold = render_prompt(query, rag=rag_block, sections=[(label, " ")], task=_MAP_TASK)
+            room = prompt_room(cfg, cfg.max_tokens, scaffold)
             if room <= 0:
                 logger.error("map_reduce: worker %s has no prompt room "
                              "(context=%d max_tokens=%d) — chunk %d dropped",
                              agent_id, cfg.context, cfg.max_tokens, idx)
-            prompt = (
-                f"<system>{cfg.system_prompt}</system>\n"
-                f"{rag_block}"
-                f"<query>{query}</query>\n<chunk idx={idx}>\n"
-                f"{clamp_text(chunk, room)}\n</chunk>"
-            )
+            prompt = render_prompt(query, rag=rag_block, task=_MAP_TASK,
+                                   sections=[(label, clamp_text(chunk, room))])
             buf: list[str] = []
             try:
                 async for c in backend.generate_stream(
@@ -106,14 +105,9 @@ class MapReduceMode(OrchestrationMode):
         # unbounded by construction; llama.cpp answers an over-long prompt with
         # HTTP 400 and the reduce step yields nothing at all. Trimming loses
         # detail, which is strictly better than losing the whole synthesis.
-        scaffold = (
-            f"<system>{synth_cfg.system_prompt}</system>\n{rag_block}"
-            f"<query>{query}</query>\n<findings>\n\n</findings>"
-        )
-        budget = prompt_budget(synth_cfg.context, synth_cfg.max_tokens)
-        findings = [f"<finding chunk={i}>\n{t}\n</finding>"
-                    for i, t in enumerate(mapped) if t]
-        room = budget - estimate_tokens(scaffold)
+        scaffold = render_prompt(query, rag=rag_block, sections=[(_FINDINGS, " ")], task=_REDUCE_TASK)
+        findings = [f"Part {i + 1}:\n{t}" for i, t in enumerate(mapped) if t]
+        room = prompt_room(synth_cfg, synth_cfg.max_tokens, scaffold)
         if room <= 0:
             logger.error(
                 "map_reduce: synthesizer %s has no prompt room (context=%d "
@@ -125,12 +119,8 @@ class MapReduceMode(OrchestrationMode):
             logger.warning("map_reduce: trimmed findings for %s to fit %d tokens "
                            "(context=%d)", synthesizer, room, synth_cfg.context)
         joined = "\n\n".join(f for f in fitted if f)
-        synth_prompt = (
-            f"<system>{synth_cfg.system_prompt}</system>\n"
-            f"{rag_block}"
-            f"<query>{query}</query>\n"
-            f"<findings>\n{joined}\n</findings>"
-        )
+        synth_prompt = render_prompt(query, rag=rag_block, sections=[(_FINDINGS, joined)],
+                                     task=_REDUCE_TASK)
 
         yield Event(kind="agent_start", agent_id=synthesizer,
                     meta={"phase": "reduce", "role": "synthesizer"})
