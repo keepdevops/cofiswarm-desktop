@@ -203,6 +203,8 @@ Click **✎ Edit** on an agent under **Agents in Workspace**. The **Edit Agent**
 
 **Save Changes** keeps the edit in this browser, so a reload does not lose it, and shows *N agent edits pending. Launch to apply.* Agents keep running their old settings until you click **🚀 Launch Agent Swarm**, which also works on a running swarm when edits are pending. A successful Launch saves the roster to `swarm-config.json`, so it survives a restart. That includes any contexts Auto-tune reduced. **Discard** returns to the last launched roster. To get the stock roster back, stop the stack and run `python3 ccc_scripts/build_swarm_config.py`, which overwrites the saved edits.
 
+When there is spare memory, Configure raises each agent's Context to use it, up to **Max KV cache**, or 16384 tokens in total for that model's server when it is blank. A Context you change under **✎ Edit** is left as you set it and is not raised again.
+
 **Role / Prompt** is the agent's system prompt. The most impactful prompt to tune is `foreman`, which directly controls router mode quality.
 
 API: `PUT /api/agents/<name>/prompt {system_prompt}`.

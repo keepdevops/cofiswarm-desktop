@@ -100,6 +100,8 @@ export function rolesToAgents(roles, roleModels = {}) {
     // Per-agent KV levers, seeded from the live role. Editable in the wizard so
     // the OOM gate can be brought under budget without leaving the Coordinator.
     context: Number(r.context) > 0 ? Number(r.context) : undefined,
+    // Set by hand in the Edit dialog, so auto-fill leaves this Context alone.
+    context_pinned: r.context_pinned === true ? true : undefined,
     ctx_cap: Number(r.ctx_cap) > 0 ? Number(r.ctx_cap) : undefined,
     // Read-only: an existing role deploys with its own flash_attn (q8_0 KV), so
     // the OOM gate must see it to charge the right KV rate.
@@ -163,6 +165,7 @@ export function nodesToAgents(nodes, liveRoles = []) {
       description: n.description ?? (live?.description || undefined),
       backend: normalizeBackend(n.backend) || DEFAULT_BACKEND,
       context: pickNum(live?.context) ?? pickNum(n.context),
+      context_pinned: live?.context_pinned === true ? true : undefined,
       ctx_cap: pickNum(live?.ctx_cap) ?? pickNum(n.ctx_cap), 
       // Live role only: a drawn-only node deploys without flash_attn
       // (buildDeployRoster doesn't set it), so it must be charged f16 KV.

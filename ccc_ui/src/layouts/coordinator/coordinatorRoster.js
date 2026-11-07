@@ -59,6 +59,7 @@ export function buildDeployRoster(roles, wizardAgents, roleModels = {}, catalog 
     // since JSON leaves it out. Context stays, because the proxy requires one.
     if (existing?.temperature != null && a.temperature == null) overrides.temperature = undefined;
     if (existing?.ctx_cap != null && a.ctx_cap == null) overrides.ctx_cap = undefined;
+    if (a.context_pinned === true && existing?.context_pinned !== true) overrides.context_pinned = true;
     if (a.description !== undefined && a.description !== (existing?.description || '')) {
       overrides.description = a.description;
     }

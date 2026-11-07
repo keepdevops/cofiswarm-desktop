@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { rolesToAgents } from './coordinatorData';
 import { patternTopology } from './coordinatorTopology';
 import {
-  applyAgentDraft, clearAgentDraft, countAgentEdits, loadAgentDraft, saveAgentDraft,
+  applyAgentDraft, buildAgentDraft, clearAgentDraft, countAgentEdits, loadAgentDraft, saveAgentDraft,
 } from './agentDrafts';
 
 /**
@@ -98,9 +98,9 @@ export function useLiveRoster({
 
   useEffect(() => {
     if (!draftReady) return;
-    if (pendingEdits > 0) saveAgentDraft(agents);
+    if (pendingEdits > 0) saveAgentDraft(buildAgentDraft(baseAgents, agents));
     else clearAgentDraft();
-  }, [draftReady, pendingEdits, agents]);
+  }, [draftReady, pendingEdits, baseAgents, agents]);
 
   // Back to the loaded or last launched roster. Edges are re-laid only when an
   // agent came or went, so hand-drawn edges survive discarding a field edit.

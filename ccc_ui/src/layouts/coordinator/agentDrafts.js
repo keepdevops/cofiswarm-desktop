@@ -6,12 +6,13 @@ export const AGENT_DRAFT_KEY = 'cofiswarm.agentEdits.v1';
 
 // What the Edit dialog changes. Node positions are deliberately left out:
 // dragging a node on the canvas is not a roster edit.
-const EDIT_KEYS = ['name', 'model', 'backend', 'context', 'ctx_cap', 'temperature', 'role', 'description'];
+const EDIT_KEYS = [
+  'name', 'model', 'backend', 'context', 'context_pinned', 'ctx_cap', 'temperature', 'role', 'description',
+];
 
 const blank = (v) => v === undefined || v === null || v === '';
-const sameEdits = (a, b) => EDIT_KEYS.every((k) => (
-  (blank(a[k]) && blank(b[k])) || a[k] === b[k]
-));
+const sameField = (x, y) => (blank(x) && blank(y)) || x === y;
+const sameEdits = (a, b) => EDIT_KEYS.every((k) => sameField(a[k], b[k]));
 
 /** How many agents differ from the base: changed, added or removed. */
 export function countAgentEdits(base, agents) {
@@ -25,22 +26,44 @@ export function countAgentEdits(base, agents) {
   return changed + removed;
 }
 
-/** Lay stored edits over a fresh roster. The fresh agent keeps everything else. */
-export function applyAgentDraft(seeded, draft) {
-  const seedById = new Map(seeded.map((a) => [a.id, a]));
-  return draft.map((d) => {
-    const seed = seedById.get(d.id);
-    if (!seed) return d;
-    const out = { ...seed };
-    for (const k of EDIT_KEYS) out[k] = d[k];
-    return out;
+/**
+ * What to store: each agent's changed fields only, so values auto-fill set are
+ * worked out afresh on load rather than coming back looking like edits. An added
+ * agent is stored whole. A removed agent is absent. null marks a cleared value.
+ */
+export function buildAgentDraft(base, agents) {
+  const baseById = new Map(base.map((a) => [a.id, a]));
+  return agents.map((a) => {
+    const was = baseById.get(a.id);
+    if (!was) return a;
+    const entry = { id: a.id };
+    for (const k of EDIT_KEYS) {
+      if (!sameField(was[k], a[k])) entry[k] = a[k] ?? null;
+    }
+    return entry;
   });
 }
 
-const validDraft = (v) => Array.isArray(v) && v.length > 0 && v.every((a) => (
-  a && typeof a === 'object' && typeof a.id === 'string'
-    && typeof a.name === 'string' && a.name !== '' && typeof a.model === 'string'
-));
+/** Lay stored edits over a fresh roster. The fresh agent keeps everything else. */
+export function applyAgentDraft(seeded, draft) {
+  const seedById = new Map(seeded.map((a) => [a.id, a]));
+  return draft.flatMap((d) => {
+    const seed = seedById.get(d.id);
+    if (!seed) {
+      if (typeof d.name === 'string' && d.name && typeof d.model === 'string') return [d];
+      console.error(`agentDrafts: dropping edits to "${d.id}", which is no longer in the roster`);
+      return [];
+    }
+    const out = { ...seed };
+    for (const k of EDIT_KEYS) {
+      if (k in d) out[k] = d[k] ?? undefined;
+    }
+    return [out];
+  });
+}
+
+const validDraft = (v) => Array.isArray(v) && v.length > 0
+  && v.every((a) => a && typeof a === 'object' && typeof a.id === 'string');
 
 export function clearAgentDraft() {
   try {

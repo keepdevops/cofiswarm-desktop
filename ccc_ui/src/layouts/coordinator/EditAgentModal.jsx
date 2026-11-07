@@ -92,7 +92,9 @@ export default function EditAgentModal({ agent, models, takenNames = [], onSave,
         (temperature !== undefined && (temperature < 0 || temperature > 2))) {
       setError('Temperature must be a number between 0 and 2.'); return;
     }
-    onSave({ ...draft, name, context, ctx_cap: ctxCap, temperature });
+    // A Context changed here is the user's choice, so auto-fill must not raise it.
+    const pinned = context !== agent.context ? { context_pinned: true } : {};
+    onSave({ ...draft, ...pinned, name, context, ctx_cap: ctxCap, temperature });
   };
 
   return (
