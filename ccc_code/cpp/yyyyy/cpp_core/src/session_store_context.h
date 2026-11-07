@@ -1,10 +1,16 @@
 #pragma once
+#include <iostream>
 #include "session_store.h"
 #include "session_store_text.h"
 #include "run_entry_keys.h"
 #include <sstream>
 
 namespace session_ctx {
+
+// Below this after the marker, trim_block keeps only the start of the header.
+constexpr size_t MIN_USEFUL_CONTEXT_CHARS = 320;
+// Room for trim_block's "[...compacted: omitted N chars...]" line.
+constexpr size_t TRIM_MARKER_CHARS = 64;
 
 inline SessionContinuation build(
         const nlohmann::json& sessions,
@@ -60,16 +66,27 @@ inline SessionContinuation build(
         append_section(os, "Other previous agent notes", summary.str());
     }
 
-    append_section(os, "User follow-up", followup);
-    os << "\n\nContinue from the previous answer. Add concrete detail and preserve useful prior work.";
-
-    std::string built = os.str();
-    if (built.size() > max_context_chars) {
+    // The follow-up is what the user just asked, so it is never cut: the budget
+    // only decides how much older context travels with it. A follow-up too long
+    // for the model then gets the engine's clear refusal, not a chopped prompt.
+    const std::string request = "\n\n## User follow-up\n" + followup
+        + "\n\nContinue from the previous answer. Add concrete detail and preserve useful prior work.";
+    const size_t room = max_context_chars > request.size() ? max_context_chars - request.size() : 0;
+    std::string context = os.str();
+    std::string built;
+    if (context.size() <= room) {
+        built = context + request;
+    } else if (room >= MIN_USEFUL_CONTEXT_CHARS) {
         compacted = true;
-        const size_t followup_budget = std::min<size_t>(followup.size(), max_context_chars / 4);
-        built = trim_block(built, max_context_chars - followup_budget)
-            + "\n\n## User follow-up\n"
-            + trim_block(followup, followup_budget);
+        built = trim_block(context, room - TRIM_MARKER_CHARS) + request;
+    } else {
+        // No room for context worth sending. Without it, "continue from the previous
+        // answer" would point at nothing, so send only what the user wrote.
+        compacted = true;
+        std::cerr << "[session] " << session_id << ": follow-up of " << followup.size()
+                  << " chars leaves no room in a budget of " << max_context_chars
+                  << "; prior context dropped" << std::endl;
+        built = followup;
     }
 
     out.prompt = built;

@@ -88,10 +88,8 @@ inline std::string stream_llama(const Agent& agent,
         }
         std::cerr << "[agent_stream] " << agent.name
                   << " stream connect failed" << std::endl;
-        std::string fallback = "Agent " + agent.name + " (Port "
-                               + std::to_string(agent.port) + ") is not responding.";
-        on_chunk(fallback);
-        return fallback;
+        throw EngineError("Agent " + agent.name + " (Port "
+                          + std::to_string(agent.port) + ") is not responding.");
     }
     stream_pool_checkin(agent.port, std::move(cli_ptr));
     if (res->status != 200) {
@@ -226,10 +224,8 @@ inline std::string stream_mlx(const Agent& agent,
 
     if (!res) {
         std::cerr << "[mlx_stream] " << agent.name << " connect failed" << std::endl;
-        std::string err = "Agent " + agent.name + " (Port "
-                          + std::to_string(agent.port) + ") is not responding.";
-        on_chunk(err);
-        return err;
+        throw EngineError("Agent " + agent.name + " (Port "
+                          + std::to_string(agent.port) + ") is not responding.");
     }
 
     stream_pool_checkin(agent.port, std::move(cli_ptr));

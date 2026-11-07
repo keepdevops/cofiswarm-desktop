@@ -199,12 +199,10 @@ class MlxBackend(InferenceBackend):
 
         except asyncio.TimeoutError:
             logger.error("mlx-backend %s: request timed out", self.agent_id)
-            yield TokenChunk(text="[timeout]", done=True)
-            return
+            raise EngineError(f"Agent {self.agent_id}: the engine timed out.") from None
         except aiohttp.ClientError as exc:
             logger.error("mlx-backend %s: connection error: %s", self.agent_id, exc)
-            yield TokenChunk(text=f"[connection error: {exc}]", done=True)
-            return
+            raise EngineError(f"Agent {self.agent_id} (port {self.port}) is not responding.") from exc
         finally:
             await _dec(self.port)
             elapsed = time.monotonic() - t_start

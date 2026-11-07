@@ -74,7 +74,10 @@ export function runOrchestrateStream({
           if (!data?.result && agentFailures.length) setError(agentFailures.join('\n'));
           const resultText = data?.result
             || Object.values(assembled).map(a => a.join('')).join('');
-          setFinalAnswer(resultText || null);
+          // An answer built without every agent says so, or it reads as complete.
+          const shown = data?.result && agentFailures.length
+            ? `${resultText}\n\n⚠ ${agentFailures.join('\n⚠ ')}` : resultText;
+          setFinalAnswer(shown || null);
           const ragChunks = data?.meta?.rag_chunks;
           const ragMeta = Array.isArray(ragChunks) && ragChunks.length > 0 ? {
             requested: true, used: true, top_k: ragChunks.length,
