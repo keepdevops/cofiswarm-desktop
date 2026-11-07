@@ -341,8 +341,8 @@ Lifecycle (`check` / `up` / `down` / `launch` / `shutdown` / `rag`) is `./ccc_sc
   **+ Add Node**, and **Load graph… / 💾 Save… / Save As… / Delete**.
 - **🧹 Clear KV cache** — on Live Statistics: free KV slots and restart MLX servers.
 - **⟲ Prompt History** — reopen earlier sessions; **+ New Prompt** starts one.
-- **Temperature** — per agent under **✎ Edit**; blank uses 0.8, and Python modes
-  always use 0.2. Stay in
+- **Temperature** — per agent under **✎ Edit**; blank uses 0.8 (0.2 in Python
+  modes). Stay in
   `0.10–0.25` for code; `0.40–0.70` only for open-ended brainstorming.
 - **Send (➤) / Enter** — send the prompt under the active mode.
 - **Code block toolbar** — edit, copy, open or save a code block in a reply.

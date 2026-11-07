@@ -76,7 +76,7 @@ Use the mode selector on **Workspace Prompt**. See [section 5](#5-orchestration-
 
 ### 3.2 Set temperature
 
-Temperature is per agent: **✎ Edit → Temperature**. Leave it blank for 0.8. Python modes always use 0.2. For engineering work stay in `0.10–0.25`. Use `0.40–0.70` only for open-ended brainstorming. Higher values cause agents to contradict each other across a large swarm.
+Temperature is per agent: **✎ Edit → Temperature**. Leave it blank for 0.8 (0.2 in Python modes). For engineering work stay in `0.10–0.25`. Use `0.40–0.70` only for open-ended brainstorming. Higher values cause agents to contradict each other across a large swarm.
 
 ### 3.3 Send
 
@@ -201,7 +201,7 @@ Mode presets (mode, roster, synthesizer, max_select) are a separate feature with
 
 Click **✎ Edit** on an agent under **Agents in Workspace**. The **Edit Agent** dialog has **Agent Name**, **Model**, **Context (tokens)**, **Temperature**, **Role / Prompt** and **Inference Backend**. Click **Save Changes**, then launch again to apply them.
 
-**Role / Prompt** is the agent's system prompt. The most impactful prompt to tune is `foreman`, which directly controls router mode quality. Python modes don't see this edit: the sidecar reads `swarm-config.json` when it starts.
+**Role / Prompt** is the agent's system prompt. The most impactful prompt to tune is `foreman`, which directly controls router mode quality.
 
 API: `PUT /api/agents/<name>/prompt {system_prompt}`.
 

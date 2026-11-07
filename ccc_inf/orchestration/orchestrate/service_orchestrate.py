@@ -134,9 +134,9 @@ async def handle_orchestrate(request: web.Request) -> web.Response:
 
     try:
         ctx = ModeContext(
-            swarm=request.app["swarm"],
-            backends=request.app["backends"],
-            agents=list(request.app["swarm"].keys()),
+            swarm=request.app["roster"].swarm,
+            backends=request.app["roster"].backends,
+            agents=list(request.app["roster"].swarm),
             params=params,
             request_id=session_id,
         )
@@ -223,9 +223,9 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
     agent_start_ts: dict[str, float] = {}  # agent_id → monotonic start time
     try:
         ctx = ModeContext(
-            swarm=request.app["swarm"],
-            backends=request.app["backends"],
-            agents=list(request.app["swarm"].keys()),
+            swarm=request.app["roster"].swarm,
+            backends=request.app["roster"].backends,
+            agents=list(request.app["roster"].swarm),
             params=params,
             request_id=session_id,
         )

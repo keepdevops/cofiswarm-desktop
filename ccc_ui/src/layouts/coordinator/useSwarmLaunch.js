@@ -44,7 +44,7 @@ export function useSwarmLaunch({
         deployed: !!result?.deployed, pattern, agents, edges, rounds, graphHasCycle,
         graphPresets, payloadFor, onModeChange,
       });
-      if (persistError) setLaunchError(persistError);
+      if (persistError || result?.modeError) setLaunchError(persistError || result.modeError);
       reset();
       // Latch the button ONLY when a deploy actually reached the proxy.
       // launch() also returns success-with-no-deploy — no roles in swarm-config,
@@ -55,6 +55,7 @@ export function useSwarmLaunch({
       if (!result?.deployed) {
         console.error('CoordinatorLayout: launch completed without deploying — ' +
           'no roles in swarm-config, or the risk gate was declined.');
+        setLaunchError('Nothing was launched. No roster is loaded, or the memory warning was declined.');
         return;
       }
       setLaunched(true);       // launch succeeded → keep the Launch button grayed

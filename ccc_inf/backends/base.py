@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 class GenerateRequest:
     prompt: str
     max_tokens: int = 512
-    temperature: float = 0.2
+    temperature: float | None = None  # None: the backend's own setting
     stop: Sequence[str] = ()
     extra: dict[str, Any] | None = None
     # Partial assistant turn the model should CONTINUE rather than answer afresh.

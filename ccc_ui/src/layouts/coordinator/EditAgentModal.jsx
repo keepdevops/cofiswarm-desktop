@@ -131,7 +131,7 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
             value={draft.temperature ?? ''} onChange={setNum('temperature')} />
         </label>
         <p className="cf-field__hint">
-          Sampling temperature (0–2). Lower is more deterministic. Leave blank for 0.8. Python modes always use 0.2.
+          Sampling temperature (0–2). Lower is more deterministic. Leave blank for 0.8 (0.2 in Python modes).
         </p>
 
         <label className="cf-field">

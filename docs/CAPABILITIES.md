@@ -191,8 +191,7 @@ response cache (so old cached answers from the old prompt don't leak
 through). Useful for tuning `foreman` — the single biggest lever on router
 quality.
 
-UI: **✎ Edit → Role / Prompt** changes the system prompt at the next launch. Python
-modes don't see it: the sidecar reads `swarm-config.json` when it starts.
+UI: **✎ Edit → Role / Prompt** changes the system prompt at the next launch.
 
 ---
 

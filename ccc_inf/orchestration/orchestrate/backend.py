@@ -96,7 +96,11 @@ class MlxBackend(InferenceBackend):
 
     def _get_session(self) -> aiohttp.ClientSession:
         if self._session is None or self._session.closed:
+            # No keep-alive: llama-server drops the connection once a stream ends, so
+            # reusing it fails every second call on the same agent with "Can not
+            # write request body". That hit any mode calling one agent twice.
             self._session = aiohttp.ClientSession(
+                connector=aiohttp.TCPConnector(force_close=True),
                 timeout=aiohttp.ClientTimeout(total=300, connect=5),
             )
         return self._session
@@ -125,7 +129,7 @@ class MlxBackend(InferenceBackend):
         payload = {
             "messages": messages,
             "max_tokens": req.max_tokens or self.max_tokens,
-            "temperature": req.temperature or self.temperature,
+            "temperature": self.temperature if req.temperature is None else req.temperature,
             "stream": True,
         }
         if req.stop:

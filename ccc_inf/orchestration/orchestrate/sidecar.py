@@ -16,18 +16,23 @@ Started by brewctl launch; stopped by brewctl shutdown.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import logging
 import os
+from dataclasses import dataclass
 
 from aiohttp import web
 
 from orchestration.http_cors import cors_middleware
 from orchestration.stack_ports import stack_port
-from orchestration.manager import load_deployed_swarm
+from orchestration.manager import active_config_path, load_deployed_swarm, load_roster_file
 from orchestration.orchestrate.backend import MlxBackend
 from orchestration.orchestrate.service_orchestrate import register_orchestrate_routes
 
 logger = logging.getLogger(__name__)
+
+WRITE_RETRIES = 3
+WRITE_RETRY_SECS = 0.1
 
 
 # ---------------------------------------------------------------------------
@@ -59,27 +64,105 @@ def _build_backends(swarm: dict) -> dict:
             agent_id=agent_id,
             system_prompt=cfg.system_prompt,
             max_tokens=cfg.max_tokens,
+            **({} if cfg.temperature is None else {"temperature": cfg.temperature}),
         )
     return backends
 
 
+@dataclass
+class Roster:
+    """What requests dispatch to. refresh_roster replaces its fields together."""
+    swarm: dict
+    backends: dict
+    stamp: tuple[int, int] | None = None
+    error: str | None = None  # the active config is unusable: refuse to dispatch
+
+
+def _stamp(path) -> tuple[int, int] | None:
+    try:
+        st = os.stat(path)
+    except FileNotFoundError:
+        return None
+    return (st.st_mtime_ns, st.st_size)
+
+
+def load_startup_roster() -> Roster:
+    """The active config if the proxy has written one, else swarm-config.json.
+
+    The sidecar starts before the proxy, so this can be a previous session's
+    file. refresh_roster replaces it as soon as a launch writes a new one.
+    """
+    path = active_config_path()
+    stamp = _stamp(path)
+    if stamp is not None:
+        try:
+            swarm = load_roster_file(path)
+            roster = Roster(swarm, _build_backends(swarm), stamp)
+            logger.info("orch-sidecar: loaded %d agents from %s", len(swarm), path)
+            return roster
+        except (OSError, ValueError, RuntimeError) as exc:
+            logger.error("orch-sidecar: unusable %s: %s", path, exc)
+    swarm = load_deployed_swarm()
+    return Roster(swarm, _build_backends(swarm))
+
+
+async def refresh_roster(app) -> None:
+    """Follow the active config. Each launch rewrites it; the proxy never tells us.
+
+    The proxy does not write it atomically, so an unreadable file gets a few quick
+    retries. If it stays unusable, `error` is set and requests fail with it, because
+    dispatching on the old roster would silently run what the operator replaced.
+    """
+    current = app["roster"]
+    path = active_config_path()
+    for attempt in range(WRITE_RETRIES + 1):
+        stamp = _stamp(path)
+        if stamp is None or stamp == current.stamp:
+            return
+        try:
+            swarm = load_roster_file(path)
+            fresh = _build_backends(swarm)
+            break
+        except (OSError, ValueError, RuntimeError) as exc:
+            current.error = f"unusable {path}: {exc}"
+            if attempt == WRITE_RETRIES:
+                logger.error("orch-sidecar: refusing requests, %s", current.error)
+                return
+            await asyncio.sleep(WRITE_RETRY_SECS)
+    # Replace the attributes, not app["roster"]: a started aiohttp app is frozen.
+    # A running request holds the old dicts, and closing a backend only ends its
+    # session; those engines are gone or restarting after a launch anyway.
+    replaced = current.backends
+    current.swarm, current.backends, current.stamp, current.error = swarm, fresh, stamp, None
+    logger.info("orch-sidecar: reloaded %d agents from %s", len(swarm), path)
+    for backend in replaced.values():
+        await backend.close()
+
+
+@web.middleware
+async def roster_middleware(request: web.Request, handler):
+    await refresh_roster(request.app)
+    if request.app["roster"].error:
+        raise web.HTTPServiceUnavailable(text=request.app["roster"].error)
+    return await handler(request)
+
+
 def make_sidecar_app() -> web.Application:
-    app = web.Application(middlewares=[cors_middleware()])
+    app = web.Application(middlewares=[cors_middleware(), roster_middleware])
 
     async def on_startup(a: web.Application) -> None:
         # The DEPLOYED roster, not the stock ccc_config/agents/ one: those
         # disagree whenever a profile is active, and the sidecar must dial the
         # ports the proxy actually spawned.
-        swarm = load_deployed_swarm()
-        if not swarm:
+        roster = load_startup_roster()
+        if not roster.swarm:
             logger.error("orch-sidecar: no agents in the deployed roster")
             raise RuntimeError("no agents configured")
-        a["swarm"] = swarm
-        a["backends"] = _build_backends(swarm)
-        logger.info("orch-sidecar: loaded %d agents for orchestrate modes", len(swarm))
+        a["roster"] = roster
+        logger.info("orch-sidecar: loaded %d agents for orchestrate modes", len(roster.swarm))
 
     async def on_cleanup(a: web.Application) -> None:
-        for backend in a["backends"].values():
+        for backend in a["roster"].backends.values():
             await backend.close()
 
     app.on_startup.append(on_startup)
