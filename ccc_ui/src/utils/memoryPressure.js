@@ -58,36 +58,29 @@ export function assessMemoryPressure({ activeAgents = [], activeMode, kvReadings
   const onBudget = budgetVerified ? `on ${ramTotalGb.toFixed(0)}GB budget` : '(memory size unknown)';
 
   const warnings = [];
-  const actions = [];
 
   if (bandId === 'high') {
     warnings.push(
       `${ramLabel} ~${ramGb.toFixed(1)}GB exceeds ${blockGb.toFixed(1)}GB — risk of OOM ${onHost}`,
     );
-    actions.push('Open CONFIGURE and switch to SAFE profile');
-    actions.push('Reduce agent roster or context windows');
   } else if (bandId === 'medium') {
     warnings.push(
       `${ramLabel} ~${ramGb.toFixed(1)}GB — ${warnGb.toFixed(1)}GB warn threshold ${onBudget}`,
     );
-    actions.push('Consider SAFE profile or fewer agents');
   }
 
   if (heavyMode && bandId !== 'low') {
     warnings.push(`${activeMode} mode runs sequential stages — higher peak memory`);
-    actions.push('Switch to flat mode for lower orchestration overhead');
   }
 
   if (agentCount >= 8 && (bandId !== 'low' || heavyMode)) {
     warnings.push(`${agentCount} agents deployed — trim roster under memory pressure`);
-    actions.push('Use SAFE preset in CONFIGURE (4–6 lighter agents)');
   }
 
   if (kvMax != null && kvMax >= KV_USAGE_WARN) {
     warnings.push(
       `KV cache slots ${Math.round(kvMax * 100)}% full (llama-server) — distinct from system RAM`,
     );
-    actions.push('Clear KV cache or reduce context');
   }
 
   return {
@@ -102,7 +95,6 @@ export function assessMemoryPressure({ activeAgents = [], activeMode, kvReadings
     modeWeight,
     kvMax,
     warnings,
-    actions,
     shouldWarnOnSubmit: bandId !== 'low' || (kvMax != null && kvMax >= KV_USAGE_WARN),
     suggestFlatMode: heavyMode && bandId !== 'low',
     suggestSafeProfile: bandId !== 'low',

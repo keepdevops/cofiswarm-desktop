@@ -3,7 +3,6 @@
   --coficube-badge-h: 40px;
   --coficube-badge-left: var(--space-sm, 8px);
   /* header left-padding so its content starts just right of the badge */
-  --coficube-badge-clearance: calc(var(--coficube-badge-left) + var(--coficube-badge-h) + 0.5rem);
 }
 
 .coficube-badge {

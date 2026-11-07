@@ -1,45 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import AgentGraph from './AgentGraph';
 import ResizableGraph from './ResizableGraph';
 import { useGraphViewport } from './useGraphViewport';
 import FloatingPanel from './FloatingPanel';
 
 const CLIP = 72;
-const SIM_MS = 1400;
-const SIM_LINES = [
-  'scope the change',
-  'check the schema',
-  'draft the patch',
-  'review the diff',
-  'run the tests',
-];
-
-/** One hop of the offline demo. A real stream replaces this entirely. */
-export function simulationFrame(agents, edges, tick) {
-  const nameOf = (id) => agents.find((a) => a.id === id)?.name || id;
-  const names = agents.map((a) => a.name || a.id).filter(Boolean);
-  if (!names.length) return { loading: false, responses: {}, stageOutputs: [] };
-  const text = SIM_LINES[tick % SIM_LINES.length];
-  if (!edges.length) {
-    const name = names[tick % names.length];
-    return {
-      loading: true,
-      responses: { [name]: text },
-      stageOutputs: [{ step: 1, agent: name, output: '' }],
-    };
-  }
-  const edge = edges[tick % edges.length];
-  const from = nameOf(edge.from);
-  const to = nameOf(edge.to);
-  return {
-    loading: true,
-    responses: { [from]: text },
-    stageOutputs: [
-      { step: 1, agent: from, output: text },
-      { step: 2, agent: to, output: '' },
-    ],
-  };
-}
 
 /** A diagram cell or fence is not the message. Keep the first sentence. */
 function proseLine(line) {
@@ -169,27 +134,16 @@ export function pathwayState({ agents = [], edges = [], loading = false, respons
  */
 export default function LivePathways({
   agents = [], edges = [], loading = false, responses, stageOutputs, caption = '',
-  simulate = false,
 }) {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (!simulate) return undefined;
-    const id = setInterval(() => setTick((n) => n + 1), SIM_MS);
-    return () => clearInterval(id);
-  }, [simulate]);
-  const sim = useMemo(
-    () => (simulate ? simulationFrame(agents, edges, tick) : null),
-    [simulate, agents, edges, tick],
-  );
   const { speaking, edgeNotes, nodeNotes } = useMemo(
     () => pathwayState({
       agents,
       edges,
-      loading: sim ? sim.loading : loading,
-      responses: sim ? sim.responses : responses,
-      stageOutputs: sim ? sim.stageOutputs : stageOutputs,
+      loading,
+      responses,
+      stageOutputs,
     }),
-    [agents, edges, loading, responses, stageOutputs, sim],
+    [agents, edges, loading, responses, stageOutputs],
   );
   // A new node set (mode switch, relaunch) refits instead of keeping a stale pan.
   const nodeKey = agents.map((a) => a.id).join('|');
@@ -242,7 +196,7 @@ export default function LivePathways({
   const legend = (
     <p className="cf-graph__legend">
       {speaking.length
-        ? `Speaking: ${speaking.join(', ')}${sim ? ' · simulated' : ''}`
+        ? `Speaking: ${speaking.join(', ')}`
         : (caption || 'Directed pathways show who can send to whom.')}
     </p>
   );
