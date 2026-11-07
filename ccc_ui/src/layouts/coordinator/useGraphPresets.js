@@ -21,6 +21,17 @@ function presetEdges(preset, roster) {
     .map((e) => ({ id: `t:${e.from}->${e.to}`, from: e.from, to: e.to }));
 }
 
+// Canvas positions saved in a preset, by agent name.
+function savedPositions(preset) {
+  const nodes = Array.isArray(preset.nodes) ? preset.nodes : [];
+  return new Map(nodes
+    .filter((n) => Number.isFinite(n.x) && Number.isFinite(n.y))
+    .map((n) => [n.name, { x: n.x, y: n.y }]));
+}
+
+const withPositions = (agents, positions) => agents.map((a) => (
+  positions.has(a.name) ? { ...a, ...positions.get(a.name) } : a));
+
 /**
  * Named execution-graph presets for the Coordinator wizard. Backs both the
  * per-pattern auto-restore (keyed by pattern id) and the explicit Save / Save As
@@ -65,18 +76,17 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
   // topology. Keeps the defaults when nothing is saved or the preset has no
   // edges. Does NOT change loadedName (an implicit pattern graph, not a named
   // preset). Best-effort.
-  const restore = useCallback(async (patternId, roster, liveRoles = [], stillCurrent = () => true) => {
+  const restore = useCallback(async (patternId, roster, stillCurrent = () => true) => {
     if (!online) return;
     try {
       const preset = await fetchGraphPreset(patternKey(patternId));
-      // The caller bumped a generation while this was in flight (another
-      // pattern, an edit). Drop the result instead of overwriting that work.
       if (!stillCurrent()) return;
       if (!preset) return;
-      const nodes = Array.isArray(preset.nodes) ? preset.nodes : [];
-      const effective = nodes.length ? nodesToAgents(nodes, liveRoles) : roster;
-      if (nodes.length) setAgents(effective);
-      const edges = presetEdges(preset, effective);
+      // Layout only: the user's agents and their settings are left alone, so an
+      // edit survives a pattern switch. `load` is what replaces a roster.
+      const positions = savedPositions(preset);
+      if (positions.size) setAgents((current) => withPositions(current, positions));
+      const edges = presetEdges(preset, roster);
       if (edges.length) setEdges(edges);
       if (Number.isInteger(preset.rounds) && preset.rounds >= 1) setRounds(clampRounds(preset.rounds));
     } catch (err) {

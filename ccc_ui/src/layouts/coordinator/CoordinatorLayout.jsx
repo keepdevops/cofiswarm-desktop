@@ -178,9 +178,9 @@ export default function CoordinatorLayout(props) {
     const epoch = bumpGraphEpoch();
     clearLoadedGraph();
     applyTopology(id);
-    await graphPresets.restore(id, agents, brewConfig.roles,
+    await graphPresets.restore(id, agents,
       () => graphEpochNow() === epoch);
-  }, [clearLoadedGraph, applyTopology, graphPresets, agents, brewConfig.roles,
+  }, [clearLoadedGraph, applyTopology, graphPresets, agents,
     bumpGraphEpoch, graphEpochNow, appliedPatternRef]);
 
   useEffect(() => {
