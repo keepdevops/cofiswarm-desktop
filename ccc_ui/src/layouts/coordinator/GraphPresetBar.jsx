@@ -2,6 +2,8 @@ import React, { useState, useCallback } from 'react';
 import { useToast } from '../../components/ToastManager';
 import { describeLaunchTarget, isReservedGraphName } from './coordinatorLaunchTarget';
 
+const MAX_GRAPH_NAME = 100;
+
 /**
  * Save / Save As / Load controls for the Agent Execution Graph. Presets persist
  * via the coordinator's /api/graphs store (see useGraphPresets), so a drawn
@@ -60,6 +62,14 @@ export default function GraphPresetBar({
     const name = window.prompt('Save Agent Execution Graph as:', seed || '');
     const trimmed = name && name.trim();
     if (!trimmed) return;
+    // The store addresses a graph by name in its URL, which rules these out.
+    if (trimmed.includes('/') || trimmed.length > MAX_GRAPH_NAME) {
+      const why = trimmed.includes('/') ? 'can\'t contain a "/"'
+        : `is too long (${trimmed.length} characters, ${MAX_GRAPH_NAME} at most)`;
+      console.error(`GraphPresetBar: refused graph name: ${why}`);
+      showToast(`A graph name ${why}. Pick another name.`, 'error');
+      return;
+    }
     // The coordinator never promotes these to a mode, so the graph would launch
     // as the plain base mode with its edges dropped. Refuse at save time.
     if (isReservedGraphName(trimmed)) {

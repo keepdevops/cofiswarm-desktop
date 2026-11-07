@@ -24,6 +24,11 @@ export function greeting(session, patternName, count) {
 }
 
 /** One agent is plain text. Several are labelled blocks. History metadata is skipped. */
+/** The end of a session id: ids start with a shared prefix and timestamp. */
+export function shortSessionId(id) {
+  return id ? String(id).slice(-8) : '';
+}
+
 export function joinAgentReplies(record) {
   const names = Object.keys(record || {}).filter((k) => !META_KEYS.has(k) && record[k]);
   if (names.length === 0) return '';

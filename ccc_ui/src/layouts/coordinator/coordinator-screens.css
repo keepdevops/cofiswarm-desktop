@@ -398,6 +398,9 @@ body[data-theme="light"] .cf-session__title { color: var(--color-text-body); }
 .cf-msg--user .cf-msg__bubble { background: var(--cf-blue); color: #fff; }
 /* Prose spans of a coordinator reply preserve the reply's own line breaks; fenced code is broken out into SwarmEditor and needs vertical breathing room. */
 .cf-msg__prose { white-space: pre-wrap; }
+.cf-msg__agent { display: block; font-weight: 600; }
+.cf-msg__prompt { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cf-msg__more { display: block; margin-top: var(--space-sm); padding: 0; background: none; border: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .cf-msg__bubble .matrix-editor-wrapper { margin: var(--space-sm) 0; }
 .cf-composer { flex: 0 0 auto; display: flex; gap: var(--space-md); padding: var(--space-md) var(--space-lg); border-top: 1px solid var(--cf-card-border); }
 .cf-composer__input { border-radius: 999px; }

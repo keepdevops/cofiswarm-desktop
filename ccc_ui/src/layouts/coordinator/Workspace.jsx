@@ -4,6 +4,7 @@ import WorkspaceAutotuneTable from './WorkspaceAutotuneTable';
 import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
 import KvSlotsPanel from './KvSlotsPanel';
 import CoordinatorBody from './CoordinatorBody';
+import UserPromptBody from './UserPromptBody';
 import SessionSwitcher from './SessionSwitcher';
 import DeployProgress from './DeployProgress';
 import PendingEditsNotice from './PendingEditsNotice';
@@ -12,7 +13,7 @@ import OrchestrationBar, { modeParamsOpts } from './OrchestrationBar';
 import LivePathways from './LivePathways';
 import { useModeGraph } from './useModeGraph';
 import { useReplyEdits } from './useReplyEdits';
-import { contextLabel, greeting, joinAgentReplies, NO_OUTPUT_TEXT, useCreatedGraphReset } from './workspaceSession';
+import { contextLabel, greeting, joinAgentReplies, NO_OUTPUT_TEXT, useCreatedGraphReset, shortSessionId } from './workspaceSession';
 
 /**
  * Step 3 — "Workspace". A live coordinator session. Prompts are sent through
@@ -239,7 +240,7 @@ export default function Workspace({
               </h2>
               <p className="cf-session__sub">
                 Multi-agent orchestration active
-                {currentSession?.sessionId ? ` · ${String(currentSession.sessionId).slice(0, 8)}` : ''}
+                {currentSession?.sessionId ? ` · ${shortSessionId(currentSession.sessionId)}` : ''}
               </p>
             </div>
             {contextLabel(agents) && <span className="cf-context" title="Context window per agent">🧠 Context: {contextLabel(agents)}</span>}
@@ -255,9 +256,8 @@ export default function Workspace({
                 <div className="cf-msg__col">
                   {m.from === 'coordinator' && <span className="cf-msg__who">Coordinator Team</span>}
                   <div className="cf-msg__bubble">
-                    {m.from === 'coordinator'
-                      ? <CoordinatorBody text={m.text} messageId={m.id} onEdit={editMessage} />
-                      : m.text}
+                    {m.from === 'coordinator' ? <CoordinatorBody text={m.text} messageId={m.id} onEdit={editMessage} />
+                      : <UserPromptBody text={m.text} />}
                   </div>
                 </div>
               </div>

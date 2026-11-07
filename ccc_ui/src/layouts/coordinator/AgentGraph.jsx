@@ -254,7 +254,9 @@ export default function AgentGraph({
                   style={{
                     fontSize: 13 * label,
                     lineHeight: `${22 * label}px`,
-                    width: 220 * label,
+                    // Wider than a node to stay readable, unless neighbours are
+                    // speaking too and the labels would run into each other.
+                    width: Object.keys(nodeNotes).length > 1 ? '100%' : 220 * label,
                     left: '50%',
                     right: 'auto',
                     transform: 'translateX(-50%)',

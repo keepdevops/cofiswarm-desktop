@@ -20,6 +20,8 @@ function Toast({ id, message, type, onDismiss }) {
   );
 }
 
+const withoutNumbers = (message) => String(message).replace(/\d+(\.\d+)?/g, '#');
+
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
   const timers = useRef({});
@@ -33,8 +35,13 @@ export function ToastProvider({ children }) {
   const showToast = useCallback((message, type = 'info', duration) => {
     const id = nextId();
     const ms = duration ?? DURATIONS[type] ?? 4000;
+    // A repeated warning replaces the one still showing, so a warning raised on
+    // every run can't stack up over the page. Only a changed number may differ. The
+    // old timer then finds nothing to dismiss.
+    const shape = withoutNumbers(message);
     setToasts(prev => {
-      const next = [...prev, { id, message, type }];
+      const kept = prev.filter(t => type !== 'warn' || t.type !== 'warn' || withoutNumbers(t.message) !== shape);
+      const next = [...kept, { id, message, type }];
       return next.length > 3 ? next.slice(next.length - 3) : next;
     });
     timers.current[id] = setTimeout(() => dismiss(id), ms);
