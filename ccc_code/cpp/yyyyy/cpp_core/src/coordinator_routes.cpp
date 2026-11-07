@@ -24,6 +24,7 @@ void register_coordinator_routes(httplib::Server& svr, CoordinatorState& st) {
     register_coordinator_routes_modes(svr, st);
     register_coordinator_routes_health_agents(svr, st);
     register_coordinator_routes_agents_meta(svr, st);
+    register_coordinator_routes_roster(svr, st);
     register_coordinator_routes_presets(svr, st);
     register_coordinator_routes_graphs(svr, st);
     register_coordinator_routes_dispatch(svr, st);

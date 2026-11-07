@@ -124,7 +124,7 @@ export default function WorkspaceAgents({ roster, kvReadings = [], kvHistory = n
 
   const filtered = useMemo(() => (
     q ? roster.filter((a) => (
-      `${a.name} ${a.model || a.engine || ''} ${a.role || a.description || ''}`.toLowerCase().includes(q)
+      `${a.name} ${a.model || a.engine || ''} ${a.description || ''} ${a.role || ''}`.toLowerCase().includes(q)
     )) : roster
   ), [roster, q]);
 
@@ -180,7 +180,7 @@ export default function WorkspaceAgents({ roster, kvReadings = [], kvHistory = n
             <div className="cf-agentrow" key={a.id || a.name}>
               <div className="cf-agentrow__id">
                 <span className="cf-agentrow__name">{a.name}</span>
-                <span className="cf-agentrow__desc">{a.role || a.description || ''}</span>
+                <span className="cf-agentrow__desc">{a.description || a.role || ''}</span>
                 <ExpandBtn open={open} onClick={() => toggleOpen(id)} controls={id} label="History" />
               </div>
               <div className="cf-agentrow__model">

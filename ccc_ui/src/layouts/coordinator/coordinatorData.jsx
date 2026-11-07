@@ -95,6 +95,7 @@ export function rolesToAgents(roles, roleModels = {}) {
     name: r.name,
     model: roleModels[r.name] || r.model || '',
     role: seedRolePrompt(r),
+    description: r.description || undefined,
     backend: normalizeBackend(r.engine || r.backend) || DEFAULT_BACKEND,
     // Per-agent KV levers, seeded from the live role. Editable in the wizard so
     // the OOM gate can be brought under budget without leaving the Coordinator.
@@ -126,6 +127,7 @@ export function graphSnapshot(agents) {
         model: a.model || '',
         backend: normalizeBackend(a.backend) || DEFAULT_BACKEND,
         role: a.role || '',
+        ...(a.description ? { description: a.description } : {}),
         x: Number(a.x) || 0,
         y: Number(a.y) || 0,
       };
@@ -158,6 +160,7 @@ export function nodesToAgents(nodes, liveRoles = []) {
       name: n.name,
       model: n.model || '',
       role: n.role || `${n.name} agent`,
+      description: n.description ?? (live?.description || undefined),
       backend: normalizeBackend(n.backend) || DEFAULT_BACKEND,
       context: pickNum(live?.context) ?? pickNum(n.context),
       ctx_cap: pickNum(live?.ctx_cap) ?? pickNum(n.ctx_cap), 

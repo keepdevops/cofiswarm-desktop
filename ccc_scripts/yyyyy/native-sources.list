@@ -22,6 +22,7 @@ coordinator coordinator_routes_mlx.cpp
 coordinator coordinator_routes_mlx_dispatch.cpp
 coordinator mlx_session_store.cpp
 coordinator coordinator_routes_agents_meta.cpp
+coordinator coordinator_routes_roster.cpp
 coordinator coordinator_routes_agent_tokens.cpp
 coordinator coordinator_routes_core.cpp
 coordinator coordinator_routes_dispatch.cpp

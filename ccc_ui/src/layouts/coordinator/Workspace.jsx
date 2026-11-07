@@ -6,6 +6,7 @@ import KvSlotsPanel from './KvSlotsPanel';
 import CoordinatorBody from './CoordinatorBody';
 import SessionSwitcher from './SessionSwitcher';
 import DeployProgress from './DeployProgress';
+import PendingEditsNotice from './PendingEditsNotice';
 import WorkspaceModeBadge from './WorkspaceModeBadge';
 import OrchestrationBar, { modeParamsOpts } from './OrchestrationBar';
 import LivePathways from './LivePathways';
@@ -25,7 +26,7 @@ export default function Workspace({
   kvReadings = [], kvHistory = new Map(),
   responses, finalAnswer, loading, stageOutputs, error, currentSession, risk = null,
   history = [], onSubmit, onConfigure, onClearSession, onSwitchSession, onModeChange,
-  onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
+  pendingEdits = 0, onDiscardEdits, onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
   onShutdown, shuttingDown = false, shutdownError = null,
   autotunePlan = null, models = [], mapReady = false,
   onEditProposal, onDropProposal, onAppendProposal, onApplyAutotune,
@@ -195,7 +196,7 @@ export default function Workspace({
           onPick={switchSession}
         />
         <button type="button" className="cf-btn cf-btn--light" onClick={onLaunch}
-          disabled={!onLaunch || deploying || launched || agents.length === 0}>
+          disabled={!onLaunch || deploying || (launched && !pendingEdits) || agents.length === 0}>
           {deploying ? 'Launching…' : <>🚀 Launch Agent Swarm</>}
         </button>
         <button type="button" className="cf-btn cf-btn--ghost cf-btn--danger" onClick={onShutdown}
@@ -207,6 +208,7 @@ export default function Workspace({
         </button>
       </div>
 
+      <PendingEditsNotice count={pendingEdits} onDiscard={onDiscardEdits} />
       {(deploying || deployStatus === 'error') && (
         deployStatus === 'error'
           ? <p className="cf-deploy-status cf-deploy-status--error">Launch error: {deployMsg}</p>

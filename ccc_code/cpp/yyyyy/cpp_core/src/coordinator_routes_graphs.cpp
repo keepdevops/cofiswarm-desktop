@@ -30,7 +30,7 @@ json sanitize_graph(const json& body) {
             if (!n.is_object() || !n.contains("name") || !n["name"].is_string()) continue;
             json node = json::object();
             node["name"] = n["name"];
-            for (const char* k : {"model", "backend", "role"})
+            for (const char* k : {"model", "backend", "role", "description"})
                 if (n.contains(k) && n[k].is_string()) node[k] = n[k];
             for (const char* k : {"x", "y", "context", "ctx_cap"})
                 if (n.contains(k) && n[k].is_number()) node[k] = n[k];

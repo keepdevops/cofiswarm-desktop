@@ -13,6 +13,7 @@ void register_coordinator_routes_core(httplib::Server& svr, CoordinatorState& st
 void register_coordinator_routes_modes(httplib::Server& svr, CoordinatorState& st);
 void register_coordinator_routes_health_agents(httplib::Server& svr, CoordinatorState& st);
 void register_coordinator_routes_agents_meta(httplib::Server& svr, CoordinatorState& st);
+void register_coordinator_routes_roster(httplib::Server& svr, CoordinatorState& st);
 void register_coordinator_routes_presets(httplib::Server& svr, CoordinatorState& st);
 void register_coordinator_routes_graphs(httplib::Server& svr, CoordinatorState& st);
 void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState& st);

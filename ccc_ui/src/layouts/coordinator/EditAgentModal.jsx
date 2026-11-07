@@ -17,7 +17,7 @@ const toOption = (m) =>
  * before committing; invalid saves surface an inline error rather than failing
  * silently.
  */
-export default function EditAgentModal({ agent, models, onSave, onCancel }) {
+export default function EditAgentModal({ agent, models, takenNames = [], onSave, onCancel }) {
   const [draft, setDraft] = useState(agent);
   const [error, setError] = useState('');
 
@@ -67,10 +67,18 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
   };
 
   const handleSave = () => {
-    if (!draft.name.trim()) { setError('Agent name is required.'); return; }
+    const name = draft.name.trim();
+    if (!name) { setError('Agent name is required.'); return; }
+    if (name !== agent.name && takenNames.includes(name)) {
+      setError('Another agent already has that name.'); return;
+    }
+    if (!String(draft.role ?? '').trim()) { setError('Role / Prompt is required.'); return; }
     const context = parseNum(draft.context);
     const ctxCap  = parseNum(draft.ctx_cap);
     const temperature = parseTemp(draft.temperature);
+    if (context === undefined && agent.context != null) {
+      setError('Context is required (the agent cannot launch without one).'); return;
+    }
     if (Number.isNaN(context) || (context !== undefined && context < 256)) {
       setError('Context must be a whole number ≥ 256 (tokens).'); return;
     }
@@ -84,7 +92,7 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
         (temperature !== undefined && (temperature < 0 || temperature > 2))) {
       setError('Temperature must be a number between 0 and 2.'); return;
     }
-    onSave({ ...draft, context, ctx_cap: ctxCap, temperature });
+    onSave({ ...draft, name, context, ctx_cap: ctxCap, temperature });
   };
 
   return (
@@ -133,6 +141,12 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
         <p className="cf-field__hint">
           Sampling temperature (0–2). Lower is more deterministic. Leave blank for 0.8 (0.2 in Python modes).
         </p>
+
+        <label className="cf-field">
+          <span className="cf-field__label">Description</span>
+          <input className="cf-input" value={draft.description ?? ''} onChange={set('description')}
+            placeholder="A short note on what this agent does" />
+        </label>
 
         <label className="cf-field">
           <span className="cf-field__label">Role / Prompt</span>

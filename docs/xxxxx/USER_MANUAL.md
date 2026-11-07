@@ -199,7 +199,9 @@ Mode presets (mode, roster, synthesizer, max_select) are a separate feature with
 
 ## 8. Editing agents
 
-Click **✎ Edit** on an agent under **Agents in Workspace**. The **Edit Agent** dialog has **Agent Name**, **Model**, **Context (tokens)**, **Temperature**, **Role / Prompt** and **Inference Backend**. Click **Save Changes**, then launch again to apply them.
+Click **✎ Edit** on an agent under **Agents in Workspace**. The **Edit Agent** dialog has **Agent Name**, **Model**, **Context (tokens)**, **Temperature**, **Description**, **Role / Prompt** and **Inference Backend**.
+
+**Save Changes** keeps the edit in this browser, so a reload does not lose it, and shows *N agent edits pending. Launch to apply.* Agents keep running their old settings until you click **🚀 Launch Agent Swarm**, which also works on a running swarm when edits are pending. A successful Launch saves the roster to `swarm-config.json`, so it survives a restart. That includes any contexts Auto-tune reduced. **Discard** returns to the last launched roster. To get the stock roster back, stop the stack and run `python3 ccc_scripts/build_swarm_config.py`, which overwrites the saved edits.
 
 **Role / Prompt** is the agent's system prompt. The most impactful prompt to tune is `foreman`, which directly controls router mode quality.
 

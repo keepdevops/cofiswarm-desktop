@@ -120,7 +120,7 @@ export async function runDeploy({
     stopPolling();
     setStatus('idle');
     onDeployed?.();
-    return { ok: true, data };
+    return { ok: true, data, agents };
   } catch (e) {
     stopPolling();
     setStatus('error');

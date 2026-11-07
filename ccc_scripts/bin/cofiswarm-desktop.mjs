@@ -90,7 +90,14 @@ mkdirSync(join(runDir, 'logs'), { recursive: true });
 mkdirSync(join(runDir, 'agent_logs'), { recursive: true });
 mkdirSync(join(runDir, 'config'), { recursive: true });
 mkdirSync(slotsDir, { recursive: true });
-copyFileSync(configPath, join(runDir, 'swarm-config.json'));
+// The run-dir copy holds roster edits saved by Launch, so a later start must not
+// overwrite it. Naming a config or profile is the explicit way to replace it.
+const runConfig = join(runDir, 'swarm-config.json');
+if (args.config || args.profile || !existsSync(runConfig)) {
+  copyFileSync(configPath, runConfig);
+} else {
+  console.log(`[cofiswarm-desktop] keeping saved roster: ${runConfig}`);
+}
 // coordinator.json ships in dist/config/; stage it so the proxy's configure +
 // port-write paths resolve it under the run dir.
 const coordJson = join(dist, 'config', 'coordinator.json');

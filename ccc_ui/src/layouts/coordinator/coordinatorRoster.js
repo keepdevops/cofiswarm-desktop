@@ -54,11 +54,18 @@ export function buildDeployRoster(roles, wizardAgents, roleModels = {}, catalog 
     // `> 0` num() guard — accept any finite value.
     if (a.temperature != null && Number.isFinite(Number(a.temperature)))
       overrides.temperature = Number(a.temperature);
+    const existing = roleByName.get(a.name);
+    // Cleared in the dialog: an undefined override removes the role's own value,
+    // since JSON leaves it out. Context stays, because the proxy requires one.
+    if (existing?.temperature != null && a.temperature == null) overrides.temperature = undefined;
+    if (existing?.ctx_cap != null && a.ctx_cap == null) overrides.ctx_cap = undefined;
+    if (a.description !== undefined && a.description !== (existing?.description || '')) {
+      overrides.description = a.description;
+    }
 
     // Prompt and backend count only when they differ from what the agent started
     // with: the role's own values, or for a new node its model's catalogue entry.
     // Otherwise an untouched agent keeps its definition and its model's backend.
-    const existing = roleByName.get(a.name);
     const chosenBackend = normalizeBackend(a.backend);
     const seedBackend = existing
       ? normalizeBackend(existing.engine || existing.backend) || DEFAULT_BACKEND

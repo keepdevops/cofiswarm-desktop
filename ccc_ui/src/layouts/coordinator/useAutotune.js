@@ -20,7 +20,7 @@ function solverStamp(solved) {
  * `tunedPlan` is only the sticky snapshot taken at apply time.
  */
 export function useAutotune({
-  agents, setAgents, models, hostMemory, activeMode, deployedAgents = [],
+  agents, setAgents, fillAgents, models, hostMemory, activeMode, deployedAgents = [],
 }) {
   const solved = useMemo(() => autotuneContexts({
     agents, models, hostMemory, activeMode, deployedAgents,
@@ -107,10 +107,11 @@ export function useAutotune({
       agents, models, hostMemory, activeMode, deployedAgents,
     });
     if (tuned && Object.keys(tuned).length > 0) {
-      setAgents((list) => list.map((a) => (tuned[a.id] ? { ...a, ...tuned[a.id] } : a)));
+      if (fillAgents) fillAgents(tuned);
+      else setAgents((list) => list.map((a) => (tuned[a.id] ? { ...a, ...tuned[a.id] } : a)));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fillKey, hostMemory, mapReady, activeMode, deployedAgents, setAgents]);
+  }, [fillKey, hostMemory, mapReady, activeMode, deployedAgents, setAgents, fillAgents]);
 
   return {
     autotune: plan, applyAutotune, tunedPlan, clearTunedPlan, canApply,

@@ -41,6 +41,7 @@ body[data-theme="light"] .cf-configure__title { color: var(--color-text-body); }
 
 .cf-deploy-status { margin: 0 0 var(--space-md); font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .cf-deploy-status--error { color: var(--color-error); }
+.cf-pending { display: flex; align-items: center; gap: var(--space-sm); margin: 0 0 var(--space-md); font-size: var(--font-size-sm); color: var(--color-text-body); }
 
 /* Launch progress — indeterminate bar (first-load time is unknown) */
 .cf-progress { margin: 0 0 var(--space-md); }
@@ -112,6 +113,7 @@ body[data-theme="light"] .cf-roster__title { color: var(--color-text-body); }
 .cf-roster__meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .cf-roster__name { font-weight: 600; color: var(--color-text-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cf-roster__model { font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.cf-roster__desc { font-size: var(--font-size-xs); color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Agent is on a model the scanner no longer finds — projection is a guess and
    launch will reject it. See ConfigureAgents' missingModels. */
 .cf-roster__warn { font-size: var(--font-size-xs); margin-left: 0.35rem; cursor: help; }
