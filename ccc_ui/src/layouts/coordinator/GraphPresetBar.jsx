@@ -73,8 +73,10 @@ export default function GraphPresetBar({
       showToast(`"${trimmed}" is reserved for unsaved launches — pick another name for this graph.`, 'error');
       return;
     }
+    const overwrites = trimmed !== loadedGraphName && savedGraphs.some((g) => g.name === trimmed);
+    if (overwrites && !window.confirm(`Replace the saved graph "${trimmed}"? This can't be undone.`)) return;
     runSave(() => onSaveGraph(trimmed), trimmed);
-  }, [onSaveGraph, runSave, showToast]);
+  }, [loadedGraphName, onSaveGraph, runSave, savedGraphs, showToast]);
 
   // Save in place when a named preset is loaded; otherwise prompt for a name.
   // The in-place call stays argument-less so CoordinatorLayout's payloadFor can
@@ -88,6 +90,7 @@ export default function GraphPresetBar({
   // and the callback is handed that name alone — never the rest of the list.
   const remove = useCallback(() => {
     if (!loadedGraphName || !onDeleteGraph) return;
+    if (!window.confirm(`Delete the saved graph "${loadedGraphName}"? This can't be undone.`)) return;
     runGuarded(() => onDeleteGraph(loadedGraphName), 'delete', loadedGraphName,
       "the coordinator's graph store is unavailable");
   }, [loadedGraphName, onDeleteGraph, runGuarded]);
