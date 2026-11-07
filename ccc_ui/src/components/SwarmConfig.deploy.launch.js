@@ -41,9 +41,13 @@ export async function runDeploy({
 }) {
   if (riskEstimate.blockedGroups.length > 0) {
     const blocked = riskEstimate.blockedGroups
-      .map(g => `${g.modelLabel} (ctx ${g.effectiveCtx})`).join(', ');
+      .map(g => `${g.modelLabel} (ctx ${g.rawCtx})`).join(', ');
+    const overLimit = riskEstimate.totalRamGb > riskEstimate.blockGb;
+    const reason = overLimit
+      ? `projected memory ~${riskEstimate.totalRamGb.toFixed(1)} GB is over the ${riskEstimate.blockGb.toFixed(1)} GB safety limit`
+      : 'projected memory is too high for these model groups';
     setStatus('error');
-    setStatusMsg(`Launch blocked: projected OOM risk is too high for ${blocked}. Reduce heavy groups, lower context, or switch to SAFE profile.`);
+    setStatusMsg(`Launch blocked: ${reason}. Groups: ${blocked}. Use Auto-tune, lower Context, or remove agents.`);
     return { ok: false, error: new Error('Launch blocked: projected OOM risk too high.') };
   }
   if (riskEstimate.liveRamHigh && riskEstimate.band.id !== 'high') {

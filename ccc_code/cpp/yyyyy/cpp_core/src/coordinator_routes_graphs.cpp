@@ -1,3 +1,4 @@
+#include "coordinator_graph_rounds.h"
 #include "coordinator_routes_includes.h"
 #include "coordinator_routes_internal.h"
 #include "coordinator_custom_modes.h"
@@ -50,8 +51,7 @@ json sanitize_graph(const json& body) {
     out["edges"] = edges;
 
     if (body.contains("rounds") && body["rounds"].is_number_integer()) {
-        int v = body["rounds"].get<int>();
-        out["rounds"] = v < 1 ? 1 : v;
+        out["rounds"] = clamp_graph_rounds(body["rounds"].get<int>());
     }
     return out;
 }

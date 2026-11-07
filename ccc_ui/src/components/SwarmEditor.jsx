@@ -177,9 +177,12 @@ const SwarmEditor = ({
     try {
       const blob = new Blob([draft], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);
-      const win = window.open(url, '_blank', 'noopener,noreferrer');
-      if (!win) {
-        // Popup blocked — surface it rather than failing silently.
+      // Not 'noopener': that makes open() return null even on success, so a
+      // blocked popup could not be told apart. Cut the link by hand instead.
+      const win = window.open(url, '_blank');
+      if (win) {
+        win.opener = null;
+      } else {
         console.error('[SwarmEditor] open in new tab was blocked by the browser');
       }
       // Revoke after a tick so the new tab has time to load the blob.

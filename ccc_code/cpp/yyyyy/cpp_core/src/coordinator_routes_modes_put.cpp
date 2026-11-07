@@ -1,3 +1,4 @@
+#include "coordinator_graph_rounds.h"
 #include "coordinator_routes_includes.h"
 #include "coordinator_routes_internal.h"
 #include "coordinator_routes_modes_put_impl.h"
@@ -104,9 +105,7 @@ void handle_mode_agents_put(CoordinatorState& st,
             if (has_order) modes_put_apply::apply_order(body, cfg, mode_name, active_names);
             if (has_edges) modes_put_apply::apply_edges(body, cfg, active_names);
             if (has_rounds) {
-                int v = body["rounds"].get<int>();
-                if (v < 1) v = 1;
-                cfg["rounds"] = v;
+                cfg["rounds"] = clamp_graph_rounds(body["rounds"].get<int>());
             }
             persisted = coordinator_persist_modes_locked(st);
         }

@@ -13,6 +13,8 @@ export function contextLabel(agents) {
   return lo === hi ? shortTokens(lo) : `${shortTokens(lo)}–${shortTokens(hi)}`;
 }
 
+export const NO_OUTPUT_TEXT = '⚠ The run finished without any output. Try again, or pick different agents for this mode.';
+
 export function greeting(session, patternName, count) {
   return {
     id: `greet-${session}`,

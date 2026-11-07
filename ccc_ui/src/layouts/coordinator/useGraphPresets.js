@@ -1,3 +1,4 @@
+import { clampRounds } from './coordinatorTopology';
 import { useState, useCallback } from 'react';
 import {
   fetchGraphPresets, fetchGraphPreset, saveGraphPreset, deleteGraphPreset,
@@ -77,7 +78,7 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
       if (nodes.length) setAgents(effective);
       const edges = presetEdges(preset, effective);
       if (edges.length) setEdges(edges);
-      if (Number.isInteger(preset.rounds) && preset.rounds >= 1) setRounds(preset.rounds);
+      if (Number.isInteger(preset.rounds) && preset.rounds >= 1) setRounds(clampRounds(preset.rounds));
     } catch (err) {
       console.error('useGraphPresets: restore failed:', err);
     }
@@ -107,7 +108,7 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
       const roster = nodes.length ? nodesToAgents(nodes, liveRoles) : fallbackRoster;
       if (nodes.length) setAgents(roster);
       setEdges(presetEdges(preset, roster));
-      if (Number.isInteger(preset.rounds) && preset.rounds >= 1) setRounds(preset.rounds);
+      if (Number.isInteger(preset.rounds) && preset.rounds >= 1) setRounds(clampRounds(preset.rounds));
       setLoadedName(name);
       setLoadedBase(preset.base_mode || null);
       return true;

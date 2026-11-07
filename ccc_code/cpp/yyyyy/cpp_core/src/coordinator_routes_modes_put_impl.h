@@ -2,6 +2,7 @@
 // Inline helpers for handle_mode_agents_put.
 // Included only by coordinator_routes_modes_put.cpp.
 
+#include "coordinator_graph_rounds.h"
 #include "coordinator_routes_includes.h"
 #include "coordinator_routes_modes_put_apply.h"
 #include <set>
@@ -81,8 +82,7 @@ inline json build_response(const json& body, const std::string& mode_name,
         }
     }
     if (has_rounds) {
-        int v = body["rounds"].get<int>();
-        out["rounds"] = v < 1 ? 1 : v;
+        out["rounds"] = clamp_graph_rounds(body["rounds"].get<int>());
     }
     return out;
 }

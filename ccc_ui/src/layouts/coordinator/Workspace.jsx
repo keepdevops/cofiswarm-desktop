@@ -10,8 +10,8 @@ import WorkspaceModeBadge from './WorkspaceModeBadge';
 import OrchestrationBar, { modeParamsOpts } from './OrchestrationBar';
 import LivePathways from './LivePathways';
 import { useModeGraph } from './useModeGraph';
-import { updateOrchestrateHistory } from '../../api/orchestrateApi';
-import { contextLabel, entryToReply, greeting, joinAgentReplies, useCreatedGraphReset } from './workspaceSession';
+import { useReplyEdits } from './useReplyEdits';
+import { contextLabel, greeting, joinAgentReplies, NO_OUTPUT_TEXT, useCreatedGraphReset } from './workspaceSession';
 
 /**
  * Step 3 — "Workspace". A live coordinator session. Prompts are sent through
@@ -42,6 +42,8 @@ export default function Workspace({
   const setModeParams = useCallback((p) => { modeParamsRef.current = p; setRoleParams(p || {}); }, []);
   const [draft, setDraft] = useState('');
   const [awaiting, setAwaiting] = useState(false);
+  const sentPromptRef = useRef('');    // the prompt the pending reply answers
+  const runStartedRef = useRef(false); // `loading` has risen for the pending send
   // Drop the previous run's responses until the next send. Parent state can lag.
   const [hiddenLive, setHiddenLive] = useState(false);
   const bodyRef = useRef(null);
@@ -74,32 +76,30 @@ export default function Workspace({
   // When a live run settles (loading falls, text or error arrived), commit the
   // result into the transcript and stop showing the streaming block.
   useEffect(() => {
+    if (loading) runStartedRef.current = true;
     if (hiddenLive || !awaiting || loading) return;
-    const text = error ? `⚠ ${error}` : liveText;
-    if (!text) return;
-    setMessages((m) => [...m, { id: `c${m.length}`, from: 'coordinator', text }]);
+    let text = error ? `⚠ ${error}` : liveText;
+    if (!text) {
+      // Not started yet: `loading` just hasn't risen. Started and settled with
+      // nothing: say so, or the composer waits forever.
+      if (!runStartedRef.current) return;
+      console.error('Workspace: run finished with no output and no error.');
+      text = NO_OUTPUT_TEXT;
+    }
+    const livePrompt = error || text === NO_OUTPUT_TEXT ? undefined : sentPromptRef.current;
+    setMessages((m) => [...m, { id: `c${m.length}`, from: 'coordinator', text, livePrompt }]);
     setAwaiting(false);
   }, [hiddenLive, awaiting, loading, error, liveText]);
 
-  // Persist an in-editor code edit back into a committed message. Stable so
-  // CoordinatorBody's React.memo isn't defeated by a fresh callback each render.
-  // Updates the local transcript immediately, and — when the message is backed
-  // by a history entry (has a runId) — writes the edit through to history.json
-  // so it survives reload/session-switch. Messages without a runId (greeting,
-  // or a live reply not yet re-loaded from history) update locally only.
-  const editMessage = useCallback((id, newText) => {
-    const target = messagesRef.current.find((msg) => msg.id === id);
-    setMessages((m) => m.map((msg) => (msg.id === id ? { ...msg, text: newText } : msg)));
-    // Persist through to history.json when this reply is backed by a server
-    // entry. Fire-and-forget; failures are logged inside updateOrchestrateHistory.
-    if (target?.runId) updateOrchestrateHistory({ runId: target.runId, result: newText });
-  }, []);
+  const { editMessage, replyFor } = useReplyEdits({ messagesRef, setMessages, history });
 
   const send = useCallback(() => {
     const text = draft.trim();
     if (!text || awaiting) return;
     stickRef.current = true; // re-pin: the user wants to watch their new reply
     setHiddenLive(false);
+    sentPromptRef.current = text;
+    runStartedRef.current = false;
     setMessages((m) => [...m, { id: `u${m.length}`, from: 'user', text }]);
     setDraft('');
     if (typeof onSubmit === 'function') {
@@ -152,10 +152,8 @@ export default function Workspace({
     const rebuilt = [greeting('history', patternName, agents.length)];
     entries.forEach((e, i) => {
       if (e.prompt) rebuilt.push({ id: `hu${i}`, from: 'user', text: e.prompt });
-      const reply = entryToReply(e);
-      // Carry the server key so in-editor edits of this reply can be persisted
-      // back into history.json (see editMessage). Entries always have _run_id
-      // now (stamped on append, backfilled on load).
+      const reply = replyFor(e);
+      // Carry the server key so in-editor edits can be saved (useReplyEdits).
       if (reply) rebuilt.push({ id: `hc${i}`, from: 'coordinator', text: reply, runId: e._run_id });
     });
     setHiddenLive(false);
@@ -164,7 +162,7 @@ export default function Workspace({
     setAwaiting(false);
     setTab('session');
     onSwitchSession?.(sessionId);
-  }, [history, patternName, agents.length, onSwitchSession]);
+  }, [history, patternName, agents.length, onSwitchSession, replyFor]);
 
   const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
   const roster = activeAgents.length > 0 ? activeAgents : agents;
@@ -209,7 +207,7 @@ export default function Workspace({
         </button>
       </div>
 
-      {deploying && (
+      {(deploying || deployStatus === 'error') && (
         deployStatus === 'error'
           ? <p className="cf-deploy-status cf-deploy-status--error">Launch error: {deployMsg}</p>
           : <DeployProgress label="Starting servers…" />

@@ -123,7 +123,9 @@ export default function RiskAdvisor({ risk, autotune, tunedPlan, onAutotune, onR
 
       <p className="cf-risk__lede">
         {blocked
-          ? 'Launch is blocked — projected memory exceeds the safe budget. The groups below drive it:'
+          ? (risk.totalRamGb > risk.blockGb
+            ? `Launch is blocked — projected memory is over the ${risk.blockGb.toFixed(1)} GB safety limit. The groups below drive it:`
+            : 'Launch is blocked — the groups below project too much memory:')
           : 'Elevated memory pressure — watch for slowdowns. Suggestions below.'}
       </p>
 

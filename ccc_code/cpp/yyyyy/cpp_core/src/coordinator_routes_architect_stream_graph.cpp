@@ -1,3 +1,4 @@
+#include "coordinator_graph_rounds.h"
 #include "coordinator_routes_architect_stream_modes.h"
 #include "modes/pipeline_prompts.h"
 #include "coordinator_custom_modes.h"
@@ -162,8 +163,12 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
     int rounds = 1;
     if (!back.empty()) {
         rounds = 2;
-        if (cfg.contains("rounds") && cfg["rounds"].is_number_integer())
-            rounds = std::max(1, cfg["rounds"].get<int>());
+        if (cfg.contains("rounds") && cfg["rounds"].is_number_integer()) {
+            const int asked = cfg["rounds"].get<int>();
+            rounds = clamp_graph_rounds(asked);
+            if (rounds != asked)
+                std::cerr << "⚠️  [graph] rounds " << asked << " out of range; using " << rounds << std::endl;
+        }
     }
 
     // Bound each fan-in source under the per-stage char budget (0 = uncapped),

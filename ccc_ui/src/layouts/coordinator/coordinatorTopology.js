@@ -212,6 +212,10 @@ export function patternTopology(patternId, agents) {
   return { edges, positions, caption };
 }
 
+/** Cyclic graphs replay this many times at most. The coordinator enforces the same limit. */
+export const MAX_ROUNDS = 10;
+export const clampRounds = (n) => Math.min(MAX_ROUNDS, Math.max(1, Number.isFinite(n) ? n : 1));
+
 /**
  * Does the drawn graph contain a feedback loop? DFS back-edge over node ids.
  * A cyclic graph runs as bounded iteration on the coordinator, so the rounds

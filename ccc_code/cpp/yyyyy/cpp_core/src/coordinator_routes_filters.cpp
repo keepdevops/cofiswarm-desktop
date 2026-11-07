@@ -26,10 +26,18 @@ std::vector<Agent> filter_agents_for_mode(CoordinatorState& st, const std::strin
         const std::string n = item.get<std::string>();
         auto it = by_name.find(n);
         if (it == by_name.end()) {
-            for (const auto& a : st.agents)
-                if (a.name == n && !a.swarm)
+            bool known = false;
+            for (const auto& a : st.agents) {
+                if (a.name != n) continue;
+                known = true;
+                if (!a.swarm)
                     std::cerr << "⚠️  mode '" << mode_name << "' roster names server-only agent '"
                               << n << "' (swarm=false); skipping" << std::endl;
+            }
+            // A stale roster otherwise shrinks the mode with no trace of why.
+            if (!known)
+                std::cerr << "⚠️  mode '" << mode_name << "' roster names unknown agent '"
+                          << n << "'; skipping" << std::endl;
             continue;
         }
         if (mode_name == "pipeline" || picked.insert(n).second) {
