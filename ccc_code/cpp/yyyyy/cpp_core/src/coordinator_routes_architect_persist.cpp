@@ -11,10 +11,12 @@ void persist_stream_run(
     const std::string& parent_run_id,
     const std::map<std::string, std::string>& outputs,
     CoordinatorState& st,
-    const WriteEventFn& write_event)
+    const WriteEventFn& write_event,
+    const nlohmann::json& shown)
 {
     RunRecord r;
     for (const auto& [name, text] : outputs) r.agents[name] = text;
+    r.shown = shown;
     r.prompt        = user_prompt;
     r.temperature   = temperature;
     r.timestamp_ms  = std::chrono::duration_cast<std::chrono::milliseconds>(

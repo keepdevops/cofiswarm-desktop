@@ -64,8 +64,13 @@ export default function ConfigureAgents({
     const first = models?.[0];
     const firstModel = (first && typeof first === 'object') ? (first.path || first.name) : first;
     const firstBackend = (first && typeof first === 'object') ? first.backend : null;
+    // A name the router can address (see AGENT_NAME_RE), and one nobody has yet:
+    // after a delete, the count alone would hand out a name that is taken.
+    const taken = new Set(agents.map((a) => a.name));
+    let n = agents.length + 1;
+    while (taken.has(`agent-${n}`)) n += 1;
     const agent = {
-      id, name: `Agent ${agents.length + 1}`, model: firstModel || '',
+      id, name: `agent-${n}`, model: firstModel || '',
       role: 'New agent role', backend: normalizeBackend(firstBackend) || DEFAULT_BACKEND,
       x: 60 + (agents.length % 4) * 260, y: 40 + Math.floor(agents.length / 4) * 190,
     };

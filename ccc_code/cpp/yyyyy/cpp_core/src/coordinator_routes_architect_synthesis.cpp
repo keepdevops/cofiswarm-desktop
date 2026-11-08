@@ -1,5 +1,6 @@
 #include "coordinator_routes_architect_synthesis.h"
 #include "agent_stream.h"
+#include "agent_stream_error.h"
 #include "synthesis_budget.h"
 #include "synthesis_tiered.h"
 #include "utf8_sanitize.h"
@@ -46,7 +47,9 @@ void run_stream_synthesis(
     } else {
         std::string sp = synthesis_budget::build_stream_synthesis_prompt(
             prompt, pairs, synth_agent);
+        bool streamed = false;
         auto on_chunk = [&](const std::string& delta) {
+            streamed = true;
             write_event("token",
                 json({{"agent", synth_agent->name}, {"delta", delta}}).dump());
         };
@@ -54,8 +57,8 @@ void run_stream_synthesis(
             agent_stream::stream_agent(*synth_agent,
                 synth_agent->system_prompt, sp, on_chunk, cancel);
         } catch (const agent_stream::EngineError& e) {
-            write_event("token",
-                json({{"agent", synth_agent->name}, {"delta", e.what()}}).dump());
+            write_event("token", json({{"agent", synth_agent->name},
+                {"delta", agent_stream::engine_notice(streamed, e.what())}}).dump());
         } catch (const std::exception& e) {
             write_event("error",
                 json({{"agent", synth_agent->name}, {"error", e.what()}}).dump());

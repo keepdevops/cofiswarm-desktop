@@ -5,9 +5,12 @@
 namespace agent_stream {
 namespace sse {
 
-/** Parse buffered SSE frames; sets `done` when [DONE] is seen. */
+/** Parse buffered SSE frames; sets `done` when [DONE] is seen. An engine error
+ *  sent mid-stream (`data: {"error":…}`, which llama-server sends on an HTTP 200
+ *  stream before closing it) also sets `done` and is copied to `error_payload`. */
 void drain_frames(std::string& buf, OnChunk& on_chunk,
-                  std::string& accumulated, bool& done);
+                  std::string& accumulated, bool& done,
+                  std::string* error_payload = nullptr);
 
 /** MS-72/#302: from a raw receiver `chunk`, record into `last_data` the last
  *  `data:` line whose value is a JSON object ('{' …). Skips `[DONE]` and any

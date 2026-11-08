@@ -5,6 +5,7 @@
 #include "coordinator_routes_architect_stream_parse.h"
 #include "coordinator_routes_dispatch_prepare.h"
 #include "session_context.h"
+#include "stream_shown.h"
 #include "token_ledger.h"
 #include "token_budget_hierarchy.h"
 #include "session_store.h"
@@ -130,9 +131,11 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
                 std::condition_variable q_cv;
                 std::deque<std::string> q_frames;
                 bool q_closed = false;
+                ShownText shown;  // what each agent showed, for the history entry
 
                 WriteEventFn write_event = [&](const std::string& event,
                                                const std::string& data_json) {
+                    shown.observe(event, data_json);
                     std::string frame = "event: " + event + "\ndata: "
                                         + data_json + "\n\n";
                     {
@@ -249,7 +252,7 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
 
                 persist_stream_run(*user_prompt_snap, *temperature_snap, *mode_snap,
                     *session_id_snap, *run_id_snap, *parent_run_id_snap,
-                    outputs, st, write_event);
+                    outputs, st, write_event, shown.differing(outputs));
 
                 session_context::clear();
 

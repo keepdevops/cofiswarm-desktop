@@ -8,6 +8,7 @@
 #include "agent_stream_error.h"
 #include "agent_stream_pool.h"
 #include "agent_stream_sse.h"
+#include "agent_stream_watch.h"
 #include "httplib.h"
 #include "json.hpp"
 #include "kv_router.h"
@@ -61,6 +62,7 @@ inline std::string stream_llama(const Agent& agent,
     std::string accumulated;
     std::string buf;
     std::string last_data;  // MS-72: last non-DONE data: payload for timings/usage
+    std::string stream_error;  // an error frame that ended the stream
     bool done = false;
 
     auto receiver = [&](const char* data, size_t n) -> bool {
@@ -68,15 +70,19 @@ inline std::string stream_llama(const Agent& agent,
         buf.append(data, n);
         // #302: capture the last JSON data: line (skips [DONE]) for real token counts.
         sse::capture_last_json_data(std::string(data, n), last_data);
-        sse::drain_frames(buf, on_chunk, accumulated, done);
+        sse::drain_frames(buf, on_chunk, accumulated, done, &stream_error);
         return true;
     };
 
     auto t_start = std::chrono::steady_clock::now();
-    auto res = cli.Post("/v1/chat/completions",
-                        httplib::Headers{{"Accept", "text/event-stream"}},
-                        body.dump(), "application/json",
-                        receiver);
+    httplib::Result res;
+    {
+        CancelWatch watch(cli, cancel);
+        res = cli.Post("/v1/chat/completions",
+                       httplib::Headers{{"Accept", "text/event-stream"}},
+                       body.dump(), "application/json",
+                       receiver);
+    }
 
     if (!res) {
         // A deliberate cancel (run-wide stop or per-agent cascade deadline) aborts
@@ -97,8 +103,10 @@ inline std::string stream_llama(const Agent& agent,
     }
     if (!buf.empty()) {
         buf += "\n\n";
-        sse::drain_frames(buf, on_chunk, accumulated, done);
+        sse::drain_frames(buf, on_chunk, accumulated, done, &stream_error);
     }
+    if (!stream_error.empty())
+        throw EngineError(engine_stream_error_text(agent.name, stream_error));
     auto t_end = std::chrono::steady_clock::now();
     accumulated = strip_template_leakage(std::move(accumulated));
     if (!accumulated.empty()) {
@@ -201,6 +209,7 @@ inline std::string stream_mlx(const Agent& agent,
     std::string accumulated;
     std::string buf;
     std::string last_data;  // MS-72: last non-DONE data: payload for usage counts
+    std::string stream_error;  // an error frame that ended the stream
     bool done = false;
 
     auto receiver = [&](const char* data, size_t n) -> bool {
@@ -208,21 +217,30 @@ inline std::string stream_mlx(const Agent& agent,
         buf.append(data, n);
         // #302: capture the last JSON data: line (skips [DONE]) for real usage counts.
         sse::capture_last_json_data(std::string(data, n), last_data);
-        sse::drain_frames(buf, on_chunk, accumulated, done);
+        sse::drain_frames(buf, on_chunk, accumulated, done, &stream_error);
         return true;
     };
 
     auto t_start = std::chrono::steady_clock::now();
-    auto res     = cli.Post("/v1/chat/completions",
-                            httplib::Headers{{"Accept", "text/event-stream"}},
-                            body.dump(), "application/json",
-                            receiver);
+    httplib::Result res;
+    {
+        CancelWatch watch(cli, cancel);
+        res = cli.Post("/v1/chat/completions",
+                       httplib::Headers{{"Accept", "text/event-stream"}},
+                       body.dump(), "application/json",
+                       receiver);
+    }
 
     const bool had_waiters = semaphore_release_has_waiters(agent.port);
     if (had_waiters)
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
 
     if (!res) {
+        // A deliberate cancel ends the transfer early; keep what already streamed.
+        if (cancel && cancel->load()) {
+            std::cerr << "[mlx_stream] " << agent.name << " cancelled" << std::endl;
+            return strip_template_leakage(std::move(accumulated));
+        }
         std::cerr << "[mlx_stream] " << agent.name << " connect failed" << std::endl;
         throw EngineError("Agent " + agent.name + " (Port "
                           + std::to_string(agent.port) + ") is not responding.");
@@ -232,7 +250,9 @@ inline std::string stream_mlx(const Agent& agent,
     if (res->status != 200) {
         throw EngineError(engine_error_text(agent.name, res->status, buf));
     }
-    if (!buf.empty()) { buf += "\n\n"; sse::drain_frames(buf, on_chunk, accumulated, done); }
+    if (!buf.empty()) { buf += "\n\n"; sse::drain_frames(buf, on_chunk, accumulated, done, &stream_error); }
+    if (!stream_error.empty())
+        throw EngineError(engine_stream_error_text(agent.name, stream_error));
 
     auto t_end = std::chrono::steady_clock::now();
     accumulated = strip_template_leakage(std::move(accumulated));

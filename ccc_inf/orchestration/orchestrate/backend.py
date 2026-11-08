@@ -47,14 +47,28 @@ def get_pressure() -> dict[int, int]:
     return dict(_inflight)
 
 
-def _engine_error_text(agent_id: str, status: int, body: str) -> str:
-    """The engine's own words for a failed request, or at least its status."""
+# llama.cpp's words when the context shared by every request it is serving runs
+# out mid-generation. It fails all of them at once, so on its own the message
+# reads as if this one prompt were too big. Same text as agent_stream_error.h.
+_SHARED_CONTEXT_FULL = "Context size has been exceeded."
+_SHARED_CONTEXT_TEXT = ("the engine ran out of context while serving several agents at once, "
+                        "and stopped all of them. Run fewer agents on this engine at a time, "
+                        "shorten the prompt, or raise its Context.")
+
+
+def _error_object(agent_id: str, body: str):
+    """The ``error`` member of an engine's JSON error body, or None."""
     try:
         data = json.loads(body)
     except json.JSONDecodeError as exc:
         logger.error("mlx-backend %s: unreadable error body: %s", agent_id, exc)
-        data = None
-    err = data.get("error") if isinstance(data, dict) else None
+        return None
+    return data.get("error") if isinstance(data, dict) else None
+
+
+def _engine_error_text(agent_id: str, status: int, body: str) -> str:
+    """The engine's own words for a failed request, or at least its status."""
+    err = _error_object(agent_id, body)
     if isinstance(err, str):
         return f"Agent {agent_id}: the engine returned HTTP {status}: {err}"
     if not isinstance(err, dict):
@@ -64,8 +78,21 @@ def _engine_error_text(agent_id: str, status: int, body: str) -> str:
         return (f"Agent {agent_id}: this prompt is too long. It needs {need} tokens, but the "
                 f"model's context holds {ctx}. Shorten the prompt or raise this agent's Context.")
     message = err.get("message")
+    if message == _SHARED_CONTEXT_FULL:
+        return f"Agent {agent_id}: {_SHARED_CONTEXT_TEXT}"
     return (f"Agent {agent_id}: the engine returned HTTP {status}: {message}" if message
             else f"Agent {agent_id}: the engine returned HTTP {status}.")
+
+
+def _engine_stream_error_text(agent_id: str, err) -> str:
+    """The same for an error frame that ended a stream already under way."""
+    message = err.get("message") if isinstance(err, dict) else err if isinstance(err, str) else None
+    logger.error("mlx-backend %s: engine stopped mid-reply: %s", agent_id, message or err)
+    if message == _SHARED_CONTEXT_FULL:
+        return f"Agent {agent_id}: {_SHARED_CONTEXT_TEXT}"
+    if not message:
+        return f"Agent {agent_id}: the engine stopped this reply with an unreadable error."
+    return f"Agent {agent_id}: the engine stopped this reply: {message}"
 
 
 class _PrefillStripper:
@@ -191,6 +218,9 @@ class MlxBackend(InferenceBackend):
                     except json.JSONDecodeError as exc:
                         logger.error("mlx-backend %s: bad SSE JSON: %s", self.agent_id, exc)
                         continue
+                    if isinstance(data, dict) and "error" in data:
+                        # Sent on a 200 stream when generation fails part-way.
+                        raise EngineError(_engine_stream_error_text(self.agent_id, data["error"]))
                     choice = data.get("choices", [{}])[0]
                     finish_reason = choice.get("finish_reason") or finish_reason
                     delta = choice.get("delta", {})

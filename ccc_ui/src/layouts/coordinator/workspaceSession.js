@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
 
-const META_KEYS = new Set(['prompt', 'temperature', 'timestamp', '_final', '_mode', '_session_id', '_run_id']);
+// Bookkeeping in a history entry: these three, and every "_" key (_final, _mode,
+// _meta, _shown, _orchestrate, …). Same rule as run_entry_keys.h on the server.
+const META_KEYS = new Set(['prompt', 'temperature', 'timestamp']);
+const isMeta = (key) => key.startsWith('_') || META_KEYS.has(key);
 
 const shortTokens = (n) => (n < 1024 ? String(n) : `${Math.round(n / 1024)}k`);
 
@@ -29,11 +32,17 @@ export function shortSessionId(id) {
   return id ? String(id).slice(-8) : '';
 }
 
+// A saved run's `_shown` holds what an agent showed on screen where that is not
+// its stored work: an engine refusal or a time-budget notice. Prefer it, so a
+// reopened run shows what the user saw, failures included.
 export function joinAgentReplies(record) {
-  const names = Object.keys(record || {}).filter((k) => !META_KEYS.has(k) && record[k]);
+  const shown = record && typeof record._shown === 'object' && record._shown ? record._shown : {};
+  const text = (k) => (typeof shown[k] === 'string' ? shown[k] : record[k]);
+  const keys = new Set([...Object.keys(record || {}), ...Object.keys(shown)]);
+  const names = [...keys].filter((k) => !isMeta(k) && typeof text(k) === 'string' && text(k));
   if (names.length === 0) return '';
-  if (names.length === 1) return record[names[0]];
-  return names.map((n) => `**${n}**\n${record[n]}`).join('\n\n');
+  if (names.length === 1) return text(names[0]);
+  return names.map((n) => `**${n}**\n${text(n)}`).join('\n\n');
 }
 
 export function entryToReply(entry) {

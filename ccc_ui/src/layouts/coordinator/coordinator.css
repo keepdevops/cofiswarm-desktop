@@ -155,6 +155,14 @@ body[data-theme="light"] .cf-wordmark__name { color: var(--color-text-body); }
   text-transform: lowercase;
 }
 .matrix-editor-toolbar__actions { display: inline-flex; gap: var(--space-xs); }
+/* Result of the last Copy / Open / Save, between the language and the buttons. */
+.matrix-editor-toolbar__status {
+  flex: 1; min-width: 0; text-align: right;
+  font-size: var(--font-size-xs);
+  color: var(--color-success);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.matrix-editor-toolbar__status--error { color: var(--color-error); }
 
 /* Workspace prompt editor fills the session transcript out to its scrollbar. */
 .cf-session__body > .cf-msg:has(.matrix-editor-wrapper) {

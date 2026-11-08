@@ -1,7 +1,10 @@
 #include "coordinator_routes_architect_stream_modes.h"
+#include "agent_deadline.h"
 #include "agent_stream.h"
+#include "agent_stream_error.h"
 
 #include <atomic>
+#include <iostream>
 #include <chrono>
 #include <cstdlib>
 #include <map>
@@ -56,31 +59,37 @@ void run_agent_turn(const Agent* a, const std::string& prompt,
         assembled += delta;
         batch    += delta;
         if (batch.size() >= TOKEN_BATCH_BYTES) flush_batch();
-        if (cancel && cancel->load()) { agent_cancel.store(true); return; }
-        if (deadline_on && std::chrono::steady_clock::now() >= deadline) {
-            timed_out = true;
-            agent_cancel.store(true);
-        }
     };
     try {
+        // The timer, not the token callback, enforces the budget: an engine still
+        // reading a long prompt sends no tokens to check it against.
+        agent_deadline::Timer timer(agent_cancel, cancel, deadline, deadline_on);
         agent_stream::stream_agent(*a, a->system_prompt, prompt, on_chunk,
                                    &agent_cancel, session_id);
+        timed_out = timer.timed_out();
     } catch (const agent_stream::EngineError& e) {
         // Shown to the user; `assembled` stays clear of it, so nothing downstream
         // reads the refusal as this agent's work.
         engine_refused.store(true);
-        batch += e.what();
+        batch += agent_stream::engine_notice(!assembled.empty(), e.what());
     } catch (const std::exception& e) {
         flush_batch();
         write_event("error",
             nlohmann::json({{"agent", a->name}, {"error", e.what()}}).dump());
     }
     flush_batch();
-    if (timed_out)
+    if (timed_out) {
         // Mode-neutral: this per-agent wall-clock cap applies to every parallel
         // fan-out path (router + cascade + pipeline-staged), not just cascade.
+        const std::string secs = std::to_string(cascade_agent_deadline_secs());
+        std::cerr << "[stream] " << a->name << " stopped at the " << secs << " s agent time budget"
+                  << (assembled.empty() ? " before replying" : "") << std::endl;
         write_event("token", nlohmann::json({{"agent", a->name},
-            {"delta", "\n[… stopped at agent time budget]"}}).dump());
+            {"delta", assembled.empty()
+                ? "[… no reply within the agent time budget (" + secs + " s). The engine "
+                  "may still have been reading the prompt, or serving other agents.]"
+                : "\n[… stopped at agent time budget]"}}).dump());
+    }
     {
         std::lock_guard<std::mutex> lk(out_mu);
         outputs[a->name] = assembled;

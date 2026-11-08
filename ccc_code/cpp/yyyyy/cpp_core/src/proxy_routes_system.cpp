@@ -86,10 +86,20 @@ void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_
                     [&sink](const char* data, size_t len) {
                         return sink.write(data, len);
                     });
-                if (!r) {
-                    std::cerr << "[sse] " << path << " coordinator unreachable\n";
-                    const std::string err =
-                        "event: error\ndata: {\"error\":\"Coordinator offline\"}\n\n";
+                if (!r && r.error() == httplib::Error::Canceled) {
+                    // Our receiver returned false: the browser went away (reload,
+                    // closed tab), not the coordinator. Nobody is left to tell.
+                    std::cerr << "[sse] " << path << " browser disconnected; stream closed\n";
+                } else if (!r) {
+                    const bool silent = r.error() == httplib::Error::Read
+                                     || r.error() == httplib::Error::Timeout;
+                    std::cerr << "[sse] " << path << " coordinator "
+                              << (silent ? "stopped sending" : "unreachable") << ": "
+                              << httplib::to_string(r.error()) << "\n";
+                    const std::string err = silent
+                        ? "event: error\ndata: {\"error\":\"The coordinator sent nothing for 300 s, "
+                          "so the stream was closed. The run may still finish; check Prompt History.\"}\n\n"
+                        : "event: error\ndata: {\"error\":\"Coordinator offline\"}\n\n";
                     sink.write(err.data(), err.size());
                 } else if (r->status != 200) {
                     std::cerr << "[sse] " << path << " coordinator status "

@@ -6,6 +6,11 @@ import useDialogDismiss from '../../hooks/useDialogDismiss';
 // ({ name, path, backend }); the static fallback is a bare string. The option's
 // `value` is the absolute path so launch sends a valid local path, and `backend`
 // (when present) lets the model choice drive the inference backend.
+// The names the router can address: its plan parser reads an agent name as
+// /^[A-Za-z][A-Za-z0-9_-]*/ (router_plan_parse.cpp), so anything else is a name
+// no plan can ever route to.
+export const AGENT_NAME_RE = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
+
 const toOption = (m) =>
   typeof m === 'string'
     ? { value: m, label: m }
@@ -69,6 +74,11 @@ export default function EditAgentModal({ agent, models, takenNames = [], onSave,
   const handleSave = () => {
     const name = draft.name.trim();
     if (!name) { setError('Agent name is required.'); return; }
+    // Only a new name is checked, so an agent saved under an older style still edits.
+    if (name !== agent.name && !AGENT_NAME_RE.test(name)) {
+      setError('Agent name must start with a letter and use only letters, digits, - or _ '
+        + '(up to 40 characters).'); return;
+    }
     if (name !== agent.name && takenNames.includes(name)) {
       setError('Another agent already has that name.'); return;
     }
