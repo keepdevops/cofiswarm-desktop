@@ -61,6 +61,20 @@ inline std::string engine_error_text(const std::string& agent_name, int status,
     return message.empty() ? text + "." : text + ": " + message;
 }
 
+// A reply the context cut off before any answer (finish_reason "length" with
+// nothing but whitespace): a reasoning model spent the room left after the
+// prompt on its thinking. Shown instead of an empty reply.
+inline std::string out_of_room_text(const std::string& agent_name, long prompt_tokens,
+                                    long total_tokens) {
+    std::cerr << "[agent_stream] " << agent_name << " ran out of context before answering ("
+              << prompt_tokens << " prompt tokens, " << total_tokens << " in all)" << std::endl;
+    std::string text = "Agent " + agent_name + ": ran out of context before answering";
+    if (prompt_tokens > 0 && total_tokens > 0)
+        text += ". The prompt took " + std::to_string(prompt_tokens) + " of "
+              + std::to_string(total_tokens) + " tokens, which left too little room for a reply";
+    return text + ". Shorten the prompt or raise this agent's Context.";
+}
+
 // An engine error as streamed to the screen. After part of a reply it starts its
 // own paragraph, so it does not read as the reply's last sentence.
 inline std::string engine_notice(bool after_text, const std::string& message) {

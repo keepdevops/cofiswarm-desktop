@@ -6,19 +6,52 @@ import { NODE_W, NODE_H } from './coordinatorData';
 
 export const PAD = 30; // content padding around the node bounding box
 
+// A reply preview under a node, in node units: a 22px line drawn at the label
+// scale (multiply by it), plus 6 of padding and border and a 4 gap above it,
+// which are plain CSS and shrink with the graph.
+export const NOTE_LINE = 22;
+export const NOTE_FRAME = 6;
+export const NOTE_GAP = 4;
+/** Height of a preview drawn at scale `s`, gap included, in node units. */
+export const noteHeight = (s) => NOTE_GAP + NOTE_FRAME + NOTE_LINE * s;
+// Screen pixels the fit keeps free under the graph for the bottom row's previews.
+export const NOTE_RESERVE_PX = NOTE_LINE + NOTE_GAP + NOTE_FRAME;
+
+/**
+ * Scale for one node's reply preview: the readable `label` scale, reduced only
+ * when that would reach a node below it. Previews are counter-scaled to stay
+ * legible, but the gap between rows shrinks with the graph, so at 13 agents in a
+ * short panel they used to cover the next row's names.
+ */
+export function noteScale(agents, id, label) {
+  const me = agents.find((a) => a.id === id);
+  if (!me) return label;
+  const top = me.y + NODE_H;
+  let free = Infinity;
+  for (const b of agents) {
+    if (b === me || b.y < top || Math.abs(b.x - me.x) >= NODE_W) continue;
+    free = Math.min(free, b.y - top);
+  }
+  if (!Number.isFinite(free)) return label;
+  return Math.max(0, Math.min(label, (free - NOTE_GAP - NOTE_FRAME) / NOTE_LINE));
+}
+
 /**
  * Shrink-to-fit transform for the graph: returns the uniform scale (never above
  * 1:1) that makes the `content` box fit inside the `area`, plus the offsets that
- * center it. Zero-sized inputs fall back to an untransformed 1:1 view.
+ * center it. `reserveBottomPx` keeps that many screen pixels free under it (for
+ * reply previews, which do not shrink with the graph). Zero-sized inputs fall
+ * back to an untransformed 1:1 view.
  */
-export function computeFit(content, area) {
+export function computeFit(content, area, reserveBottomPx = 0) {
+  const usableH = Math.max(1, area.h - reserveBottomPx);
   const scale = (content.w && content.h && area.w && area.h)
-    ? Math.min(1, area.w / content.w, area.h / content.h)
+    ? Math.min(1, area.w / content.w, usableH / content.h)
     : 1;
   return {
     scale,
     offsetX: Math.max(0, (area.w - content.w * scale) / 2),
-    offsetY: Math.max(0, (area.h - content.h * scale) / 2),
+    offsetY: Math.max(0, (usableH - content.h * scale) / 2),
   };
 }
 

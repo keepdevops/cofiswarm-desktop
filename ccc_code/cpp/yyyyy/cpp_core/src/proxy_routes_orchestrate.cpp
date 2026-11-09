@@ -1,4 +1,5 @@
 #include "proxy_routes_orchestrate.h"
+#include "http_body.h"
 #include "matrix_env.h"
 #include "json.hpp"
 #include <iostream>
@@ -18,7 +19,8 @@ void register_proxy_orchestrate_routes(httplib::Server& svr) {
         res.set_header("X-Accel-Buffering", "no");
         std::string req_body = req.body;
         try {
-            auto body = json::parse(req_body);
+            json body;
+            if (!http_body::parse_object(req, res, body, "orchestrate/stream")) return;
             if (body.value("mode", "").empty()) {
                 res.status = 400;
                 res.set_content(json{{"error", "'mode' required"}}.dump(), "application/json");
@@ -95,7 +97,8 @@ void register_proxy_orchestrate_routes(httplib::Server& svr) {
     svr.Post("/api/orchestrate", [cors](const httplib::Request& req, httplib::Response& res) {
         cors(res);
         try {
-            auto body = json::parse(req.body);
+            json body;
+            if (!http_body::parse_object(req, res, body, "orchestrate")) return;
             if (body.value("mode", "").empty()) {
                 res.status = 400;
                 res.set_content(json{{"error", "'mode' required"}}.dump(), "application/json");

@@ -10,7 +10,7 @@
 
 void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st) {
     svr.Post("/api/clear-cache", [&st](const httplib::Request&, httplib::Response& res) {
-        std::cout << "\n🗑️  [Swarm Matrix] Clearing KV cache on all agents..." << std::endl;
+        std::cout << "\n🗑️  [Cofiswarm] Clearing KV cache on all agents..." << std::endl;
 
         auto port_results = coordinator_kv_ops::clear_kv_on_ports(
             coordinator_kv_ops::agent_port_slots(st.agents),
@@ -19,7 +19,7 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
         for (const auto& a : st.agents) results[a.name] = port_results[a.port];
 
         res.set_content(results.dump(), "application/json");
-        std::cout << "✅ [Swarm Matrix] KV cache clear complete" << std::endl;
+        std::cout << "✅ [Cofiswarm] KV cache clear complete" << std::endl;
     });
 
     svr.Get("/api/memory", [](const httplib::Request&, httplib::Response& res) {

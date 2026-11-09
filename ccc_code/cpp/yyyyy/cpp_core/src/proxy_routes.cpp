@@ -1,4 +1,5 @@
 #include "proxy_routes.h"
+#include "http_body.h"
 #include "proxy_routes_system.h"
 #include "proxy_routes_logs.h"
 #include "proxy_configure.h"
@@ -71,8 +72,10 @@ void register_proxy_routes(httplib::Server& svr, const std::string& proj_root) {
 
     svr.Post("/api/configure", [&cors, &proj_root](const httplib::Request& req, httplib::Response& res) {
         cors(res);
+        json body;
+        if (!http_body::parse_object(req, res, body, "configure")) return;
         try {
-            auto result = handle_configure(json::parse(req.body), proj_root);
+            auto result = handle_configure(body, proj_root);
             res.status = result.http_status;
             res.set_content(result.body.dump(), "application/json");
         } catch (const std::exception& e) {

@@ -1,4 +1,5 @@
 #include "coordinator_routes_agent_tokens.h"
+#include "http_body.h"
 #include "coordinator_routes_includes.h"
 #include "coordinator_routes_internal.h"
 
@@ -15,7 +16,8 @@ void register_coordinator_routes_agent_tokens(httplib::Server& svr, CoordinatorS
         Agent* target = nullptr;
         for (auto& a : st.agents) if (a.name == name) { target = &a; break; }
         try {
-            auto body = json::parse(req.body);
+            json body;
+            if (!http_body::parse_object(req, res, body, "agents/tokens PUT")) return;
             const bool has_max = body.contains("max_tokens") && body["max_tokens"].is_number_integer();
             const bool has_ctx = body.contains("context") && body["context"].is_number_integer();
             const bool has_to  = body.contains("read_timeout_secs") && body["read_timeout_secs"].is_number_integer();

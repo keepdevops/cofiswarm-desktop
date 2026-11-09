@@ -202,7 +202,7 @@ def _auto_index(index_path: Path) -> None:
 
 def run_up(no_rag: bool = False, no_index: bool = False, index_path: Path | None = None) -> int:
     print("=" * 60)
-    print("SWARM MATRIX up" + (" (no-rag)" if no_rag else ""))
+    print("COFISWARM up" + (" (no-rag)" if no_rag else ""))
     _load_project_env()
     if index_path is not None and not no_index and not no_rag:
         # Local import: the rag package pulls in asyncpg, which `down` and

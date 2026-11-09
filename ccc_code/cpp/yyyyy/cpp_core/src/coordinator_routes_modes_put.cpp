@@ -1,4 +1,5 @@
 #include "coordinator_graph_rounds.h"
+#include "http_body.h"
 #include "coordinator_routes_includes.h"
 #include "coordinator_routes_internal.h"
 #include "coordinator_routes_modes_put_impl.h"
@@ -11,7 +12,8 @@ void handle_mode_agents_put(CoordinatorState& st,
                              httplib::Response& res)
 {
     try {
-        auto body = json::parse(req.body);
+        json body;
+        if (!http_body::parse_object(req, res, body, ("modes/" + mode_name + "/agents").c_str())) return;
         if (const std::string bad = modes_put_impl::type_error(body); !bad.empty()) {
             std::cerr << "❌ [modes/" << mode_name << "/agents] refused: " << bad << std::endl;
             res.status = 400;

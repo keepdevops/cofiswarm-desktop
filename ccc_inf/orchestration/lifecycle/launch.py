@@ -86,7 +86,7 @@ def _already_running(pid_file: Path) -> list[int]:
 
 def run_launch() -> int:
     print("=" * 60)
-    print("SWARM MATRIX starting")
+    print("COFISWARM starting")
     print(f"ROOT = {REPO}")
 
     env = dict(os.environ)
@@ -237,6 +237,6 @@ def run_launch() -> int:
 
     print(f"proxy pid={proxy_pid}  ui pid={ui_pid}")
     ui_port = stack_port("MATRIX_UI_PORT", env)
-    print(f"SWARM MATRIX started -> http://localhost:{ui_port}")
+    print(f"COFISWARM started -> http://localhost:{ui_port}")
     print("=" * 60)
     return 0

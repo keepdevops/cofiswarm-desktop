@@ -1,6 +1,6 @@
 import React, { useRef, useState, useCallback, useEffect, useMemo } from 'react';
 import { NODE_W, NODE_H } from './coordinatorData';
-import { PAD, computeFit, nodeAt, clampToPack, edgeGeom } from './agentGraphGeometry';
+import { PAD, NOTE_RESERVE_PX, computeFit, noteScale, nodeAt, clampToPack, edgeGeom } from './agentGraphGeometry';
 
 export { computeFit, nodeAt, clampToPack };
 
@@ -40,14 +40,11 @@ export default function AgentGraph({
       minX = Math.min(minX, x); minY = Math.min(minY, y);
       maxX = Math.max(maxX, x + NODE_W); maxY = Math.max(maxY, y + NODE_H);
     });
-    // Notes hang just under the node. The bottom pad has to include them or
-    // the graph area's overflow:hidden clips the message.
-    const noteExtra = Object.keys(nodeNotes).length ? 28 : 0;
     return {
-      w: (maxX - minX) + PAD * 2, h: (maxY - minY) + PAD * 2 + noteExtra,
+      w: (maxX - minX) + PAD * 2, h: (maxY - minY) + PAD * 2,
       originX: minX - PAD, originY: minY - PAD,
     };
-  }, [agents, nodeNotes]);
+  }, [agents]);
 
   // Track the visible area so the graph can be scaled to fit it.
   useEffect(() => {
@@ -73,7 +70,10 @@ export default function AgentGraph({
   // Shrink-to-fit: never enlarge past 1:1, but scale down so the full graph is
   // visible without scrolling.
   // An optional pan/zoom `view` (Message pathways) rides on top of the fit.
-  const fit = computeFit(content, area);
+  // Notes hang under the bottom row at a fixed screen size, so the fit keeps
+  // screen pixels free for them; graph units would shrink with the graph and
+  // the area's overflow:hidden clipped the last row's message.
+  const fit = computeFit(content, area, Object.keys(nodeNotes).length ? NOTE_RESERVE_PX : 0);
   const zoom = view?.zoom || 1;
   const scale = fit.scale * zoom;
   const offsetX = fit.offsetX * zoom + (view?.x || 0);
@@ -247,22 +247,26 @@ export default function AgentGraph({
               onClick={(e) => e.stopPropagation()}
             >
               {agent.name}
-              {nodeNotes[agent.id] && (
+              {nodeNotes[agent.id] && (() => {
+                // Readable size, but never tall enough to reach the row below.
+                const s = noteScale(agents, agent.id, label);
+                return (
                 <span
                   className="cf-node__note"
                   title={nodeNotes[agent.id]}
                   style={{
-                    fontSize: 13 * label,
-                    lineHeight: `${22 * label}px`,
+                    fontSize: 13 * s,
+                    lineHeight: `${22 * s}px`,
                     // Wider than a node to stay readable, unless neighbours are
                     // speaking too and the labels would run into each other.
-                    width: Object.keys(nodeNotes).length > 1 ? '100%' : 220 * label,
+                    width: Object.keys(nodeNotes).length > 1 ? '100%' : 220 * s,
                     left: '50%',
                     right: 'auto',
                     transform: 'translateX(-50%)',
                   }}
                 >{nodeNotes[agent.id]}</span>
-              )}
+                );
+              })()}
               {active && !readOnly && onDeleteNode && (
                 <button
                   type="button"

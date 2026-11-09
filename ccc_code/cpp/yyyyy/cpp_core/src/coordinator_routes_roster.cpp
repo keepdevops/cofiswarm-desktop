@@ -1,4 +1,5 @@
 #include "coordinator_routes_includes.h"
+#include "http_body.h"
 #include "coordinator_routes_internal.h"
 
 #include <cstdio>
@@ -74,12 +75,7 @@ void register_coordinator_routes_roster(httplib::Server& svr, CoordinatorState& 
     svr.Put("/api/roster", [&st](const httplib::Request& req, httplib::Response& res) {
         static std::mutex write_mutex;
         json body;
-        try {
-            body = json::parse(req.body);
-        } catch (const std::exception& e) {
-            reply_error(res, 400, std::string("invalid JSON: ") + e.what());
-            return;
-        }
+        if (!http_body::parse_object(req, res, body, "roster PUT")) return;
         const std::string problem = roster_problem(body);
         if (!problem.empty()) {
             reply_error(res, 400, problem);

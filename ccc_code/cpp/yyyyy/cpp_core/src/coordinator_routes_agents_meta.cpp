@@ -1,4 +1,5 @@
 #include "coordinator_routes_includes.h"
+#include "http_body.h"
 #include "coordinator_routes_internal.h"
 #include "coordinator_routes_agent_tokens.h"
 #include "coordinator_routes_agents_desc.h"
@@ -8,7 +9,8 @@ void register_coordinator_routes_agents_meta(httplib::Server& svr, CoordinatorSt
             [&st](const httplib::Request& req, httplib::Response& res) {
         const std::string name = req.matches[1];
         try {
-            auto body = json::parse(req.body);
+            json body;
+            if (!http_body::parse_object(req, res, body, "agents/prompt PUT")) return;
             if (!body.contains("system_prompt") || !body["system_prompt"].is_string()) {
                 res.status = 400;
                 res.set_content(json({{"error","missing 'system_prompt' string"}}).dump(),

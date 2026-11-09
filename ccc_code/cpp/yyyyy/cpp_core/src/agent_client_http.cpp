@@ -5,6 +5,8 @@
 #include "httplib.h"
 #include "inference_backend.h"
 #include "json.hpp"
+#include "kv_pool_gate.h"
+#include "kv_pool_size.h"
 #include "kv_router.h"
 #include "kv_slots.h"
 #include "kv_slots_reply.h"
@@ -59,11 +61,11 @@ AttemptResult call_agent_once(const Agent& agent,
                 messages.push_back({{"role", "user"}, {"content", eff_prompt}});
             }
         }
-        // Token-budget gate: estimate cost as prompt chars/4 + max_output_tokens.
-        // acquire_tokens blocks if the port's KV budget is exhausted.
+        // Wait for room in the server's shared KV pool (kv_pool_gate.h). The lease
+        // is released on every exit from this scope, including exceptions.
         const int out_cap = agent.max_output_tokens > 0 ? agent.max_output_tokens : agent.max_tokens;
-        const int estimated_tokens = static_cast<int>(eff_prompt.size() / 4) + out_cap;
-        semaphore_acquire_tokens(agent.port, estimated_tokens);
+        kv_pool::Lease lease(agent.port, kv_pool::estimate(system_prompt, eff_prompt, out_cap),
+                             kv_pool::pool_tokens(agent), nullptr);
 
         json body = {{"messages", messages}, {"max_tokens", out_cap},
                      {"temperature", agent.temperature}};
@@ -111,11 +113,6 @@ AttemptResult call_agent_once(const Agent& agent,
             // Which slot now holds this agent's KV (patched llama-server only).
             if (const int slot = kv_slots::reply_slot(agent, j); slot >= 0)
                 kv_slots::note(agent.port, slot, agent.name, ptoks, ctoks, cached);
-            // Release actual tokens used; fall back to estimate if usage unavailable.
-            const int actual_tokens = (ptoks >= 0 && ctoks >= 0)
-                ? static_cast<int>(ptoks + ctoks) : estimated_tokens;
-            semaphore_release_tokens(agent.port, actual_tokens);
-
             if (agent.engine == "mlx" && ctoks >= 0) {
                 double secs = std::chrono::duration<double>(t_end - t_start).count();
                 agent_inflight::record_completion(agent.port, secs, ctoks);
@@ -131,7 +128,6 @@ AttemptResult call_agent_once(const Agent& agent,
                 out.retryable = true;
             }
         } else if (res) {
-            semaphore_release_tokens(agent.port, estimated_tokens);
             out.retryable = (res->status >= 500 && res->status < 600);
             try {
                 auto err = json::parse(sanitize_invalid_utf8(res->body));
@@ -144,7 +140,6 @@ AttemptResult call_agent_once(const Agent& agent,
                           << " (status " << res->status << ")" << std::endl;
             }
         } else {
-            semaphore_release_tokens(agent.port, estimated_tokens);
             out.retryable = true;
         }
 

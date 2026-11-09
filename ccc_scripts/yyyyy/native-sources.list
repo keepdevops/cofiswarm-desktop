@@ -51,6 +51,8 @@ coordinator inference_backend.cpp
 coordinator inference_backend_http.cpp
 coordinator backend_router.cpp
 coordinator agent_client_pool.cpp
+coordinator kv_pool_gate.cpp
+coordinator kv_pool_size.cpp
 coordinator agent_health.cpp
 coordinator agent_metrics.cpp
 coordinator agent_stream.cpp

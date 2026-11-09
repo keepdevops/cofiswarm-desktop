@@ -1,4 +1,5 @@
 #include "coordinator_routes_includes.h"
+#include "http_body.h"
 #include "coordinator_routes_internal.h"
 #include "coordinator_routes_modes_config.h"
 #include "coordinator_custom_modes.h"
@@ -45,8 +46,15 @@ void register_coordinator_routes_modes(httplib::Server& svr, CoordinatorState& s
 
     svr.Post("/api/modes/active", [&st](const httplib::Request& req, httplib::Response& res) {
         try {
-            auto j = json::parse(req.body);
-            std::string name = j.value("mode", "");
+            json j;
+            if (!http_body::parse_object(req, res, j, "modes/active")) return;
+            if (!j.contains("mode") || !j["mode"].is_string()) {
+                std::cerr << "❌ [modes/active] refused: 'mode' must be a string" << std::endl;
+                res.status = 400;
+                res.set_content(json({{"error", "'mode' must be a string"}}).dump(), "application/json");
+                return;
+            }
+            const std::string name = j["mode"].get<std::string>();
             if (!modes::set_active(name)) {
                 json available = json::array();
                 for (const auto& m : modes::list()) available.push_back(m.name);
