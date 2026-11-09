@@ -33,7 +33,7 @@ export default function CoordinatorLayout(props) {
   const {
     online, onlineKnown = true, activeAgents = [], hostMemory, activeMode, modes = [], onModeChange, onDeployed,
     kvReadings, kvHistory, responses, finalAnswer, loading, error, currentSession, lastMeta,
-    stageOutputs, history, onSubmit, onStop, onClearSession, onSwitchSession,
+    stageOutputs, history, onSubmit, onStop, onRefreshHistory, onClearSession, onSwitchSession,
     theme, onSetTheme, showHelp, onOpenHelp, onCloseHelp,
   } = props;
 
@@ -272,7 +272,7 @@ export default function CoordinatorLayout(props) {
           stageOutputs={stageOutputs}
           history={history}
           onSubmit={onSubmit}
-          onStop={onStop}
+          onStop={onStop} onRefreshHistory={onRefreshHistory}
           onClearSession={onClearSession}
           onSwitchSession={onSwitchSession}
           onConfigure={() => setStep(STEPS.CONFIGURE)}

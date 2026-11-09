@@ -24,9 +24,10 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
     svr.Post("/api/architect/stream", [&st](const httplib::Request& req, httplib::Response& res) {
 
         auto sreq = stream_parse::parse(req.body);
-        if (sreq.user_prompt.empty()) {
+        if (!sreq.error.empty()) {
+            std::cerr << "⚠️ [stream] refused request: " << sreq.error << std::endl;
             res.status = 400;
-            res.set_content("{\"error\":\"empty prompt\"}", "application/json");
+            res.set_content(json({{"error", sreq.error}}).dump(), "application/json");
             return;
         }
 
@@ -86,12 +87,7 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
         auto user_prompt_snap   = std::make_shared<std::string>(sreq.user_prompt);
         auto rag_meta_snap      = std::make_shared<json>(std::move(rag_meta));
         // MS-161 Phase C: KV pressure for routing (optional; absent in stream body → 0).
-        double kv_pressure = 0.0;
-        try {
-            auto jb = json::parse(req.body);
-            if (jb.is_object()) kv_pressure = jb.value("kv_pressure", 0.0);
-        } catch (...) { /* body already validated by stream_parse; default 0 */ }
-        auto kv_pressure_snap = std::make_shared<double>(kv_pressure);
+        auto kv_pressure_snap = std::make_shared<double>(sreq.kv_pressure);
         agent_metrics::reset();
 
         // Budget: apply global budget to session before streaming begins

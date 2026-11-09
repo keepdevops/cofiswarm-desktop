@@ -27,7 +27,7 @@ export default function Workspace({
   patternName, activeMode = null, modes = [], agents, edges = [], caption = '', online, activeAgents = [],
   kvReadings = [], kvHistory = new Map(),
   responses, finalAnswer, loading, stageOutputs, error, currentSession, risk = null,
-  history = [], onSubmit, onStop, onConfigure, onClearSession, onSwitchSession, onModeChange,
+  history = [], onSubmit, onStop, onRefreshHistory, onConfigure, onClearSession, onSwitchSession, onModeChange,
   pendingEdits = 0, onDiscardEdits, onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
   onShutdown, shuttingDown = false, shutdownError = null,
   autotunePlan = null, models = [], mapReady = false,
@@ -180,7 +180,7 @@ export default function Workspace({
         <SessionSwitcher
           history={history}
           currentSessionId={currentSession?.sessionId}
-          onPick={switchSession}
+          onPick={switchSession} onOpen={onRefreshHistory}
         />
         <button type="button" className="cf-btn cf-btn--light" onClick={onLaunch}
           disabled={!onLaunch || deploying || (launched && !pendingEdits) || agents.length === 0}>

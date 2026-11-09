@@ -58,7 +58,7 @@ function App() {
   const layoutProps = useAppLayoutProps({
     online, onlineKnown, activeAgents, hostMemory, activeMode, modes, handleModeChange, handleDeployed,
     kvReadings, kvHistory, responses, finalAnswer, loading, error, currentSession, lastMeta,
-    stageOutputs, history, handleSubmit, stop, handleClearSession, handleSwitchSession,
+    stageOutputs, history, handleSubmit, stop, loadHistory, handleClearSession, handleSwitchSession,
     theme, setTheme, showHelp, handleOpenHelp, setShowHelp,
   });
 

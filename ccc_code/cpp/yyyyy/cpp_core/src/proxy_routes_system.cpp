@@ -1,6 +1,7 @@
 #include "proxy_routes_system.h"
 #include "matrix_env.h"
 #include "proxy_mlx_restart.h"
+#include "proxy_sse_error.h"
 #include "json.hpp"
 #include "httplib.h"
 
@@ -81,11 +82,25 @@ void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_
                 httplib::Client coord("127.0.0.1", port);
                 coord.set_connection_timeout(5);
                 coord.set_read_timeout(300);
-                auto r = coord.Post(path, httplib::Headers{}, req_body,
-                    "application/json",
-                    [&sink](const char* data, size_t len) {
-                        return sink.write(data, len);
-                    });
+                // Learn the status before the body: a refusal is buffered and sent
+                // as one error event instead of a line the UI's reader skips.
+                int status = 0;
+                std::string refused_body;
+                httplib::Request creq;
+                creq.method = "POST";
+                creq.path = path;
+                creq.body = req_body;
+                creq.set_header("Content-Type", "application/json");
+                creq.response_handler = [&status](const httplib::Response& cres) {
+                    status = cres.status;
+                    return true;
+                };
+                creq.content_receiver = [&](const char* data, size_t len, uint64_t, uint64_t) {
+                    if (status == 200) return sink.write(data, len);
+                    if (refused_body.size() < 4096) refused_body.append(data, len);
+                    return true;
+                };
+                auto r = coord.send(creq);
                 if (!r && r.error() == httplib::Error::Canceled) {
                     // Our receiver returned false: the browser went away (reload,
                     // closed tab), not the coordinator. Nobody is left to tell.
@@ -103,7 +118,9 @@ void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_
                     sink.write(err.data(), err.size());
                 } else if (r->status != 200) {
                     std::cerr << "[sse] " << path << " coordinator status "
-                              << r->status << "\n";
+                              << r->status << ": " << refused_body.substr(0, 300) << "\n";
+                    const std::string err = proxy_sse::error_frame(r->status, refused_body);
+                    sink.write(err.data(), err.size());
                 }
                 sink.done();
                 return true;
