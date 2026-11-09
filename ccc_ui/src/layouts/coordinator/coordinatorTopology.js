@@ -4,6 +4,8 @@
 // topology that communicates how its agents actually collaborate. Users can
 // still draw/delete edges on top; this is only the starting point + Reset target.
 
+import { arcAround, normalize } from './topologyArc';
+
 const COL = 240;   // horizontal step between columns
 const ROW = 150;   // vertical step between rows
 const PADX = 40;
@@ -11,9 +13,6 @@ const PADY = 40;
 
 const mk = (from, to) => ({ id: `t:${from}->${to}`, from, to });
 const at = (x, y) => ({ x, y });
-
-// Center a single node over a row of `count` columns starting at PADX.
-const centerX = (count) => PADX + Math.max(0, (count - 1)) * COL / 2;
 
 export const PATTERN_CAPTIONS = {
   orchestrator: 'Central manager delegates to each specialized worker.',
@@ -44,51 +43,51 @@ function chain(ids) {
   return { edges, positions };
 }
 
+// Hub-and-spoke: workers sit on an arc under the root, so every root→worker
+// edge is a clear spoke. A grid made the lines to lower rows run behind the
+// first row, which read as a chain that isn't there.
 function star(ids) {
   const [root, ...workers] = ids;
-  const cols = Math.max(3, gridCols(workers.length));
-  const positions = { [root]: at(centerX(Math.min(cols, workers.length)), PADY) };
-  const edges = workers.map((w) => mk(root, w));
-  workers.forEach((w, i) => {
-    positions[w] = at(PADX + (i % cols) * COL, PADY + ROW + 30 + Math.floor(i / cols) * ROW);
-  });
-  return { edges, positions };
+  const hub = at(0, 0);
+  const positions = normalize(
+    { [root]: hub, ...arcAround(hub, workers, 0, 180, 0.55) }, PADX, PADY);
+  return { edges: workers.map((w) => mk(root, w)), positions };
 }
 
 // Router: a single classifier (first agent) routes each request to exactly one
 // candidate. The classifier is the sole source — it gets one edge to every
 // other agent, and candidates never hand off to each other (in-degree 1,
-// out-degree 0 for every candidate). Candidates are laid out in a readable
-// row-major grid to the right of the classifier, which sits vertically centered
-// so its spokes fan out symmetrically.
+// out-degree 0 for every candidate). Candidates sit on an arc to the right of
+// the classifier so each route is a clear spoke, never drawn behind another
+// candidate.
 function router(ids) {
   const [classifier, ...candidates] = ids;
-  const cols = Math.max(1, Math.min(3, candidates.length));
-  const rows = Math.ceil(candidates.length / cols);
-  const positions = {
-    [classifier]: at(PADX, PADY + Math.max(0, rows - 1) * ROW / 2),
-  };
-  candidates.forEach((c, i) => {
-    positions[c] = at(
-      PADX + 300 + (i % cols) * COL,
-      PADY + Math.floor(i / cols) * ROW,
-    );
-  });
+  const hub = at(0, 0);
+  const positions = normalize(
+    { [classifier]: hub, ...arcAround(hub, candidates, -90, 90, 0.6) }, PADX, PADY);
   const edges = candidates.map((c) => mk(classifier, c));
   return { edges, positions };
 }
+
+// Horizontal distance a hub needs from a column of nodes spread `reach` px above
+// and below it, so its spokes meet each target from the side instead of
+// clipping the neighbouring box on the way in (≈ 1.5 × reach, never < COL).
+const spokeDistance = (reach) => Math.max(COL, Math.ceil(reach * 1.5));
 
 function fanout(ids) {
   if (ids.length < 3) return chain(ids);
   const source = ids[0], reducer = ids[ids.length - 1];
   const workers = ids.slice(1, -1);
+  const STEP = 120;
+  const reach = ((workers.length - 1) * STEP) / 2;
+  const dist = spokeDistance(reach);
   const positions = {};
-  const midY = PADY + Math.max(0, workers.length - 1) * 60;
+  const midY = PADY + reach;
   positions[source] = at(PADX, midY);
-  positions[reducer] = at(PADX + 2 * COL, midY);
+  positions[reducer] = at(PADX + 2 * dist, midY);
   const edges = [];
   workers.forEach((w, i) => {
-    positions[w] = at(PADX + COL, PADY + i * 120);
+    positions[w] = at(PADX + dist, PADY + i * STEP);
     edges.push(mk(source, w));
     edges.push(mk(w, reducer));
   });
@@ -108,6 +107,9 @@ function swarm(ids) {
   return { edges: [], positions };
 }
 
+// Root over up to 3 managers over leaves. Leaves sit in ONE row, grouped by
+// manager, with each manager centred over its own group — so no manager→leaf
+// edge runs behind another leaf (stacking leaves in columns did exactly that).
 function hierarchical(ids) {
   if (ids.length <= 3) return star(ids);
   const [root, ...rest] = ids;
@@ -115,18 +117,17 @@ function hierarchical(ids) {
   const managers = rest.slice(0, m);
   const leaves = rest.slice(m);
   const positions = {};
-  const edges = [];
-  positions[root] = at(centerX(m), PADY);
+  const edges = managers.map((mgr) => mk(root, mgr));
+  let col = 0;
   managers.forEach((mgr, j) => {
-    positions[mgr] = at(PADX + j * COL, PADY + ROW);
-    edges.push(mk(root, mgr));
+    const group = leaves.filter((_, k) => k % m === j);
+    const width = Math.max(1, group.length);
+    positions[mgr] = at(PADX + (col + (width - 1) / 2) * COL, PADY + ROW);
+    group.forEach((leaf, i) => { positions[leaf] = at(PADX + (col + i) * COL, PADY + 2 * ROW + 40); });
+    col += width;
   });
-  leaves.forEach((leaf, k) => {
-    const mgr = managers[k % m];
-    positions[leaf] = at(PADX + (k % m) * COL + (Math.floor(k / m)) * 40,
-      PADY + 2 * ROW + Math.floor(k / m) * 90);
-    edges.push(mk(mgr, leaf));
-  });
+  leaves.forEach((leaf, k) => edges.push(mk(managers[k % m], leaf)));
+  positions[root] = at((positions[managers[0]].x + positions[managers[m - 1]].x) / 2, PADY);
   return { edges, positions };
 }
 
@@ -136,15 +137,24 @@ function hierarchical(ids) {
 // and paired opponents rebut each other with bidirectional edges. That two-way
 // exchange (not a one-shot handoff) plus the fan-in to the moderator is what
 // makes this a real debate rather than a fan-out.
+//
+// Layout: the moderator sits between the two columns at mid height, in a row of
+// its own, so the horizontal rebuttal edges never cross it and its spokes reach
+// upper and lower debaters alike without clipping the boxes in between.
 function debate(ids) {
   if (ids.length < 3) return chain(ids);
   const [moderator, ...players] = ids;
-  const positions = { [moderator]: at(PADX + COL, PADY) };
+  const STEP = 140;
+  const rows = Math.ceil(players.length / 2);
+  const above = Math.floor(rows / 2);            // player rows above the moderator
+  const dist = spokeDistance(Math.max(above, rows - above) * STEP);
+  const positions = { [moderator]: at(PADX + dist, PADY + above * STEP) };
   const edges = [];
   players.forEach((p, i) => {
     const side = i % 2;            // 0 = left, 1 = right
     const rowN = Math.floor(i / 2);
-    positions[p] = at(PADX + side * 2 * COL, PADY + ROW + rowN * 140);
+    const slot = rowN < above ? rowN : rowN + 1; // skip the moderator's row
+    positions[p] = at(PADX + side * 2 * dist, PADY + slot * STEP);
     edges.push(mk(moderator, p)); // dispatch the motion
     edges.push(mk(p, moderator)); // return the argument for the moderator to judge
     if (side === 1) {             // rebuttal between the two opponents, both ways
@@ -161,6 +171,18 @@ function debate(ids) {
 // repeats — the hallmark of reflection. Cells hand their refined output forward
 // to the next cell, keeping one connected workflow instead of a single long
 // chain closed by a token loop-back.
+//
+// Each cell is drawn as a ring (triangle / square) so its loop-back edge is a
+// visible side, not a line through the middle agent. Cells run in rows of
+// CELLS_PER_ROW, serpentine, mirrored on odd rows so every hand-off leaves from
+// the side facing the next cell.
+const CELLS_PER_ROW = 3;
+const CELL_SLOTS = { // local [x, y] per member, hand-off exits on the right
+  2: [[0, 0], [COL, 0]],
+  3: [[COL / 2, 0], [0, ROW], [COL, ROW]],
+  4: [[0, 0], [0, ROW], [COL, ROW], [COL, 0]],
+};
+
 function reflective(ids) {
   const CELL = 3;
   const cells = [];
@@ -172,8 +194,14 @@ function reflective(ids) {
   const positions = {};
   const edges = [];
   cells.forEach((cell, ci) => {
+    const row = Math.floor(ci / CELLS_PER_ROW);
+    const flip = row % 2 === 1;
+    const slot = flip ? CELLS_PER_ROW - 1 - (ci % CELLS_PER_ROW) : ci % CELLS_PER_ROW;
+    const slots = CELL_SLOTS[cell.length];
+    if (!slots) throw new Error(`reflective: unexpected cell size ${cell.length}`);
     cell.forEach((id, ri) => {
-      positions[id] = at(PADX + ci * COL, PADY + ri * ROW);
+      const [lx, ly] = slots[ri];
+      positions[id] = at(PADX + slot * 2 * COL + (flip ? COL - lx : lx), PADY + row * (2 * ROW + 80) + ly);
       const next = cell[(ri + 1) % cell.length]; // …→improve→(loop back to generate)
       if (next !== id) edges.push(mk(id, next));
     });
