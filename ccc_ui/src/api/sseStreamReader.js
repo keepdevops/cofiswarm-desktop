@@ -24,6 +24,19 @@ export function buildStreamBody(prompt, temperature, opts = {}, extra = {}) {
   return body;
 }
 
+/**
+ * An event's JSON data, or null (logged) when it is not JSON. A malformed event
+ * used to be passed on as the raw string and vanish as onToken(undefined, …).
+ */
+export function eventJson(eventName, dataStr, logPrefix) {
+  try {
+    return JSON.parse(dataStr);
+  } catch (err) {
+    console.error(`${logPrefix} "${eventName}" event is not JSON, skipped:`, String(dataStr).slice(0, 200), err);
+    return null;
+  }
+}
+
 export async function readSseStream(body, { dispatchEvent, onDone, onTes, onReadError, logPrefix = '[stream]' }) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -49,11 +62,9 @@ export async function readSseStream(body, { dispatchEvent, onDone, onTes, onRead
         if (eventName === 'done') { fireOnce(dataStr); continue; }
         // MS-72: extract meta.tes from session/metrics events and emit via onTes
         if (onTes && (eventName === 'session' || eventName === 'metrics')) {
-          try {
-            const d = JSON.parse(dataStr);
-            if (typeof d?.meta?.tes === 'number') onTes(d.meta.tes);
-            else if (typeof d?.tes === 'number') onTes(d.tes);
-          } catch { /* non-JSON event — ignore */ }
+          const d = eventJson(eventName, dataStr, logPrefix);
+          if (typeof d?.meta?.tes === 'number') onTes(d.meta.tes);
+          else if (typeof d?.tes === 'number') onTes(d.tes);
         }
         dispatchEvent(eventName, dataStr);
       }

@@ -165,7 +165,7 @@ binaries — do that next.
 
 ### 3. Build the C++ production binaries
 
-Builds `coordinator` + `proxy` (and the modes static lib + config service):
+Builds `coordinator` + `proxy` (and the modes static lib):
 
 ```bash
 npm run build:bin

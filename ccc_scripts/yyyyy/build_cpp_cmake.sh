@@ -3,7 +3,7 @@
 #
 # CMake alternative to build_cpp_binaries.sh (the shipped build, which
 # `npm run build:bin` and build-dist.sh use). Configures + builds in
-# parallel, then stages coordinator / proxy / matrix_config_service into the
+# parallel, then stages coordinator / proxy into the
 # yyyyy tree root, which is where install_cpp_binaries.sh expects to find them.
 # Run via `npm run build:bin:cmake`.
 #
@@ -114,7 +114,7 @@ cmake --build "$BUILD_DIR" --parallel "$JOBS" \
 
 # Stage into the cpp tree root so install_cpp_binaries.sh finds the binaries
 # exactly where the bash build used to leave them.
-for b in coordinator proxy matrix_config_service; do
+for b in coordinator proxy; do
   built="$BUILD_DIR/$b"
   [ -f "$built" ] || { err "expected binary not produced: $built"; exit 1; }
   cp -f "$built" "$CPP_TREE/$b"
@@ -122,5 +122,5 @@ for b in coordinator proxy matrix_config_service; do
 done
 
 mkdir -p "$CPP_TREE/logs"
-log "done — coordinator + proxy + matrix_config_service built."
+log "done — coordinator + proxy built."
 log "Install them into the runtime bin dir with: bash ccc_scripts/yyyyy/install_cpp_binaries.sh"

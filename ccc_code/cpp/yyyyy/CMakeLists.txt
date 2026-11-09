@@ -1,4 +1,4 @@
-# Matrix Swarm native binaries — coordinator, proxy, matrix_config_service.
+# Matrix Swarm native binaries — coordinator, proxy.
 #
 # Replaces the serial `c++` invocations in ccc_scripts/yyyyy/build_cpp_binaries.sh
 # with a parallel, incremental build. Primary target is Linux (x64 / arm64);
@@ -119,10 +119,6 @@ endif()
 # Links no third-party libraries — only the standard library and pthreads.
 add_executable(proxy ${MATRIX_PROXY_SOURCES})
 target_link_libraries(proxy PRIVATE matrix_common)
-
-# ── matrix_config_service ────────────────────────────────────────────────────
-add_executable(matrix_config_service ${MATRIX_CONFIG_SERVICE_SOURCES})
-target_link_libraries(matrix_config_service PRIVATE matrix_common)
 
 # ── MLX probe project (opt-in, Darwin arm64 only) ────────────────────────────
 # cpp_core/CMakeLists.txt is a standalone project() that hard-fails with

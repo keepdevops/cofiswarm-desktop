@@ -230,7 +230,7 @@ See **[INSTALL.md](INSTALL.md)** for step-by-step new-machine setup, or
 ## Quick start
 
 ```bash
-# 1. Build the C++ production binaries (coordinator + proxy; modes → build/libmatrix_modes.a; matrix_config_service)
+# 1. Build the C++ production binaries (coordinator + proxy; modes → build/libmatrix_modes.a)
 npm run build:bin    # shipped build (native-sources.list + build_cpp_binaries.sh) → dist/bin/
 
 # 2. (optional) load env defaults — bind host 127.0.0.1, per-OS llama-server, FlashInfer sampler off
@@ -513,7 +513,6 @@ C++ coordinator on `:8000`. See [docs/CAPABILITIES.md](docs/CAPABILITIES.md) for
 | `POST /api/architect {prompt, temperature?, use_rag?, rag_top_k?, session_id?}` | Dispatch under active mode → `{mode, agents, final, meta}`. |
 | `POST /api/architect/stream {prompt, session_id?}` | SSE dispatch. Events: `session`, `token`, `agent_done`, `stage` (pipeline), `selected` (router), `synthesis_start` (cascade/pipeline), `metrics`, `done`. |
 | `POST /api/clear-cache` | Clear all KV slots and reset MLX session state. |
-| `POST /api/cache/clear` · `POST /api/cache/config` · `GET /api/cache` | Response cache management. |
 
 ### Persistence model
 
@@ -524,7 +523,7 @@ C++ coordinator on `:8000`. See [docs/CAPABILITIES.md](docs/CAPABILITIES.md) for
 | Agent system prompts | Both active + source config on every `PUT /api/agents/<name>/prompt` | Immediate + durable when `MATRIX_SOURCE_CONFIG` is set. |
 | Agent edits from the UI | Browser draft until **Launch**, then `agents` in the source config via `PUT /api/roster` | Survive a restart. `build_swarm_config.py` overwrites them. |
 | Conversation sessions | `sessions.json` in the project root | Persists across restarts; **+ New Prompt** starts a new session. |
-| Response cache | In-memory; managed via `/api/cache/*` | Cleared on coordinator restart or explicit `POST /api/cache/clear`. |
+| Response cache | In-memory; off unless `coordinator.cache.enabled` (`ttl_secs`, `max_entries`) | Cleared on coordinator restart and by any agent prompt edit. |
 | RAG index | pgvector `chunks` table (Docker container) | Persists across restarts; re-index with `brewctl rag index`. |
 
 Set `MATRIX_SOURCE_CONFIG` to make mode/preset/prompt edits survive a UI redeploy:

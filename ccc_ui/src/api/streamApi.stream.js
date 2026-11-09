@@ -1,10 +1,17 @@
 import { API_BASE, MLX_API_BASE } from './base';
-import { buildStreamBody, fetchSseStream, readSseStream } from './sseStreamReader';
+import { buildStreamBody, eventJson, fetchSseStream, readSseStream } from './sseStreamReader';
+
+// The JSON of an event, or null (logged). A plain-text error event still reaches onError.
+function eventData(eventName, dataStr, onError, logPrefix) {
+  const data = eventJson(eventName, dataStr, logPrefix);
+  if (data === null && eventName === 'error') onError?.(null, String(dataStr));
+  return data;
+}
 
 function dispatchStreamEvent(eventName, dataStr, callbacks) {
   const { onToken, onAgentDone, onSelected, onStage, onSynthesisStart, onMetrics, onRouting, onRag, onError, onSession } = callbacks;
-  let data;
-  try { data = JSON.parse(dataStr); } catch { data = dataStr; }
+  const data = eventData(eventName, dataStr, onError, '[stream]');
+  if (data === null) return;
   if (eventName === 'token') onToken?.(data.agent, data.delta);
   else if (eventName === 'agent_done') onAgentDone?.(data.agent);
   else if (eventName === 'selected') onSelected?.(data);
@@ -19,8 +26,8 @@ function dispatchStreamEvent(eventName, dataStr, callbacks) {
 
 function dispatchMlxEvent(eventName, dataStr, callbacks) {
   const { onToken, onAgentDone, onSelected, onStage, onSynthesisStart, onMetrics, onRouting, onRag, onError, onSession } = callbacks;
-  let data;
-  try { data = JSON.parse(dataStr); } catch { data = dataStr; }
+  const data = eventData(eventName, dataStr, onError, '[mlx-stream]');
+  if (data === null) return;
   if (eventName === 'token') onToken?.(data.agent_id ?? data.agent, data.text ?? data.delta);
   else if (eventName === 'agent_end' || eventName === 'agent_done') onAgentDone?.(data.agent_id ?? data.agent);
   else if (eventName === 'selected') onSelected?.(data);

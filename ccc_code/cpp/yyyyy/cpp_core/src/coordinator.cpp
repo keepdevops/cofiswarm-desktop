@@ -44,7 +44,7 @@ int main(int argc, char* argv[]) {
 
     coordinator_wire_agents(state, config);
     std::cout << "✅ Loaded " << state.agents.size() << " agents from "
-              << (std::getenv("MATRIX_SWARM_CONFIG_SERVICE") ? "MATRIX_SWARM_CONFIG_SERVICE" : config_path)
+              << config_path
               << std::endl;
 
     coordinator_apply_coordinator_section(state, config);

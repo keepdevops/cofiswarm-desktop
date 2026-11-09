@@ -14,7 +14,6 @@
 #include "json.hpp"
 
 #include <future>
-#include <mutex>
 #include <set>
 #include <string>
 #include <vector>
@@ -24,20 +23,10 @@ using json = nlohmann::json;
 namespace {
 
 // ── Active mode state (MS-137) ───────────────────────────────────────────────
-// Protected by a mutex; read/written from concurrent request threads.
-static std::string s_active_mlx_mode = "flat";
-static std::mutex  s_mode_mu;
-
+// Fixed at flat: the route that changed it (/api/mlx/modes/active) had no caller and was removed.
 const std::set<std::string> VALID_MLX_MODES = {"flat", "pipeline", "cascade"};
 
-std::string read_mode() {
-    std::lock_guard<std::mutex> lk(s_mode_mu);
-    return s_active_mlx_mode;
-}
-void write_mode(const std::string& m) {
-    std::lock_guard<std::mutex> lk(s_mode_mu);
-    s_active_mlx_mode = m;
-}
+std::string read_mode() { return "flat"; }
 
 // ── Response helpers ─────────────────────────────────────────────────────────
 // Origin is set once on the server (coordinator.cpp set_default_headers).
@@ -239,25 +228,6 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
             json{{"modes",  json(VALID_MLX_MODES)},
                  {"active", read_mode()}}.dump(),
             "application/json");
-    });
-
-    // ── POST /api/mlx/modes/active — set active mode (MS-137) ────────────────
-    svr.Post("/api/mlx/modes/active", [](const httplib::Request& req,
-                                         httplib::Response& res) {
-        json body;
-        try {
-            body = json::parse(req.body);
-            if (!body.is_object()) throw std::runtime_error("expected JSON object");
-        } catch (const std::exception&) { err(res, 400, "invalid JSON"); return; }
-
-        const std::string mode = trim(body.value("mode", std::string("")));
-        if (!VALID_MLX_MODES.count(mode)) {
-            err(res, 400, "unknown mode — valid: flat, pipeline, cascade");
-            return;
-        }
-        write_mode(mode);
-        cors(res);
-        res.set_content(json{{"active", mode}}.dump(), "application/json");
     });
 
     // ── POST /api/mlx/session/clear — explicit session flush (MS-140) ────────

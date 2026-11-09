@@ -128,7 +128,10 @@ export async function runDeploy({
     setAgentStatuses(new Map());
     const ports = (e.failedPorts && e.failedPorts.length > 0) ? e.failedPorts : layout.map(s => s.port);
     if (ports.length > 0) {
-      fetchLogs(ports).then(({ logs }) => setLogTail(logs)).catch(() => setLogTail([]));
+      fetchLogs(ports).then(({ logs }) => setLogTail(logs)).catch((err) => {
+        console.error('deploy: fetching the failed servers\' logs failed:', err);
+        setLogTail([]);
+      });
     }
     // Return the error rather than throwing: several callers fire-and-forget
     // deploy() with no catch. Callers that care (useCoordinatorWiring) inspect

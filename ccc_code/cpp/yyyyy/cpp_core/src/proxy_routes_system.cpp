@@ -29,7 +29,8 @@ void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_
             auto agents_r = coord.Get("/api/agents");
             int agent_count = 0;
             if (agents_r && agents_r->status == 200) {
-                try { agent_count = (int)json::parse(agents_r->body).size(); } catch (...) {}
+                try { agent_count = (int)json::parse(agents_r->body).size(); }
+                catch (const std::exception& e) { std::cerr << "[swarm/status] /api/agents reply unreadable: " << e.what() << "\n"; }
             }
             res.set_content(json{{"online", true}, {"agents", agent_count}}.dump(), "application/json");
         } catch (const std::exception& e) {

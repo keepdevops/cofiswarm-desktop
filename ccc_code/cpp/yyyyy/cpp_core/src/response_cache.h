@@ -3,7 +3,7 @@
 // (agent_name, system_prompt, user_prompt, max_tokens). Entries expire after
 // `ttl_secs` and the store is capped at `max_entries` (LRU eviction).
 //
-// Disabled by default — enable via /api/cache/config or coordinator startup.
+// Disabled by default — enable with coordinator.cache.enabled in the startup config.
 // On miss the caller proceeds normally and is expected to insert the result.
 //
 // Not a semantic cache: only identical prompts hit. The win is replays

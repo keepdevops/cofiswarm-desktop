@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <string>
 #include <vector>
+#include <iostream>
 
 namespace synthesis_budget {
 
@@ -13,7 +14,13 @@ size_t effective_max_prompt_chars(const Agent* synthesizer) {
         try {
             unsigned v = static_cast<unsigned>(std::stoul(e));
             if (v >= 256 && v <= 262144) return static_cast<size_t>(v) * 4;
-        } catch (...) {}
+        } catch (const std::exception&) {}
+        static bool warned = false;  // read on every synthesis; say it once
+        if (!warned) {
+            warned = true;
+            std::cerr << "⚠️ [synthesis] ignoring MATRIX_SYNTHESIS_MAX_PROMPT_TOKENS=" << e
+                      << " (expected a whole number from 256 to 262144)" << std::endl;
+        }
     }
     if (synthesizer && synthesizer->context_window >= 512) {
         unsigned ctx = static_cast<unsigned>(synthesizer->context_window);

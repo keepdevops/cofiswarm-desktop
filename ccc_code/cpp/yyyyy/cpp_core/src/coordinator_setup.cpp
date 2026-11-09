@@ -1,12 +1,10 @@
 #include "coordinator_setup.h"
 #include "coordinator_setup_wire.h"
 #include "backend_router.h"
-#include "rss_generator.h"
 #ifdef MATRIX_MLX_INPROC
 #include "model_registry.h"   // MS-68 2c′: configure_prompt_cache
 #endif
 #include "config/coordinator_config_validate.h"
-#include "config/http_url_parse.h"
 #include "config/swarm_config_dir_load.h"
 #include "config/swarm_config_resolve.h"
 
@@ -18,27 +16,9 @@
 #include <iostream>
 
 bool coordinator_load_config(const std::string& config_path, nlohmann::json& config) {
-    const char* cfg_svc = std::getenv("MATRIX_SWARM_CONFIG_SERVICE");
-    if (cfg_svc && cfg_svc[0]) {
-        std::string host;
-        int port = 0;
-        if (!matrix_http::parse_http_host_port(std::string(cfg_svc), host, port)) {
-            std::cerr << "❌ MATRIX_SWARM_CONFIG_SERVICE must be http://host:port\n";
-            return false;
-        }
-        httplib::Client cli(host, port);
-        cli.set_connection_timeout(5);
-        cli.set_read_timeout(60);
-        auto res = cli.Get("/api/v1/config");
-        if (!res || res->status != 200) {
-            std::cerr << "❌ MATRIX_SWARM_CONFIG_SERVICE GET /api/v1/config failed\n";
-            return false;
-        }
-        try { config = nlohmann::json::parse(res->body); }
-        catch (...) { std::cerr << "❌ config JSON parse failed\n"; return false; }
-        std::cout << "✅ Loaded swarm config from MATRIX_SWARM_CONFIG_SERVICE\n";
-        return true;
-    }
+    if (const char* svc = std::getenv("MATRIX_SWARM_CONFIG_SERVICE"); svc && *svc)
+        std::cerr << "⚠️  MATRIX_SWARM_CONFIG_SERVICE is ignored: the config service was removed; reading "
+                  << config_path << "\n";
     if (coordinator_config::is_directory_path(config_path)) {
         if (!coordinator_config::load_swarm_config_from_dir(config_path, config)) {
             std::cerr << "❌ failed to load swarm config from directory "
@@ -93,8 +73,6 @@ void coordinator_apply_coordinator_section(CoordinatorState& state, const nlohma
         state.kv_auto_clear_config = kv_auto_clear::load(coord);
         if (coord.contains("reject_on_overrun") && coord["reject_on_overrun"].is_boolean())
             state.reject_on_overrun = coord["reject_on_overrun"].get<bool>();
-        if (coord.contains("templates") && coord["templates"].is_object())
-            state.templates = coord["templates"];
         if (coord.contains("supervisor") && coord["supervisor"].is_object())
             state.supervisor_enabled = coord["supervisor"].value("enabled", false);
         if (coord.contains("distillation") && coord["distillation"].is_object()) {
@@ -102,14 +80,8 @@ void coordinator_apply_coordinator_section(CoordinatorState& state, const nlohma
             state.distillation_push_url          = d.value("push_url", "");
             state.distillation_quality_threshold = d.value("quality_threshold", 0.6);
         }
-        if (coord.contains("rss") && coord["rss"].is_object()) {
-            const auto& rss = coord["rss"];
-            const bool on = rss.value("enabled", false);
-            const int cap = rss.value("max_items", 50);
-            rss_generator::configure(on, cap > 0 ? static_cast<std::size_t>(cap) : 50);
-            if (on)
-                std::cout << "📡 RSS feeds enabled (max_items=" << cap << ")\n";
-        }
+        if (coord.contains("rss"))
+            std::cerr << "⚠️  coordinator.rss is ignored: the RSS feeds were removed\n";
 #ifdef MATRIX_MLX_INPROC
         // MS-68 2c′-B: in-process session prompt-cache reuse (default OFF).
         if (coord.contains("prompt_cache") && coord["prompt_cache"].is_object()) {

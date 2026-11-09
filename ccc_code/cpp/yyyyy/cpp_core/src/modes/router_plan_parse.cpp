@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <regex>
 #include <stdexcept>
+#include <iostream>
 
 namespace router_plan {
 
@@ -39,7 +40,11 @@ std::vector<TokenDirective> parse_set_tokens_directives(const std::string& raw) 
              kv != std::sregex_iterator(); ++kv) {
             const std::string key = (*kv)[1].str();
             int val = 0;
-            try { val = std::stoi((*kv)[2].str()); } catch (...) { continue; }
+            try { val = std::stoi((*kv)[2].str()); }
+            catch (const std::exception& e) {
+                std::cerr << "⚠️ [router] ignoring " << key << "=" << (*kv)[2].str() << ": " << e.what() << std::endl;
+                continue;
+            }
             if (key == "max_tokens")             d.max_tokens        = val;
             else if (key == "read_timeout_secs") d.read_timeout_secs = val;
         }

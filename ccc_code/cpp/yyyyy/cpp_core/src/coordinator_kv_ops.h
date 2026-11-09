@@ -17,7 +17,6 @@ namespace coordinator_kv_ops {
 std::map<int, std::string> clear_kv_on_ports(
     const std::map<int, int>& port_slots,
     const std::map<int, std::string>& port_engines = {});
-nlohmann::json evict_slots_on_ports(const std::map<int, int>& port_slots);
 
 std::map<int, int> agent_port_slots(const std::vector<Agent>& agents);
 

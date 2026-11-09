@@ -4,6 +4,7 @@
 
 #include <map>
 #include <unordered_set>
+#include <iostream>
 
 void run_stream_router_mode(const std::vector<Agent>& agents,
                             const nlohmann::json& cfg,
@@ -61,7 +62,10 @@ void run_stream_router_mode(const std::vector<Agent>& agents,
         try {
             raw = call_agent_with_system(*by_name[classifier_name],
                 classifier_system, classifier_user);
-        } catch (...) { raw = ""; }
+        } catch (const std::exception& e) {
+            std::cerr << "❌ [router] classifier " << classifier_name << " failed: " << e.what() << std::endl;
+            raw = "";
+        }
     }
     std::unordered_set<std::string> valid_names;
     for (const auto& kv : by_name)

@@ -20,7 +20,6 @@
 | GET | `/api/mlx/pressure` | `handle_pressure` | `register_coordinator_routes_mlx` | ✅ MS-134 |
 | GET | `/api/mlx/agents` | `handle_agents` | `register_coordinator_routes_mlx` | ✅ MS-139 |
 | GET | `/api/mlx/modes` | `handle_modes` | `register_coordinator_routes_mlx` | ✅ MS-137 |
-| POST | `/api/mlx/modes/active` | `handle_set_mode` | `register_coordinator_routes_mlx` | ✅ MS-137 |
 | POST | `/api/mlx/session/clear` | `handle_session_clear` | `register_coordinator_routes_mlx` | ✅ MS-140 |
 | POST | `/api/orchestrate` | `handle_orchestrate` | `proxy_routes_orchestrate` → sidecar `:3003` | ✅ MS-142 |
 | POST | `/api/orchestrate/stream` | `handle_orchestrate_stream` | `proxy_routes_orchestrate` → sidecar `:3003` | ✅ MS-142 |
@@ -198,16 +197,14 @@ C++ must expose equivalent fields: `name`, `port`, `engine`, `model`, `system_pr
 
 ---
 
-### GET `/api/mlx/modes` · POST `/api/mlx/modes/active`
+### GET `/api/mlx/modes`
 
 **GET 200:**
 ```json
 {"modes": ["flat","pipeline","cascade"],"active": "flat"}
 ```
 
-**POST body:** `{"mode": "pipeline"}`  
-**POST 200:** `{"active": "pipeline"}`  
-**POST 400:** unknown mode
+`active` is always `flat`. `POST /api/mlx/modes/active` was removed: nothing called it.
 
 ---
 

@@ -282,10 +282,5 @@ ls -lart "$ROOT/proxy"
 ls -lart "$ROOT/coordinator"
 ls -lart "$ROOT/build/libmatrix_modes.a"
 
-echo "Building matrix_config_service..."
-"$CXX_BIN" -std=c++17 -O2 -pthread -o "$ROOT/matrix_config_service" \
-  "$CPP_SRC/config_service_main.cpp" -I"$CPP_SRC"
-ls -lart "$ROOT/matrix_config_service"
-
-echo "Production build complete: coordinator + proxy + matrix_config_service + libmatrix_modes.a."
+echo "Production build complete: coordinator + proxy + libmatrix_modes.a."
 # EOF

@@ -106,32 +106,4 @@ std::map<int, std::string> clear_kv_on_ports(
     return port_results;
 }
 
-json evict_slots_on_ports(const std::map<int, int>& port_slots) {
-    std::vector<std::future<std::pair<int, json>>> futures;
-    for (const auto& kv : port_slots) {
-        const int port = kv.first, agent_count = kv.second;
-        futures.push_back(std::async(std::launch::async, [port, agent_count]() {
-            json result;
-            try {
-                auto cli = make_client(port);
-                auto er = erase_all_slots(cli, port, agent_count);
-                result["slots_attempted"] = er.attempted;
-                result["slots_cleared"] = er.cleared;
-                result["status"] = (er.cleared == er.attempted) ? "ok" : "partial";
-            } catch (const std::exception& e) {
-                std::cerr << "❌ [evict] port " << port << ": " << e.what() << std::endl;
-                result["status"] = std::string("error: ") + e.what();
-                result["slots_cleared"] = 0;
-            }
-            return std::make_pair(port, result);
-        }));
-    }
-    json ports_out = json::object();
-    for (auto& fut : futures) {
-        auto pr = fut.get();
-        ports_out[std::to_string(pr.first)] = pr.second;
-    }
-    return ports_out;
-}
-
 }  // namespace coordinator_kv_ops

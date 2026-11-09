@@ -57,7 +57,9 @@ void proxy_configure_spawn_coordinator(const std::string& proj) {
                 coord_ready = true;
                 break;
             }
-        } catch (...) {}
+        } catch (const std::exception& e) {
+            std::cerr << "[Configure] coordinator health probe failed: " << e.what() << std::endl;
+        }
     }
     if (!coord_ready) {
         std::cerr << "[Configure] Warning: coordinator did not respond within 8 s — "

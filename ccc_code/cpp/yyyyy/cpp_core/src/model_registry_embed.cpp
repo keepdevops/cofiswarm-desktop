@@ -7,9 +7,9 @@
 #include "model_registry_prompt_cache.h"
 #include "model_registry_python_home.h"
 #include "model_idle_policy.h"   // #297: pure idle-eviction predicate
-#include "rss_generator.h"
 
 #include <Python.h>
+#include <iostream>
 #include "py_embed_run.h"
 #include "py_source_escape.h"
 
@@ -85,12 +85,9 @@ void ModelRegistry::note_generation(const std::string& model_id,
         e.gen_calls += 1;
         e.last_used = std::chrono::steady_clock::now();
     }
-    if (first_load) {
-        rss_generator::publish(rss_generator::Category::History,
-            "MLX model loaded: " + model_id,
-            "quant=" + (quant.empty() ? "default" : quant)
-            + " agent=" + agent_name);
-    }
+    if (first_load)
+        std::cout << "🧠 [mlx] model loaded: " << model_id << " quant=" << key.quant
+                  << " agent=" << agent_name << std::endl;
 }
 
 GenResult ModelRegistry::generate(const Agent& agent, const std::string& prompt,
@@ -259,6 +256,8 @@ int ModelRegistry::evict_idle(int max_idle_secs) {
              << esc(key.model_id) << "', None)\n"
              << "__reg_evicted__ = '1'\n";
         py_run_read(code.str().c_str(), "__reg_evicted__");
+        std::cout << "🧠 [mlx] model evicted: " << key.model_id << " quant=" << key.quant
+                  << " reason=idle" << std::endl;
     }
     // MS-68 2c′-B: also evict idle prompt-cache sessions.
     if (g_pc_enabled.load())
@@ -268,11 +267,6 @@ int ModelRegistry::evict_idle(int max_idle_secs) {
     {
         std::lock_guard<std::mutex> lk(mu_);
         for (const auto& key : stale) entries_.erase(key);
-    }
-    for (const auto& key : stale) {
-        rss_generator::publish(rss_generator::Category::History,
-            "MLX model evicted: " + key.model_id,
-            "quant=" + key.quant + " reason=idle");
     }
     return static_cast<int>(stale.size());
 }

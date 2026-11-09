@@ -5,7 +5,6 @@
 #include "coordinator_routes_cache.h"
 #include "coordinator_kv_ops.h"
 #include "host_memory.h"
-#include "rss_generator.h"
 #include "agent_health.h"
 #include "session_store.h"  // session_new_id — stamp _run_id on history entries
 
@@ -18,12 +17,6 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
             coordinator_kv_ops::agent_port_engines(st.agents));
         json results;
         for (const auto& a : st.agents) results[a.name] = port_results[a.port];
-
-        // RSS History event (no-op unless coordinator.rss.enabled).
-        rss_generator::publish(rss_generator::Category::History,
-            "KV cache cleared",
-            "ports=" + std::to_string(port_results.size())
-            + " agents=" + std::to_string(st.agents.size()));
 
         res.set_content(results.dump(), "application/json");
         std::cout << "✅ [Swarm Matrix] KV cache clear complete" << std::endl;
@@ -49,101 +42,41 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
         res.set_content(out.dump(), "application/json");
     });
 
-    // GET /api/circuit-breakers — reshape the per-agent breaker snapshot into
-    // the { breakers:[...], alerts:[...] } envelope the Workspace "Circuit &
-    // Alerts" dashboard expects. Tripped breakers also emit a synthetic alert.
-    svr.Get("/api/circuit-breakers", [&st](const httplib::Request&, httplib::Response& res) {
-        // Shape of snapshot(): { name: { recent_failures, tripped, cooldown_remaining_ms } }
-        json health = agent_health::snapshot();
-        std::map<std::string, int> name_to_port;
-        for (const auto& a : st.agents) name_to_port[a.name] = a.port;
-
-        const int THRESHOLD = 3; // mirrors agent_health.cpp compile-time constant
-        json breakers = json::array();
-        json alerts = json::array();
-        for (auto& [name, h] : health.items()) {
-            int failures = h.value("recent_failures", 0);
-            bool tripped = h.value("tripped", false);
-            long long cooldown = h.value("cooldown_remaining_ms", 0LL);
-            // Open while cooling down; half-open once cooldown elapses but still tripped.
-            std::string state = !tripped ? "closed" : (cooldown > 0 ? "open" : "half-open");
-
-            json b;
-            b["id"] = name;
-            b["name"] = name;
-            if (name_to_port.count(name)) b["target"] = "port " + std::to_string(name_to_port[name]);
-            b["state"] = state;
-            b["failures"] = failures;
-            b["threshold"] = THRESHOLD;
-            if (cooldown > 0) b["cooldownMs"] = cooldown;
-            breakers.push_back(b);
-
-            if (tripped) {
-                json al;
-                al["id"] = "cb-" + name;
-                al["severity"] = (state == "open") ? "critical" : "warning";
-                al["source"] = name;
-                al["message"] = (state == "open")
-                    ? ("Circuit open — " + std::to_string(failures) + " recent failures, cooldown "
-                        + std::to_string(cooldown / 1000) + "s")
-                    : "Circuit half-open — probing recovery";
-                alerts.push_back(al);
-            }
-        }
-        json out;
-        out["breakers"] = breakers;
-        out["alerts"] = alerts;
-        res.set_content(out.dump(), "application/json");
-    });
-
     register_pressure_routes(svr, st.agents);
     kv_slots::register_routes(svr, st.agents);
-    register_eviction_routes(svr, st.agents);
-    register_coordinator_routes_cache(svr, st);
     apply_startup_response_cache_config(st.startup_config);
 
-    svr.Get("/api/metrics", [&st](const httplib::Request&, httplib::Response& res) {
-        json out = agent_metrics::snapshot();
-        std::map<std::string, int> name_to_port;
-        for (const auto& a : st.agents) name_to_port[a.name] = a.port;
-        for (auto& [name, entry] : out.items()) {
-            if (name_to_port.count(name)) entry["port"] = name_to_port[name];
-        }
-        res.set_content(out.dump(), "application/json");
-    });
-
-    svr.Post("/api/slots/evict", [&st](const httplib::Request&, httplib::Response& res) {
-        json prior = agent_metrics::snapshot();
-        agent_metrics::reset();
-        json ports_out = coordinator_kv_ops::evict_slots_on_ports(
-            coordinator_kv_ops::agent_port_slots(st.agents));
-        std::cout << "🧹 [slots/evict] KV cleared, metrics reset" << std::endl;
-        res.set_content(json({
-            {"status", "ok"},
-            {"ports", ports_out},
-            {"prior_metrics", prior}
-        }).dump(), "application/json");
-    });
-
     svr.Post("/api/history/entry", [&st](const httplib::Request& req, httplib::Response& res) {
+        // A client mistake is a 400 naming the field; it used to be a 500 carrying
+        // the JSON library's exception text.
+        auto refuse = [&res](const std::string& why) {
+            std::cerr << "❌ [history/entry] refused: " << why << "\n";
+            res.status = 400;
+            res.set_content(json{{"error", why}}.dump(), "application/json");
+        };
+        const json body = json::parse(req.body, nullptr, /*allow_exceptions=*/false);
+        if (body.is_discarded() || !body.is_object()) return refuse("request body must be a JSON object");
+        for (const char* k : {"prompt", "result", "mode", "session_id"})
+            if (body.contains(k) && !body[k].is_null() && !body[k].is_string())
+                return refuse(std::string("'") + k + "' must be a string");
+        if (body.contains("temperature") && !body["temperature"].is_null() && !body["temperature"].is_number())
+            return refuse("'temperature' must be a number");
+        auto str = [&body](const char* k) {
+            return body.contains(k) && body[k].is_string() ? body[k].get<std::string>() : std::string();
+        };
+        const std::string prompt = str("prompt");
+        if (prompt.find_first_not_of(" \t\r\n") == std::string::npos)
+            return refuse("'prompt' must be a non-empty string");
         try {
-            auto body = json::parse(req.body);
-            std::string prompt     = body.value("prompt", "");
-            std::string result     = body.value("result", "");
-            std::string mode       = body.value("mode", "");
-            std::string session_id = body.value("session_id", "");
-            if (prompt.empty()) {
-                res.status = 400;
-                res.set_content("{\"error\":\"prompt required\"}", "application/json");
-                return;
-            }
+            const std::string result = str("result"), mode = str("mode"), session_id = str("session_id");
             auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::system_clock::now().time_since_epoch()).count();
             // Same entry shape as streaming/dispatch runs (coordinator_run_record.h);
             // an orchestrate run has no per-agent outputs and no session record.
             RunRecord r;
             r.prompt       = prompt;
-            r.temperature  = body.value("temperature", 0.2);
+            r.temperature  = body.contains("temperature") && body["temperature"].is_number()
+                                 ? body["temperature"].get<double>() : 0.2;
             r.timestamp_ms = now_ms;
             r.final        = result;
             r.entry_mode   = mode;

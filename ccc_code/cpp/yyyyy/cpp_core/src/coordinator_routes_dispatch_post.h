@@ -1,7 +1,7 @@
 #pragma once
 #include "coordinator_routes_dispatch_prepare.h"
 #include "coordinator_routes_internal.h"
-#include "coordinator_routes_push.h"
+#include "distillation_push.h"
 #include "symbolic_importance.h"
 #include "rag_embed.h"
 #include "kv_auto_clear.h"
@@ -152,9 +152,12 @@ inline void record_trajectory(CoordinatorState& st, const json& envelope,
                     {"run_id",       rid_snap},
                     {"quality_score", q},
                 };
-                distillation_push::post_jsonl(
-                    push_url + "/api/webhook/trajectory",
-                    payload.dump());
+                const int status = distillation_push::post_jsonl(
+                    push_url + "/api/webhook/trajectory", payload.dump());
+                if (status < 200 || status >= 300)
+                    std::cerr << "⚠️ [dispatch] quality webhook to " << push_url << " answered "
+                              << (status < 0 ? std::string("nothing (unreachable)") : "HTTP " + std::to_string(status))
+                              << std::endl;
             } catch (const std::exception& e) {
                 std::cerr << "⚠️ [dispatch] quality webhook failed: "
                           << e.what() << std::endl;

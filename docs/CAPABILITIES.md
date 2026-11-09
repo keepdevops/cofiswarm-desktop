@@ -88,39 +88,6 @@ On boot the coordinator logs **`[config] …`** for malformed types (for example
 - C++: `ccc_code/cpp/yyyyy/cpp_core/src/config/coordinator_config_validate.cpp`
 - UI reference (doc only): `src/config/coordinatorSchema.js`
 
-### Optional config HTTP service (`matrix_config_service`)
-
-A separate process that **owns** one `swarm-config.json` path, useful for
-multi-process setups, CI pipelines, or shared config across machines.
-
-**Build** (`npm run build:bin` installs it in `dist/bin/`):
-
-```bash
-./dist/bin/matrix_config_service --config /path/to/swarm-config.json --port 8011
-```
-
-**Endpoints:**
-
-| Method | Path | Behaviour |
-|--------|------|-----------|
-| `GET` | `/health` | `{"status":"ok"}` liveness check. |
-| `GET` | `/api/v1/config` | Return the full JSON document. |
-| `PUT` | `/api/v1/config` | Replace the document (shallow validation + atomic write). |
-
-Port: `--port` flag or `MATRIX_CONFIG_SERVICE_PORT` env var (default **8011**).
-
-**Coordinator integration:**
-
-Set `MATRIX_SWARM_CONFIG_SERVICE=http://host:8011` in the coordinator's environment:
-- Startup: coordinator loads config via `GET /api/v1/config` instead of reading `--config` from disk.
-- Mode / preset edits: coordinator merges changes back via `GET → merge → PUT`.
-- Agent rows and system prompts still dual-write to the local `--config` path unless you point everything at the shared service.
-
-```bash
-export MATRIX_SWARM_CONFIG_SERVICE=http://localhost:8011
-./ccc_scripts/brewctl up --no-index
-```
-
 ### Pipeline staging prompt
 
 Each non-first stage receives:
@@ -303,7 +270,7 @@ count but fine for relative comparison.
 | Per-mode rosters, presets (durable) | Source config (`MATRIX_SOURCE_CONFIG=<path>`, e.g. `swarm-config.json`) | Survives UI redeploy — `proxy_configure` reads `coordinator.modes` + `coordinator.presets` from source on each deploy. |
 | Agent system prompts | Both active + source config on every `PUT /api/agents/<name>/prompt` | Immediate + durable when `MATRIX_SOURCE_CONFIG` is set. |
 | Conversation sessions | `sessions.json` in the project root | Persists across restarts; **+ New Prompt** starts a new session. |
-| Response cache | In-memory; managed via `/api/cache/*` | Cleared on coordinator restart or explicit `POST /api/cache/clear`. |
+| Response cache | In-memory; off unless `coordinator.cache.enabled` (`ttl_secs`, `max_entries`) | Cleared on coordinator restart and by any agent prompt edit. |
 | RAG index | pgvector `chunks` table (Docker container) | Persists across restarts; re-index with `brewctl rag index`. |
 
 If `MATRIX_SOURCE_CONFIG` is unset, only the active config is written — fine for
@@ -326,7 +293,6 @@ manual launches but per-mode edits will vanish on the next UI redeploy.
 | `POST /api/architect {prompt, temperature?, use_rag?, rag_top_k?, session_id?}` | Non-streaming dispatch → `{mode, agents, final, meta}`. |
 | `POST /api/architect/stream {prompt, session_id?}` | Streaming SSE dispatch. First event is always `session {session_id}`. |
 | `POST /api/clear-cache` | Clear all KV slots and reset MLX session state. |
-| `POST /api/cache/clear` · `POST /api/cache/config` · `GET /api/cache` | Response cache management. |
 
 Coordinator port defaults to 8000; override with `MATRIX_COORDINATOR_PORT`.
 
@@ -410,8 +376,7 @@ Key behaviours:
 | `GET  /api/mlx/health` | Per-port health probe; `{ok, backends}` |
 | `GET  /api/mlx/pressure` | Inflight counters + session snapshot |
 | `GET  /api/mlx/agents` | MLX agent roster |
-| `GET  /api/mlx/modes` | Available modes + active |
-| `POST /api/mlx/modes/active` | Set active mode |
+| `GET  /api/mlx/modes` | Available modes; `active` is always `flat` |
 | `POST /api/mlx/session/clear` | Explicit session flush |
 
 The legacy Python coordinator (`service.py`, `:3003`) is **decommissioned** as of MS-144 — it no longer starts on `brewctl up`. Its package survived it and was renamed `orchestration/mlx_coordinator/` → `orchestration/orchestrate/` (Aug 2026), since what still runs there is the engine-agnostic orchestrate sidecar, not an MLX coordinator.
@@ -486,22 +451,3 @@ The **📊 Live Statistics** tab on Workspace Prompt surfaces live runtime healt
 Telemetry endpoints: `/api/kv-pressure`, `/api/mlx/pressure` (falls back to `/api/memory`
 for host memory on plain builds).
 
-### RSS event feeds (opt-in)
-
-Set `"coordinator": { "rss": { "enabled": true, "max_items": 100 } }` in
-`swarm-config.json` to register the `/api/rss/*` routes (RSS 2.0 XML). When
-disabled (the default — no `rss` key), the routes return 404. No UI panel reads
-these feeds.
-
-**Events are only published by the in-process MLX build** (`MATRIX_MLX_INPROC=1`),
-since the publishers live in `model_registry_embed.cpp` /
-`model_registry_prompt_cache.cpp`:
-
-| Category | Event | Trigger |
-|---|---|---|
-| History | `MLX model loaded: <id>` | first in-process generation for a model |
-| History | `MLX model evicted: <id>` (`reason=idle`) | `evict_idle()` reclaims an idle resident model |
-| Token Regulation | `Prompt-cache sessions evicted: N` | idle prompt-cache session sweep |
-
-On a plain (non-INPROC) coordinator the feeds are served but stay empty — there
-are no compiled publishers.

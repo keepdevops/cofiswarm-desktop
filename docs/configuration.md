@@ -17,12 +17,10 @@
    python3 ccc_scripts/build_swarm_config.py
    ```
 
-2. **Coordinator fallback order** (file path only; env service unchanged):
+2. **Coordinator fallback order:**
    - Path from `--config` (default `swarm-config.json`)
    - Else readable `./swarm-config.json`
    - Else the coordinator exits with an error naming the command above
-
-`MATRIX_SWARM_CONFIG_SERVICE` skips this fallback.
 
 ## MS-68 agent fields (MLX memory foundation)
 

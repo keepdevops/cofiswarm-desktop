@@ -12,6 +12,12 @@ void handle_mode_agents_put(CoordinatorState& st,
 {
     try {
         auto body = json::parse(req.body);
+        if (const std::string bad = modes_put_impl::type_error(body); !bad.empty()) {
+            std::cerr << "❌ [modes/" << mode_name << "/agents] refused: " << bad << std::endl;
+            res.status = 400;
+            res.set_content(json({{"error", bad}, {"mode", mode_name}}).dump(), "application/json");
+            return;
+        }
         const bool has_agents  = body.contains("agents") && body["agents"].is_array();
         const bool has_max     = body.contains("max_select") && body["max_select"].is_number_integer();
         const bool has_synth   = body.contains("synthesizer")

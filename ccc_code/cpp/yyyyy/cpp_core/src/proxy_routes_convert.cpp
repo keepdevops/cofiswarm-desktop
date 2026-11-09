@@ -5,6 +5,7 @@
 #include <string>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <iostream>
 
 void register_convert_routes(httplib::Server& svr, const std::string& proj_root) {
     convert_load_jobs();
@@ -18,7 +19,8 @@ void register_convert_routes(httplib::Server& svr, const std::string& proj_root)
         cors(res);
         json body;
         try { body = json::parse(req.body); }
-        catch (...) {
+        catch (const std::exception& e) {
+            std::cerr << "[convert] refused: invalid JSON: " << e.what() << std::endl;
             res.status = 400;
             res.set_content(json{{"error","invalid JSON"}}.dump(), "application/json");
             return;

@@ -62,7 +62,11 @@ export function useCoordinatorState(online) {
   // Refresh agent metadata from swarm config whenever coordinator comes online.
   useEffect(() => {
     if (!online) return;
-    Promise.all([fetchSwarmConfig().catch(() => null), fetchModels().catch(() => [])])
+    // Each failure is logged; the other half still fills what it can.
+    Promise.all([
+      fetchSwarmConfig().catch((err) => { console.error('useCoordinatorState: loading the swarm config failed:', err); return null; }),
+      fetchModels().catch((err) => { console.error('useCoordinatorState: loading the model list failed:', err); return []; }),
+    ])
       .then(([cfg, models]) => {
         if (!mountedRef.current || !cfg?.agents) return;
         const pathToBackend = Object.fromEntries((models || []).map(m => [m.path, m.backend]));

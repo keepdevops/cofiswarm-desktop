@@ -16,8 +16,7 @@
 #include "kv_auto_clear.h"
 #include "rl_trajectory_logger.h"
 #include "swarm_supervisor.h"
-#include "coordinator_routes_push.h"
-#include "rss_generator.h"
+#include "distillation_push.h"
 #include "token_ledger.h"
 #include <algorithm>
 #include <cmath>
@@ -94,12 +93,8 @@ void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState
             // Hard-stop on overrun when configured
             if (st.reject_on_overrun && ledger.overrun()) {
                 session_context::clear();
-                // RSS Token Regulation event (no-op unless rss.enabled).
-                rss_generator::publish(rss_generator::Category::TokenRegulation,
-                    "Token budget exceeded",
-                    "session=" + dreq.session_id
-                    + " consumed=" + std::to_string(ledger.consumed)
-                    + " budget=" + std::to_string(ledger.budget));
+                std::cerr << "❌ [dispatch] token budget exceeded: session=" << dreq.session_id
+                          << " consumed=" << ledger.consumed << " budget=" << ledger.budget << "\n";
                 res.status = 429;
                 res.set_content(json({
                     {"error",      "token_budget_exceeded"},
@@ -159,8 +154,6 @@ void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState
                     dreq.kv_pressure, recent, true);
                 if (supv.any_intervention) {
                     mode_agents = swarm_supervisor::apply(mode_agents, supv);
-                    std::lock_guard<std::mutex> lk(st.supervisor_audit_mutex);
-                    st.supervisor_audit.push_back(supv.audit_entry);
                 }
                 supervisor_meta = supv.audit_entry;
             }
@@ -242,12 +235,6 @@ void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState
             // Gated by the per-session save_to_rag flag (default true).
             if (dreq.save_to_rag)
                 dispatch_post::ingest_agent_responses(envelope, dreq);
-
-            // RSS History event (no-op unless rss.enabled).
-            rss_generator::publish(rss_generator::Category::History,
-                "Dispatch: " + mode_name,
-                "agents=" + std::to_string(mode_agents.size())
-                + " wall_ms=" + std::to_string(envelope["meta"].value("wall_ms", 0.0)));
 
             session_context::clear();
             res.set_content(envelope.dump(), "application/json");

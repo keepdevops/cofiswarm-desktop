@@ -3,9 +3,9 @@
 
 #include "model_registry_prompt_cache.h"
 #include "model_registry_prompt_cache_codegen.h"  // build_stream_setup (pure)
-#include "rss_generator.h"
 
 #include <Python.h>
+#include <iostream>
 #include <atomic>
 
 namespace model_mem {
@@ -44,12 +44,9 @@ int evict_prompt_cache_sessions(int idle_secs) {
     if (rm) remaining = static_cast<int>(PyLong_AsLong(rm));
 
     g_sess_count.store(remaining);
-    if (evicted > 0) {
-        rss_generator::publish(rss_generator::Category::TokenRegulation,
-            "Prompt-cache sessions evicted: " + std::to_string(evicted),
-            "remaining=" + std::to_string(remaining)
-            + " idle_secs=" + std::to_string(idle_secs));
-    }
+    if (evicted > 0)
+        std::cout << "🧠 [mlx] prompt-cache sessions evicted: " << evicted << " remaining="
+                  << remaining << " idle_secs=" << idle_secs << std::endl;
     return evicted;
 }
 

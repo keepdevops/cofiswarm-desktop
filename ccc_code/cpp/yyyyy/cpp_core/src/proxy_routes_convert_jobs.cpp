@@ -7,6 +7,7 @@
 #include <fstream>
 #include <random>
 #include <sys/wait.h>
+#include <iostream>
 
 std::mutex                        convert_jobs_mu;
 std::map<std::string, ConvertJob> convert_jobs;
@@ -47,7 +48,9 @@ bool convert_refresh_job(ConvertJob& j) {
                 j.pct    = parsed.value("pct",    j.pct);
                 j.output = parsed.value("output", j.output);
                 if (parsed.contains("error")) j.error = parsed["error"].get<std::string>();
-            } catch (...) {}
+            } catch (const std::exception& e) {
+                std::cerr << "[convert] job " << j.id << ": unreadable progress line: " << e.what() << std::endl;
+            }
         }
     }
 
