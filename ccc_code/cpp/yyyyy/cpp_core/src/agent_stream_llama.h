@@ -12,6 +12,7 @@
 #include "httplib.h"
 #include "json.hpp"
 #include "kv_router.h"
+#include "kv_slots_reply.h"
 #include "agent_inflight.h"
 #include "session_context.h"
 #include "token_ledger.h"
@@ -121,9 +122,11 @@ inline std::string stream_llama(const Agent& agent,
         // reused-vs-recomputed ratio. total_ptoks = cached + evaluated.
         long total_ptoks = -1, cached_ptoks = -1;
         long ctoks = static_cast<long>(accumulated.size() / 4 + 1);
+        int slot = -1;  // which slot now holds this agent's KV (patched llama-server)
         if (!last_data.empty()) {
             try {
                 auto j = json::parse(last_data);
+                slot = kv_slots::reply_slot(agent, j);
                 if (j.contains("usage")) {
                     const auto& u = j["usage"];
                     if (u.contains("prompt_tokens"))     total_ptoks = u["prompt_tokens"].get<long>();
@@ -142,11 +145,14 @@ inline std::string stream_llama(const Agent& agent,
                         total_ptoks = t["tokens_evaluated"].get<long>()
                                       + (cached_ptoks > 0 ? cached_ptoks : 0);
                 }
-            } catch (...) {}
+            } catch (const std::exception& e) {
+                std::cerr << "[agent_stream] " << agent.name << ": unreadable final frame: " << e.what() << std::endl;
+            }
         }
         if (total_ptoks < 0)
             total_ptoks = static_cast<long>((system_prompt.size() + prompt.size()) / 4 + 1);
         if (ctoks <= 0) { ctoks = 1; for (char c : accumulated) if (c == ' ') ++ctoks; }
+        if (slot >= 0) kv_slots::note(agent.port, slot, agent.name, total_ptoks, ctoks, cached_ptoks);
         agent_metrics::record(agent.name, ms, ctoks, total_ptoks, cached_ptoks);
         token_ledger::add(session_context::current(), total_ptoks, ctoks);
     }

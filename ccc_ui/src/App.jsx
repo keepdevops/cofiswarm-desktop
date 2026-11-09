@@ -21,7 +21,7 @@ function App() {
 
   const {
     responses, finalAnswer, loading, error, history, online, onlineKnown,
-    submit, loadHistory, checkStatus,
+    submit, stop, loadHistory, checkStatus,
     setResponses, setFinalAnswer, lastMeta, setLastMeta,
     currentSession, setCurrentSession,
     activeAgents, modes, activeMode, kvReadings, kvHistory, hostMemory,
@@ -58,7 +58,7 @@ function App() {
   const layoutProps = useAppLayoutProps({
     online, onlineKnown, activeAgents, hostMemory, activeMode, modes, handleModeChange, handleDeployed,
     kvReadings, kvHistory, responses, finalAnswer, loading, error, currentSession, lastMeta,
-    stageOutputs, history, handleSubmit, handleClearSession, handleSwitchSession,
+    stageOutputs, history, handleSubmit, stop, handleClearSession, handleSwitchSession,
     theme, setTheme, showHelp, handleOpenHelp, setShowHelp,
   });
 

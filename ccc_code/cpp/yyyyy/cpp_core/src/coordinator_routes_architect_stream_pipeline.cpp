@@ -5,6 +5,7 @@
 #include "modes/pipeline_prompts.h"
 #include "modes/router_selected_parse.h"
 
+#include <iostream>
 #include <map>
 #include <unordered_set>
 
@@ -39,6 +40,7 @@ void run_stream_pipeline_mode(const std::vector<Agent>& agents,
     int total = (int)order.size();
     int step = 0;
     std::string prev_agent, prev_output;
+    std::string verdict_agent, verdict;  // a reviewer's word on prev_output, if any
     for (const Agent* a : order) {
         ++step;
         write_event("stage", nlohmann::json({
@@ -46,7 +48,7 @@ void run_stream_pipeline_mode(const std::vector<Agent>& agents,
         }).dump());
         std::string staged = prev_agent.empty()
             ? prompt
-            : build_pipeline_staged_user_prompt(prompt, prev_agent, prev_output);
+            : build_pipeline_staged_user_prompt(prompt, prev_agent, prev_output, verdict_agent, verdict);
         std::string assembled;
         auto on_chunk = [&](const std::string& delta) {
             assembled += delta;
@@ -68,8 +70,18 @@ void run_stream_pipeline_mode(const std::vector<Agent>& agents,
         }
         outputs[a->name] = assembled;
         participants.push_back(a->name);
-        prev_agent = a->name;
-        prev_output = assembled;
+        if (!prev_agent.empty() && is_pipeline_verdict(assembled)) {
+            // A verdict judges the work before it; hand on both, not the word alone.
+            std::cerr << "[pipeline] " << a->name << " gave a verdict (" << assembled.size()
+                      << " chars); handing on " << prev_agent << "'s work with it" << std::endl;
+            verdict_agent = a->name;
+            verdict = assembled;
+        } else {
+            prev_agent = a->name;
+            prev_output = assembled;
+            verdict_agent.clear();
+            verdict.clear();
+        }
         write_event("agent_done", nlohmann::json({{"agent", a->name}}).dump());
     }
     run_stream_synthesis(synth_agent, prompt, mode, participants, outputs, cancel, write_event);

@@ -261,6 +261,9 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
                              mode_id, event.agent_id, event.text)
                 await send("error", json.dumps(
                     {"agent_id": event.agent_id, "error": event.text}))
+    except ConnectionResetError:  # Stop, reload or a closed tab: a normal end, nobody to tell
+        logger.info("orchestrate/stream: mode=%s session=%s stopped: client disconnected", mode_id, session_id)
+        return resp
     except Exception as exc:
         logger.error("orchestrate/stream: mode=%s session=%s failed: %s",
                      mode_id, session_id, exc)

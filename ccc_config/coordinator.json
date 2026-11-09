@@ -7,6 +7,9 @@
         "synthesis_policy": "summary",
         "synthesizer": "synthesis"
       },
+      "pipeline": {
+        "synthesizer": "synthesis"
+      },
       "router": {
         "classifier": "foreman",
         "max_select": 2

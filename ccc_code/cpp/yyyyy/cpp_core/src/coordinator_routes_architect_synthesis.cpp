@@ -44,6 +44,8 @@ void run_stream_synthesis(
                 json({{"agent", synth_agent->name}, {"delta", delta}}).dump());
             i += n;
         }
+        // The merged answer is the run's final: saved as _final, read by follow-ups.
+        if (!final_text.empty()) outputs[synth_agent->name] = final_text;
     } else {
         std::string sp = synthesis_budget::build_stream_synthesis_prompt(
             prompt, pairs, synth_agent);
@@ -54,8 +56,10 @@ void run_stream_synthesis(
                 json({{"agent", synth_agent->name}, {"delta", delta}}).dump());
         };
         try {
-            agent_stream::stream_agent(*synth_agent,
+            const std::string merged = agent_stream::stream_agent(*synth_agent,
                 synth_agent->system_prompt, sp, on_chunk, cancel);
+            // Not on a failure: an engine notice is not the run's answer.
+            if (!merged.empty()) outputs[synth_agent->name] = merged;
         } catch (const agent_stream::EngineError& e) {
             write_event("token", json({{"agent", synth_agent->name},
                 {"delta", agent_stream::engine_notice(streamed, e.what())}}).dump());

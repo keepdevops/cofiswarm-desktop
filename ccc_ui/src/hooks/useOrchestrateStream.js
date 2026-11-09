@@ -49,7 +49,7 @@ export function runOrchestrateStream({
   const agentFailures = [];
 
   return new Promise((resolve, reject) => {
-    cancelRef.current = submitOrchestrateStream(
+    const abort = submitOrchestrateStream(
       orchestrateMode,
       prompt,
       orchestrateParams,
@@ -117,5 +117,7 @@ export function runOrchestrateStream({
         },
       },
     );
+    // Stopped or superseded: show what had arrived and settle (see useSwarmSubmit).
+    cancelRef.current = () => { abort(); flushNow(); resolve(null); };
   });
 }

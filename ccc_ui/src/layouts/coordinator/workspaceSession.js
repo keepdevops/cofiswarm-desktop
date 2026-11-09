@@ -45,10 +45,16 @@ export function joinAgentReplies(record) {
   return names.map((n) => `**${n}**\n${text(n)}`).join('\n\n');
 }
 
+export const STOPPED_NOTE = 'Stopped. The reply above is incomplete.';
+export const STOPPED_EMPTY_TEXT = 'Stopped before any agent replied.';
+
+/** A stopped run's reply: what had arrived, marked incomplete. */
+export const stoppedReply = (text) => (text ? `${text}\n\n${STOPPED_NOTE}` : STOPPED_EMPTY_TEXT);
+
 export function entryToReply(entry) {
   if (!entry) return '';
-  if (entry._final) return entry._final;
-  return joinAgentReplies(entry);
+  const text = entry._final || joinAgentReplies(entry);
+  return entry._stopped ? stoppedReply(text) : text;
 }
 
 /**

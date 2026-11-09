@@ -1,7 +1,8 @@
 """Tree-of-thought — generate K candidate branches, score them, recurse on the best.
 
 A scorer agent rates each branch on a 0-10 scale; branches below `prune_below`
-are dropped. We descend `depth` levels, then return the highest-scored leaf.
+are dropped. We descend `depth` levels, then the generator writes the answer
+from the winning chain of steps (the chain itself if that call fails).
 """
 from __future__ import annotations
 
@@ -20,6 +21,8 @@ logger = logging.getLogger(__name__)
 _PRIOR = "Reasoning so far"
 _CANDIDATE = "Candidate answer"
 _SCORE_TASK = "Rate how well the candidate answers the request. Reply with a single number 0-10."
+_ANSWER_TASK = ("Using the reasoning so far, write the final answer to the request. "
+                "Give the answer itself, in the length and form the request asks for.")
 
 
 class TreeOfThoughtMode(OrchestrationMode):
@@ -130,8 +133,35 @@ class TreeOfThoughtMode(OrchestrationMode):
                 break
             best_prefix = f"{best_prefix}\n\n{top_branch}" if best_prefix else top_branch
 
+        # The steps are reasoning toward the answer, not the answer: a request for
+        # a name got back "Step 3: Brainstorming Session". The generator answers last.
+        answer = ""
+        if best_prefix:
+            yield Event(kind="agent_start", agent_id=gen_id, meta={"role": "answer"})
+            answer = await self._answer(gen_backend, gen_cfg, query, rag_block, best_prefix)
+            yield Event(kind="agent_end", agent_id=gen_id)
         yield Event(
             kind="result",
-            text=best_prefix,
+            text=answer or best_prefix,
             meta={"mode": "tree_of_thought", "depth": depth, "branching": branching},
         )
+
+    @staticmethod
+    async def _answer(backend, cfg, query: str, rag_block: str, steps: str) -> str:
+        """The final answer from the chosen steps, or "" (logged) if none came back."""
+        scaffold = render_prompt(query, rag=rag_block, task=_ANSWER_TASK, sections=[(_PRIOR, " ")])
+        room = prompt_room(cfg, cfg.max_tokens, scaffold)
+        prompt = render_prompt(query, rag=rag_block, task=_ANSWER_TASK,
+                               sections=[(_PRIOR, clamp_text(steps, room, keep="tail"))])
+        buf: list[str] = []
+        try:
+            async for c in backend.generate_stream(GenerateRequest(prompt=prompt, max_tokens=cfg.max_tokens)):
+                if c.text:
+                    buf.append(c.text)
+        except Exception as exc:
+            logger.error("tot: final answer failed, returning the reasoning steps: %s", exc)
+            return ""
+        answer = "".join(buf).strip()
+        if not answer:
+            logger.error("tot: final answer came back empty; returning the reasoning steps")
+        return answer

@@ -407,6 +407,7 @@ body[data-theme="light"] .cf-session__title { color: var(--color-text-body); }
 .cf-composer__input { border-radius: 999px; }
 .cf-send { flex: none; width: 48px; height: 48px; border-radius: 50%; border: none; background: var(--cf-blue); color: #fff; font-size: 1.1rem; cursor: pointer; }
 .cf-send:disabled { opacity: 0.4; cursor: not-allowed; }
+.cf-send--stop { background: var(--color-error); }
 
 /* Workspace Agents tab — Active Agents with per-agent cache usage. Fills the
    column and scrolls internally so the header stays pinned. */

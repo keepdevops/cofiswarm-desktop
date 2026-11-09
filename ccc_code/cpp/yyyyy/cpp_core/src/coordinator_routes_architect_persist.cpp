@@ -12,11 +12,18 @@ void persist_stream_run(
     const std::map<std::string, std::string>& outputs,
     CoordinatorState& st,
     const WriteEventFn& write_event,
-    const nlohmann::json& shown)
+    const nlohmann::json& shown,
+    const std::string& final_text,
+    bool stopped)
 {
     RunRecord r;
+    r.stopped = stopped;
     for (const auto& [name, text] : outputs) r.agents[name] = text;
     r.shown = shown;
+    if (!final_text.empty()) {
+        r.final = final_text;                       // history "_final"
+        r.session_extra["final"] = final_text;      // "Previous final answer" in a follow-up
+    }
     r.prompt        = user_prompt;
     r.temperature   = temperature;
     r.timestamp_ms  = std::chrono::duration_cast<std::chrono::milliseconds>(

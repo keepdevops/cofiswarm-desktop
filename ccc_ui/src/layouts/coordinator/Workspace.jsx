@@ -13,7 +13,8 @@ import OrchestrationBar, { modeParamsOpts } from './OrchestrationBar';
 import LivePathways from './LivePathways';
 import { useModeGraph } from './useModeGraph';
 import { useReplyEdits } from './useReplyEdits';
-import { contextLabel, greeting, joinAgentReplies, NO_OUTPUT_TEXT, useCreatedGraphReset, shortSessionId } from './workspaceSession';
+import { useLiveRunCommit } from './useLiveRunCommit';
+import { contextLabel, greeting, joinAgentReplies, useCreatedGraphReset, shortSessionId } from './workspaceSession';
 
 /**
  * Step 3 — "Workspace". A live coordinator session. Prompts are sent through
@@ -26,7 +27,7 @@ export default function Workspace({
   patternName, activeMode = null, modes = [], agents, edges = [], caption = '', online, activeAgents = [],
   kvReadings = [], kvHistory = new Map(),
   responses, finalAnswer, loading, stageOutputs, error, currentSession, risk = null,
-  history = [], onSubmit, onConfigure, onClearSession, onSwitchSession, onModeChange,
+  history = [], onSubmit, onStop, onConfigure, onClearSession, onSwitchSession, onModeChange,
   pendingEdits = 0, onDiscardEdits, onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
   onShutdown, shuttingDown = false, shutdownError = null,
   autotunePlan = null, models = [], mapReady = false,
@@ -45,7 +46,6 @@ export default function Workspace({
   const [draft, setDraft] = useState('');
   const [awaiting, setAwaiting] = useState(false);
   const sentPromptRef = useRef('');    // the prompt the pending reply answers
-  const runStartedRef = useRef(false); // `loading` has risen for the pending send
   // Drop the previous run's responses until the next send. Parent state can lag.
   const [hiddenLive, setHiddenLive] = useState(false);
   const bodyRef = useRef(null);
@@ -75,23 +75,8 @@ export default function Workspace({
     }
   }, [messages, liveText, awaiting]);
 
-  // When a live run settles (loading falls, text or error arrived), commit the
-  // result into the transcript and stop showing the streaming block.
-  useEffect(() => {
-    if (loading) runStartedRef.current = true;
-    if (hiddenLive || !awaiting || loading) return;
-    let text = error ? `⚠ ${error}` : liveText;
-    if (!text) {
-      // Not started yet: `loading` just hasn't risen. Started and settled with
-      // nothing: say so, or the composer waits forever.
-      if (!runStartedRef.current) return;
-      console.error('Workspace: run finished with no output and no error.');
-      text = NO_OUTPUT_TEXT;
-    }
-    const livePrompt = error || text === NO_OUTPUT_TEXT ? undefined : sentPromptRef.current;
-    setMessages((m) => [...m, { id: `c${m.length}`, from: 'coordinator', text, livePrompt }]);
-    setAwaiting(false);
-  }, [hiddenLive, awaiting, loading, error, liveText]);
+  const { begin: beginRun, stop: stopRun, abandon: abandonRun } = useLiveRunCommit({
+    hiddenLive, awaiting, loading, error, liveText, sentPromptRef, setMessages, setAwaiting, onStop });
 
   const { editMessage, replyFor } = useReplyEdits({ messagesRef, setMessages, history });
 
@@ -101,7 +86,7 @@ export default function Workspace({
     stickRef.current = true; // re-pin: the user wants to watch their new reply
     setHiddenLive(false);
     sentPromptRef.current = text;
-    runStartedRef.current = false;
+    beginRun();
     setMessages((m) => [...m, { id: `u${m.length}`, from: 'user', text }]);
     setDraft('');
     if (typeof onSubmit === 'function') {
@@ -122,7 +107,7 @@ export default function Workspace({
         text: `Routing your request through the ${patternName} pattern across ${agents.length} agents… (offline demo)`,
       }]);
     }
-  }, [draft, awaiting, onSubmit, patternName, agents.length]);
+  }, [draft, awaiting, onSubmit, patternName, agents.length, beginRun]);
 
   // Start a fresh session: clear the live coordinator session (so a new
   // session_id is minted on the next prompt) and reset the transcript.
@@ -150,6 +135,7 @@ export default function Workspace({
   const switchSession = useCallback((sessionId) => {
     const entries = (history || []).filter((e) => e._session_id === sessionId);
     if (entries.length === 0) return;
+    abandonRun();
     stickRef.current = true; // rebuilt transcript starts pinned to the bottom
     const rebuilt = [greeting('history', patternName, agents.length)];
     entries.forEach((e, i) => {
@@ -164,7 +150,7 @@ export default function Workspace({
     setAwaiting(false);
     setTab('session');
     onSwitchSession?.(sessionId);
-  }, [history, patternName, agents.length, onSwitchSession, replyFor]);
+  }, [history, patternName, agents.length, onSwitchSession, replyFor, abandonRun]);
 
   const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
   const roster = activeAgents.length > 0 ? activeAgents : agents;
@@ -279,8 +265,13 @@ export default function Workspace({
           <div className="cf-composer">
             <input className="cf-input cf-composer__input" placeholder="Ask the coordinator team anything…"
               value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} />
-            <button type="button" className="cf-send" aria-label="Send" disabled={!draft.trim() || awaiting}
-              onClick={send}>➤</button>
+            {awaiting && onStop ? (
+              <button type="button" className="cf-send cf-send--stop" aria-label="Stop"
+                title="Stop this run and keep what has arrived" onClick={stopRun}>■</button>
+            ) : (
+              <button type="button" className="cf-send" aria-label="Send" disabled={!draft.trim() || awaiting}
+                onClick={send}>➤</button>
+            )}
           </div>
         </div>
       ) : (

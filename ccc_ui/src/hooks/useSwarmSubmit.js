@@ -45,7 +45,7 @@ export function useSwarmSubmit({
     const streamFn = backend === 'mlx' ? submitPromptStreamMlx : submitPromptStream;
 
     return new Promise((resolve, reject) => {
-      cancelRef.current = streamFn(prompt, temperature, requestOpts,
+      const abort = streamFn(prompt, temperature, requestOpts,
         buildStreamCallbacks({
           assembled, scheduleFlush, flushNow, cancelFlush,
           cancelRef, wallStart,
@@ -55,6 +55,9 @@ export function useSwarmSubmit({
           resolve, reject,
         }),
       );
+      // A stopped or superseded run settles with what had arrived, so the caller
+      // moves on instead of waiting on a stream that will never finish.
+      cancelRef.current = () => { abort(); flushNow(); resolve(null); };
     });
   }, [currentSession, backend, cancelRef,
       setLoading, setError, setResponses, setAgentErrors,
