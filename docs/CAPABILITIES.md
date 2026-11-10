@@ -156,7 +156,8 @@ Save As… / Delete** manage saved graphs, which is a separate feature.
 in memory, rewrites both the active and source config files, and clears the
 response cache (so old cached answers from the old prompt don't leak
 through). Useful for tuning `foreman` — the single biggest lever on router
-quality.
+quality. An empty or whitespace-only prompt is refused with HTTP 400, so an
+agent's role can't be wiped by accident.
 
 UI: **✎ Edit → Role / Prompt** changes the system prompt at the next launch.
 

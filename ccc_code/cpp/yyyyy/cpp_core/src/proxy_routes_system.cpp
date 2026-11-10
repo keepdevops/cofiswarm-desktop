@@ -136,17 +136,24 @@ void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_
         httplib::Client coord("127.0.0.1", g_env.coordinator_port);
         coord.set_connection_timeout(5);
         coord.set_read_timeout(300);
+        // Forward the request target exactly as the browser sent it. req.path is
+        // already decoded, so a name holding "?", "#" or "%" (a graph called
+        // "a?b" arrives as /api/graphs/a%3Fb) was re-sent as /api/graphs/a?b and
+        // the coordinator saved it as "a". The raw target comes from a parsed
+        // request line, so it holds no CR/LF and needs no re-encoding.
+        coord.set_path_encode(false);
+        const std::string& target = req.target.empty() ? req.path : req.target;
         httplib::Result r;
         if (req.method == "POST" || req.method == "PUT") {
             std::string ct = req.get_header_value("Content-Type");
             const char* mime = ct.empty() ? "application/json" : ct.c_str();
             r = (req.method == "POST")
-                ? coord.Post(req.path.c_str(), req.body, mime)
-                : coord.Put (req.path.c_str(), req.body, mime);
+                ? coord.Post(target.c_str(), req.body, mime)
+                : coord.Put (target.c_str(), req.body, mime);
         } else if (req.method == "DELETE") {
-            r = coord.Delete(req.path.c_str());
+            r = coord.Delete(target.c_str());
         } else {
-            r = coord.Get(req.path.c_str());
+            r = coord.Get(target.c_str());
         }
         if (r) {
             res.status = r->status;

@@ -1,5 +1,6 @@
 #pragma once
 #include "json.hpp"
+#include "json_kind.h"
 #include <string>
 
 using json = nlohmann::json;
@@ -20,31 +21,7 @@ struct StreamRequest {
 // Each optional field the stream route or its RAG step reads, with the JSON type
 // it must have. Absent or null takes the default. A wrong type used to throw
 // mid-read, and the whole body then became the prompt.
-enum class Kind { String, Bool, Number, Integer, Object, Array };
-
-inline bool kind_ok(const json& v, Kind k) {
-    switch (k) {
-        case Kind::String:  return v.is_string();
-        case Kind::Bool:    return v.is_boolean();
-        case Kind::Number:  return v.is_number();
-        case Kind::Integer: return v.is_number_integer();
-        case Kind::Object:  return v.is_object();
-        case Kind::Array:   return v.is_array();
-    }
-    return false;
-}
-
-inline const char* kind_name(Kind k) {
-    switch (k) {
-        case Kind::String:  return "a string";
-        case Kind::Bool:    return "true or false";
-        case Kind::Number:  return "a number";
-        case Kind::Integer: return "a whole number";
-        case Kind::Object:  return "an object";
-        case Kind::Array:   return "a list";
-    }
-    return "?";
-}
+using json_kind::Kind;
 
 inline std::string check_fields(const json& j) {
     static const std::pair<const char*, Kind> fields[] = {
@@ -58,8 +35,8 @@ inline std::string check_fields(const json& j) {
     };
     for (const auto& [name, kind] : fields) {
         if (!j.contains(name) || j[name].is_null()) continue;
-        if (!kind_ok(j[name], kind))
-            return std::string("'") + name + "' must be " + kind_name(kind);
+        if (!json_kind::ok(j[name], kind))
+            return std::string("'") + name + "' must be " + json_kind::name(kind);
     }
     return "";
 }

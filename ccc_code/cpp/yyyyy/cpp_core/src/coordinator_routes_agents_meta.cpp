@@ -17,6 +17,15 @@ void register_coordinator_routes_agents_meta(httplib::Server& svr, CoordinatorSt
                                 "application/json");
                 return;
             }
+            // A blank prompt would silently wipe the agent's role, live and on disk.
+            if (body["system_prompt"].get<std::string>().find_first_not_of(" \t\r\n\f\v")
+                    == std::string::npos) {
+                std::cerr << "❌ [agents/prompt PUT] refused '" << name << "': empty system_prompt" << std::endl;
+                res.status = 400;
+                res.set_content(json({{"error","'system_prompt' must not be empty"}}).dump(),
+                                "application/json");
+                return;
+            }
             if (!agent_name_in_persisted_roster(st.swarm_paths(), name)) {
                 res.status = 404;
                 res.set_content(json({{"error","unknown agent"},{"name",name}}).dump(),

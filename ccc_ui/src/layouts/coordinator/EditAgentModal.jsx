@@ -2,6 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { BACKENDS, shortModel } from './coordinatorData';
 import useDialogDismiss from '../../hooks/useDialogDismiss';
 
+// The range POST /api/configure accepts (proxy_configure_agent_check.h), so an
+// edit the dialog allows never fails at Launch.
+const CONTEXT_MIN = 512;
+const CONTEXT_MAX = 262144;
+
 // Normalise a catalogue entry into a select option. Live models are objects
 // ({ name, path, backend }); the static fallback is a bare string. The option's
 // `value` is the absolute path so launch sends a valid local path, and `backend`
@@ -89,8 +94,9 @@ export default function EditAgentModal({ agent, models, takenNames = [], onSave,
     if (context === undefined && agent.context != null) {
       setError('Context is required (the agent cannot launch without one).'); return;
     }
-    if (Number.isNaN(context) || (context !== undefined && context < 256)) {
-      setError('Context must be a whole number ≥ 256 (tokens).'); return;
+    if (Number.isNaN(context)
+        || (context !== undefined && (context < CONTEXT_MIN || context > CONTEXT_MAX))) {
+      setError(`Context must be a whole number from ${CONTEXT_MIN} to ${CONTEXT_MAX} (tokens).`); return;
     }
     if (Number.isNaN(ctxCap) || (ctxCap !== undefined && ctxCap < 256)) {
       setError('Max KV cache must be a whole number ≥ 256 (tokens).'); return;
@@ -129,7 +135,7 @@ export default function EditAgentModal({ agent, models, takenNames = [], onSave,
         <div className="cf-backends__row">
           <label className="cf-field" style={{ flex: 1 }}>
             <span className="cf-field__label">Context (tokens)</span>
-            <input className="cf-input" type="number" min={256} step={256}
+            <input className="cf-input" type="number" min={CONTEXT_MIN} max={CONTEXT_MAX} step={256}
               placeholder="model default"
               value={draft.context ?? ''} onChange={setNum('context')} />
           </label>

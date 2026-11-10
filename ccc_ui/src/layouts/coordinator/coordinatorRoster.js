@@ -92,7 +92,7 @@ export function buildDeployRoster(roles, wizardAgents, roleModels = {}, catalog 
       model: a.model,
       engine: normalizeBackend(a.backend) || DEFAULT_BACKEND,
       backend: normalizeBackend(a.backend) || DEFAULT_BACKEND,
-      system_prompt: a.role || `${a.name} agent`,
+      system_prompt: a.role?.trim() ? a.role : `${a.name} agent`,  // never blank
       context: overrides.context !== undefined ? overrides.context : DEFAULT_NODE_CONTEXT,
       ...(overrides.ctx_cap !== undefined ? { ctx_cap: overrides.ctx_cap } : {}),
       ...(overrides.temperature !== undefined ? { temperature: overrides.temperature } : {}),
