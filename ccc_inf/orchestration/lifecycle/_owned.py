@@ -62,7 +62,7 @@ OWNER_MARKER_PATTERN = _apply_slots(owned_marker())
 _OWNED_MODULES = (
     "orchestration.orchestrate.sidecar",
     "orchestration.mlx_coordinator.sidecar",
-    "orchestration.files.service",
+    "orchestration.files.service",  # removed sidecar; a pre-removal stack may still run it
     "rag-ingest-server.py",
 )
 

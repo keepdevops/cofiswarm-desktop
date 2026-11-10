@@ -128,13 +128,20 @@ async def handle_retrieve(request: web.Request) -> web.Response:
     except Exception as exc:
         logger.error("retrieve: bad JSON: %s", exc)
         raise web.HTTPBadRequest(reason="invalid JSON")
-    query = (body.get("query") or "").strip()
-    if not query:
-        raise web.HTTPBadRequest(reason="'query' required")
-    k = max(1, int(body.get("k", 3)))
-    raw_sources = body.get("sources")
+    raw_query, k, raw_sources = body.get("query"), body.get("k", 3), body.get("sources")
+    problem = None
+    if not isinstance(raw_query, str) or not raw_query.strip():
+        problem = "'query' must be a non-empty string"
+    elif isinstance(k, bool) or not isinstance(k, int) or k < 1:
+        problem = "'k' must be a positive integer"
+    elif raw_sources is not None and not isinstance(raw_sources, list):
+        problem = "'sources' must be a list of source paths"
+    if problem:
+        logger.error("retrieve: refused: %s", problem)
+        raise web.HTTPBadRequest(reason=problem)
+    query = raw_query.strip()
     sources = [s for s in raw_sources if isinstance(s, str) and s.strip()] \
-        if isinstance(raw_sources, list) else None
+        if raw_sources else None
     try:
         hits = await retrieve(query, embedder=request.app["embedder"],
                               store=request.app["store"], k=k, sources=sources or None)

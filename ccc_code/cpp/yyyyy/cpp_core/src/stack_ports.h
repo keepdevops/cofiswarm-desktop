@@ -14,7 +14,6 @@ constexpr int kProxy = stack_defaults::kProxy;
 constexpr int kOrchestrate = stack_defaults::kOrchestrate;
 constexpr int kCoordinator = stack_defaults::kCoordinator;
 constexpr int kRag = stack_defaults::kRag;
-constexpr int kFiles = stack_defaults::kFiles;
 constexpr int kDynamicPortBase = stack_defaults::kDynamicPortBase;
 
 inline int from_env(const char* key, int fallback) {
@@ -54,9 +53,6 @@ inline int coordinator() {
 }
 inline int rag() {
     return from_env_alias(stack_defaults::kNameRag, stack_defaults::kAliasRag, kRag);
-}
-inline int files() {
-    return from_env_alias(stack_defaults::kNameFiles, stack_defaults::kAliasFiles, kFiles);
 }
 
 inline std::string loopback(int port, const char* path) {

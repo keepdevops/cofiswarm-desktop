@@ -3,8 +3,7 @@ import SwarmEditor from '../../components/SwarmEditor';
 import { parseFenceInfo } from '../../utils/codeExtractorFence.parse';
 import { normalizeLanguage } from '../../utils/codeExtractorDetect';
 
-// Session-workspace files use the same extension map as the files sidecar
-// (orchestration/files/session.py). .md / .markdown open in this editor.
+// .md / .markdown files open in this editor.
 const MARKDOWN_FILE = /\.(md|markdown)$/i;
 
 // A whole line of **name**: how a multi-agent reply labels each agent's part.

@@ -105,7 +105,7 @@ Starts:
 - **React UI** on `:3000`
 - **C++ proxy** on `:3002`
 - **C++ coordinator** on `:8000`
-- **Python sidecars**: orchestrate on `:3003`, RAG ingest on `:8001`, files on `:8002`
+- **Python sidecars**: orchestrate on `:3003`, RAG ingest on `:8001`
 - **Model servers** for the configured roster
 
 Open `http://localhost:3000`. To change the roster: on **Configure Agents** choose an engine and agents → **Workspace Prompt →** → **🚀 Launch Agent Swarm** → wait for **LIVE**.

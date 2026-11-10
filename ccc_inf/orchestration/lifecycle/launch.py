@@ -200,26 +200,6 @@ def run_launch() -> int:
         f.write(f"{sidecar_pid}\n")
     time.sleep(0.5)  # give sidecar time to bind before proxy starts forwarding
 
-    # Session file workspace sidecar (:8002) — backs the CodeMirror editor's
-    # open/save/copy against per-session sandboxed directories. Browser-direct
-    # loopback (like RAG :8001), so no proxy forwarding needed.
-    files_port = stack_port("FILES_SIDECAR_PORT", env)
-    stale_files = owned_pids_on_port(files_port)
-    if stale_files:
-        print(f"Stopping stale process on :{files_port} ...")
-        if kill_pids(stale_files):
-            logger.warning("stale :%d pids still alive", files_port)
-        else:
-            time.sleep(0.3)
-    print(f"Starting files sidecar (:{files_port}) ...")
-    files_pid = _spawn(
-        [python, "-m", "orchestration.files.service", "--port", str(files_port)],
-        logs / "files_sidecar.log",
-        env,
-    )
-    with pid_file.open("a") as f:
-        f.write(f"{files_pid}\n")
-
     # Bring up the model engines now so a headless `brewctl up` is fully usable
     # without the UI. Idempotent + non-fatal: see _configure.configure_engines.
     from ._configure import configure_engines
