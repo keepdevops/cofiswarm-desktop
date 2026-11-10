@@ -193,7 +193,7 @@ async def handle_documents_batch_delete(request: web.Request) -> web.Response:
 
 
 def make_app(embedder_name: str = "hash") -> web.Application:
-    app = web.Application(middlewares=[cors_middleware("GET, POST, DELETE, OPTIONS")], client_max_size=MAX_BODY_BYTES)
+    app = web.Application(middlewares=[cors_middleware("GET, POST, DELETE, OPTIONS", service="RAG")], client_max_size=MAX_BODY_BYTES)
     app["store"] = PgVectorStore()
     app["embedder"] = _pick_embedder(embedder_name)
     app["embedder_name"] = embedder_name

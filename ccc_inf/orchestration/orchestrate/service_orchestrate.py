@@ -184,7 +184,7 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
         "Cache-Control": "no-cache",
         "X-Accel-Buffering": "no",
     })
-    apply_cors(resp)
+    apply_cors(resp, request)
     await resp.prepare(request)
 
     async def send(event: str, data: str) -> None:

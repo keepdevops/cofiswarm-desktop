@@ -7,14 +7,9 @@
 using json = nlohmann::json;
 
 void register_proxy_orchestrate_routes(httplib::Server& svr) {
-    auto cors = [](httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
-    };
-
     // SSE streaming passthrough for Python orchestration modes.
     // Pre-flight validates mode + prompt before committing to 200 + chunked.
-    svr.Post("/api/orchestrate/stream", [cors](const httplib::Request& req, httplib::Response& res) {
-        cors(res);
+    svr.Post("/api/orchestrate/stream", [](const httplib::Request& req, httplib::Response& res) {
         res.set_header("Cache-Control", "no-cache");
         res.set_header("X-Accel-Buffering", "no");
         std::string req_body = req.body;
@@ -94,8 +89,7 @@ void register_proxy_orchestrate_routes(httplib::Server& svr) {
     });
 
     // Blocking JSON passthrough — returns full result once Python coord completes.
-    svr.Post("/api/orchestrate", [cors](const httplib::Request& req, httplib::Response& res) {
-        cors(res);
+    svr.Post("/api/orchestrate", [](const httplib::Request& req, httplib::Response& res) {
         try {
             json body;
             if (!http_body::parse_object(req, res, body, "orchestrate")) return;

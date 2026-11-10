@@ -11,12 +11,7 @@
 using json = nlohmann::json;
 
 void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_root) {
-    auto cors = [](httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
-    };
-
-    svr.Get("/api/swarm/status", [&cors](const httplib::Request&, httplib::Response& res) {
-        cors(res);
+    svr.Get("/api/swarm/status", [](const httplib::Request&, httplib::Response& res) {
         try {
             httplib::Client coord("127.0.0.1", g_env.coordinator_port);
             coord.set_connection_timeout(2);
@@ -43,8 +38,7 @@ void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_
     // out to scripts/start_vllm_servers.sh (which doesn't exist) with hardcoded
     // ports. vLLM is launched through the normal /api/configure spawn path.
 
-    svr.Post("/api/clear-cache", [&cors, proj_root](const httplib::Request&, httplib::Response& res) {
-        cors(res);
+    svr.Post("/api/clear-cache", [proj_root](const httplib::Request&, httplib::Response& res) {
         json result;
         try {
             // mlx_lm.server cannot clear its prompt cache over HTTP; restart
@@ -71,8 +65,7 @@ void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_
 
     // SSE must be forwarded as it arrives. The catch-all below reads the whole
     // coordinator body first, which holds every token until the agent finishes.
-    auto sse = [&cors](const httplib::Request& req, httplib::Response& res) {
-        cors(res);
+    auto sse = [](const httplib::Request& req, httplib::Response& res) {
         res.set_header("Cache-Control", "no-cache");
         res.set_header("X-Accel-Buffering", "no");
         const std::string path = req.path;
@@ -131,8 +124,7 @@ void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_
     svr.Post("/api/mlx/stream", sse);
 
     // Catch-all forward to coordinator
-    auto fwd = [&cors](const httplib::Request& req, httplib::Response& res) {
-        cors(res);
+    auto fwd = [](const httplib::Request& req, httplib::Response& res) {
         httplib::Client coord("127.0.0.1", g_env.coordinator_port);
         coord.set_connection_timeout(5);
         coord.set_read_timeout(300);

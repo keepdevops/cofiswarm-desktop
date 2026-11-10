@@ -99,6 +99,13 @@ interface. Export `MATRIX_BIND_HOST=127.0.0.1` for any ad-hoc launch. Bare `./pr
 also defaults `MATRIX_LLAMA_SERVER` to `/usr/local/bin/llama-server`, which exists on
 neither supported OS layout.
 
+**One origin rule on every service** (`origin_gate.h`; mirrored in
+`orchestration/http_cors.py`; keep them in step). A request with an `Origin` other than
+`http://localhost:<ui>` / `http://127.0.0.1:<ui>` (plus `MATRIX_ALLOWED_ORIGINS`, a comma
+list) gets a logged 403, and on a loopback bind `Host` must be loopback (DNS rebinding).
+Requests with no `Origin` (curl, brewctl, service-to-service) pass. Never go back to
+`Access-Control-Allow-Origin: *`: with no auth, any web page could drive the swarm.
+
 ## No link to the Go lineage
 
 This repo and `~/cofiswarm/repos` are **separate products** (Cofiswarm Desktop and

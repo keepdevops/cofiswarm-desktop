@@ -15,11 +15,9 @@
 namespace proxy_logs {
 
 using json = nlohmann::json;
-using CorsFn = std::function<void(httplib::Response&)>;
 
-inline void register_route(httplib::Server& svr, CorsFn cors, const std::string& proj_root) {
-    svr.Get("/api/logs", [cors, proj_root](const httplib::Request& req, httplib::Response& res) {
-        cors(res);
+inline void register_route(httplib::Server& svr, const std::string& proj_root) {
+    svr.Get("/api/logs", [proj_root](const httplib::Request& req, httplib::Response& res) {
         std::string raw = req.has_param("ports") ? req.get_param_value("ports")
                         : req.has_param("port")  ? req.get_param_value("port") : "";
         if (raw.empty()) {

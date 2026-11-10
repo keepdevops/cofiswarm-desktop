@@ -8,6 +8,7 @@
 
 #include "config/coordinator_config_validate.h"
 #include "stack_ports.h"
+#include "origin_gate.h"
 #include "modes/mode.h"
 
 #include <cstdlib>
@@ -72,15 +73,13 @@ int main(int argc, char* argv[]) {
         res.set_content(telemetry::Registry::instance().render(),
                         "text/plain; version=0.0.4");
     });
-    svr.set_default_headers({{"Access-Control-Allow-Origin", "*"}});
-    svr.set_pre_routing_handler(
-        [](const httplib::Request& req, httplib::Response&) {
+    origin_gate::install(svr, origin_gate::from_env(stack_ports::ui()), "Coordinator",
+        [](const httplib::Request& req) {
             telemetry::Registry::instance()
                 .counter("coordinator_http_requests_total",
                          "Coordinator HTTP requests handled.",
                          {{"method", req.method}})
                 .Increment();
-            return httplib::Server::HandlerResponse::Unhandled;
         });
 
     register_coordinator_routes(svr, state);

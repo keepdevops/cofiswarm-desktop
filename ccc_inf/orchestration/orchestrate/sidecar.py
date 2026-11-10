@@ -148,7 +148,7 @@ async def roster_middleware(request: web.Request, handler):
 
 
 def make_sidecar_app() -> web.Application:
-    app = web.Application(middlewares=[cors_middleware(), roster_middleware])
+    app = web.Application(middlewares=[cors_middleware(service="Orchestrate"), roster_middleware])
 
     async def on_startup(a: web.Application) -> None:
         # The DEPLOYED roster, not the stock ccc_config/agents/ one: those

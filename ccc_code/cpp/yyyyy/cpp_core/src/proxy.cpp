@@ -1,6 +1,8 @@
 #include "httplib.h"
 #include "matrix_env.h"
 #include "proxy_routes.h"
+#include "origin_gate.h"
+#include "stack_ports.h"
 
 #include <iostream>
 #include <string>
@@ -67,6 +69,7 @@ int main(int /*argc*/, char* argv[]) {
     svr.new_task_queue = [] { return new httplib::ThreadPool(PROXY_THREAD_POOL); };
     svr.set_keep_alive_timeout(PROXY_KEEPALIVE_SEC);
 
+    origin_gate::install(svr, origin_gate::from_env(stack_ports::ui()), "Proxy");
     register_proxy_routes(svr, proj_root);
 
     // Bind host — MATRIX_BIND_HOST pins loopback for the non-networked desktop
