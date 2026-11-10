@@ -186,8 +186,8 @@ auto-tune table sizes that roster from this machine's memory map
   into a dedicated CODE OUTPUT pane; SAVE CODE exports all agents' code blocks
   to one timestamped file.
 - **Broadcast history** — last 10 prompts + full responses, click to reload.
-- **Model converter** — GGUF → MLX conversion tooling (`scripts/gguf_to_mlx.py`,
-  `ModelConverter` UI).
+- **Model converter** — GGUF → MLX conversion from the CLI
+  (`ccc_scripts/convert-to-mlx.sh`, `ccc_scripts/gguf_to_mlx.py`).
 - **Quality passes, variant comparison, response rating, token budgets,
   trajectory/impact dashboards, distillation** — additional analysis panels.
 - **SSE streaming** end-to-end for both llama and MLX paths.

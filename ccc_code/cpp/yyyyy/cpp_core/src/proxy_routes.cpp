@@ -7,7 +7,6 @@
 #include "proxy_shutdown_swarm.h"
 #include "proxy_file_io.h"
 #include "proxy_models_scan.h"
-#include "proxy_routes_convert.h"
 #include "proxy_routes_orchestrate.h"
 #include "matrix_env.h"
 #include "host_memory.h"
@@ -108,6 +107,5 @@ void register_proxy_routes(httplib::Server& svr, const std::string& proj_root) {
 
     proxy_logs::register_route(svr, cors, proj_root);
     register_proxy_orchestrate_routes(svr);
-    register_convert_routes(svr, proj_root);
     register_proxy_system_routes(svr, proj_root);
 }

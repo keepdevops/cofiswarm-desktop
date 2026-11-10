@@ -77,8 +77,6 @@ coordinator rag_client_http.cpp
 proxy proxy.cpp
 proxy proxy_routes.cpp
 proxy proxy_routes_system.cpp
-proxy proxy_routes_convert.cpp
-proxy proxy_routes_convert_jobs.cpp
 proxy proxy_routes_orchestrate.cpp
 proxy proxy_file_io.cpp
 proxy proxy_models_scan.cpp
