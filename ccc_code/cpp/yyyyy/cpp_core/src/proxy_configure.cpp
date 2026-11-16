@@ -63,7 +63,10 @@ ConfigureResult handle_configure(const json& request_body, const std::string& pr
     // Size context and prompt cache from machine memory, across the WHOLE
     // roster (all groups share the pool) and before the diff, so a changed
     // plan respawns the groups it changes.
-    proxy_apply_memory_budget(built.pgs);
+    if (const std::string refusal = proxy_apply_memory_budget(built.pgs); !refusal.empty()) {
+        std::cerr << "[Configure] REJECTED: " << refusal << std::endl;
+        return {false, 422, {{"error", refusal}}};
+    }
 
     // Incremental diff: only respawn the port-groups that actually changed;
     // leave unchanged servers (and their loaded models) running.

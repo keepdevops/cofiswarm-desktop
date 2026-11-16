@@ -5,6 +5,7 @@
 #include "proxy_memory_budget_apply.h"
 #include "proxy_memory_budget.h"
 #include "gguf_kv_shape.h"
+#include "gpu_memory_limit.h"
 #include "gpu_detect.h"
 #include "proxy_cpu_pin.h"
 #include "host_memory.h"
@@ -17,6 +18,10 @@
 #include <sstream>
 #include <string>
 #include <sys/stat.h>
+
+#if defined(__APPLE__)
+#include <sys/sysctl.h>
+#endif
 
 namespace {
 
@@ -68,8 +73,24 @@ double kv_bytes_per_token(const PortGroup& g, std::string& why) {
     return per_layer_heads * (s.key_length * bk + s.value_length * bv);
 }
 
-[[maybe_unused]] bool on_gpu(const PortGroup& g) {
+bool on_gpu(const PortGroup& g) {
     return g.gpu_layers > 0 && arg_value(g.extra_args, "--device", "-dev") != "none";
+}
+
+#if defined(__APPLE__)
+std::string chip_name() {
+    char buf[128] = {};
+    size_t len = sizeof(buf) - 1;
+    if (sysctlbyname("machdep.cpu.brand_string", buf, &len, nullptr, 0) != 0) return "unknown chip";
+    return buf;
+}
+#endif
+
+std::string gb1(double bytes) {
+    std::ostringstream o;
+    o.precision(1);
+    o << std::fixed << bytes / kGiB;
+    return o.str();
 }
 
 std::string short_model(const std::string& p) {
@@ -79,11 +100,11 @@ std::string short_model(const std::string& p) {
 
 }  // namespace
 
-void proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log) {
+std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log) {
     const char* off = std::getenv("MATRIX_MEMORY_BUDGET");
     if (off && (std::string(off) == "off" || std::string(off) == "0")) {
         if (log) std::cout << "[Budget] MATRIX_MEMORY_BUDGET=off — roster context and cache used as-is\n";
-        return;
+        return "";
     }
 #if defined(__APPLE__)
     // Unified memory: a CPU pin frees no memory, it only runs on the slower
@@ -105,14 +126,32 @@ void proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log) {
 
     std::map<std::string, Pool> pools;
     pools["ram"] = {ram_total, ram_total * kRamUsableRatio, 0};
-#if !defined(__APPLE__)
+#if defined(__APPLE__)
+    // The Mac's GPU pool: Metal's working-set limit, a cap on host RAM (unified),
+    // sized exactly like a discrete card's VRAM. Unknown -> everything stays in
+    // "ram" at the fixed ratio, as before, and nothing is refused.
+    const GpuLimit gpu = gpu_memory_limit();
+    if (gpu.bytes > 0) {
+        Pool p{gpu.bytes, gpu.bytes, 0};
+        p.shares_host_ram = true;
+        pools["vram"] = p;
+        if (log)
+            std::cout << "[Budget] GPU limit " << gb1(gpu.bytes) << " GB (" << gpu.source << ") on "
+                      << chip_name() << ", " << gb1(ram_total) << " GB unified\n";
+    } else if (log) {
+        std::cerr << "[Budget] GPU limit unknown — sizing against " << kRamUsableRatio
+                  << " of RAM, no fit check\n";
+    }
+#else
     pools["vram"] = {vram_total, std::max(0.0, vram_total - kVramMarginBytes), 0};
 #endif
 
     std::vector<Group> groups;
     for (const auto& [port, g] : pgs) {
-        if (g.backend == "mlx") {
-            pools["ram"].reserved_bytes += static_cast<double>(models_scan_impl::mlx_dir_size(g.model));
+        if (g.backend == "mlx") {  // Metal on a Mac: its weights sit in the GPU pool
+            const double w = static_cast<double>(models_scan_impl::mlx_dir_size(g.model));
+            (pools.count("vram") && pools["vram"].shares_host_ram ? pools["vram"] : pools["ram"])
+                .reserved_bytes += w;
             continue;
         }
         if (g.backend == "vllm") {  // claims its gpu-memory-utilization slice up front
@@ -122,11 +161,9 @@ void proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log) {
         if (g.backend != "llama") continue;  // docker engines live outside this host's budget
         Group b;
         b.port = port;
-#if defined(__APPLE__)
-        b.pool = "ram";  // unified memory: Metal and CPU draw from the same pool
-#else
-        b.pool = on_gpu(g) ? "vram" : "ram";
-#endif
+        // Same rule on both OSes. A Mac's pins were lifted above, so its llama
+        // groups land in "vram" whenever the GPU limit is known.
+        b.pool = on_gpu(g) && pools.count("vram") ? "vram" : "ram";
         b.slots = g.parallel > 0 ? g.parallel : static_cast<int>(g.names.size());
         b.requested_ctx = std::min(g.context * b.slots, g.ctx_cap);
         std::string draft = g.draft_model;
@@ -141,16 +178,26 @@ void proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log) {
         if (!fixed.empty()) b.fixed_cache_ram_mib = std::max(0, std::atoi(fixed.c_str()));
         groups.push_back(b);
     }
-    if (groups.empty()) return;
+    const bool have_reserved = pools.count("vram") && pools["vram"].reserved_bytes > 0;
+    if (groups.empty() && !have_reserved) return "";
 
     const Plan plan = plan_memory_budget(groups, pools);
+    std::string refusal;
+    const auto vp = plan.pools.find("vram");
+    if (vp != plan.pools.end() && vp->second.weights_exceed && pools["vram"].shares_host_ram) {
+        const Pool& v = pools["vram"];
+        refusal = "GPU memory: model weights need " + gb1(vp->second.weights_bytes + v.reserved_bytes)
+            + " GB but this Mac's GPU limit is " + gb1(v.usable_bytes) + " GB ("
+            + gpu_memory_limit().source + "). Choose smaller models, run fewer distinct models, "
+            "or set MATRIX_MEMORY_BUDGET=off to launch anyway.";
+    }
     for (const auto& b : groups) {
         PortGroup& g = pgs[b.port];
         const Decision& d = plan.groups.at(b.port);
         if (d.shrunk) g.ctx_cap = d.ctx;  // spawn clamps -c to ctx_cap; the diff sees it
         g.cache_ram_mib = d.cache_ram_mib;
     }
-    if (!log) return;
+    if (!log) return refusal;
     for (const auto& [name, s] : plan.pools) {
         if (!s.known) {
             std::cerr << "[Budget] pool " << name << ": total unknown — its groups are not sized\n";
@@ -178,4 +225,5 @@ void proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log) {
             std::cerr << "[Budget] WARNING :" << b.port << " context reduced from "
                       << b.requested_ctx << " to " << d.ctx << " to fit machine memory\n";
     }
+    return refusal;
 }
