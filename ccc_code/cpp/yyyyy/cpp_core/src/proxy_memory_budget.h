@@ -9,8 +9,9 @@
 //     across servers and capped at llama.cpp's own 8192 MiB default. Unset, each
 //     server may grow to 8 GiB, so four servers could claim 32 GB of a 36 GB Mac.
 //
-// Pools: "ram" (host memory; also Apple Silicon's GPU, which is unified) and
-// "vram" (a discrete NVIDIA GPU's memory, for groups offloaded to it). Based on
+// Pools: "ram" (host memory) and "vram" (the GPU's memory: a discrete NVIDIA
+// card's VRAM, or on Apple Silicon the Metal working-set limit, which is a cap
+// on host RAM and so marked shares_host_ram). Based on
 // TOTAL memory, not current free, so the same roster always plans the same and
 // a reconfigure does not respawn servers because something else used memory.
 //
@@ -35,6 +36,9 @@ struct Pool {
     double total_bytes = 0;     // 0 = unknown: nothing in this pool is sized
     double usable_bytes = 0;    // total minus the margin kept for OS/other apps
     double reserved_bytes = 0;  // claimed by non-llama engines (vLLM gmu, MLX weights)
+    // True for a Mac's GPU pool: it is a cap on host RAM, not separate memory,
+    // so its weights, KV and reservations also come out of the "ram" pool.
+    bool shares_host_ram = false;
 };
 
 struct Group {
@@ -57,12 +61,19 @@ struct Decision {
 struct PoolSummary {
     double usable_bytes = 0, weights_bytes = 0, kv_requested_bytes = 0, kv_bytes = 0;
     bool known = false;
+    // Weights (+ per-server overhead + reservations) alone exceed the pool: no
+    // context makes the roster fit. The caller decides whether to refuse.
+    bool weights_exceed = false;
 };
 
 struct Plan {
     std::map<int, Decision> groups;            // by port
     std::map<std::string, PoolSummary> pools;  // by pool name
 };
+
+/** Bytes of a model the GPU holds when gpu_layers of n_layer layers are offloaded.
+ *  >= n_layer (or n_layer unknown) = all of it; <= 0 = none. */
+double gpu_resident_bytes(double file_bytes, int gpu_layers, int n_layer);
 
 Plan plan_memory_budget(const std::vector<Group>& groups,
                         const std::map<std::string, Pool>& pools);

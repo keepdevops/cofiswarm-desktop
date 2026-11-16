@@ -1,4 +1,5 @@
 #include "host_memory.h"
+#include "gpu_memory_limit.h"
 
 #include <cmath>
 
@@ -18,7 +19,16 @@ json host_memory_snapshot() {
         {"total_gb", nullptr},
         {"used_gb", nullptr},
         {"free_gb", nullptr},
+        {"gpu_limit_gb", nullptr},
+        {"gpu_limit_source", "none"},
     };
+
+    // The GPU's own ceiling (Apple: Metal's working-set limit) — what the proxy's
+    // memory budget plans against. Filled before any early return below.
+    const GpuLimit gpu = gpu_memory_limit();
+    if (gpu.bytes > 0)
+        out["gpu_limit_gb"] = std::round(gpu.bytes / (1024.0 * 1024.0 * 1024.0) * 10.0) / 10.0;
+    out["gpu_limit_source"] = gpu.source;
 
 #if defined(__APPLE__)
     uint64_t total_bytes = 0;
