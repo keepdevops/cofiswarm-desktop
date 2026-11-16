@@ -91,6 +91,7 @@ proxy config/path_expand.cpp
 proxy proxy_configure_health.cpp
 proxy host_memory.cpp
 proxy gpu_memory_limit.cpp
+proxy gpu_budget.cpp
 proxy proxy_configure_kill_prepare.cpp
 proxy proxy_configure_coordinator_startup.cpp
 proxy proxy_shutdown_swarm.cpp

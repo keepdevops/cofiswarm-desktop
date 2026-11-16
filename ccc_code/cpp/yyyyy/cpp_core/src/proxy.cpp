@@ -1,3 +1,4 @@
+#include "gpu_budget.h"
 #include "httplib.h"
 #include "matrix_env.h"
 #include "proxy_routes.h"
@@ -41,7 +42,14 @@ static std::string exe_dir(const char* argv0) {
     return sl == std::string::npos ? std::string(".") : exe.substr(0, sl);
 }
 
-int main(int /*argc*/, char* argv[]) {
+int main(int argc, char* argv[]) {
+    // `proxy --print-gpu-budget`: the GPU pool the memory budget plans against,
+    // as JSON, for `cofiswarm-desktop models` to check a roster fits before it
+    // downloads. Reads only the machine; no env init, no server.
+    if (argc > 1 && std::string(argv[1]) == "--print-gpu-budget") {
+        std::cout << gpu_budget_json() << "\n";
+        return 0;
+    }
     // Project root = where swarm-config.json / config/coordinator.json / agent_logs
     // live and runtime state is written. The launcher stages a writable run dir and
     // passes it via MATRIX_PROJECT_ROOT; fall back to the executable's own directory

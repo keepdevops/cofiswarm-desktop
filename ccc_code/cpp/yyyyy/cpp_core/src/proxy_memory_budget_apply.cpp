@@ -5,6 +5,7 @@
 #include "proxy_memory_budget_apply.h"
 #include "proxy_memory_budget.h"
 #include "gguf_kv_shape.h"
+#include "gpu_budget.h"
 #include "gpu_memory_limit.h"
 #include "gpu_detect.h"
 #include "proxy_cpu_pin.h"
@@ -39,22 +40,6 @@ std::string arg_value(const std::vector<std::string>& a, const char* flag, const
     for (size_t i = 0; i + 1 < a.size(); ++i)
         if (a[i] == flag || (alt && a[i] == alt)) return a[i + 1];
     return "";
-}
-
-// Total memory of every NVIDIA GPU, in bytes; 0 when there is none or it
-// cannot be read (no driver, no nvidia-smi). Apple GPUs share host RAM.
-double nvidia_vram_bytes() {
-#if defined(__APPLE__)
-    return 0;
-#else
-    FILE* fp = popen("nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null", "r");
-    if (!fp) return 0;
-    double mib = 0;
-    char buf[64];
-    while (fgets(buf, sizeof(buf), fp)) mib += std::atof(buf);
-    if (pclose(fp) != 0) return 0;
-    return mib * 1024 * 1024;
-#endif
 }
 
 // Bytes of KV cache per token of context, matching what spawn passes: the
@@ -122,7 +107,9 @@ std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log) {
     const json mem = host_memory_snapshot();
     const double ram_total = mem.value("ok", false) && mem["total_gb"].is_number()
         ? mem["total_gb"].get<double>() * kGiB : 0.0;
-    const double vram_total = nvidia_vram_bytes();
+    // One rule for the GPU pool on every OS (gpu_budget.h); --print-gpu-budget
+    // reports the same pool to the CLI's fit check.
+    const VramPool gpu_pool = this_machine_vram_pool();
 
     std::map<std::string, Pool> pools;
     pools["ram"] = {ram_total, ram_total * kRamUsableRatio, 0};
@@ -130,20 +117,23 @@ std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log) {
     // The Mac's GPU pool: Metal's working-set limit, a cap on host RAM (unified),
     // sized exactly like a discrete card's VRAM. Unknown -> everything stays in
     // "ram" at the fixed ratio, as before, and nothing is refused.
-    const GpuLimit gpu = gpu_memory_limit();
-    if (gpu.bytes > 0) {
-        Pool p{gpu.bytes, gpu.bytes, 0};
-        p.shares_host_ram = true;
+    if (gpu_pool.bytes > 0) {
+        Pool p{gpu_pool.total_bytes, gpu_pool.bytes, 0};
+        p.shares_host_ram = gpu_pool.shares_host_ram;
         pools["vram"] = p;
         if (log)
-            std::cout << "[Budget] GPU limit " << gb1(gpu.bytes) << " GB (" << gpu.source << ") on "
+            std::cout << "[Budget] GPU limit " << gb1(gpu_pool.bytes) << " GB (" << gpu_pool.source << ") on "
                       << chip_name() << ", " << gb1(ram_total) << " GB unified\n";
     } else if (log) {
         std::cerr << "[Budget] GPU limit unknown — sizing against " << kRamUsableRatio
                   << " of RAM, no fit check\n";
     }
 #else
-    pools["vram"] = {vram_total, std::max(0.0, vram_total - kVramMarginBytes), 0};
+    // Always present on Linux (0 with no GPU), as before. MATRIX_GPU_LIMIT_MB
+    // replaces the card's total here too, so the override means one thing.
+    pools["vram"] = {gpu_pool.total_bytes, gpu_pool.bytes, 0};
+    if (log && gpu_pool.source == "env")
+        std::cout << "[Budget] GPU limit " << gb1(gpu_pool.bytes) << " GB (env, MATRIX_GPU_LIMIT_MB)\n";
 #endif
 
     std::vector<Group> groups;
@@ -155,7 +145,7 @@ std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log) {
             continue;
         }
         if (g.backend == "vllm") {  // claims its gpu-memory-utilization slice up front
-            if (pools.count("vram")) pools["vram"].reserved_bytes += g.gpu_mem_util * vram_total;
+            if (pools.count("vram")) pools["vram"].reserved_bytes += g.gpu_mem_util * pools["vram"].total_bytes;
             continue;
         }
         if (g.backend != "llama") continue;  // docker engines live outside this host's budget
