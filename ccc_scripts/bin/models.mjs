@@ -1,7 +1,8 @@
 // Which llama.cpp model files the roster needs, which are missing from the
 // model directory, and which catalogue entry can fetch each one. Shared by the
 // launcher's startup line and `cofiswarm-desktop models`.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { MODEL_DIR_DEFAULTS } from './stack-ports.mjs';
 
 const TAG = '[cofiswarm-desktop] models:';
@@ -99,13 +100,79 @@ export function rosterModels(rosterPath, dir) {
   return [...rows.values()];
 }
 
-/** Rows whose file is not on disk, each with the catalogue id that fetches it (or null). */
-export function planMissing(rows, catalog, exists = existsSync) {
+const MIN_GGUF_BYTES = 1024 * 1024;  // models_scan_impl::MIN_GGUF_BYTES: smaller is a stub
+
+function scanInto(dir, out, depth) {
+  let names;
+  try {
+    names = readdirSync(dir).sort();
+  } catch (err) {
+    if (err.code !== 'ENOENT') console.error(`${TAG} cannot scan ${dir}:`, err);
+    return;
+  }
+  for (const name of names) {
+    const p = join(dir, name);
+    let st;
+    try {
+      st = statSync(p);
+    } catch (err) {
+      console.error(`${TAG} cannot stat ${p}:`, err);
+      continue;
+    }
+    if (name.endsWith('.gguf')) {
+      if (st.isFile() && st.size >= MIN_GGUF_BYTES) out.push({ name: name.slice(0, -5), path: p, size: st.size });
+    } else if (st.isDirectory() && name !== 'embed' && !existsSync(join(p, 'config.json')) && depth > 0) {
+      scanInto(p, out, depth - 1);
+    }
+  }
+}
+
+/** The GGUFs configure can bind to: proxy_scan_models_dir (depth 2, no embed/, no HF dirs, no stubs). */
+export function scanGgufs(dir) {
+  const out = [];
+  scanInto(dir, out, 2);
+  return out;
+}
+
+const QUANT_TAILS = ['-q2_k_s', '-q2_k_m', '-q3_k_s', '-q3_k_m', '-q3_k_l', '-q4_k_s', '-q4_k_m',
+  '-q5_k_s', '-q5_k_m', '-q6_k', '-q8_0', '-f16', '-f32', '-bf16', '-4bit', '-8bit'];
+
+function family(name) {
+  const lower = name.toLowerCase();
+  const tail = QUANT_TAILS.find((t) => lower.length > t.length && lower.endsWith(t));
+  return tail ? lower.slice(0, -tail.length) : lower;
+}
+
+/** proxy_catalog_resolve: exact stem, then case-insensitive, then the sole same-family file. */
+export function bindOnDisk(path, scan) {
+  const base = path.slice(path.lastIndexOf('/') + 1);
+  const key = base.toLowerCase().endsWith('.gguf') ? base.slice(0, -5) : base;
+  if (!key) return null;
+  const exact = scan.find((e) => e.name === key);
+  if (exact) return exact.path;
+  const ci = scan.find((e) => e.name.toLowerCase() === key.toLowerCase());
+  if (ci) return ci.path;
+  const fam = family(key);
+  const hits = [...new Set(scan.filter((e) => family(e.name) === fam).map((e) => e.path))];
+  return hits.length === 1 ? hits[0] : null;
+}
+
+/**
+ * Rows whose file is not on disk, each with the catalogue id that fetches it
+ * (or null), and the rows configure will bind to another file on disk instead
+ * ({...row, hit}): those are not missing, Launch runs them.
+ */
+export function planMissing(rows, catalog, exists = existsSync, scan = []) {
   const byRel = new Map(catalog.map((e) => [`${e.dir}/${e.file}`, e.id]));
-  const missing = rows
-    .filter((r) => !exists(r.path))
-    .map((r) => ({ ...r, id: r.rel ? byRel.get(r.rel) ?? null : null }));
-  return { missing };
+  const missing = [];
+  const bound = [];
+  for (const r of rows) {
+    if (exists(r.path)) continue;
+    const hit = bindOnDisk(r.path, scan);
+    if (hit) bound.push({ ...r, hit });
+    else missing.push({ ...r, id: r.rel ? byRel.get(r.rel) ?? null : null });
+  }
+  return { missing, bound };
 }
 
 /** One startup line, or null when every roster model file is present. Never throws. */
@@ -113,7 +180,7 @@ export function startupModelLine(rosterPath, catalogPath, env = process.env) {
   try {
     const dir = modelDir(env);
     const rows = rosterModels(rosterPath, dir);
-    const { missing } = planMissing(rows, loadCatalog(catalogPath));
+    const { missing } = planMissing(rows, loadCatalog(catalogPath), existsSync, scanGgufs(dir));
     if (!missing.length) return null;
     const agents = new Set(missing.flatMap((m) => m.agents));
     const unknown = missing.filter((m) => m.id === null).length;

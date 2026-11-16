@@ -52,7 +52,9 @@ if (process.argv[2] === 'activate') {
 // venv or running stack, so it is dispatched before those checks.
 if (process.argv[2] === 'models') {
   const { runModels } = await import('./models-cmd.mjs');
-  process.exit(await runModels(process.argv.slice(3), { pkgRoot, env: process.env }));
+  const { makeFit } = await import('./models-fit.mjs');
+  const fit = makeFit(pkgRoot, process.env);
+  process.exit(await runModels(process.argv.slice(3), { pkgRoot, env: process.env, fit }));
 }
 
 for (const p of [proxyBin, coordBin]) {

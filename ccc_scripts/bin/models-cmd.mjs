@@ -5,7 +5,9 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { startRoster } from './cli-args.mjs';
-import { loadCatalog, modelDir, planMissing, rosterModels } from './models.mjs';
+import {
+  loadCatalog, modelDir, planMissing, rosterModels, scanGgufs,
+} from './models.mjs';
 
 const TAG = '[cofiswarm-desktop] models:';
 const HF_DEFAULT = 'https://huggingface.co';
@@ -57,7 +59,9 @@ function runDownloader(script, args, env) {
 
 /**
  * Exit code for `cofiswarm-desktop models <argv>`.
- * ctx: {pkgRoot, env, fit?: async ({rows, catalog, dir, opts}) -> {proceed: boolean}}
+ * ctx: {pkgRoot, env,
+ *       fit?: async ({rows, catalog, opts}) -> {proceed: boolean},  // pre-download check
+ *       download?: async (args) -> exit code}                        // test seam
  */
 export async function runModels(argv, ctx) {
   const parsed = parseModelsArgs(argv);
@@ -81,14 +85,15 @@ export async function runModels(argv, ctx) {
     MODELS_HF_BASE: ctx.env.MODELS_HF_BASE || HF_DEFAULT,
   };
   const script = findScript(ctx.pkgRoot);
+  const download = ctx.download ?? ((args) => runDownloader(script.path, args, env));
   const needScript = () => {
     if (script.path) return true;
     console.error(`${TAG} downloader not found at ${script.candidates.join(' or ')} — reinstall Cofiswarm Desktop`);
     return false;
   };
 
-  if (opts.list) return needScript() ? runDownloader(script.path, ['--list'], env) : 1;
-  if (opts.pass.length) return needScript() ? runDownloader(script.path, opts.pass, env) : 1;
+  if (opts.list) return needScript() ? download(['--list']) : 1;
+  if (opts.pass.length) return needScript() ? download(opts.pass) : 1;
 
   let catalog;
   let rows;
@@ -107,10 +112,9 @@ export async function runModels(argv, ctx) {
   }
 
   if (rows) {
-    const { missing } = planMissing(rows, catalog);
-    if (ctx.fit) {
-      const verdict = await ctx.fit({ rows, catalog, dir, opts });
-      if (!verdict.proceed) return 1;
+    const { missing, bound } = planMissing(rows, catalog, existsSync, scanGgufs(dir));
+    for (const b of bound) {
+      console.log(`${TAG} ${b.path} is not on disk; Launch uses ${b.hit} instead (same model family)`);
     }
     if (!missing.length) {
       console.log(`${TAG} all ${rows.length} roster model files present in ${dir}`);
@@ -121,13 +125,15 @@ export async function runModels(argv, ctx) {
     }
     const ids = [...new Set(missing.filter((x) => x.id !== null).map((x) => x.id))];
     if (!ids.length) return 1;
-    if (!needScript()) return 1;
-    return runDownloader(script.path, ids.flatMap((id) => ['--model', id]), env);
+    // Only when something will be downloaded: is the whole roster going to fit?
+    // Size what Launch will load: a bound row is its substitute file.
+    const hits = new Map(bound.map((b) => [b.path, b.hit]));
+    const loaded = rows.map((r) => (hits.has(r.path) ? { ...r, path: hits.get(r.path), rel: null } : r));
+    if (ctx.fit && !(await ctx.fit({ rows: loaded, catalog, opts })).proceed) return 1;
+    if (!ctx.download && !needScript()) return 1;
+    return download(ids.flatMap((id) => ['--model', id]));
   }
 
-  if (ctx.fit) {
-    const verdict = await ctx.fit({ rows: null, catalog, dir, opts });
-    if (!verdict.proceed) return 1;
-  }
-  return needScript() ? runDownloader(script.path, [], env) : 1;
+  // --defaults fetches a library, not a set that runs together: no fit check.
+  return needScript() ? download([]) : 1;
 }
