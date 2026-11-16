@@ -169,16 +169,22 @@ downloads the models; `llama-server` you build or install yourself.
 
   `--skip` and `--all` only change a catalogue selection, so they need `--defaults`,
   `--model` or `--tag`. On their own they are refused rather than fetching tens of GB.
+  Options that pick different sets are refused too rather than one being dropped:
+  `--defaults` with `--model` or `--tag`, `--list` with anything, and `--config` or
+  `--profile` with a catalogue selection.
 
   Downloads come from `huggingface.co` (set `MODELS_HF_BASE` to use a mirror) and
-  skip files already present, so an interrupted run can simply be repeated. A file
+  skip files already present, so an interrupted run can simply be repeated; an
+  empty file left behind by one counts as missing and is fetched again. A file
   the catalogue doesn't know is named so you can place it yourself. If the roster
   names a quant you don't have but another quant of the same model is on disk (a
   Q4 for a Q5), Launch uses that one, and `models` says so rather than downloading.
 
   **Fit check.** Before downloading, `models` checks that the roster fits this
   machine's GPU memory, the same check Launch applies. The roster's MLX models
-  count too, since they share the Mac's GPU memory:
+  count too, since they share the Mac's GPU memory, and so do draft models (named
+  by `draft_model` or by `--spec-draft-model` / `--model-draft` in `extra_args`).
+  Agents without `gpu_layers` follow `MATRIX_DEFAULT_GPU_LAYERS`, as at Launch:
 
   ```
   [cofiswarm-desktop] models: fits — about 17.8 of 28.1 GB GPU memory (metal)
@@ -186,8 +192,10 @@ downloads the models; `llama-server` you build or install yourself.
 
   If it doesn't fit on a Mac, nothing is downloaded, because Launch would refuse
   the roster. Choose smaller models, or pass `--anyway` to download regardless. On
-  Linux it is a warning only, because there the context is cut to fit. With
-  `MATRIX_MEMORY_BUDGET=off` both checks are off.
+  Linux it is a warning only: Launch isn't refused there, but with the weights
+  alone over the card's memory, engines may fail to load or run partly on the CPU,
+  so choose smaller models or lower `gpu_layers`. With `MATRIX_MEMORY_BUDGET=off`
+  both checks are off.
 
   If `/opt/cofiswarm-desktop/models` isn't writable, `models` stops before
   downloading and says how to fix it: `export MATRIX_MODEL_DIR="$HOME/models"`, or
@@ -234,7 +242,8 @@ cofiswarm-desktop --help
 downloads models (step 4); `cofiswarm-desktop --help` lists the same.
 
 Other environment variables: `MATRIX_MODEL_DIR`, `MODELS_HF_BASE`, `MATRIX_GPU_LIMIT_MB`
-(the GPU memory limit to plan against, in MiB), `MATRIX_LLAMA_SERVER`,
+(the GPU memory limit to plan against, in MiB), `MATRIX_DEFAULT_GPU_LAYERS` (GPU
+layers for agents without `gpu_layers`), `MATRIX_LLAMA_SERVER`,
 `MATRIX_PREFIX` (moves the whole `/opt/cofiswarm-desktop` root), `RAG_DSN` and
 `MATRIX_BIND_HOST`.
 
