@@ -14,7 +14,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "ccc_inf"))
+# Repo: <root>/ccc_inf/orchestration. Installed dist/python: <root>/orchestration.
+PKG_PARENT = next((p for p in (ROOT / "ccc_inf", ROOT) if (p / "orchestration").is_dir()), None)
+if PKG_PARENT is None:
+    print(f"rag-ingest: no orchestration package under {ROOT}/ccc_inf or {ROOT}", file=sys.stderr)
+    sys.exit(1)
+sys.path.insert(0, str(PKG_PARENT))
 
 from orchestration.rag.service import main  # noqa: E402
 

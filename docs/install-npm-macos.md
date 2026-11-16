@@ -197,6 +197,7 @@ removes only the package and leaves `~/.matrix/` behind.
 
 | Symptom | Cause / fix |
 |---|---|
+| `npm i -g` fails with `EACCES` under `/opt/homebrew/lib/node_modules` | npm's global folder belongs to another macOS account (common when Homebrew was installed by a different user). Don't use `sudo`; install to a prefix you own: `npm i -g --prefix ~/.npm-global ./keepdevops-cofiswarm-desktop-*.tgz`, then add `~/.npm-global/bin` to `PATH` (e.g. in `~/.zshrc`). |
 | `Unsupported platform: darwin-x64` | Intel Mac, or Node running under Rosetta. Use an arm64 Node (`node -p process.arch` → `arm64`). |
 | `Missing binary: …/dist/bin/proxy` | The tarball was packed without a built `dist/bin/`. Run `build-dist.sh`, pack again, reinstall. |
 | `Python sidecar setup skipped: Python >= 3.11 not found` | `brew install python@3.12`, then re-run `postinstall` (step 2). |
