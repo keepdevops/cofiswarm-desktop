@@ -6,8 +6,17 @@ llama-server memory is sized from the machine at `/api/configure` (`proxy_memory
 Each decision is logged as one `[Budget]` line per group in `logs/proxy.log`.
 
 - **KV size:** bytes per token come from each GGUF's header (layers × KV heads × K+V length × cache-type bytes).
-- **Pools:** `ram` is total × 0.78 (the UI's warn ratio; also Apple's unified GPU). On Linux/NVIDIA, `vram` is
-  total − 1 GiB for GPU-offloaded groups. vLLM's `gpu_mem_util` slice and MLX weights are reserved out of them.
+- **Pools:** `ram` is total × 0.78 (the UI's warn ratio). `vram` holds groups on the GPU. On Linux/NVIDIA it is
+  the card's total − 1 GiB. vLLM's `gpu_mem_util` slice is reserved out of it.
+- **Mac GPU pool:** on Apple Silicon, `vram` is the GPU memory limit macOS enforces (`gpu_memory_limit.cpp`):
+  `MATRIX_GPU_LIMIT_MB`, else `iogpu.wired_limit_mb` when set, else Metal's `recommendedMaxWorkingSetSize`
+  (loaded with `dlopen`, so the proxy links no frameworks). It is about ⅔ of RAM on small Macs and 28.1 of
+  36 GB on the M3 Max. It is a cap on host RAM, so its weights, KV and MLX weights also come out of the RAM
+  left for prompt caches (`Pool::shares_host_ram`). `/api/memory` reports it as `gpu_limit_gb` /
+  `gpu_limit_source`, and the UI's memory panel budgets against it. Never branch on the chip name.
+- **Fit check (Mac):** when the weights alone exceed the Mac's GPU limit, `/api/configure` answers 422 with
+  `[Configure] REJECTED: GPU memory: …` before anything is spawned or killed. If the limit can't be read, the
+  Mac falls back to `ram` at 0.78 and nothing is refused. Linux is not refused here.
 - **Context:** the roster's `-c` is shrunk, never grown, by one shared factor when KV would not fit (floor
   512/slot, step 256).
 - **Prompt cache:** RAM left after weights and KV becomes each server's `--cache-ram`, capped at 8192 MiB.

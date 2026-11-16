@@ -230,6 +230,7 @@ removes only the package and leaves `~/.matrix/` behind.
 | Proxy dies with *"Code Signature Invalid"* | `codesign --force --sign - "$(npm root -g)/@keepdevops/cofiswarm-desktop/dist/bin/proxy"` (same for `coordinator`). |
 | UI loads but agents are unreachable | Nothing was configured. Press **CONFIGURE → LAUNCH SWARM**. |
 | Agent fails to start, `llama-server` not found | Build it (step 4) or set `MATRIX_LLAMA_SERVER`. |
+| Launch refused: `GPU memory: model weights need … but this Mac's GPU limit is …` | The roster's models don't fit the memory macOS lets the GPU use (about ⅔ of RAM on 8–16 GB Macs). Pick smaller models in the UI or run fewer distinct models. To try anyway, set `MATRIX_MEMORY_BUDGET=off`. |
 | Model file not found | Put models under `MATRIX_MODEL_DIR` (default `/opt/cofiswarm-desktop/models`). |
 | `EADDRINUSE` / port busy | Another stack is running, maybe `brewctl up` from a checkout. Stop it, or move ports with the flags above. |
 | RAG errors | pgvector is not running. Start Docker, then the container (step 4), or set `RAG_DSN`. |
