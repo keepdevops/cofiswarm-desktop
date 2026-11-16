@@ -6,13 +6,28 @@ keeps working.
 """
 from __future__ import annotations
 
+import logging
 import os
+from urllib.parse import urlsplit, urlunsplit
 from dataclasses import dataclass
 from typing import Any, Protocol, Sequence
 
 DEFAULT_DSN = os.environ.get(
     "RAG_DSN", "postgresql://matrix:matrix@127.0.0.1:5433/matrix_rag"
 )
+
+
+def masked_dsn(dsn: str) -> str:
+    """The DSN with its password replaced, for logs. RAG_DSN may carry a real one."""
+    try:
+        parts = urlsplit(dsn)
+        if parts.password is None:
+            return dsn
+        netloc = parts.netloc.replace(f":{parts.password}@", ":***@", 1)
+        return urlunsplit(parts._replace(netloc=netloc))
+    except ValueError as exc:
+        logging.getLogger(__name__).error("rag: cannot parse RAG_DSN for logging: %s", exc)
+        return "<unparsable RAG_DSN>"
 
 
 # Session/chat history is keyed agent://<session>/<agent>. The store is

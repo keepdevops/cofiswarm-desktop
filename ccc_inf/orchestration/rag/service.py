@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 
 from aiohttp import web
 
@@ -27,13 +28,17 @@ from ..stack_ports import stack_port
 
 from orchestration.rag.migrate import apply_migrations
 from orchestration.rag.retrieve import retrieve
-from orchestration.rag.store import PgVectorStore
+from orchestration.rag.store import PgVectorStore, masked_dsn
 
 from .service_helpers import (  # noqa: F401  (re-exported: callers import these from service)
     MAX_BODY_BYTES, SAFE_SEG_RE, _embed_and_upsert, _parse_int, _pick_embedder, _safe_segment,
 )
 
 logger = logging.getLogger(__name__)
+
+
+class RagDatabaseUnavailable(RuntimeError):
+    """pgvector could not be reached at startup: an expected condition, not a crash."""
 
 # Largest GET /documents page. No client pages today; an absent limit lists all.
 MAX_PAGE = 10_000
@@ -215,9 +220,17 @@ def make_app(embedder_name: str = "hash") -> web.Application:
     app.router.add_post("/retrieve", handle_retrieve)
 
     async def _migrate(app_: web.Application) -> None:
+        # Connect first: a database that is not running is an expected state
+        # (pgvector is optional), reported in one line by main(). Migration
+        # errors after a successful connect stay loud.
+        store = app_["store"]
+        try:
+            await store._pool_or_connect()  # noqa: SLF001 — logs the driver's reason
+        except Exception as exc:
+            raise RagDatabaseUnavailable(masked_dsn(store.dsn)) from exc
         # Bring the schema up to date on every boot (idempotent), so existing
         # pgvector volumes pick up new migrations the initdb mount never reruns.
-        await apply_migrations(app_["store"])
+        await apply_migrations(store)
     app.on_startup.append(_migrate)
 
     async def _cleanup(app_: web.Application) -> None:
@@ -238,7 +251,14 @@ def main() -> None:
     p.add_argument("--embedder", choices=["hash", "mlx", "llama"],
                    default=os.environ.get("RAG_INGEST_EMBEDDER", "hash"))
     args = p.parse_args()
-    web.run_app(make_app(args.embedder), host=args.host, port=args.port)
+    try:
+        web.run_app(make_app(args.embedder), host=args.host, port=args.port)
+    except RagDatabaseUnavailable as exc:
+        logger.error(
+            "rag-ingest: pgvector is not reachable at %s — RAG is off; everything else "
+            "works without it. Start pgvector (from a checkout, with Docker running: "
+            "`bash ccc_scripts/rag-docker-compose.sh up`) or set RAG_DSN to your database.", exc)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

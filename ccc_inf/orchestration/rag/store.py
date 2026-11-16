@@ -11,7 +11,7 @@ from orchestration.telemetry.metrics import RAG_DB_ERRORS, RAG_QUERY_SECONDS
 
 from .store_types import (  # noqa: F401  (re-exported: callers import these from store)
     DEFAULT_DSN, HISTORY_PREFIXES, SearchHit, StoreProtocol, UpsertRow,
-    _ilike_pattern, _vec_literal, file_ingest_allowed, is_history_path,
+    _ilike_pattern, _vec_literal, file_ingest_allowed, is_history_path, masked_dsn,
 )
 
 logger = logging.getLogger(__name__)
@@ -37,7 +37,7 @@ class PgVectorStore:
             try:
                 self._pool = await asyncpg.create_pool(self.dsn, min_size=1, max_size=4)
             except Exception as exc:
-                logger.error("rag: failed to connect to %s: %s", self.dsn, exc)
+                logger.error("rag: failed to connect to %s: %s", masked_dsn(self.dsn), exc)
                 RAG_DB_ERRORS.labels(op="connect").inc()
                 raise
         return self._pool

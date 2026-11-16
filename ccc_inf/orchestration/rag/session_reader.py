@@ -14,7 +14,7 @@ from typing import Any, Protocol
 
 import asyncpg
 
-from .store import DEFAULT_DSN
+from .store import DEFAULT_DSN, masked_dsn
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +77,7 @@ class PgSessionReader:
             try:
                 self._pool = await asyncpg.create_pool(self.dsn, min_size=1, max_size=2)
             except Exception as exc:
-                logger.error("rag export: cannot connect to %s: %s", self.dsn, exc)
+                logger.error("rag export: cannot connect to %s: %s", masked_dsn(self.dsn), exc)
                 raise
         return self._pool
 
