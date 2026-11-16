@@ -24,6 +24,9 @@ for f in bin/coordinator bin/proxy \
          config/stack-defaults.json python/requirements.txt \
          python/scripts/rag-ingest-server.py \
          cofiswarm-desktop.mjs stack-ports.mjs cofiswarm-desktop-uninstall.mjs \
+         cli-args.mjs models.mjs models-cmd.mjs models-fit.mjs \
+         python/config/model-catalog.json \
+         scripts/models_hf.sh scripts/model_catalog.py scripts/model-dir.sh scripts/stack-defaults.sh \
          install.sh INSTALL.md LICENSE.md NOTICE BUILD_INFO.json; do
   [ -e "$DIST/$f" ] || bad "missing $f"
 done
