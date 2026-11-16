@@ -63,6 +63,7 @@ coordinator pressure_snapshot_llama.cpp
 coordinator pressure_snapshot_vllm.cpp
 coordinator pressure_snapshot_mlx.cpp
 coordinator host_memory.cpp
+coordinator gpu_memory_limit.cpp
 coordinator pressure.cpp
 coordinator kv_slots.cpp
 coordinator kv_slots_mlx.cpp
@@ -89,6 +90,7 @@ proxy proxy_configure_spawn.cpp
 proxy config/path_expand.cpp
 proxy proxy_configure_health.cpp
 proxy host_memory.cpp
+proxy gpu_memory_limit.cpp
 proxy proxy_configure_kill_prepare.cpp
 proxy proxy_configure_coordinator_startup.cpp
 proxy proxy_shutdown_swarm.cpp
