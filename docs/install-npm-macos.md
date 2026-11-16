@@ -19,7 +19,7 @@ whole stack from it: proxy, coordinator, web UI and the Python sidecars. It cove
 | **Node.js ≥ 22.12**, npm ≥ 10 | the CLI and UI server | `brew install node` |
 | **Python ≥ 3.11** on `PATH` | orchestrate modes + RAG sidecars | `brew install python@3.12` |
 | `llama-server` (llama.cpp) | serves GGUF model agents | see [step 4](#4-models-and-llama-server) |
-| GGUF / MLX model files | the agents | see [step 4](#4-models-and-llama-server) |
+| GGUF / MLX model files | the agents | `cofiswarm-desktop models`, see [step 4](#4-models-and-llama-server) |
 | Docker (optional) | the pgvector container for RAG (step 4) | [docker.com](https://www.docker.com) |
 
 Stock macOS `python3` is the Command Line Tools **3.9**, which is too old. If no
@@ -123,7 +123,8 @@ servers before stopping the other processes.
 
 ## 4. Models and llama-server
 
-The npm package does not include `llama-server` or any models.
+The npm package does not include `llama-server` or any models. `cofiswarm-desktop models`
+downloads the models; `llama-server` you build or install yourself.
 
 - **llama-server.** The default path is
   `/opt/cofiswarm-desktop/llama.cpp/build/bin/llama-server`. From a checkout,
@@ -142,8 +143,37 @@ The npm package does not include `llama-server` or any models.
   export MATRIX_MODEL_DIR="$HOME/models"
   ```
 
-  From a checkout, `bash ccc_scripts/models_hf.sh --list` shows the catalogue and
-  `bash ccc_scripts/models_hf.sh` fetches the defaults (several GB).
+  Then fetch what the roster needs:
+
+  ```bash
+  cofiswarm-desktop models              # the roster's missing files (stock roster: 4 files, 17.7 GB)
+  cofiswarm-desktop models --list       # the catalogue
+  cofiswarm-desktop models --model ID   # one catalogue entry, e.g. llama3.2-1b (0.8 GB)
+  cofiswarm-desktop models --defaults   # the catalogue's default set (13 files, 65.8 GB)
+  ```
+
+  Downloads come from `huggingface.co` (set `MODELS_HF_BASE` to use a mirror) and
+  skip files already present, so an interrupted run can simply be repeated. A file
+  the catalogue doesn't know is named so you can place it yourself. If the roster
+  names a quant you don't have but another quant of the same model is on disk (a
+  Q4 for a Q5), Launch uses that one, and `models` says so rather than downloading.
+
+  **Fit check.** Before downloading, `models` checks that the roster fits this
+  machine's GPU memory, the same check Launch applies:
+
+  ```
+  [cofiswarm-desktop] models: fits — about 17.8 of 28.1 GB GPU memory (metal)
+  ```
+
+  If it doesn't fit on a Mac, nothing is downloaded, because Launch would refuse
+  the roster. Choose smaller models, or pass `--anyway` to download regardless. On
+  Linux it is a warning only, because there the context is cut to fit.
+
+  At every start the launcher prints one line when roster models are missing:
+
+  ```
+  [cofiswarm-desktop] models: 1 of 4 roster model files missing (4 agents affected) — fetch them with: cofiswarm-desktop models
+  ```
 
 - **MLX.** On Apple Silicon the C++ coordinator serves MLX routes natively, using
   the `mlx` installed into the sidecar venv.
@@ -176,7 +206,11 @@ cofiswarm-desktop --help
 | `--profile <name>` | — | `default` (`dist/config/<name>.json`) |
 | `--config <path>` | — | see below |
 
-Other environment variables: `MATRIX_MODEL_DIR`, `MATRIX_LLAMA_SERVER`,
+`cofiswarm-desktop models [--list | --defaults | --model ID | --skip ID | --all | --tag T] [--anyway] [--config P | --profile N]`
+downloads models (step 4); `cofiswarm-desktop --help` lists the same.
+
+Other environment variables: `MATRIX_MODEL_DIR`, `MODELS_HF_BASE`, `MATRIX_GPU_LIMIT_MB`
+(the GPU memory limit to plan against, in MiB), `MATRIX_LLAMA_SERVER`,
 `MATRIX_PREFIX` (moves the whole `/opt/cofiswarm-desktop` root), `RAG_DSN` and
 `MATRIX_BIND_HOST`.
 
@@ -230,8 +264,9 @@ removes only the package and leaves `~/.matrix/` behind.
 | Proxy dies with *"Code Signature Invalid"* | `codesign --force --sign - "$(npm root -g)/@keepdevops/cofiswarm-desktop/dist/bin/proxy"` (same for `coordinator`). |
 | UI loads but agents are unreachable | Nothing was configured. Press **CONFIGURE → LAUNCH SWARM**. |
 | Agent fails to start, `llama-server` not found | Build it (step 4) or set `MATRIX_LLAMA_SERVER`. |
-| Launch refused: `GPU memory: model weights need … but this Mac's GPU limit is …` | The roster's models don't fit the memory macOS lets the GPU use (about ⅔ of RAM on 8–16 GB Macs). Pick smaller models in the UI or run fewer distinct models. To try anyway, set `MATRIX_MEMORY_BUDGET=off`. |
-| Model file not found | Put models under `MATRIX_MODEL_DIR` (default `/opt/cofiswarm-desktop/models`). |
+| Launch refused: `GPU memory: model weights need … but this Mac's GPU limit is …` | The roster's models don't fit the memory macOS lets the GPU use (about ⅔ of RAM on 8–16 GB Macs). Pick smaller models in the UI or run fewer distinct models. To try anyway, set `MATRIX_MEMORY_BUDGET=off`. `cofiswarm-desktop models` runs the same check before it downloads. |
+| `models: N of M roster model files missing` at start, or Model file not found | Run `cofiswarm-desktop models`. Files go to `MATRIX_MODEL_DIR` (default `/opt/cofiswarm-desktop/models`). |
+| `models: cannot check fit: …` | The CLI couldn't read the GPU limit from `dist/bin/proxy`; it downloads without the check, and Launch still applies it. |
 | `EADDRINUSE` / port busy | Another stack is running, maybe `brewctl up` from a checkout. Stop it, or move ports with the flags above. |
 | RAG errors | pgvector is not running. Start Docker, then the container (step 4), or set `RAG_DSN`. |
 | Can't reach it from another machine | Working as intended: it binds loopback. See `MATRIX_BIND_HOST`. |

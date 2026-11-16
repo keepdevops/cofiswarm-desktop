@@ -268,12 +268,16 @@ the first request.
    /opt/cofiswarm-desktop/models/...      # every OS; override with MATRIX_MODEL_DIR
    ```
 
-   Fetch the default set (upstream filenames, skipped when already present):
+   Fetch what the roster needs (upstream filenames, skipped when already present):
 
    ```bash
+   node ccc_scripts/bin/cofiswarm-desktop.mjs models   # the roster's missing files, after a GPU fit check
    bash ccc_scripts/models_hf.sh --list   # what the catalogue offers
    bash ccc_scripts/models_hf.sh          # the defaults (several GB)
    ```
+
+   An installed package or tarball has the same command: `cofiswarm-desktop models`
+   or `node cofiswarm-desktop.mjs models`.
 
 2. **Build `llama-server`** — on macOS `bash ccc_scripts/llama.sh` builds a static
    Metal binary at the default path below (`install-linux.sh` does this on Linux).

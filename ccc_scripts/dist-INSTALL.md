@@ -23,13 +23,27 @@ dist/
 | **C++ binaries** | coordinator + proxy | shipped in `dist/bin/` — macOS **arm64** or Linux **x64/arm64** |
 | **`libpq`, `prometheus-cpp`** | the coordinator dynamically links both | macOS: `brew install libpq prometheus-cpp`. **Linux (Debian/Ubuntu):** `sudo apt install libpq5 libprometheus-cpp-core1.0`, or the Fedora/RHEL equivalents (`libpq`, `prometheus-cpp`). These are the **runtime** libs, not the `-dev` packages. All required at coordinator **load time** even if RAG/metrics are unused — a missing one fails with *"dyld: Library not loaded"* (macOS) or *"error while loading shared libraries"* (Linux). (`proxy` links only system libs.) |
 | **`llama-server`** (llama.cpp) on `PATH` | LLAMA agents | required for GGUF model agents |
-| **GGUF / MLX model files** on disk | the agents | set `MATRIX_MODEL_DIR` (default `/opt/cofiswarm-desktop/models` on every OS) |
+| **GGUF / MLX model files** on disk | the agents | `node cofiswarm-desktop.mjs models` fetches the roster's (see [Models](#models)); set `MATRIX_MODEL_DIR` (default `/opt/cofiswarm-desktop/models` on every OS) |
 | **Python ≥ 3.10** | orchestrate modes (map_reduce/speculative/critic_debate/tree_of_thought) + RAG | optional; `mlx` requires macOS/arm64 |
 | **pgvector** (Postgres) | RAG retrieval/indexing | optional; reachable via `RAG_DSN` |
 | **Docker** | the pgvector container and/or vLLM | optional |
 
 Without the Python venv the app still runs **C++-only** — the four Python modes and RAG
 embedding are simply disabled.
+
+## Models
+
+```bash
+node cofiswarm-desktop.mjs models              # download the roster's missing GGUF files
+node cofiswarm-desktop.mjs models --list       # the catalogue
+node cofiswarm-desktop.mjs models --model ID   # one entry; --defaults for the default set
+```
+
+Files go to `MATRIX_MODEL_DIR` from `huggingface.co` (`MODELS_HF_BASE` overrides).
+Before downloading it checks the roster fits this machine's GPU memory, the
+check Launch applies: on a Mac an over-limit roster isn't downloaded (`--anyway`
+overrides); on Linux it only warns. The downloader is `scripts/models_hf.sh` and
+needs `bash`, `curl` and `python3`.
 
 ## Network binding
 

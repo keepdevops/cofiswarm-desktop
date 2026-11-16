@@ -14,6 +14,10 @@ Each decision is logged as one `[Budget]` line per group in `logs/proxy.log`.
   36 GB on the M3 Max. It is a cap on host RAM, so its weights, KV and MLX weights also come out of the RAM
   left for prompt caches (`Pool::shares_host_ram`). `/api/memory` reports it as `gpu_limit_gb` /
   `gpu_limit_source`, and the UI's memory panel budgets against it. Never branch on the chip name.
+- **One pool rule (`gpu_budget.h`):** `vram_pool_from()` builds the `vram` pool on every OS, and
+  `proxy --print-gpu-budget` prints it as JSON for `cofiswarm-desktop models`, which checks a roster
+  fits before downloading. On Linux `MATRIX_GPU_LIMIT_MB` replaces the card's total (no 1 GiB
+  margin), as on the Mac. vLLM's reservation is a share of the pool's total.
 - **Fit check (Mac):** when the weights alone exceed the Mac's GPU limit, `/api/configure` answers 422 with
   `[Configure] REJECTED: GPU memory: …` before anything is spawned or killed. If the limit can't be read, the
   Mac falls back to `ram` at 0.78 and nothing is refused. Linux is not refused here.
