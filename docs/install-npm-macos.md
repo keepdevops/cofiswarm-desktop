@@ -71,6 +71,31 @@ node "$(npm root -g)/@keepdevops/cofiswarm-desktop/ccc_scripts/postinstall.mjs"
 
 Set `MATRIX_SKIP_POSTINSTALL=1` to skip `postinstall` entirely.
 
+### npm 11 and install scripts
+
+npm 11 warns about packages that run install scripts during a global install:
+
+```
+npm warn install-scripts Run `npm install -g --allow-scripts=@keepdevops/cofiswarm-desktop` …
+```
+
+As of npm 11.20 this is only a warning and `postinstall` still runs. A later npm
+may skip scripts that are not allowed. Then the install succeeds, but there is no
+venv, and `cofiswarm-desktop` runs C++-only with orchestrate modes and RAG disabled.
+To allow the script explicitly:
+
+```bash
+# this install only
+npm i -g --allow-scripts=@keepdevops/cofiswarm-desktop ./keepdevops-cofiswarm-desktop-*.tgz
+
+# or every future global install of this package
+npm config set allow-scripts=@keepdevops/cofiswarm-desktop --location=user
+```
+
+To check that it ran, look for the venv:
+`ls "$(npm root -g)/@keepdevops/cofiswarm-desktop/dist/python/.venv/bin/python"`.
+If it is missing, run `postinstall` by hand with the command above.
+
 ## 3. Run it
 
 ```bash
@@ -200,6 +225,7 @@ removes only the package and leaves `~/.matrix/` behind.
 | `npm i -g` fails with `EACCES` under `/opt/homebrew/lib/node_modules` | npm's global folder belongs to another macOS account (common when Homebrew was installed by a different user). Don't use `sudo`; install to a prefix you own: `npm i -g --prefix ~/.npm-global ./keepdevops-cofiswarm-desktop-*.tgz`, then add `~/.npm-global/bin` to `PATH` (e.g. in `~/.zshrc`). |
 | `Unsupported platform: darwin-x64` | Intel Mac, or Node running under Rosetta. Use an arm64 Node (`node -p process.arch` → `arm64`). |
 | `Missing binary: …/dist/bin/proxy` | The tarball was packed without a built `dist/bin/`. Run `build-dist.sh`, pack again, reinstall. |
+| `Python venv not found (dist/python/.venv)` at launch, with no Python error during install | npm skipped `postinstall`. Reinstall with `--allow-scripts=@keepdevops/cofiswarm-desktop`, or run `postinstall` by hand (step 2). |
 | `Python sidecar setup skipped: Python >= 3.11 not found` | `brew install python@3.12`, then re-run `postinstall` (step 2). |
 | Proxy dies with *"Code Signature Invalid"* | `codesign --force --sign - "$(npm root -g)/@keepdevops/cofiswarm-desktop/dist/bin/proxy"` (same for `coordinator`). |
 | UI loads but agents are unreachable | Nothing was configured. Press **CONFIGURE → LAUNCH SWARM**. |
