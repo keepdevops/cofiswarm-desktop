@@ -76,9 +76,9 @@ export function resolveRamBudget(hostMemory) {
     budgetVerified: totalGb != null,
     gpuLimitGb,
     gpuLimitSource,
-    // On a Mac the GPU limit (Metal's working set) is the real ceiling — the
-    // proxy budgets against it — so warn there instead of at a fixed ratio.
-    warnGb:  gpuLimitGb ?? ramTotalGb * RAM_WARN_RATIO,
+    // Host-RAM threshold: callers compare whole-host used RAM against it. The
+    // Mac GPU ceiling is gpuLimitGb, kept separate so the two never mix.
+    warnGb:  ramTotalGb * RAM_WARN_RATIO,
     blockGb: ramTotalGb * RAM_BLOCK_RATIO,
   };
 }
