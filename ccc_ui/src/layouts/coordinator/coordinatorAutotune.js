@@ -15,6 +15,8 @@ export const MIN_CONTEXT = 1024;   // never tune an agent below this
 export const CTX_STEP = 256;       // round context down to this granularity
 const TARGET_RATIO = RAM_WARN_RATIO; // ~0.78 → land just under the WARN band
 const MAX_ITERS = 12;       // solver iteration bound (loop guard)
+// Auto-fill's limit with no Max KV cache set, well under the proxy's 65536.
+const FILL_CAP_WHEN_UNSET = 16384;
 const DEFAULT_CTX_CAP = 65536; // matches PortGroup.ctx_cap default in the proxy
 
 const floorToStep = (n) => Math.max(0, Math.floor(n / CTX_STEP) * CTX_STEP);
@@ -198,7 +200,7 @@ function ceilingForGroup(g, byName) {
   let cap = DEFAULT_CTX_CAP;
   for (const name of g.agents) {
     const a = byName.get(name);
-    const c = a && Number.isFinite(a.ctx_cap) && a.ctx_cap > 0 ? a.ctx_cap : DEFAULT_CTX_CAP;
+    const c = a && Number.isFinite(a.ctx_cap) && a.ctx_cap > 0 ? a.ctx_cap : FILL_CAP_WHEN_UNSET;
     cap = Math.min(cap, c);
   }
   return floorToStep(cap / slots);
@@ -257,9 +259,12 @@ export function autofillContexts({ agents, models, hostMemory, activeMode, deplo
       if (next > g.perAgentCtx) {
         for (const name of g.agents) {
           const wa = workByName.get(name);
-          if (wa) wa.context = next;
+          // A Context set by hand stays as set.
+          if (wa && !wa.context_pinned) {
+            wa.context = next;
+            changed = true;
+          }
         }
-        changed = true;
       }
     }
     if (!changed) break; // every group at its ceiling → nothing more to give

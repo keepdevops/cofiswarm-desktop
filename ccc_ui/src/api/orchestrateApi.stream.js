@@ -1,5 +1,5 @@
 import { API_BASE } from './base';
-import { buildStreamBody, fetchSseStream, readSseStream } from './sseStreamReader';
+import { buildStreamBody, eventJson, fetchSseStream, readSseStream } from './sseStreamReader';
 
 /** Split text into n roughly equal word-boundary chunks. */
 export function splitIntoChunks(text, n) {
@@ -24,10 +24,6 @@ export function submitOrchestrateStream(mode, prompt, params = {}, opts = {}, ca
   const controller = new AbortController();
   const body = buildStreamBody(prompt, undefined, opts, { mode, params });
 
-  const parseEvent = (dataStr) => {
-    try { return JSON.parse(dataStr); } catch { return dataStr; }
-  };
-
   (async () => {
     try {
       const streamBody = await fetchSseStream(
@@ -35,13 +31,17 @@ export function submitOrchestrateStream(mode, prompt, params = {}, opts = {}, ca
       await readSseStream(streamBody, {
         logPrefix: '[orchestrate/stream]',
         onDone: (dataStr) => {
-          if (dataStr == null || dataStr === '') { onDone?.({}); return; }
-          const data = parseEvent(dataStr);
+          if (dataStr == null || dataStr === '' || dataStr === '[DONE]') { onDone?.({}); return; }
+          const data = eventJson('done', dataStr, '[orchestrate/stream]');
           onDone?.(data && typeof data === 'object' ? data : {});
         },
         onReadError: (err) => onError?.(null, err.message),
         dispatchEvent: (eventName, dataStr) => {
-          const data = parseEvent(dataStr);
+          const data = eventJson(eventName, dataStr, '[orchestrate/stream]');
+          if (data === null) {
+            if (eventName === 'error') onError?.(null, String(dataStr));  // a plain-text failure
+            return;
+          }
           if (eventName === 'token') onToken?.(data.agent_id, data.text);
           else if (eventName === 'agent_start') onAgentStart?.(data.agent_id, data.meta);
           else if (eventName === 'agent_end') onAgentDone?.(data.agent_id);

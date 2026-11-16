@@ -6,10 +6,16 @@ from typing import AsyncIterator
 
 from backends.base import GenerateRequest
 from .base import Event, ModeContext, OrchestrationMode
-from ._helpers import clamp_text, estimate_tokens, fit_sections, prompt_budget, rag_xml
+from ._helpers import clamp_text, fit_sections, prompt_room, rag_xml, render_prompt
 from ._helpers.roles import pick_roles
 
 logger = logging.getLogger(__name__)
+
+_ATTEMPT = "Your previous answer"
+_CRITIQUE = "Critique of that answer"
+_REWRITE_TASK = "Write an improved answer that addresses the critique."
+_PROPOSAL = "Proposed answer"
+_REVIEW_TASK = "Reply with SHIP if acceptable, otherwise REWRITE followed by specific critiques."
 
 
 class CriticDebateMode(OrchestrationMode):
@@ -33,24 +39,17 @@ class CriticDebateMode(OrchestrationMode):
             # a small-context agent llama.cpp rejects the request outright and
             # the debate ends with nothing. Fair-share them across the room the
             # generator actually has.
-            gen_scaffold = (
-                f"<system>{gen_cfg.system_prompt}</system>\n{rag_block}"
-                f"<query>{query}</query>\n"
-                f"<prior_attempt></prior_attempt>\n<critique></critique>"
-            )
-            gen_room = (prompt_budget(gen_cfg.context, gen_cfg.max_tokens)
-                        - estimate_tokens(gen_scaffold))
+            gen_scaffold = render_prompt(query, rag=rag_block, task=_REWRITE_TASK,
+                                         sections=[(_ATTEMPT, " "), (_CRITIQUE, " ")])
+            gen_room = prompt_room(gen_cfg, gen_cfg.max_tokens, gen_scaffold)
             kept_attempt, kept_critique = fit_sections([current, critique], gen_room)
             if gen_room <= 0:
                 logger.error("critic_debate: generator %s has no prompt room "
                              "(context=%d max_tokens=%d) — round %d sends query only",
                              gen_id, gen_cfg.context, gen_cfg.max_tokens, round_idx)
-            gen_prompt = (
-                f"<system>{gen_cfg.system_prompt}</system>\n{rag_block}"
-                f"<query>{query}</query>\n"
-                f"<prior_attempt>{kept_attempt}</prior_attempt>\n"
-                f"<critique>{kept_critique}</critique>"
-            )
+            gen_prompt = render_prompt(
+                query, rag=rag_block, task=_REWRITE_TASK if kept_attempt else "",
+                sections=[(_ATTEMPT, kept_attempt), (_CRITIQUE, kept_critique)])
             yield Event(kind="agent_start", agent_id=gen_id,
                         meta={"role": "generator", "round": round_idx})
             buf: list[str] = []
@@ -71,25 +70,16 @@ class CriticDebateMode(OrchestrationMode):
             # The critic sees the whole proposal, which is bounded only by the
             # generator's max_tokens — routinely larger than a small critic's
             # context. Keep the head: a proposal is judged from its opening.
-            critic_scaffold = (
-                f"<system>{critic_cfg.system_prompt}</system>\n{rag_block}"
-                f"<query>{query}</query>\n<proposal></proposal>\n"
-                f"<task>Reply with SHIP if acceptable, otherwise REWRITE followed by "
-                f"specific critiques.</task>"
-            )
-            critic_room = (prompt_budget(critic_cfg.context, critic_cfg.max_tokens)
-                           - estimate_tokens(critic_scaffold))
+            critic_scaffold = render_prompt(query, rag=rag_block, task=_REVIEW_TASK,
+                                            sections=[(_PROPOSAL, " ")])
+            critic_room = prompt_room(critic_cfg, critic_cfg.max_tokens, critic_scaffold)
             if critic_room <= 0:
                 logger.error("critic_debate: critic %s has no prompt room "
                              "(context=%d max_tokens=%d)",
                              critic_id, critic_cfg.context, critic_cfg.max_tokens)
-            critic_prompt = (
-                f"<system>{critic_cfg.system_prompt}</system>\n{rag_block}"
-                f"<query>{query}</query>\n"
-                f"<proposal>{clamp_text(current, critic_room)}</proposal>\n"
-                f"<task>Reply with SHIP if acceptable, otherwise REWRITE followed by "
-                f"specific critiques.</task>"
-            )
+            critic_prompt = render_prompt(
+                query, rag=rag_block, task=_REVIEW_TASK,
+                sections=[(_PROPOSAL, clamp_text(current, critic_room))])
             yield Event(kind="agent_start", agent_id=critic_id,
                         meta={"role": "critic", "round": round_idx})
             cbuf: list[str] = []

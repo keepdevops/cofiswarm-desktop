@@ -85,17 +85,23 @@ const shortModel = (m) => (typeof m === 'string' ? m.split('/').pop() : '');
  * shape, laid out on a 4-column grid. No roles (offline, failed load, empty
  * swarm-config) yields an empty roster — there is no stand-in demo roster.
  */
+/** What Role / Prompt starts as. The launch compares against it to spot an edit. */
+export const seedRolePrompt = (r) => r.system_prompt || r.description || `${r.name} agent`;
+
 export function rolesToAgents(roles, roleModels = {}) {
   if (!Array.isArray(roles) || roles.length === 0) return [];
   return roles.map((r, i) => ({
     id: r.name,
     name: r.name,
     model: roleModels[r.name] || r.model || '',
-    role: r.system_prompt || r.description || `${r.name} agent`,
+    role: seedRolePrompt(r),
+    description: r.description || undefined,
     backend: normalizeBackend(r.engine || r.backend) || DEFAULT_BACKEND,
     // Per-agent KV levers, seeded from the live role. Editable in the wizard so
     // the OOM gate can be brought under budget without leaving the Coordinator.
     context: Number(r.context) > 0 ? Number(r.context) : undefined,
+    // Set by hand in the Edit dialog, so auto-fill leaves this Context alone.
+    context_pinned: r.context_pinned === true ? true : undefined,
     ctx_cap: Number(r.ctx_cap) > 0 ? Number(r.ctx_cap) : undefined,
     // Read-only: an existing role deploys with its own flash_attn (q8_0 KV), so
     // the OOM gate must see it to charge the right KV rate.
@@ -123,6 +129,7 @@ export function graphSnapshot(agents) {
         model: a.model || '',
         backend: normalizeBackend(a.backend) || DEFAULT_BACKEND,
         role: a.role || '',
+        ...(a.description ? { description: a.description } : {}),
         x: Number(a.x) || 0,
         y: Number(a.y) || 0,
       };
@@ -155,8 +162,10 @@ export function nodesToAgents(nodes, liveRoles = []) {
       name: n.name,
       model: n.model || '',
       role: n.role || `${n.name} agent`,
+      description: n.description ?? (live?.description || undefined),
       backend: normalizeBackend(n.backend) || DEFAULT_BACKEND,
       context: pickNum(live?.context) ?? pickNum(n.context),
+      context_pinned: live?.context_pinned === true ? true : undefined,
       ctx_cap: pickNum(live?.ctx_cap) ?? pickNum(n.ctx_cap), 
       // Live role only: a drawn-only node deploys without flash_attn
       // (buildDeployRoster doesn't set it), so it must be charged f16 KV.

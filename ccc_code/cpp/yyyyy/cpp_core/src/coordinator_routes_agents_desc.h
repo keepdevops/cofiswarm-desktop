@@ -2,6 +2,7 @@
 // Inline description PUT route — included only by coordinator_routes_agents_meta.cpp.
 
 #include "coordinator_routes_includes.h"
+#include "http_body.h"
 #include "coordinator_routes_internal.h"
 
 namespace agents_desc {
@@ -11,7 +12,8 @@ inline void register_route(httplib::Server& svr, CoordinatorState& st) {
             [&st](const httplib::Request& req, httplib::Response& res) {
         const std::string name = req.matches[1];
         try {
-            auto body = json::parse(req.body);
+            json body;
+            if (!http_body::parse_object(req, res, body, "agents/description PUT")) return;
             if (!body.contains("description") || !body["description"].is_string()) {
                 res.status = 400;
                 res.set_content(json({{"error","missing 'description' string"}}).dump(),

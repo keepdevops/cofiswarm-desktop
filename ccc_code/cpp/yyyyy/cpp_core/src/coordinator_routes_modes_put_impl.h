@@ -1,13 +1,38 @@
 #pragma once
+#include "json_kind.h"
 // Inline helpers for handle_mode_agents_put.
 // Included only by coordinator_routes_modes_put.cpp.
 
+#include "coordinator_graph_rounds.h"
 #include "coordinator_routes_includes.h"
 #include "coordinator_routes_modes_put_apply.h"
 #include <set>
 #include <string>
 
 namespace modes_put_impl {
+
+// The first field whose type is wrong, named; "" when every field is usable.
+// A mistyped field used to be treated as absent: {"agents":[...],"max_select":"3"}
+// answered 200 and dropped max_select without a word. null still means
+// "not set" or "clear", as before.
+inline std::string type_error(const json& body) {
+    if (!body.is_object()) return "request body must be a JSON object";
+    auto set = [&body](const char* k) { return body.contains(k) && !body[k].is_null(); };
+    auto strings = [](const json& list) {
+        for (const auto& v : list) if (!v.is_string()) return false;
+        return true;
+    };
+    if (set("agents") && (!body["agents"].is_array() || !strings(body["agents"])))
+        return "'agents' must be a list of agent names";
+    if (set("order") && (!body["order"].is_array() || !strings(body["order"])))
+        return "'order' must be a list of agent names";
+    if (set("edges") && !body["edges"].is_array()) return "'edges' must be a list";
+    for (const char* k : {"max_select", "stage_context_chars", "rounds"})
+        if (set(k) && !body[k].is_number_integer()) return std::string("'") + k + "' must be a whole number";
+    for (const char* k : {"synthesizer", "variant_policy", "preset", "synthesis_policy", "classifier_policy"})
+        if (set(k) && !body[k].is_string()) return std::string("'") + k + "' must be a string";
+    return "";
+}
 
 struct NormalizedAgents {
     json normalized = json::array();
@@ -81,8 +106,7 @@ inline json build_response(const json& body, const std::string& mode_name,
         }
     }
     if (has_rounds) {
-        int v = body["rounds"].get<int>();
-        out["rounds"] = v < 1 ? 1 : v;
+        out["rounds"] = json_kind::clamped(body["rounds"], 1, kMaxGraphRounds);
     }
     return out;
 }

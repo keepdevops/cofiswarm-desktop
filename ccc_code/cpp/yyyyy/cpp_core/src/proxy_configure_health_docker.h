@@ -3,6 +3,7 @@
 #include "httplib.h"
 #include "json.hpp"
 #include <string>
+#include <iostream>
 
 using json = nlohmann::json;
 
@@ -35,7 +36,9 @@ inline std::string proxy_configure_check_docker_model_runner(const std::string& 
                 }
             }
         }
-    } catch (...) {}
+    } catch (const std::exception& e) {
+        std::cerr << "[Configure] Docker Model Runner model list unreadable: " << e.what() << std::endl;
+    }
 
     return "Model '" + model + "' is not loaded in Docker Model Runner."
          + "\n  Run: docker model run " + model

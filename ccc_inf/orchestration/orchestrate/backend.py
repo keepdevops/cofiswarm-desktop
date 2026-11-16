@@ -15,7 +15,7 @@ from typing import AsyncIterator, Sequence
 
 import aiohttp
 
-from backends.base import GenerateRequest, HealthStatus, InferenceBackend, TokenChunk
+from backends.base import EngineError, GenerateRequest, HealthStatus, InferenceBackend, TokenChunk
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +45,54 @@ async def _dec(port: int) -> None:
 
 def get_pressure() -> dict[int, int]:
     return dict(_inflight)
+
+
+# llama.cpp's words when the context shared by every request it is serving runs
+# out mid-generation. It fails all of them at once, so on its own the message
+# reads as if this one prompt were too big. Same text as agent_stream_error.h.
+_SHARED_CONTEXT_FULL = "Context size has been exceeded."
+_SHARED_CONTEXT_TEXT = ("the engine ran out of context while serving several agents at once, "
+                        "and stopped all of them. Run fewer agents on this engine at a time, "
+                        "shorten the prompt, or raise its Context.")
+
+
+def _error_object(agent_id: str, body: str):
+    """The ``error`` member of an engine's JSON error body, or None."""
+    try:
+        data = json.loads(body)
+    except json.JSONDecodeError as exc:
+        logger.error("mlx-backend %s: unreadable error body: %s", agent_id, exc)
+        return None
+    return data.get("error") if isinstance(data, dict) else None
+
+
+def _engine_error_text(agent_id: str, status: int, body: str) -> str:
+    """The engine's own words for a failed request, or at least its status."""
+    err = _error_object(agent_id, body)
+    if isinstance(err, str):
+        return f"Agent {agent_id}: the engine returned HTTP {status}: {err}"
+    if not isinstance(err, dict):
+        return f"Agent {agent_id}: the engine returned HTTP {status}."
+    need, ctx = err.get("n_prompt_tokens"), err.get("n_ctx")
+    if err.get("type") == "exceed_context_size_error" and need and ctx:
+        return (f"Agent {agent_id}: this prompt is too long. It needs {need} tokens, but the "
+                f"model's context holds {ctx}. Shorten the prompt or raise this agent's Context.")
+    message = err.get("message")
+    if message == _SHARED_CONTEXT_FULL:
+        return f"Agent {agent_id}: {_SHARED_CONTEXT_TEXT}"
+    return (f"Agent {agent_id}: the engine returned HTTP {status}: {message}" if message
+            else f"Agent {agent_id}: the engine returned HTTP {status}.")
+
+
+def _engine_stream_error_text(agent_id: str, err) -> str:
+    """The same for an error frame that ended a stream already under way."""
+    message = err.get("message") if isinstance(err, dict) else err if isinstance(err, str) else None
+    logger.error("mlx-backend %s: engine stopped mid-reply: %s", agent_id, message or err)
+    if message == _SHARED_CONTEXT_FULL:
+        return f"Agent {agent_id}: {_SHARED_CONTEXT_TEXT}"
+    if not message:
+        return f"Agent {agent_id}: the engine stopped this reply with an unreadable error."
+    return f"Agent {agent_id}: the engine stopped this reply: {message}"
 
 
 class _PrefillStripper:
@@ -96,20 +144,25 @@ class MlxBackend(InferenceBackend):
 
     def _get_session(self) -> aiohttp.ClientSession:
         if self._session is None or self._session.closed:
+            # No keep-alive: llama-server drops the connection once a stream ends, so
+            # reusing it fails every second call on the same agent with "Can not
+            # write request body". That hit any mode calling one agent twice.
             self._session = aiohttp.ClientSession(
+                connector=aiohttp.TCPConnector(force_close=True),
                 timeout=aiohttp.ClientTimeout(total=300, connect=5),
             )
         return self._session
 
-    def _build_messages(self, prompt: str, prefill: str = "") -> list[dict]:
+    def _build_messages(self, prompt: str, prefill: str = "", role: str | None = None) -> list[dict]:
         """Merge system_prompt + prompt into a single user message (MLX convention).
 
         A non-empty PREFILL is appended as a trailing assistant turn, which is how
         an OpenAI-compatible endpoint is asked to continue a partial answer rather
         than start a new one.
         """
-        if self.system_prompt:
-            content = f"{self.system_prompt}\n\n{prompt}"
+        system = self.system_prompt if role is None else role
+        if system:
+            content = f"{system}\n\n{prompt}"
         else:
             content = prompt
         messages = [{"role": "user", "content": content}]
@@ -118,14 +171,14 @@ class MlxBackend(InferenceBackend):
         return messages
 
     async def generate_stream(self, req: GenerateRequest) -> AsyncIterator[TokenChunk]:
-        messages = self._build_messages(req.prompt, req.prefill)
+        messages = self._build_messages(req.prompt, req.prefill, req.role)
         # Omit the OpenAI "model" field: mlx_lm.server serves the single model it
         # was launched with and returns 404 for an unknown id like "default". The
         # C++ MLX path (agent_stream_llama.h stream_mlx) omits it for the same reason.
         payload = {
             "messages": messages,
             "max_tokens": req.max_tokens or self.max_tokens,
-            "temperature": req.temperature or self.temperature,
+            "temperature": self.temperature if req.temperature is None else req.temperature,
             "stream": True,
         }
         if req.stop:
@@ -141,6 +194,7 @@ class MlxBackend(InferenceBackend):
         t_start = time.monotonic()
         completion_tokens = 0
         strip = _PrefillStripper(req.prefill)
+        finish_reason = None
 
         try:
             session = self._get_session()
@@ -150,8 +204,7 @@ class MlxBackend(InferenceBackend):
                 if resp.status != 200:
                     body = await resp.text()
                     logger.error("mlx-backend %s: HTTP %d: %s", self.agent_id, resp.status, body)
-                    yield TokenChunk(text=f"[mlx error {resp.status}]", done=True)
-                    return
+                    raise EngineError(_engine_error_text(self.agent_id, resp.status, body))
 
                 async for raw in resp.content:
                     line = raw.decode("utf-8", errors="replace").strip()
@@ -165,7 +218,12 @@ class MlxBackend(InferenceBackend):
                     except json.JSONDecodeError as exc:
                         logger.error("mlx-backend %s: bad SSE JSON: %s", self.agent_id, exc)
                         continue
-                    delta = data.get("choices", [{}])[0].get("delta", {})
+                    if isinstance(data, dict) and "error" in data:
+                        # Sent on a 200 stream when generation fails part-way.
+                        raise EngineError(_engine_stream_error_text(self.agent_id, data["error"]))
+                    choice = data.get("choices", [{}])[0]
+                    finish_reason = choice.get("finish_reason") or finish_reason
+                    delta = choice.get("delta", {})
                     text = delta.get("content", "")
                     if text:
                         completion_tokens += 1
@@ -175,18 +233,17 @@ class MlxBackend(InferenceBackend):
 
         except asyncio.TimeoutError:
             logger.error("mlx-backend %s: request timed out", self.agent_id)
-            yield TokenChunk(text="[timeout]", done=True)
-            return
+            raise EngineError(f"Agent {self.agent_id}: the engine timed out.") from None
         except aiohttp.ClientError as exc:
             logger.error("mlx-backend %s: connection error: %s", self.agent_id, exc)
-            yield TokenChunk(text=f"[connection error: {exc}]", done=True)
-            return
+            raise EngineError(f"Agent {self.agent_id} (port {self.port}) is not responding.") from exc
         finally:
             await _dec(self.port)
             elapsed = time.monotonic() - t_start
             logger.debug("mlx-backend %s: %d tokens in %.2fs", self.agent_id, completion_tokens, elapsed)
 
-        yield TokenChunk(text="", done=True)
+        yield TokenChunk(text="", done=True,
+                         meta={"finish_reason": finish_reason} if finish_reason else None)
 
     async def embed(self, texts: Sequence[str]) -> list[list[float]]:
         logger.error("mlx-backend %s: embed() not supported — use RAG sidecar", self.agent_id)

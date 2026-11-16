@@ -1,13 +1,13 @@
 # cofiswarmdev — Cofiswarm Desktop
 
-Local-first multi-agent LLM workbench, sold as **Cofiswarm Desktop** and shipped as the npm
+Local-first multi-agent LLM workbench, released as **Cofiswarm Desktop** and shipped as the npm
 package **`@keepdevops/cofiswarm-desktop`** (bin: `cofiswarm-desktop` →
 `ccc_scripts/bin/cofiswarm-desktop.mjs`). Targets a **single local PC**: Apple Silicon
 macOS, or Linux x64/arm64. Intel macOS is unsupported — the CLI refuses to run.
 
 **Product split.** This repo is **Cofiswarm Desktop**; the Go lineage in `~/cofiswarm/repos` is
 **Cofiswarm Server**, a separate product. The rename is **customer-facing only**: package, CLI,
-UI titles, docs, `legal/LICENSE-DESKTOP.md`. Internal identifiers keep the `matrix` name on
+UI titles, docs. Internal identifiers keep the `matrix` name on
 purpose — `MATRIX_*` env vars, `matrix_env.*`, `matrix.*` messages, `~/.matrix`.
 Do not rename them: it is ~1,900 hits of churn and would collide with Go's `COFISWARM_*` names.
 The **install root is the exception**: it moved from `/opt/matrix` to **`/opt/cofiswarm-desktop`**
@@ -22,8 +22,8 @@ and regenerate, never the copies. `path_expand` rewrites the default and every l
 old configs still launch. Tracked configs name models as `${MATRIX_MODEL_DIR}/…`, never an
 absolute root.
 
-This is a **commercial, licensed product**, not just a repo. Treat `legal/`, `licensing/`,
-and `licensing-server/` as production code.
+This is a **released product**, not just a repo, licensed under Apache-2.0 (`LICENSE.md`, `NOTICE`).
+Treat those files, `legal/`, `licensing/` and `licensing-server/` as production code.
 
 ## Do not confuse with the sibling lineages
 
@@ -64,7 +64,7 @@ catalog, the vLLM backend and the llama.cpp build.
 **`--no-index` is a privacy control, not an optimisation.** It keeps the repo from being
 crawled so application source never leaks into the vector store. RAG is fed only by live
 `/ingest-agent` (`agent://…`) and the sessions backfill. To index a directory, do it
-deliberately: `./brewctl up --index-path DIR`.
+deliberately: `RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl up --index-path DIR`.
 
 `npm publish` is deliberately blocked by `prepublishOnly`.
 
@@ -83,7 +83,7 @@ opposite meanings; they coexist deliberately.
 
 ## Licensing — enforcement removed
 
-The runtime no longer enforces a licence; the terms in `legal/` still apply. See `licensing/CLAUDE.md`
+The runtime enforces no licence. `legal/LICENSE-SERVER.md` covers Cofiswarm Server only. See `licensing/CLAUDE.md`
 for the signing tooling, which is still in use.
 
 **Bind host no longer comes from the licence.** It is `127.0.0.1` in both paths —
@@ -98,6 +98,13 @@ when `MATRIX_BIND_HOST` is unset, so running `./proxy` directly — bypassing bo
 interface. Export `MATRIX_BIND_HOST=127.0.0.1` for any ad-hoc launch. Bare `./proxy`
 also defaults `MATRIX_LLAMA_SERVER` to `/usr/local/bin/llama-server`, which exists on
 neither supported OS layout.
+
+**One origin rule on every service** (`origin_gate.h`; mirrored in
+`orchestration/http_cors.py`; keep them in step). A request with an `Origin` other than
+`http://localhost:<ui>` / `http://127.0.0.1:<ui>` (plus `MATRIX_ALLOWED_ORIGINS`, a comma
+list) gets a logged 403, and on a loopback bind `Host` must be loopback (DNS rebinding).
+Requests with no `Origin` (curl, brewctl, service-to-service) pass. Never go back to
+`Access-Control-Allow-Origin: *`: with no auth, any web page could drive the swarm.
 
 ## No link to the Go lineage
 

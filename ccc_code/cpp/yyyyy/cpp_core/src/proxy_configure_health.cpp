@@ -5,6 +5,7 @@
 #include <chrono>
 #include <set>
 #include <thread>
+#include <iostream>
 
 // Definition of the global progress tracker declared in the header.
 ConfigureProgress g_configure_progress;
@@ -80,7 +81,10 @@ std::vector<int> proxy_configure_wait_for_health(
                 } else {
                     failed.push_back(port);
                 }
-            } catch (...) { failed.push_back(port); }
+            } catch (const std::exception& e) {
+                std::cerr << "[Configure] health check of port " << port << " failed: " << e.what() << std::endl;
+                failed.push_back(port);
+            }
         }
         return failed;
     };

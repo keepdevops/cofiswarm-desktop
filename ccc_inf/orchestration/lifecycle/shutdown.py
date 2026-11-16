@@ -57,7 +57,8 @@ PATTERNS = [
     # so without this entry `brewctl down` would silently leave it running on
     # :3003 and the next launch would fail to bind.
     ("orchestration.mlx_coordinator.sidecar", "orchestrate sidecar (pre-rename)"),
-    # Session file workspace sidecar on :8002 (CodeMirror editor backend)
+    # The files sidecar (:8002) was removed (unused since 6cd2c6f); a stack
+    # started before that still runs it, so `brewctl down` must still stop it.
     ("orchestration.files.service", "files sidecar"),
 ]
 

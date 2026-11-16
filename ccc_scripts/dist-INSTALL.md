@@ -21,7 +21,7 @@ dist/
 |---|---|---|
 | **Node ≥ 18** | running `cofiswarm-desktop.mjs` + serving the UI | required |
 | **C++ binaries** | coordinator + proxy | shipped in `dist/bin/` — macOS **arm64** or Linux **x64/arm64** |
-| **`libpq`, `prometheus-cpp`** | the coordinator dynamically links both | macOS: `brew install libpq prometheus-cpp`. **Linux (Debian/Ubuntu):** `sudo apt install libpq5 libprometheus-cpp-core1.0`, or the Fedora/RHEL equivalents (`libpq`, `prometheus-cpp`). These are the **runtime** libs, not the `-dev` packages. All required at coordinator **load time** even if RAG/metrics are unused — a missing one fails with *"dyld: Library not loaded"* (macOS) or *"error while loading shared libraries"* (Linux). (`proxy` + `matrix_config_service` link only system libs.) |
+| **`libpq`, `prometheus-cpp`** | the coordinator dynamically links both | macOS: `brew install libpq prometheus-cpp`. **Linux (Debian/Ubuntu):** `sudo apt install libpq5 libprometheus-cpp-core1.0`, or the Fedora/RHEL equivalents (`libpq`, `prometheus-cpp`). These are the **runtime** libs, not the `-dev` packages. All required at coordinator **load time** even if RAG/metrics are unused — a missing one fails with *"dyld: Library not loaded"* (macOS) or *"error while loading shared libraries"* (Linux). (`proxy` links only system libs.) |
 | **`llama-server`** (llama.cpp) on `PATH` | LLAMA agents | required for GGUF model agents |
 | **GGUF / MLX model files** on disk | the agents | set `MATRIX_MODEL_DIR` (default `/opt/cofiswarm-desktop/models` on every OS) |
 | **Python ≥ 3.10** | orchestrate modes (map_reduce/speculative/critic_debate/tree_of_thought) + RAG | optional; `mlx` requires macOS/arm64 |

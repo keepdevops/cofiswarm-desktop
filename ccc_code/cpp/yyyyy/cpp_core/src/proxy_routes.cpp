@@ -1,4 +1,5 @@
 #include "proxy_routes.h"
+#include "http_body.h"
 #include "proxy_routes_system.h"
 #include "proxy_routes_logs.h"
 #include "proxy_configure.h"
@@ -6,7 +7,6 @@
 #include "proxy_shutdown_swarm.h"
 #include "proxy_file_io.h"
 #include "proxy_models_scan.h"
-#include "proxy_routes_convert.h"
 #include "proxy_routes_orchestrate.h"
 #include "matrix_env.h"
 #include "host_memory.h"
@@ -21,19 +21,15 @@
 using json = nlohmann::json;
 
 void register_proxy_routes(httplib::Server& svr, const std::string& proj_root) {
-    auto cors = [](httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
-    };
-
-    svr.Options(R"(/.*)", [&cors](const httplib::Request&, httplib::Response& res) {
-        cors(res);
+    // Preflight. The origin rule (origin_gate.h) has already refused foreign
+    // origins and set Access-Control-Allow-Origin for the UI's own.
+    svr.Options(R"(/.*)", [](const httplib::Request&, httplib::Response& res) {
         res.set_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
         res.set_header("Access-Control-Allow-Headers", "Content-Type");
         res.status = 204;
     });
 
-    svr.Get("/api/models", [&cors](const httplib::Request&, httplib::Response& res) {
-        cors(res);
+    svr.Get("/api/models", [](const httplib::Request&, httplib::Response& res) {
         try {
             json models = proxy_scan_models_from_env();
             proxy_append_docker_models(models);
@@ -44,8 +40,7 @@ void register_proxy_routes(httplib::Server& svr, const std::string& proj_root) {
         }
     });
 
-    svr.Get("/api/swarm-config", [&cors, &proj_root](const httplib::Request&, httplib::Response& res) {
-        cors(res);
+    svr.Get("/api/swarm-config", [&proj_root](const httplib::Request&, httplib::Response& res) {
         // Serve the ACTIVE config the coordinator is actually running so the UI
         // reflects the live agent roster and ports (the real architect port,
         // etc.). The static swarm-config.json is only the default profile; once
@@ -69,10 +64,11 @@ void register_proxy_routes(httplib::Server& svr, const std::string& proj_root) {
         }
     });
 
-    svr.Post("/api/configure", [&cors, &proj_root](const httplib::Request& req, httplib::Response& res) {
-        cors(res);
+    svr.Post("/api/configure", [&proj_root](const httplib::Request& req, httplib::Response& res) {
+        json body;
+        if (!http_body::parse_object(req, res, body, "configure")) return;
         try {
-            auto result = handle_configure(json::parse(req.body), proj_root);
+            auto result = handle_configure(body, proj_root);
             res.status = result.http_status;
             res.set_content(result.body.dump(), "application/json");
         } catch (const std::exception& e) {
@@ -82,13 +78,11 @@ void register_proxy_routes(httplib::Server& svr, const std::string& proj_root) {
         }
     });
 
-    svr.Get("/api/configure/status", [&cors](const httplib::Request&, httplib::Response& res) {
-        cors(res);
+    svr.Get("/api/configure/status", [](const httplib::Request&, httplib::Response& res) {
         res.set_content(g_configure_progress.to_json().dump(), "application/json");
     });
 
-    svr.Post("/api/shutdown-swarm", [&cors](const httplib::Request&, httplib::Response& res) {
-        cors(res);
+    svr.Post("/api/shutdown-swarm", [](const httplib::Request&, httplib::Response& res) {
         try {
             res.set_content(proxy_shutdown_swarm().dump(), "application/json");
         } catch (const std::exception& e) {
@@ -98,13 +92,11 @@ void register_proxy_routes(httplib::Server& svr, const std::string& proj_root) {
         }
     });
 
-    svr.Get("/api/memory", [&cors](const httplib::Request&, httplib::Response& res) {
-        cors(res);
+    svr.Get("/api/memory", [](const httplib::Request&, httplib::Response& res) {
         res.set_content(host_memory_snapshot().dump(), "application/json");
     });
 
-    proxy_logs::register_route(svr, cors, proj_root);
+    proxy_logs::register_route(svr, proj_root);
     register_proxy_orchestrate_routes(svr);
-    register_convert_routes(svr, proj_root);
     register_proxy_system_routes(svr, proj_root);
 }

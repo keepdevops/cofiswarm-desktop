@@ -44,10 +44,27 @@ bool extract_content_fast(const std::string& payload, std::string& out) {
     return false;
 }
 
+// A frame whose top-level object carries "error" is the engine giving up on this
+// request. Checked before the content fast path, and only on the object's first
+// key, so a reply that merely contains the word stays content.
+bool is_error_frame(const std::string& payload) {
+    size_t i = 0;
+    while (i < payload.size() && payload[i] == ' ') ++i;
+    if (payload.compare(i, 9, "{\"error\":") != 0) return false;
+    json j = json::parse(sanitize_invalid_utf8(payload), nullptr, /*allow_exceptions=*/false);
+    return j.is_object() && j.contains("error");
+}
+
 bool parse_sse_frame(const std::string& payload,
                      OnChunk& on_chunk,
-                     std::string& accumulated) {
+                     std::string& accumulated,
+                     std::string* error_payload) {
     if (payload == "[DONE]") return true;
+    if (is_error_frame(payload)) {
+        std::cerr << "[agent_stream] engine error mid-stream: " << payload.substr(0, 200) << std::endl;
+        if (error_payload) *error_payload = payload;
+        return true;
+    }
 
     std::string delta;
     if (extract_content_fast(payload, delta)) {
@@ -80,7 +97,8 @@ bool parse_sse_frame(const std::string& payload,
 } // namespace
 
 void drain_frames(std::string& buf, OnChunk& on_chunk,
-                  std::string& accumulated, bool& done) {
+                  std::string& accumulated, bool& done,
+                  std::string* error_payload) {
     size_t pos;
     while ((pos = buf.find("\n\n")) != std::string::npos) {
         std::string frame = buf.substr(0, pos);
@@ -101,7 +119,7 @@ void drain_frames(std::string& buf, OnChunk& on_chunk,
             line_start = line_end + 1;
         }
         if (payload.empty()) continue;
-        if (parse_sse_frame(payload, on_chunk, accumulated)) { done = true; return; }
+        if (parse_sse_frame(payload, on_chunk, accumulated, error_payload)) { done = true; return; }
     }
 }
 

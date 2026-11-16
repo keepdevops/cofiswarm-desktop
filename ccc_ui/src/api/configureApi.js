@@ -18,6 +18,23 @@ export async function configureSwarm(agents) {
   return coalesce('configure', () => doConfigure(agents));
 }
 
+/** Save the launched agents to the source config, so they survive a restart. */
+export async function saveRoster(agents) {
+  const response = await fetch(`${API_BASE}/roster`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ agents }),
+  });
+  if (!response.ok) {
+    const err = await response.json().catch((parseErr) => {
+      console.error('[saveRoster] error body was not JSON:', parseErr);
+      return {};
+    });
+    throw new Error(err.error || `HTTP ${response.status}`);
+  }
+  return response.json();
+}
+
 async function doConfigure(agents) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), CONFIGURE_TIMEOUT_MS);

@@ -35,6 +35,9 @@ from .service_helpers import (  # noqa: F401  (re-exported: callers import these
 
 logger = logging.getLogger(__name__)
 
+# Largest GET /documents page. No client pages today; an absent limit lists all.
+MAX_PAGE = 10_000
+
 
 async def handle_health(request: web.Request) -> web.Response:
     store: PgVectorStore = request.app["store"]
@@ -105,6 +108,9 @@ async def handle_embed(request: web.Request) -> web.Response:
     except Exception as exc:
         logger.error("rag-embed: invalid JSON: %s", exc)
         raise web.HTTPBadRequest(reason="invalid JSON body")
+    if not isinstance(body, dict):
+        logger.error("rag-embed: body is %s, not an object", type(body).__name__)
+        raise web.HTTPBadRequest(reason="request body must be a JSON object")
     texts = body.get("texts")
     if not isinstance(texts, list) or not all(isinstance(t, str) for t in texts):
         raise web.HTTPBadRequest(reason="'texts' must be a list of strings")
@@ -128,13 +134,20 @@ async def handle_retrieve(request: web.Request) -> web.Response:
     except Exception as exc:
         logger.error("retrieve: bad JSON: %s", exc)
         raise web.HTTPBadRequest(reason="invalid JSON")
-    query = (body.get("query") or "").strip()
-    if not query:
-        raise web.HTTPBadRequest(reason="'query' required")
-    k = max(1, int(body.get("k", 3)))
-    raw_sources = body.get("sources")
+    raw_query, k, raw_sources = body.get("query"), body.get("k", 3), body.get("sources")
+    problem = None
+    if not isinstance(raw_query, str) or not raw_query.strip():
+        problem = "'query' must be a non-empty string"
+    elif isinstance(k, bool) or not isinstance(k, int) or k < 1:
+        problem = "'k' must be a positive integer"
+    elif raw_sources is not None and not isinstance(raw_sources, list):
+        problem = "'sources' must be a list of source paths"
+    if problem:
+        logger.error("retrieve: refused: %s", problem)
+        raise web.HTTPBadRequest(reason=problem)
+    query = raw_query.strip()
     sources = [s for s in raw_sources if isinstance(s, str) and s.strip()] \
-        if isinstance(raw_sources, list) else None
+        if raw_sources else None
     try:
         hits = await retrieve(query, embedder=request.app["embedder"],
                               store=request.app["store"], k=k, sources=sources or None)
@@ -157,7 +170,7 @@ async def handle_documents(request: web.Request) -> web.Response:
             raise web.HTTPBadRequest(reason="missing ?source=")
         removed = await store.delete_source(src)
         return web.json_response({"source_path": src, "removed": removed})
-    limit = _parse_int(request.query.get("limit"), default=None, minimum=1)
+    limit = _parse_int(request.query.get("limit"), default=None, minimum=1, maximum=MAX_PAGE)
     offset = _parse_int(request.query.get("offset"), default=0, minimum=0) or 0
     source = (request.query.get("source") or "").strip() or None
     docs = await store.list_sources(limit=limit, offset=offset, source=source)
@@ -178,15 +191,18 @@ async def handle_documents_batch_delete(request: web.Request) -> web.Response:
     raw = body.get("sources") if isinstance(body, dict) else None
     if not isinstance(raw, list):
         raise web.HTTPBadRequest(reason="missing or invalid 'sources' list")
-    sources = [s for s in raw if isinstance(s, str) and s.strip()]
-    if not sources:
-        raise web.HTTPBadRequest(reason="'sources' must be a non-empty list of strings")
+    # Refuse the whole request on one bad entry: dropping it and deleting the
+    # rest hid the caller's mistake behind a 200.
+    if not raw or not all(isinstance(s, str) and s.strip() for s in raw):
+        logger.error("batch-delete: refused sources %r", raw[:10])
+        raise web.HTTPBadRequest(reason="'sources' must be a non-empty list of non-blank strings")
+    sources = raw
     removed = await store.delete_sources(sources)
     return web.json_response({"sources": sources, "removed": removed})
 
 
 def make_app(embedder_name: str = "hash") -> web.Application:
-    app = web.Application(middlewares=[cors_middleware("GET, POST, DELETE, OPTIONS")], client_max_size=MAX_BODY_BYTES)
+    app = web.Application(middlewares=[cors_middleware("GET, POST, DELETE, OPTIONS", service="RAG")], client_max_size=MAX_BODY_BYTES)
     app["store"] = PgVectorStore()
     app["embedder"] = _pick_embedder(embedder_name)
     app["embedder_name"] = embedder_name

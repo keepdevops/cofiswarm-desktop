@@ -5,6 +5,7 @@
 #include "coordinator_routes_architect_stream_parse.h"
 #include "coordinator_routes_dispatch_prepare.h"
 #include "session_context.h"
+#include "stream_shown.h"
 #include "token_ledger.h"
 #include "token_budget_hierarchy.h"
 #include "session_store.h"
@@ -13,6 +14,7 @@
 #include "mlx_session_store.h"
 #endif
 
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
@@ -22,9 +24,10 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
     svr.Post("/api/architect/stream", [&st](const httplib::Request& req, httplib::Response& res) {
 
         auto sreq = stream_parse::parse(req.body);
-        if (sreq.user_prompt.empty()) {
+        if (!sreq.error.empty()) {
+            std::cerr << "⚠️ [stream] refused request: " << sreq.error << std::endl;
             res.status = 400;
-            res.set_content("{\"error\":\"empty prompt\"}", "application/json");
+            res.set_content(json({{"error", sreq.error}}).dump(), "application/json");
             return;
         }
 
@@ -84,12 +87,7 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
         auto user_prompt_snap   = std::make_shared<std::string>(sreq.user_prompt);
         auto rag_meta_snap      = std::make_shared<json>(std::move(rag_meta));
         // MS-161 Phase C: KV pressure for routing (optional; absent in stream body → 0).
-        double kv_pressure = 0.0;
-        try {
-            auto jb = json::parse(req.body);
-            if (jb.is_object()) kv_pressure = jb.value("kv_pressure", 0.0);
-        } catch (...) { /* body already validated by stream_parse; default 0 */ }
-        auto kv_pressure_snap = std::make_shared<double>(kv_pressure);
+        auto kv_pressure_snap = std::make_shared<double>(sreq.kv_pressure);
         agent_metrics::reset();
 
         // Budget: apply global budget to session before streaming begins
@@ -130,9 +128,11 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
                 std::condition_variable q_cv;
                 std::deque<std::string> q_frames;
                 bool q_closed = false;
+                ShownText shown;  // what each agent showed, for the history entry
 
                 WriteEventFn write_event = [&](const std::string& event,
                                                const std::string& data_json) {
+                    shown.observe(event, data_json);
                     std::string frame = "event: " + event + "\ndata: "
                                         + data_json + "\n\n";
                     {
@@ -147,9 +147,16 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
                         std::string frame;
                         {
                             std::unique_lock<std::mutex> lk(q_mu);
-                            q_cv.wait(lk, [&] {
-                                return q_closed || !q_frames.empty();
-                            });
+                            // Wake twice a second even with nothing to send: agents
+                            // still reading a long prompt send no frames, and a Stop
+                            // must still reach their engines.
+                            while (!q_cv.wait_for(lk, std::chrono::milliseconds(500), [&] {
+                                       return q_closed || !q_frames.empty(); })) {
+                                if (!cancel->load() && !sink.is_writable()) {
+                                    std::cerr << "[stream] client gone while agents were quiet; cancelling" << std::endl;
+                                    cancel->store(true);
+                                }
+                            }
                             if (q_frames.empty()) return;  // closed and drained
                             frame = std::move(q_frames.front());
                             q_frames.pop_front();
@@ -247,9 +254,13 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
                 }
                 backend_router::clear_dispatch_context();
 
+                // A synthesizer that ran wrote its merged answer under its own name.
+                const auto merged = synth_agent ? outputs.find(synth_name) : outputs.end();
                 persist_stream_run(*user_prompt_snap, *temperature_snap, *mode_snap,
                     *session_id_snap, *run_id_snap, *parent_run_id_snap,
-                    outputs, st, write_event);
+                    outputs, st, write_event, shown.differing(outputs),
+                    merged != outputs.end() ? merged->second : std::string(),
+                    cancel->load());  // only a client that went away sets the run's cancel
 
                 session_context::clear();
 

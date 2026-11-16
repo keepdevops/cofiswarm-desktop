@@ -5,6 +5,8 @@
 #include "agent_client_pool.h"
 #include "agent_stream.h"
 #include "coordinator_routes_architect_persist.h"
+#include "coordinator_routes_architect_stream_parse.h"
+#include "http_body.h"
 #include "agent_inflight.h"
 #include "mlx_memory_guard.h"  // MS-171: unified-memory pre-flight guard
 #include "mlx_session_store.h"
@@ -14,7 +16,6 @@
 #include "json.hpp"
 
 #include <future>
-#include <mutex>
 #include <set>
 #include <string>
 #include <vector>
@@ -24,20 +25,10 @@ using json = nlohmann::json;
 namespace {
 
 // ── Active mode state (MS-137) ───────────────────────────────────────────────
-// Protected by a mutex; read/written from concurrent request threads.
-static std::string s_active_mlx_mode = "flat";
-static std::mutex  s_mode_mu;
-
+// Fixed at flat: the route that changed it (/api/mlx/modes/active) had no caller and was removed.
 const std::set<std::string> VALID_MLX_MODES = {"flat", "pipeline", "cascade"};
 
-std::string read_mode() {
-    std::lock_guard<std::mutex> lk(s_mode_mu);
-    return s_active_mlx_mode;
-}
-void write_mode(const std::string& m) {
-    std::lock_guard<std::mutex> lk(s_mode_mu);
-    s_active_mlx_mode = m;
-}
+std::string read_mode() { return "flat"; }
 
 // ── Response helpers ─────────────────────────────────────────────────────────
 // Origin is set once on the server (coordinator.cpp set_default_headers).
@@ -64,18 +55,18 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
     // ── POST /api/mlx/submit — flat broadcast, blocking (MS-133) ─────────────
     svr.Post("/api/mlx/submit", [&st](const httplib::Request& req,
                                       httplib::Response& res) {
-        json body;
-        try {
-            body = json::parse(req.body);
-            if (!body.is_object()) throw std::runtime_error("expected JSON object");
-        } catch (const std::exception&) { err(res, 400, "invalid JSON"); return; }
-
-        std::string prompt = trim(body.value("prompt", std::string("")));
-        if (prompt.empty()) { err(res, 400, "'prompt' required"); return; }
-
-        std::string session_id = trim(body.value("session_id", std::string("")));
+        // Same checked read as /api/architect/stream: a wrong-typed field is a
+        // 400 naming it, not an uncaught type_error (HTTP 500).
+        const stream_parse::StreamRequest in = stream_parse::parse(req.body);
+        if (!in.error.empty()) {
+            std::cerr << "❌ [mlx/submit] refused: " << in.error << std::endl;
+            err(res, 400, in.error);
+            return;
+        }
+        const std::string prompt = trim(in.user_prompt);
+        std::string session_id = trim(in.session_id);
         if (session_id.empty()) session_id = session_new_id("mlx");
-        const double temperature = body.value("temperature", 0.7);
+        const double temperature = in.temperature;
 
         std::vector<Agent> mlx_agents;
         for (const auto& a : st.agents)
@@ -120,18 +111,18 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
     // ── POST /api/mlx/stream — SSE, mode-aware dispatch (MS-136 / MS-137) ────
     svr.Post("/api/mlx/stream", [&st](const httplib::Request& req,
                                       httplib::Response& res) {
-        json body;
-        try {
-            body = json::parse(req.body);
-            if (!body.is_object()) throw std::runtime_error("expected JSON object");
-        } catch (const std::exception&) { err(res, 400, "invalid JSON"); return; }
-
-        std::string prompt = trim(body.value("prompt", std::string("")));
-        if (prompt.empty()) { err(res, 400, "'prompt' required"); return; }
-
-        std::string session_id = trim(body.value("session_id", std::string("")));
+        // Same checked read as /api/architect/stream: a wrong-typed field is a
+        // 400 naming it, not an uncaught type_error (HTTP 500).
+        const stream_parse::StreamRequest in = stream_parse::parse(req.body);
+        if (!in.error.empty()) {
+            std::cerr << "❌ [mlx/stream] refused: " << in.error << std::endl;
+            err(res, 400, in.error);
+            return;
+        }
+        const std::string prompt = trim(in.user_prompt);
+        std::string session_id = trim(in.session_id);
         if (session_id.empty()) session_id = session_new_id("mlx");
-        const double temperature = body.value("temperature", 0.7);
+        const double temperature = in.temperature;
         const std::string run_id = session_new_id("run");
 
         std::vector<Agent> mlx_agents;
@@ -241,33 +232,11 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
             "application/json");
     });
 
-    // ── POST /api/mlx/modes/active — set active mode (MS-137) ────────────────
-    svr.Post("/api/mlx/modes/active", [](const httplib::Request& req,
-                                         httplib::Response& res) {
-        json body;
-        try {
-            body = json::parse(req.body);
-            if (!body.is_object()) throw std::runtime_error("expected JSON object");
-        } catch (const std::exception&) { err(res, 400, "invalid JSON"); return; }
-
-        const std::string mode = trim(body.value("mode", std::string("")));
-        if (!VALID_MLX_MODES.count(mode)) {
-            err(res, 400, "unknown mode — valid: flat, pipeline, cascade");
-            return;
-        }
-        write_mode(mode);
-        cors(res);
-        res.set_content(json{{"active", mode}}.dump(), "application/json");
-    });
-
     // ── POST /api/mlx/session/clear — explicit session flush (MS-140) ────────
     svr.Post("/api/mlx/session/clear", [](const httplib::Request& req,
                                           httplib::Response& res) {
         json body;
-        try {
-            body = json::parse(req.body);
-            if (!body.is_object()) throw std::runtime_error("expected JSON object");
-        } catch (const std::exception&) { err(res, 400, "invalid JSON"); return; }
+        if (!http_body::parse_object(req, res, body, "mlx/session/clear")) return;
 
         // session_id must be a string; non-string type (e.g. integer) → 400
         if (body.contains("session_id") && !body["session_id"].is_string()

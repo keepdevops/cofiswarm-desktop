@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { splitIntoChunks } from '../api/orchestrateApi';
 import { getModeManifestEntry, PYTHON_ORCHESTRATE_MODES } from '../utils/modeManifest';
+import { reloadHistoryUntil } from './reloadHistoryUntil';
 
 export function useSubmitHandlers({
   submit, loadHistory, currentSession, activeMode, useRag = false,
@@ -57,11 +58,18 @@ export function useSubmitHandlers({
       const kvPressure = kvReadings.length > 0
         ? Math.max(...kvReadings.filter(r => r.ok && Number.isFinite(r.usage)).map(r => r.usage), 0)
         : 0;
+      const since = Date.now();
       const result = await submit(prompt, temperature, { useRag, kvPressure, ...autoOpts });
       if (activeMode === 'cascade' && result?.final === null && !opts.followup) {
         onModeWarning?.(['cascade ran without synthesis — synthesizer may not be deployed']);
       }
-      loadHistory();
+      if (result === null) {
+        // Stopped: the coordinator saves the run only once its agents wind down.
+        reloadHistoryUntil(loadHistory, { prompt, since })
+          .catch((err) => console.error('[useSubmitHandlers] reloading History after a stop failed:', err));
+      } else {
+        loadHistory();
+      }
     } catch (err) {
       console.error('Submission failed:', err);
     }

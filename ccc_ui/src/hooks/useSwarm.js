@@ -46,6 +46,16 @@ export function useSwarm() {
     onTes: recordTes,
   });
 
+  // Stop the running prompt. Aborting the request closes the stream, and the
+  // coordinator cancels its engines when the stream closes. What has arrived stays.
+  const stop = useCallback(() => {
+    const cancel = cancelRef.current;
+    if (!cancel) return;
+    cancelRef.current = null;
+    cancel();
+    setLoading(false);
+  }, []);
+
   const loadHistory = useCallback(async () => {
     try {
       const data = await fetchHistory();
@@ -68,7 +78,7 @@ export function useSwarm() {
 
   return {
     responses, agentErrors, finalAnswer, lastMeta, currentSession,
-    loading, error, history, online, onlineKnown, submit, loadHistory, checkStatus,
+    loading, error, history, online, onlineKnown, submit, stop, loadHistory, checkStatus,
     setResponses, setFinalAnswer, setLastMeta, setCurrentSession,
     backend, switchBackend,
   };

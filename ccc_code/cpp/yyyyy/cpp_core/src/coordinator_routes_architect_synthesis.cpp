@@ -1,8 +1,11 @@
 #include "coordinator_routes_architect_synthesis.h"
 #include "agent_stream.h"
+#include "agent_stream_error.h"
 #include "synthesis_budget.h"
 #include "synthesis_tiered.h"
 #include "utf8_sanitize.h"
+
+#include <iostream>
 
 void run_stream_synthesis(
     const Agent* synth_agent,
@@ -18,7 +21,12 @@ void run_stream_synthesis(
     std::vector<std::pair<std::string, std::string>> pairs;
     pairs.reserve(contributors.size());
     for (const auto& nm : contributors)
-        pairs.push_back({nm, outputs[nm]});
+        if (!outputs[nm].empty()) pairs.push_back({nm, outputs[nm]});
+    if (pairs.empty()) {
+        std::cerr << "[synthesis] " << synth_agent->name
+                  << " skipped: no agent produced a reply" << std::endl;
+        return;
+    }
 
     write_event("synthesis_start",
         json({{"agent", synth_agent->name}}).dump());
@@ -36,16 +44,25 @@ void run_stream_synthesis(
                 json({{"agent", synth_agent->name}, {"delta", delta}}).dump());
             i += n;
         }
+        // The merged answer is the run's final: saved as _final, read by follow-ups.
+        if (!final_text.empty()) outputs[synth_agent->name] = final_text;
     } else {
         std::string sp = synthesis_budget::build_stream_synthesis_prompt(
             prompt, pairs, synth_agent);
+        bool streamed = false;
         auto on_chunk = [&](const std::string& delta) {
+            streamed = true;
             write_event("token",
                 json({{"agent", synth_agent->name}, {"delta", delta}}).dump());
         };
         try {
-            agent_stream::stream_agent(*synth_agent,
+            const std::string merged = agent_stream::stream_agent(*synth_agent,
                 synth_agent->system_prompt, sp, on_chunk, cancel);
+            // Not on a failure: an engine notice is not the run's answer.
+            if (!merged.empty()) outputs[synth_agent->name] = merged;
+        } catch (const agent_stream::EngineError& e) {
+            write_event("token", json({{"agent", synth_agent->name},
+                {"delta", agent_stream::engine_notice(streamed, e.what())}}).dump());
         } catch (const std::exception& e) {
             write_event("error",
                 json({{"agent", synth_agent->name}, {"error", e.what()}}).dump());

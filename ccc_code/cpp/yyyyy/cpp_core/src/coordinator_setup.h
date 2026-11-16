@@ -3,7 +3,7 @@
 #include "json.hpp"
 #include <string>
 
-// Load swarm config JSON from path, config service, or directory.
+// Load swarm config JSON from a file path or a directory.
 // Returns false and prints to stderr on failure.
 bool coordinator_load_config(const std::string& config_path, nlohmann::json& config);
 

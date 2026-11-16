@@ -1,4 +1,5 @@
 #include "proxy_configure.h"
+#include "proxy_configure_agent_check.h"
 #include "proxy_configure_internal.h"
 #include "proxy_configure_ports.h"
 #include "proxy_configure_health.h"
@@ -48,8 +49,14 @@ ConfigureResult handle_configure(const json& request_body, const std::string& pr
     // Port affinity: reuse the ports the live swarm already runs on, so an
     // unchanged group keeps its port and the diff below can recognize it (else
     // auto-assign flip-flops ports and every group looks "changed").
+    // Field types first: a mistyped one would otherwise throw mid-build (HTTP 500).
+    json agents = request_body["agents"];
+    if (const std::string bad = configure_agent_check::check_and_normalize(agents); !bad.empty()) {
+        std::cerr << "[Configure] REJECTED: " << bad << std::endl;
+        return {false, 400, {{"error", bad}}};
+    }
     auto built = proxy_configure_build_port_groups(
-        request_body["agents"], proxy_configure_active_model_ports(proj));
+        std::move(agents), proxy_configure_active_model_ports(proj));
     if (!built.ok)
         return {false, built.status, built.body};
 

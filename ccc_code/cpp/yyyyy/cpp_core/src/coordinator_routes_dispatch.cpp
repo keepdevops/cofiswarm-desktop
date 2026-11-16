@@ -1,4 +1,5 @@
 #include "coordinator_routes_includes.h"
+#include "http_body.h"
 #include "coordinator_routes_internal.h"
 #include "backend_router.h"
 #include "coordinator_routes_dispatch_prepare.h"
@@ -16,8 +17,7 @@
 #include "kv_auto_clear.h"
 #include "rl_trajectory_logger.h"
 #include "swarm_supervisor.h"
-#include "coordinator_routes_push.h"
-#include "rss_generator.h"
+#include "distillation_push.h"
 #include "token_ledger.h"
 #include <algorithm>
 #include <cmath>
@@ -28,14 +28,15 @@
 void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState& st) {
     // 5. Swarm dispatch — delegate to active mode
     svr.Post("/api/architect", [&st](const httplib::Request& req, httplib::Response& res) {
-        std::cout << "\n🚀 [Swarm Matrix] Incoming broadcast" << std::endl;
+        std::cout << "\n🚀 [Cofiswarm] Incoming broadcast" << std::endl;
         if (req.body.empty()) {
             res.status = 400;
             res.set_content("{\"error\":\"empty body\"}", "application/json");
             return;
         }
         try {
-            auto j_body = json::parse(req.body);
+            json j_body;
+            if (!http_body::parse_object(req, res, j_body, "architect")) return;
             DispatchRequest dreq = dispatch_parse_request(j_body);
 
             // Set thread-local session for token ledger recording in call_agent
@@ -94,12 +95,8 @@ void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState
             // Hard-stop on overrun when configured
             if (st.reject_on_overrun && ledger.overrun()) {
                 session_context::clear();
-                // RSS Token Regulation event (no-op unless rss.enabled).
-                rss_generator::publish(rss_generator::Category::TokenRegulation,
-                    "Token budget exceeded",
-                    "session=" + dreq.session_id
-                    + " consumed=" + std::to_string(ledger.consumed)
-                    + " budget=" + std::to_string(ledger.budget));
+                std::cerr << "❌ [dispatch] token budget exceeded: session=" << dreq.session_id
+                          << " consumed=" << ledger.consumed << " budget=" << ledger.budget << "\n";
                 res.status = 429;
                 res.set_content(json({
                     {"error",      "token_budget_exceeded"},
@@ -159,8 +156,6 @@ void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState
                     dreq.kv_pressure, recent, true);
                 if (supv.any_intervention) {
                     mode_agents = swarm_supervisor::apply(mode_agents, supv);
-                    std::lock_guard<std::mutex> lk(st.supervisor_audit_mutex);
-                    st.supervisor_audit.push_back(supv.audit_entry);
                 }
                 supervisor_meta = supv.audit_entry;
             }
@@ -243,19 +238,13 @@ void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState
             if (dreq.save_to_rag)
                 dispatch_post::ingest_agent_responses(envelope, dreq);
 
-            // RSS History event (no-op unless rss.enabled).
-            rss_generator::publish(rss_generator::Category::History,
-                "Dispatch: " + mode_name,
-                "agents=" + std::to_string(mode_agents.size())
-                + " wall_ms=" + std::to_string(envelope["meta"].value("wall_ms", 0.0)));
-
             session_context::clear();
             res.set_content(envelope.dump(), "application/json");
-            std::cout << "✅ [Swarm Matrix] Response sent (mode=" << mode_name << ")" << std::endl;
+            std::cout << "✅ [Cofiswarm] Response sent (mode=" << mode_name << ")" << std::endl;
 
         } catch (const std::exception& e) {
             session_context::clear();
-            std::cerr << "❌ [Swarm Matrix] Error: " << e.what() << std::endl;
+            std::cerr << "❌ [Cofiswarm] Error: " << e.what() << std::endl;
             res.status = 400;
             res.set_content("{\"error\":\"Invalid JSON or logic error\"}", "application/json");
         }

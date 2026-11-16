@@ -1,4 +1,5 @@
 import React from 'react';
+import { clampRounds, MAX_ROUNDS } from './coordinatorTopology';
 
 /**
  * The execution graph's tool row: Add Edge toggle, Add Node, the two resets,
@@ -32,12 +33,9 @@ export default function GraphToolbar({
       {showRounds && (
         <label className="cf-rounds" title="Bounded-iteration rounds for this cyclic graph (feedback loops replay this many times)">
           ↻ Rounds
-          <input type="number" min="1" max="10" className="cf-rounds__input"
+          <input type="number" min="1" max={MAX_ROUNDS} className="cf-rounds__input"
             value={rounds}
-            onChange={(e) => {
-              const v = parseInt(e.target.value, 10);
-              onRoundsChange?.(Number.isFinite(v) && v >= 1 ? v : 1);
-            }} />
+            onChange={(e) => onRoundsChange?.(clampRounds(parseInt(e.target.value, 10)))} />
         </label>
       )}
     </div>

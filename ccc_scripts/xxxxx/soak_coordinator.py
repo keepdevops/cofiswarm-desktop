@@ -40,8 +40,8 @@ def _coord_pid(url: str):
         for c in psutil.net_connections(kind="tcp"):
             if c.laddr.port == port and c.status == "LISTEN" and c.pid:
                 return c.pid
-    except Exception:
-        pass
+    except (psutil.Error, OSError) as exc:
+        print(f"[soak] cannot look up the listener on port {port}: {exc}", file=sys.stderr)
     return None
 
 

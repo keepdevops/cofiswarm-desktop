@@ -1,12 +1,14 @@
-# Matrix Swarm Distillation Export Schema
+# Matrix Swarm Distillation Trajectory Schema
 
-## Format
-JSONL — one JSON object per line. Each line is a complete `RlTrajectory` record.
+## Where it lives
+Each run's `RlTrajectory` is kept in coordinator memory (the last 2000 runs) and is not
+exported. The dispatcher reads the session's recent records to adjust the next run.
 
-## Endpoints
-- `GET /api/export/rl-trajectories?session_id=&min_quality=0.5` — download
-- `POST /api/export/push` body: `{ target_url, session_id?, min_quality? }` — push to distillation app
-- `POST /api/webhook/trajectory` — receives single-record JSON on quality threshold crossing
+## Delivery
+When `coordinator.distillation.push_url` is set, each run whose `quality_score` is at or above
+`quality_threshold` (default 0.6) is announced to `<push_url>/api/webhook/trajectory` as
+`{"event":"trajectory_quality","session_id","run_id","quality_score"}`. Unscored runs (`-1`) are
+never sent. A non-2xx or unreachable target is logged.
 
 ## Fields
 
@@ -29,9 +31,7 @@ JSONL — one JSON object per line. Each line is a complete `RlTrajectory` recor
 | `rag_hits` | array | Retrieved chunks: `[{source_path, chunk_idx, distance, relevance?, content}]` |
 | `contracts` | array | Per-agent contract state: `[{agent, allocation, used, overrun, delegations_used}]` |
 | `any_overrun` | bool | Whether any agent exceeded its token allocation |
-| `annotation_rating` | int | User feedback: `1` = thumbs up, `-1` = thumbs down, `0` = none |
-| `annotation_comment` | string | Optional user comment |
-| `quality_score` | float | Computed quality 0–1 (TES×0.35 + fidelity×0.20 + importance×0.20 + RAG×0.10 ± annotation) |
+| `quality_score` | float | Computed quality 0–1 (TES×0.35 + fidelity×0.20 + importance×0.20 + RAG×0.10 − overrun) |
 | `importance_scores` | object | Per-agent symbolic importance: `{ agent_name: float }` |
 | `agent_outputs` | object | Per-agent response text: `{ agent_name: string }` |
 | `supervisor_decisions` | array | Supervisor policy: `[{agent, action, reason, confidence}]` (omitted when supervisor disabled) |
@@ -42,14 +42,9 @@ quality = tes * 0.35
         + fidelity_ratio * 0.20
         + avg(importance_scores.values()) * 0.20
         + rag_hit_rate * 0.10
-        + annotation_bonus        # +0.15 if rating=1, -0.20 if rating=-1
         - overrun_penalty         # -0.10 if any_overrun
 ```
 Returns `-1` when insufficient data (no tokens consumed).
-
-## Filtering
-Use `?min_quality=N` (0–1) to export only high-quality records. Records with
-`quality_score == -1` (unscored) are always included unless explicitly excluded.
 
 ## Example record
 ```json
@@ -60,7 +55,7 @@ Use `?min_quality=N` (0–1) to export only high-quality records. Records with
  "kv_auto_cleared":false,"kv_pressure_before":0.45,"kv_pressure_after":0.48,
  "rag_hit_rate":0.8,"rag_hits":[{"source_path":"ml_notes.txt","distance":0.12}],
  "contracts":[{"agent":"coder","allocation":2000,"used":921,"overrun":false}],
- "any_overrun":false,"annotation_rating":1,"annotation_comment":"great",
+ "any_overrun":false,
  "quality_score":0.84,
  "importance_scores":{"coder":0.72,"reviewer":0.61},
  "agent_outputs":{"coder":"Gradient descent is...","reviewer":"Good explanation..."}}

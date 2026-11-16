@@ -105,8 +105,8 @@ def _stream_post(base: str, path: str, payload: dict) -> tuple[float, float, int
                 if text == "event: done" or text.startswith("data: [DONE]"):
                     break
         conn.close()
-    except (HTTPException, OSError):
-        pass
+    except (HTTPException, OSError) as exc:
+        print(f"[bench] stream request failed: {exc}", file=sys.stderr)
     return ttfb_ms, (time.perf_counter() - t0) * 1000, tokens
 
 

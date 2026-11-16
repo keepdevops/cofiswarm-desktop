@@ -50,8 +50,6 @@ body {
   background-color: var(--color-bg-base);
   font-family: var(--font-mono);
   color: var(--color-text-primary);
-  --panel-bg: var(--color-bg-surface);
-  --panel-border: var(--color-border-code);
   transition: background-color 120ms ease, color 120ms ease;
 }
 
@@ -73,19 +71,6 @@ h1 {
 }
 
 /* ========== Mode Selector ========== */
-.mode-selector {
-  position: relative;
-  display: inline-block;
-}
-
-.mode-button.active {
-  background: var(--color-accent-dim);
-}
-
-.mode-option.selected {
-  background: var(--color-accent-active);
-  color: var(--color-accent);
-}
 
 .agent-code-badge {
   font-size: 0.58rem;
@@ -98,102 +83,26 @@ h1 {
 }
 
 /* ========== KV Pressure Gauge ========== */
-.mem-pressure-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 8px;
-  border-radius: 4px;
-  font-size: 0.72rem;
-  font-family: inherit;
-  letter-spacing: 0.04em;
-  border: 1px solid rgba(255, 174, 0, 0.45);
-  background: rgba(255, 174, 0, 0.08);
-  color: var(--kv-warn, #ffae00);
-  white-space: nowrap;
-}
 
 /* Faint "off-segment" placeholder behind the live digits, like an LCD. */
-.kv-gauge-digital .kv-gauge-ghost {
-  position: absolute;
-  left: 6px;
-  top: 2px;
-  color: currentColor;
-  opacity: 0.12;
-  pointer-events: none;
-}
 
 /* ========== History Dropdown ========== */
-.history-dropdown {
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  margin-bottom: 20px;
-  max-height: 200px;
-  overflow-y: auto;
-}
 
 /* ========== Prompt Input ========== */
-.prompt-input {
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  padding: 15px;
-  margin-bottom: 20px;
-}
-
-.temperature-control label {
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
-}
 
 /* ========== Error Banner ========== */
-.dispatch-hint-banner {
-  padding: 10px 15px;
-  margin-bottom: 12px;
-  border-radius: 4px;
-  font-size: 0.9rem;
-  line-height: 1.45;
-}
 
 /* ========== Conversation Thread ========== */
-.conversation-thread {
-  margin: 0.75rem 0;
-  border: 1px solid var(--border-color, var(--color-border-green));
-  border-radius: 6px;
-  background: var(--bg-primary, #020a02);
-  overflow: hidden;
-}
 
 /* Session switcher */
-.ct-session-switcher { position: relative; }
 
 /* Pending turn (optimistic display while stream is in-flight) */
-.ct-turn--pending { opacity: 0.7; }
 
 /* Reply form */
-.ct-reply-form {
-  border-top: 1px solid var(--border-color, var(--color-border-green));
-  padding: 8px 12px;
-  background: var(--color-bg-reply);
-}
-.ct-toggle input { accent-color: var(--color-primary); cursor: pointer; }
 
 /* ========== Final Answer Panel ========== */
-.final-answer-panel {
-  background: rgba(0, 255, 65, 0.05);
-  border: 1px solid var(--color-primary);
-  border-radius: 4px;
-  margin-bottom: 20px;
-  overflow: hidden;
-}
 
 /* ========== Agents Grid — responsive, dynamic count ========== */
-.agents-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 15px;
-  margin-bottom: 25px;
-}
 
 /* ========== Agent Response ========== */
 .agent-response {
@@ -280,37 +189,10 @@ h1 {
 }
 
 /* ========== Loading Spinner ========== */
-.loading-spinner {
-  display: flex;
-  gap: 3px;
-  color: var(--color-warn);
-  font-size: 1.5rem;
-}
-
-@keyframes bounce {
-  0%, 80%, 100% { transform: translateY(0); }
-  40% { transform: translateY(-10px); }
-}
 
 /* ========== Code Output Section ========== */
-.code-output-section {
-  margin-top: 20px;
-}
 
 /* ========== Code Display ========== */
-.code-display-empty {
-  padding: 40px;
-  text-align: center;
-  color: var(--color-text-faint);
-  font-style: italic;
-}
-
-.code-display-text pre {
-  margin: 0;
-  color: var(--color-text-body);
-  font-size: 0.9rem;
-  white-space: pre-wrap;
-}
 
 /* ========== CodeMirror Overrides ========== */
 .cm-editor {
@@ -336,24 +218,6 @@ h1 {
   margin-bottom: 20px;
 }
 
-@media (max-width: 800px) {
-  .swarm-config-columns { grid-template-columns: 1fr; }
-}
-
-.swarm-role-row.active {
-  background: var(--color-primary-tint-xs);
-  border-color: var(--color-primary);
-}
-
-.swarm-role-check input[type="checkbox"] {
-  accent-color: var(--color-primary);
-  cursor: pointer;
-}
-
-.swarm-role-row.active .swarm-role-name {
-  color: var(--color-primary);
-}
-
 .agent-launch-badge {
   font-size: 0.62rem;
   font-weight: 600;
@@ -366,123 +230,20 @@ h1 {
   white-space: nowrap;
 }
 
-.swarm-profile-btn.active {
-  color: var(--color-primary);
-  border-color: var(--color-primary);
-  background: var(--color-primary-tint-sm);
-}
-.swarm-profile-btn.active::before {
-  content: '✓ ';
-}
-
 /* Configure / Live Swap mode tabs */
-.swarm-mode-tabs {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 12px;
-  border-bottom: 1px solid var(--color-border-faint);
-  padding-bottom: 8px;
-}
-
-.swarm-mode-tab.active {
-  color: var(--color-primary);
-  border-color: var(--color-primary);
-  background: var(--color-primary-tint-sm);
-}
 
 /* ModelSwapSection */
-.model-swap-section { display: flex; flex-direction: column; gap: 8px; }
-
-.swap-model-select.warn { border-color: var(--color-warn-border-dark); }
 
 /* VRAM layout preview */
-.swarm-layout {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  flex: 1;
-}
 
 /* Token-budget grid: drop the native number-spinner arrows so 6-digit values
    (ctx up to 262144, max_tok/max_in/max_out up to 131072) aren't clipped. */
-.swarm-budget-grid input[type="number"] {
-  -moz-appearance: textfield;
-  appearance: textfield;
-}
-.swarm-budget-grid input[type="number"]::-webkit-inner-spin-button,
-.swarm-budget-grid input[type="number"]::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-.swarm-deploy-btn.deploying {
-  background: var(--color-warn);
-  color: var(--color-bg-base);
-  cursor: not-allowed;
-}
 
 /* ========== Engine Selector ========== */
-.swarm-engine-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--color-border-dim);
-}
-
-.swarm-engine-btn:hover:not(.disabled) {
-  color: var(--color-text-body);
-  background: var(--color-white-overlay);
-}
-
-.swarm-engine-btn.disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.swarm-engine-btn.active.engine-llama {
-  background: var(--color-accent-hover);
-  color: var(--color-accent);
-}
-
-.swarm-engine-btn.active.engine-mlx {
-  background: var(--color-primary-tint-sm);
-  color: var(--color-primary);
-}
-
-.swarm-engine-btn.active.engine-vllm {
-  background: rgba(255, 107, 53, 0.12);
-  color: var(--color-vllm);
-}
-
-.swarm-engine-btn.active::before {
-  content: '✓ ';
-}
-.swarm-engine-in-use strong {
-  color: var(--color-purple);
-}
 
 /* Engine badge colours in layout panel */
-.layout-engine-llama { color: var(--color-warn); }
 
 /* ========== Help Button ========== */
-.help-button {
-  background: transparent;
-  border: 1px solid var(--color-text-muted);
-  color: var(--color-text-muted);
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 0.95rem;
-  font-weight: bold;
-  transition: all 0.2s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-}
 
 /* ========== Help Modal ========== */
 .help-overlay {
@@ -495,60 +256,7 @@ h1 {
   justify-content: center;
 }
 
-.help-section h3 {
-  color: var(--color-primary);
-  font-size: 0.85rem;
-  letter-spacing: 1px;
-  margin: 0 0 12px 0;
-  text-transform: uppercase;
-  border-bottom: 1px solid var(--color-border-dim);
-  padding-bottom: 6px;
-}
-
-.help-section p {
-  color: var(--color-text-body);
-  font-size: 0.85rem;
-  margin: 0 0 10px 0;
-  line-height: 1.6;
-}
-
-.help-section dl {
-  margin: 0;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 6px 16px;
-  align-items: baseline;
-}
-
-.help-section dt {
-  color: var(--color-warn);
-  font-size: 0.8rem;
-  font-weight: bold;
-  white-space: nowrap;
-}
-
-.help-section dd {
-  color: var(--color-text-body);
-  font-size: 0.82rem;
-  margin: 0;
-  line-height: 1.5;
-}
-
-.help-section code {
-  color: var(--color-accent);
-  background: var(--color-bg-base);
-  padding: 1px 5px;
-  border-radius: 3px;
-  font-family: inherit;
-  font-size: 0.8rem;
-}
-
 /* ========== Animations ========== */
-@keyframes blink {
-  0% { opacity: 1; }
-  50% { opacity: 0.3; }
-  100% { opacity: 1; }
-}
 
 @keyframes pulse {
   0% { opacity: 1; }
@@ -575,27 +283,6 @@ h1 {
   background: var(--color-text-hint);
 }
 /* ========== CodeMirror & Toolbar Overrides ========== */
-
-.code-display-container {
-  margin: 1.5rem 0;
-  border: 1px solid var(--color-border-code);
-  border-radius: 8px;
-  background: var(--color-bg-base);
-  overflow: hidden;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
-}
-
-@keyframes code-pulse-live {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.35; transform: scale(0.85); }
-}
-
-.toolbar-btn.active {
-  background: var(--color-warn); /* Gold */
-  color: var(--color-bg-base);
-  border-color: var(--color-warn);
-  font-weight: bold;
-}
 
 /* ========== Pipeline Stage Grouping ========== */
 .agent-stage-section {
@@ -626,27 +313,6 @@ h1 {
 }
 
 /* ── vLLM Panel ─────────────────────────────────────────────────────── */
-.vllm-panel {
-  margin-top: 12px;
-  padding: 12px;
-  border: 1px solid var(--color-border-green);
-  border-radius: 4px;
-  background: rgba(0, 255, 65, 0.03);
-}
-
-.vllm-start-btn.starting {
-  border-color: var(--color-warn);
-  color: var(--color-warn);
-  cursor: not-allowed;
-  animation: pulse 1.5s infinite;
-}
-
-.vllm-start-btn.ready {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-  cursor: default;
-  opacity: 0.6;
-}
 
 /* ========== Agent Editor Modal ========== */
 .agent-expand-btn {
@@ -712,42 +378,11 @@ h1 {
 }
 
 /* ── PressureCluster: cluster-of-gauges per MLX port ─────────────────── */
-.pcluster {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 16px;
-  row-gap: 2px;
-  padding: 6px 8px;
-  background: var(--panel-bg, rgba(13, 17, 23, 0.85));
-  border: 1px solid var(--panel-border, #1f2937);
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  color: var(--panel-fg, var(--color-text-body));
-}
-.pcluster-led.on {
-  background: var(--kv-ok, var(--color-primary));
-  box-shadow: 0 0 3px var(--kv-ok, var(--color-primary));
-}
 
 /* MetricsStrip — per-run agent timings/tokens. Themeable via the same
    --panel-* tokens used by FinalAnswerPanel et al. */
-.metrics-strip {
-  font-size: 0.78rem;
-  padding: 0.4rem 0.6rem;
-  background: var(--panel-bg, #0c0c0c);
-  border: 1px solid var(--panel-border, #2a2a2a);
-  color: var(--panel-fg, var(--color-text-body));
-  border-radius: 4px;
-  margin-top: 0.5rem;
-}
 
 /* PresetsPanel — preset rows with name + summary + Apply/✕. */
-.presets-empty {
-  opacity: 0.6;
-  font-size: 0.85rem;
-  color: var(--panel-fg, var(--color-text-body));
-}
 
 /* ========== Error Boundary ========== */
 .error-boundary {
@@ -832,20 +467,7 @@ h1 {
 .agent-error-msg  { flex: 1; word-break: break-word; }
 
 /* ========== Agent status-error ========== */
-.agent-status.status-error {
-  color: var(--color-error, var(--color-error));
-  border-color: var(--color-error, var(--color-error));
-}
 
 /* ========== RSS Panel (MS-69 Phase B) ========== */
-.rss-panel {
-  margin-top: 0.75rem;
-  border-top: 1px solid var(--color-border, rgba(255,255,255,0.1));
-  padding-top: 0.5rem;
-}
 
 /* ========== MLX Unified Memory Bar (MS-171) ========== */
-.mlx-mem-bar {
-  margin-top: 0.65rem;
-  margin-bottom: 0.55rem;
-}

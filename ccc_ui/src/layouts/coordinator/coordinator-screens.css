@@ -41,6 +41,7 @@ body[data-theme="light"] .cf-configure__title { color: var(--color-text-body); }
 
 .cf-deploy-status { margin: 0 0 var(--space-md); font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .cf-deploy-status--error { color: var(--color-error); }
+.cf-pending { display: flex; align-items: center; gap: var(--space-sm); margin: 0 0 var(--space-md); font-size: var(--font-size-sm); color: var(--color-text-body); }
 
 /* Launch progress — indeterminate bar (first-load time is unknown) */
 .cf-progress { margin: 0 0 var(--space-md); }
@@ -112,6 +113,7 @@ body[data-theme="light"] .cf-roster__title { color: var(--color-text-body); }
 .cf-roster__meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .cf-roster__name { font-weight: 600; color: var(--color-text-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cf-roster__model { font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.cf-roster__desc { font-size: var(--font-size-xs); color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Agent is on a model the scanner no longer finds — projection is a guess and
    launch will reject it. See ConfigureAgents' missingModels. */
 .cf-roster__warn { font-size: var(--font-size-xs); margin-left: 0.35rem; cursor: help; }
@@ -338,6 +340,7 @@ body[data-theme="light"] .cf-workspace__title { color: var(--color-text-body); }
 .cf-orch__field { display: inline-flex; align-items: center; gap: var(--space-xs); color: var(--color-text-muted); }
 .cf-orch__field select { background: var(--cf-card); color: var(--color-text-body); border: 1px solid var(--cf-card-border); border-radius: var(--space-xs); padding: var(--space-xs) var(--space-sm); font: inherit; }
 .cf-orch__error { color: var(--color-error); font-size: var(--font-size-xs); }
+.cf-orch__note { color: var(--color-text-muted); font-size: var(--font-size-xs); }
 .cf-workspace__graph { color: var(--cf-gold); margin-left: var(--space-sm); }
 .cf-live {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -396,11 +399,15 @@ body[data-theme="light"] .cf-session__title { color: var(--color-text-body); }
 .cf-msg--user .cf-msg__bubble { background: var(--cf-blue); color: #fff; }
 /* Prose spans of a coordinator reply preserve the reply's own line breaks; fenced code is broken out into SwarmEditor and needs vertical breathing room. */
 .cf-msg__prose { white-space: pre-wrap; }
+.cf-msg__agent { display: block; font-weight: 600; }
+.cf-msg__prompt { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cf-msg__more { display: block; margin-top: var(--space-sm); padding: 0; background: none; border: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .cf-msg__bubble .matrix-editor-wrapper { margin: var(--space-sm) 0; }
 .cf-composer { flex: 0 0 auto; display: flex; gap: var(--space-md); padding: var(--space-md) var(--space-lg); border-top: 1px solid var(--cf-card-border); }
 .cf-composer__input { border-radius: 999px; }
 .cf-send { flex: none; width: 48px; height: 48px; border-radius: 50%; border: none; background: var(--cf-blue); color: #fff; font-size: 1.1rem; cursor: pointer; }
 .cf-send:disabled { opacity: 0.4; cursor: not-allowed; }
+.cf-send--stop { background: var(--color-error); }
 
 /* Workspace Agents tab — Active Agents with per-agent cache usage. Fills the
    column and scrolls internally so the header stays pinned. */

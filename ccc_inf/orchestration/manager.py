@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from .model_dir import default_model_dir
+from .stack_defaults import active_config
 
 os.environ.setdefault("MATRIX_MODEL_DIR", default_model_dir())
 
@@ -39,6 +40,7 @@ class AgentConfig(BaseModel):
     server_group: str | None = None
     port: int | None = None
     gpu_layers: int | None = None
+    temperature: float | None = Field(default=None, ge=0, le=2)
     n_batch: int | None = None
     read_timeout_secs: int | None = None
     max_concurrency: int | None = None
@@ -122,6 +124,30 @@ class SwarmFactory:
 DEPLOYED_CONFIG = REPO_ROOT / "swarm-config.json"
 
 
+def active_config_path() -> Path:
+    """The config the proxy last deployed: what is actually running."""
+    return Path(os.environ.get("MATRIX_ACTIVE_CONFIG") or active_config())
+
+
+def load_roster_file(path: os.PathLike[str] | str) -> dict[str, AgentConfig]:
+    """Read one monolithic config. Raises OSError or ValueError, never falls back."""
+    agents = json.loads(Path(path).read_text()).get("agents")
+    if not isinstance(agents, list) or not agents:
+        raise ValueError(f"{path} has no non-empty 'agents'")
+    swarm: dict[str, AgentConfig] = {}
+    for entry in agents:
+        # The monolith strips agent_id (it is the per-agent loader's key), so
+        # recover it from name, which build_swarm_config sorts by.
+        merged = dict(entry)
+        merged.setdefault("agent_id", merged.get("name", ""))
+        # An agent added in the UI has no max_tokens. Same default as the coordinator
+        # (coordinator_setup_wire.h), or one such agent makes the whole file unusable.
+        merged.setdefault("max_tokens", 1024)
+        cfg = AgentConfig.model_validate(merged)
+        swarm[cfg.agent_id] = cfg
+    return swarm
+
+
 def load_deployed_swarm(
     config_path: os.PathLike[str] | str = DEPLOYED_CONFIG,
     agents_dir: os.PathLike[str] | str = DEFAULT_AGENTS_DIR,
@@ -129,41 +155,18 @@ def load_deployed_swarm(
     """Load the deployed roster, falling back to the per-agent directory.
 
     Falls back rather than failing: swarm-config.json is a gitignored build
-    artifact, so a fresh checkout that has not run build_swarm_config.py yet has
+    artifact, so a fresh checkout that has not run build_swarm_config.py has
     only ccc_config/agents/ — which is exactly the case the old behaviour
     handled, and is still correct when no profile is active.
     """
     path = Path(config_path)
     if path.is_file():
         try:
-            raw = json.loads(path.read_text())
-            agents = raw.get("agents")
-        except (OSError, json.JSONDecodeError) as exc:
-            logger.error("unreadable %s: %s — falling back to %s",
-                         path, exc, agents_dir)
-            agents = None
-        if isinstance(agents, list) and agents:
-            swarm: dict[str, AgentConfig] = {}
-            for entry in agents:
-                # The monolith strips agent_id (it is the per-agent loader's key),
-                # so recover it from name, which build_swarm_config sorts on.
-                merged = dict(entry)
-                merged.setdefault("agent_id", merged.get("name", ""))
-                try:
-                    cfg = AgentConfig.model_validate(merged)
-                except ValidationError as exc:
-                    logger.error("invalid agent %r in %s: %s — falling back to %s",
-                                 merged.get("name"), path, exc, agents_dir)
-                    swarm = {}
-                    break
-                swarm[cfg.agent_id] = cfg
-            if swarm:
-                logger.info("[BOOT] loaded %d deployed agents from %s",
-                            len(swarm), path)
-                return swarm
-        else:
-            logger.error("%s has no non-empty 'agents' — falling back to %s",
-                         path, agents_dir)
+            swarm = load_roster_file(path)
+            logger.info("[BOOT] loaded %d deployed agents from %s", len(swarm), path)
+            return swarm
+        except (OSError, ValueError) as exc:  # ValidationError is a ValueError
+            logger.error("unusable %s: %s — falling back to %s", path, exc, agents_dir)
     else:
         logger.info("%s absent — using stock roster %s", path, agents_dir)
     return SwarmFactory(agents_dir).load_swarm()

@@ -4,8 +4,7 @@
     {"name": "MATRIX_PROXY_PORT", "default": 3002, "label": "proxy"},
     {"name": "ORCH_SIDECAR_PORT", "default": 3003, "label": "orchestrate sidecar", "aliases": ["MLX_COORD_PORT"]},
     {"name": "MATRIX_COORDINATOR_PORT", "default": 8000, "label": "coordinator"},
-    {"name": "RAG_INGEST_PORT", "default": 8001, "label": "RAG ingest"},
-    {"name": "FILES_SIDECAR_PORT", "default": 8002, "label": "files sidecar"}
+    {"name": "RAG_INGEST_PORT", "default": 8001, "label": "RAG ingest"}
   ],
   "dynamicPortBase": 8080,
   "prefix": "/opt/cofiswarm-desktop",

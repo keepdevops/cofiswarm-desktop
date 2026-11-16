@@ -1,4 +1,6 @@
 #include "coordinator_routes_agent_tokens.h"
+#include "http_body.h"
+#include "json_kind.h"
 #include "coordinator_routes_includes.h"
 #include "coordinator_routes_internal.h"
 
@@ -15,37 +17,35 @@ void register_coordinator_routes_agent_tokens(httplib::Server& svr, CoordinatorS
         Agent* target = nullptr;
         for (auto& a : st.agents) if (a.name == name) { target = &a; break; }
         try {
-            auto body = json::parse(req.body);
-            const bool has_max = body.contains("max_tokens") && body["max_tokens"].is_number_integer();
-            const bool has_ctx = body.contains("context") && body["context"].is_number_integer();
-            const bool has_to  = body.contains("read_timeout_secs") && body["read_timeout_secs"].is_number_integer();
+            json body;
+            if (!http_body::parse_object(req, res, body, "agents/tokens PUT")) return;
+            // Each field is optional, but one that is sent must be a whole number
+            // in range. A mistyped one used to be dropped beside a valid one, and
+            // get<int>() wrapped 2^32+64 to 64, inside the max_tokens bounds.
+            struct Field { const char* key; long long lo, hi; };
+            static const Field fields[] = {
+                {"max_tokens", 64, 131072}, {"context", 512, 262144}, {"read_timeout_secs", 30, 7200}};
+            for (const auto& f : fields) {
+                if (!body.contains(f.key) || body[f.key].is_null()) continue;
+                if (json_kind::in_range(body[f.key], f.lo, f.hi)) continue;
+                const std::string why = std::string("'") + f.key + "' must be a whole number from "
+                                        + std::to_string(f.lo) + " to " + std::to_string(f.hi);
+                std::cerr << "❌ [agents/tokens PUT] refused '" << name << "': " << why << std::endl;
+                res.status = 400;
+                res.set_content(json({{"error", why}}).dump(), "application/json");
+                return;
+            }
+            auto has = [&body](const char* k) { return body.contains(k) && !body[k].is_null(); };
+            const bool has_max = has("max_tokens"), has_ctx = has("context"), has_to = has("read_timeout_secs");
             if (!has_max && !has_ctx && !has_to) {
                 res.status = 400;
                 res.set_content(json({{"error","need integer 'max_tokens', 'context', or 'read_timeout_secs'"}}).dump(),
                                 "application/json");
                 return;
             }
-            int new_max = has_max ? body["max_tokens"].get<int>() : -1;
-            int new_ctx = has_ctx ? body["context"].get<int>() : -1;
-            int new_to  = has_to  ? body["read_timeout_secs"].get<int>() : -1;
-            if (has_max && (new_max < 64 || new_max > 131072)) {
-                res.status = 400;
-                res.set_content(json({{"error","max_tokens out of range [64,131072]"}}).dump(),
-                                "application/json");
-                return;
-            }
-            if (has_ctx && (new_ctx < 512 || new_ctx > 262144)) {
-                res.status = 400;
-                res.set_content(json({{"error","context out of range [512,262144]"}}).dump(),
-                                "application/json");
-                return;
-            }
-            if (has_to && (new_to < 30 || new_to > 7200)) {
-                res.status = 400;
-                res.set_content(json({{"error","read_timeout_secs out of range [30,7200]"}}).dump(),
-                                "application/json");
-                return;
-            }
+            const int new_max = has_max ? body["max_tokens"].get<int>() : -1;
+            const int new_ctx = has_ctx ? body["context"].get<int>() : -1;
+            int new_to        = has_to  ? body["read_timeout_secs"].get<int>() : -1;
 
             bool auto_bumped_timeout = false;
             if (has_max && !has_to && new_max > 4096) {

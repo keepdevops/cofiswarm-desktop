@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef } from 'react';
-import { shutdownSwarm } from '../../api/configureApi';
+import { saveRoster, shutdownSwarm } from '../../api/configureApi';
 import { persistLaunchGraph } from './coordinatorLaunchPersist';
 
 /**
@@ -9,7 +9,7 @@ import { persistLaunchGraph } from './coordinatorLaunchPersist';
  */
 export function useSwarmLaunch({
   launch, reset, pattern, agents, edges, rounds, graphHasCycle,
-  graphPresets, payloadFor, onModeChange, onClearSession,
+  graphPresets, payloadFor, onModeChange, onClearSession, onSaved,
 }) {
   const [launching, setLaunching] = useState(false);
   const [launchError, setLaunchError] = useState(null);
@@ -37,6 +37,19 @@ export function useSwarmLaunch({
         setLaunchError(result.error.message || 'Launch failed. Check the CONFIGURE logs.');
         return;
       }
+      // Save what was deployed, so the edits outlive this stack. Runs before the
+      // graph save because both rewrite the config file. On failure the edits
+      // stay pending, which also leaves Launch enabled to retry.
+      let saveError = null;
+      if (result?.deployed) {
+        try {
+          await saveRoster(result.sentAgents);
+          onSaved?.(agents);
+        } catch (err) {
+          console.error('CoordinatorLayout: saving the launched roster failed:', err);
+          saveError = `Swarm launched, but its agent edits could not be saved: ${err.message}`;
+        }
+      }
       // Built-in modes never receive edges: a canvas with edges launches as a
       // graph mode (named, or the scratch graph-<pattern>). Failures here are
       // shown but do not fail an otherwise-successful deploy.
@@ -44,7 +57,8 @@ export function useSwarmLaunch({
         deployed: !!result?.deployed, pattern, agents, edges, rounds, graphHasCycle,
         graphPresets, payloadFor, onModeChange,
       });
-      if (persistError) setLaunchError(persistError);
+      const notice = saveError || persistError || result?.modeError;
+      if (notice) setLaunchError(notice);
       reset();
       // Latch the button ONLY when a deploy actually reached the proxy.
       // launch() also returns success-with-no-deploy — no roles in swarm-config,
@@ -55,6 +69,7 @@ export function useSwarmLaunch({
       if (!result?.deployed) {
         console.error('CoordinatorLayout: launch completed without deploying — ' +
           'no roles in swarm-config, or the risk gate was declined.');
+        setLaunchError('Nothing was launched. No roster is loaded, or the memory warning was declined.');
         return;
       }
       setLaunched(true);       // launch succeeded → keep the Launch button grayed
@@ -70,7 +85,7 @@ export function useSwarmLaunch({
       setLaunching(false);
     }
   }, [launch, pattern, agents, edges, rounds, graphHasCycle, reset, graphPresets,
-      onModeChange, onClearSession, payloadFor]);
+      onModeChange, onClearSession, payloadFor, onSaved]);
 
   // Hard-stop the running swarm. Reaps every inference server + the coordinator
   // via the proxy, then re-enables Launch (setLaunched(false)) and drops the live

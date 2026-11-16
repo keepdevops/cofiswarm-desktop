@@ -96,6 +96,13 @@ export default function OrchestrationBar({
           </select>
         </label>
       ))}
+      {/* Allowed (a one-agent roster needs it), but the second role is a check on
+          the first, so say when one agent would be checking itself. */}
+      {roles.length === 2 && params[roles[0][0]] && params[roles[0][0]] === params[roles[1][0]] && (
+        <span role="note" className="cf-orch__note">
+          {params[roles[0][0]]} plays both roles, so it reviews its own work.
+        </span>
+      )}
       {switchError && <span role="alert" className="cf-orch__error">{switchError}</span>}
     </div>
   );

@@ -75,7 +75,9 @@ ClassifierPrompt build_classifier_prompt(
             std::cout << "📊 [router] load hint sent to classifier: "
                       << out.load_csv << std::endl;
         }
-    } catch (...) {}
+    } catch (const std::exception& e) {
+        std::cerr << "⚠️ [router] load hint left out: " << e.what() << std::endl;
+    }
 
     out.user =
         "Allowed agents:\n" + choices_annotated + "\n"

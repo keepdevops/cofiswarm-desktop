@@ -18,6 +18,7 @@ from orchestration.modes.map_reduce import MapReduceMode
 from orchestration.modes.speculative import SpeculativeMode
 from orchestration.modes.tree_of_thought import TreeOfThoughtMode
 from orchestration.memory_utils import check_mode_memory_ok
+from orchestration.orchestrate.request_check import OrchestrateRequest, RequestError, read_request
 
 logger = logging.getLogger(__name__)
 
@@ -73,70 +74,63 @@ async def _ingest_agent_responses(
                              session_id, agent_id, exc)
 
 
-async def _rag_context_for(body: dict[str, Any], prompt: str) -> list[dict[str, Any]]:
+async def _rag_context_for(req: OrchestrateRequest) -> list[dict[str, Any]]:
     """Retrieve top-k RAG chunks for a request, filtered by min_score.
 
     ``min_score`` is the maximum cosine distance to accept (1.0 = no filter),
     matching the C++ coordinator (rag_client.cpp) and the UI tooltip. Returns []
     when RAG is disabled or nothing passes the filter.
     """
-    if not body.get("use_rag"):
+    if not req.use_rag:
         return []
-    k = int(body.get("rag_top_k") or 3)
-    min_score = float(body.get("rag_min_score", 1.0))
-    raw_sources = body.get("rag_sources")
-    sources = [s for s in raw_sources if isinstance(s, str) and s.strip()] \
-        if isinstance(raw_sources, list) else None
-    chunks = await _fetch_rag_chunks(prompt, k=k, sources=sources or None)
+    k = req.rag_top_k or 3
+    min_score = 1.0 if req.rag_min_score is None else req.rag_min_score
+    sources = [s for s in (req.rag_sources or []) if s.strip()]
+    chunks = await _fetch_rag_chunks(req.prompt, k=k, sources=sources or None)
     return [c for c in chunks if float(c.get("distance", 0.0)) <= min_score]
+
+
+async def _checked_request(request: web.Request, label: str) -> OrchestrateRequest:
+    """The schema-checked body, or a 400 naming the bad field (logged)."""
+    try:
+        body = await request.json()
+    except Exception as exc:
+        logger.error("%s: bad JSON: %s", label, exc)
+        raise web.HTTPBadRequest(reason="invalid JSON")
+    try:
+        return read_request(body)
+    except RequestError as exc:
+        logger.warning("%s: refused request: %s", label, exc)
+        raise web.HTTPBadRequest(reason=str(exc))
 
 
 _PYTHON_MODES = {m.mode_id: m for m in [MapReduceMode(), SpeculativeMode(), CriticDebateMode(), TreeOfThoughtMode()]}
 
 
 async def handle_orchestrate(request: web.Request) -> web.Response:
-    try:
-        body = await request.json()
-        if not isinstance(body, dict):
-            raise ValueError(f"expected JSON object, got {type(body).__name__}")
-    except Exception as exc:
-        logger.error("orchestrate: bad JSON: %s", exc)
-        raise web.HTTPBadRequest(reason="invalid JSON")
+    req = await _checked_request(request, "orchestrate")
+    mode_id, prompt, mode = req.mode, req.prompt, _PYTHON_MODES[req.mode]
 
-    mode_id = (body.get("mode") or "").strip()
-    if not mode_id:
-        raise web.HTTPBadRequest(reason="'mode' required")
-
-    prompt = (body.get("prompt") or "").strip()
-    if not prompt:
-        raise web.HTTPBadRequest(reason="'prompt' required")
-
-    mode = _PYTHON_MODES.get(mode_id)
-    if mode is None:
-        raise web.HTTPBadRequest(
-            reason=f"unknown Python mode {mode_id!r} — choose from {list(_PYTHON_MODES)}"
-        )
-
-    mem_ok, mem_err = check_mode_memory_ok(mode_id)
+    mem_ok, mem_err = check_mode_memory_ok(mode_id, request.app["roster"].backends.values())
     if not mem_ok:
         logger.warning("orchestrate: memory guard blocked mode=%s: %s", mode_id, mem_err)
         raise web.HTTPServiceUnavailable(reason=mem_err)
 
-    session_id = (body.get("session_id") or "").strip() or str(uuid.uuid4())
-    save_to_rag = bool(body.get("save_to_rag", True))
-    params: dict[str, Any] = body.get("params") or {}
+    session_id = (req.session_id or "").strip() or str(uuid.uuid4())
+    save_to_rag = req.save_to_rag
+    params: dict[str, Any] = req.params
 
     # Retrieve top-k chunks (filtered by min_score) and inject into params so the
     # mode can cite sources in each chunk prompt and the synthesizer output.
-    rag_chunks = await _rag_context_for(body, prompt)
+    rag_chunks = await _rag_context_for(req)
     if rag_chunks:
         params = {**params, "rag_context": rag_chunks}
 
     try:
         ctx = ModeContext(
-            swarm=request.app["swarm"],
-            backends=request.app["backends"],
-            agents=list(request.app["swarm"].keys()),
+            swarm=request.app["roster"].swarm,
+            backends=request.app["roster"].backends,
+            agents=list(request.app["roster"].swarm),
             params=params,
             request_id=session_id,
         )
@@ -148,8 +142,9 @@ async def handle_orchestrate(request: web.Request) -> web.Response:
                 parts.append(event.text)
                 if event.agent_id:
                     agent_text[event.agent_id] = agent_text.get(event.agent_id, "") + event.text
-            elif event.kind == "result" and event.meta:
-                meta = dict(event.meta)
+            elif event.kind == "result":
+                parts = [event.text]  # the mode's own answer, not every phase's tokens
+                meta = dict(event.meta or {})
             elif event.kind == "error":
                 logger.error("orchestrate: mode=%s agent=%s error: %s",
                              mode_id, event.agent_id, event.text)
@@ -163,44 +158,24 @@ async def handle_orchestrate(request: web.Request) -> web.Response:
     rag_context = params.get("rag_context") or []
     if rag_context:
         meta = {**meta, "rag_chunks": rag_context}
-    return web.json_response(
-        {"result": "".join(parts), "session_id": session_id, "mode": mode_id, "meta": meta}
-    )
+    return web.json_response({"result": "".join(parts), "session_id": session_id, "mode": mode_id, "meta": meta})
 
 
 async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
     """POST /api/orchestrate/stream — SSE streaming variant of handle_orchestrate."""
-    try:
-        body = await request.json()
-        if not isinstance(body, dict):
-            raise ValueError(f"expected JSON object, got {type(body).__name__}")
-    except Exception as exc:
-        logger.error("orchestrate/stream: bad JSON: %s", exc)
-        raise web.HTTPBadRequest(reason="invalid JSON")
+    req = await _checked_request(request, "orchestrate/stream")
+    mode_id, prompt, mode = req.mode, req.prompt, _PYTHON_MODES[req.mode]
 
-    mode_id = (body.get("mode") or "").strip()
-    prompt = (body.get("prompt") or "").strip()
-    if not mode_id:
-        raise web.HTTPBadRequest(reason="'mode' required")
-    if not prompt:
-        raise web.HTTPBadRequest(reason="'prompt' required")
-
-    mode = _PYTHON_MODES.get(mode_id)
-    if mode is None:
-        raise web.HTTPBadRequest(
-            reason=f"unknown Python mode {mode_id!r} — choose from {list(_PYTHON_MODES)}"
-        )
-
-    mem_ok, mem_err = check_mode_memory_ok(mode_id)
+    mem_ok, mem_err = check_mode_memory_ok(mode_id, request.app["roster"].backends.values())
     if not mem_ok:
         logger.warning("orchestrate/stream: memory guard blocked mode=%s: %s", mode_id, mem_err)
         raise web.HTTPServiceUnavailable(reason=mem_err)
 
-    session_id = (body.get("session_id") or "").strip() or str(uuid.uuid4())
-    save_to_rag = bool(body.get("save_to_rag", True))
-    params: dict[str, Any] = body.get("params") or {}
+    session_id = (req.session_id or "").strip() or str(uuid.uuid4())
+    save_to_rag = req.save_to_rag
+    params: dict[str, Any] = req.params
 
-    rag_chunks = await _rag_context_for(body, prompt)
+    rag_chunks = await _rag_context_for(req)
     if rag_chunks:
         params = {**params, "rag_context": rag_chunks}
 
@@ -209,7 +184,7 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
         "Cache-Control": "no-cache",
         "X-Accel-Buffering": "no",
     })
-    apply_cors(resp)
+    apply_cors(resp, request)
     await resp.prepare(request)
 
     async def send(event: str, data: str) -> None:
@@ -223,9 +198,9 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
     agent_start_ts: dict[str, float] = {}  # agent_id → monotonic start time
     try:
         ctx = ModeContext(
-            swarm=request.app["swarm"],
-            backends=request.app["backends"],
-            agents=list(request.app["swarm"].keys()),
+            swarm=request.app["roster"].swarm,
+            backends=request.app["roster"].backends,
+            agents=list(request.app["roster"].swarm),
             params=params,
             request_id=session_id,
         )
@@ -254,13 +229,17 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
                     )
                 await send("agent_end", json.dumps(
                     {"agent_id": event.agent_id}))
-            elif event.kind == "result" and event.meta:
-                final_meta = dict(event.meta)
+            elif event.kind == "result":
+                result_parts = [event.text]  # the mode's own answer, not every phase's tokens
+                final_meta = dict(event.meta or {})
             elif event.kind == "error":
                 logger.error("orchestrate/stream: mode=%s agent=%s error: %s",
                              mode_id, event.agent_id, event.text)
                 await send("error", json.dumps(
                     {"agent_id": event.agent_id, "error": event.text}))
+    except ConnectionResetError:  # Stop, reload or a closed tab: a normal end, nobody to tell
+        logger.info("orchestrate/stream: mode=%s session=%s stopped: client disconnected", mode_id, session_id)
+        return resp
     except Exception as exc:
         logger.error("orchestrate/stream: mode=%s session=%s failed: %s",
                      mode_id, session_id, exc)

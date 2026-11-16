@@ -100,7 +100,7 @@ def _send(pids: list[int], sig: int) -> None:
         try:
             os.kill(pid, sig)
         except ProcessLookupError:
-            pass
+            logger.debug("pid %d already gone before signal %s", pid, sig)
         except PermissionError as exc:
             logger.error("kill %d (%s): %s", pid, sig, exc)
 
@@ -159,6 +159,7 @@ def _alive_pids(pids: list[int]) -> list[int]:
         try:
             pid = int(parts[0])
         except ValueError:
+            logger.debug("skipping ps line without a pid: %r", line)
             continue
         if pid in wanted and not parts[1].startswith("Z"):
             alive.append(pid)

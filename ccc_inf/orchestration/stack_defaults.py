@@ -18,7 +18,6 @@ _CPP_CONST = {
     "ORCH_SIDECAR_PORT": "kOrchestrate",
     "MATRIX_COORDINATOR_PORT": "kCoordinator",
     "RAG_INGEST_PORT": "kRag",
-    "FILES_SIDECAR_PORT": "kFiles",
 }
 
 _TABLE: dict | None = None

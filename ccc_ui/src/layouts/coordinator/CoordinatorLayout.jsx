@@ -33,7 +33,7 @@ export default function CoordinatorLayout(props) {
   const {
     online, onlineKnown = true, activeAgents = [], hostMemory, activeMode, modes = [], onModeChange, onDeployed,
     kvReadings, kvHistory, responses, finalAnswer, loading, error, currentSession, lastMeta,
-    stageOutputs, history, onSubmit, onClearSession, onSwitchSession,
+    stageOutputs, history, onSubmit, onStop, onRefreshHistory, onClearSession, onSwitchSession,
     theme, onSetTheme, showHelp, onOpenHelp, onCloseHelp,
   } = props;
 
@@ -47,13 +47,13 @@ export default function CoordinatorLayout(props) {
   const {
     agents, setAgents, editAgents, edges, setEdges, editEdges, rosterReady,
     applyTopology, appliedPatternRef, bumpGraphEpoch, graphEpochNow,
+    pendingEdits, discardEdits, markSaved, fillAgents, baseAgents,
   } = useLiveRoster({
     online, onlineKnown, pattern,
     roles: brewConfig.roles, roleModels: brewConfig.roleModels,
     configLoaded: brewConfig.configLoaded, loadError: brewConfig.loadError,
   });
-  // Pulled out so callbacks can depend on the stable callback itself rather than
-  // on the whole brewConfig bag, which changes identity on every load.
+  // A stable callback to depend on; the brewConfig bag changes on every load.
   const { reloadConfig } = brewConfig;
   const { status: deployStatus, statusMsg, deploy, reset } =
     useDeploy({ onDeployed });
@@ -86,7 +86,7 @@ export default function CoordinatorLayout(props) {
     autotune, applyAutotune, tunedPlan, clearTunedPlan,
     editProposal, dropProposal, appendProposal,
   } = useAutotune({
-    agents, setAgents, models: brewConfig.models,
+    agents, setAgents, fillAgents, models: brewConfig.models,
     hostMemory, activeMode, deployedAgents: activeAgents,
   });
 
@@ -100,19 +100,17 @@ export default function CoordinatorLayout(props) {
   // catalogue name in JSON; the proxy resolves it against this same scan.
   const modelCatalog = (brewConfig.models || []).filter((m) => m && (m.path || m.name));
 
-  // Full reset: rebuild the default roster (the live swarm roles; empty when
-  // offline) and re-apply the pattern's relationships,
-  // discarding every roster + graph edit. Distinct from Reset-to-Pattern, which
-  // only re-lays edges over the current roster.
+  // Full reset: back to the loaded or last launched roster and the pattern's
+  // edges. Reset-to-Pattern only re-lays edges over the current roster.
   const restoreDefaults = useCallback(() => {
     bumpGraphEpoch();
-    const roster = rolesToAgents(brewConfig.roles, brewConfig.roleModels);
+    const roster = baseAgents.length ? baseAgents : rolesToAgents(brewConfig.roles, brewConfig.roleModels);
     clearLoadedGraph();
     setAgents(roster);
     if (pattern) applyTopology(pattern, roster);
     else setEdges([]);
     clearTunedPlan(); // drop the sticky Auto-tune table — roster is back to defaults
-  }, [brewConfig.roles, brewConfig.roleModels, applyTopology, pattern, clearLoadedGraph,
+  }, [baseAgents, brewConfig.roles, brewConfig.roleModels, applyTopology, pattern, clearLoadedGraph,
     clearTunedPlan, bumpGraphEpoch, setAgents, setEdges]);
 
   // Save the current graph as a named preset (Save As with an explicit name, or
@@ -180,9 +178,9 @@ export default function CoordinatorLayout(props) {
     const epoch = bumpGraphEpoch();
     clearLoadedGraph();
     applyTopology(id);
-    await graphPresets.restore(id, agents, brewConfig.roles,
+    await graphPresets.restore(id, agents,
       () => graphEpochNow() === epoch);
-  }, [clearLoadedGraph, applyTopology, graphPresets, agents, brewConfig.roles,
+  }, [clearLoadedGraph, applyTopology, graphPresets, agents,
     bumpGraphEpoch, graphEpochNow, appliedPatternRef]);
 
   useEffect(() => {
@@ -194,7 +192,7 @@ export default function CoordinatorLayout(props) {
     handleLaunch, handleShutdown,
   } = useSwarmLaunch({
     launch, reset, pattern, agents, edges, rounds, graphHasCycle,
-    graphPresets, payloadFor, onModeChange, onClearSession,
+    graphPresets, payloadFor, onModeChange, onClearSession, onSaved: markSaved,
   });
 
   return (
@@ -235,6 +233,7 @@ export default function CoordinatorLayout(props) {
             applyTopology(pattern);
           }}
           onRestoreDefaults={restoreDefaults}
+          pendingEdits={pendingEdits} onDiscardEdits={discardEdits}
           onReloadModels={() => reloadConfig(true)}
           showRounds={graphHasCycle}
           rounds={rounds}
@@ -273,9 +272,11 @@ export default function CoordinatorLayout(props) {
           stageOutputs={stageOutputs}
           history={history}
           onSubmit={onSubmit}
+          onStop={onStop} onRefreshHistory={onRefreshHistory}
           onClearSession={onClearSession}
           onSwitchSession={onSwitchSession}
           onConfigure={() => setStep(STEPS.CONFIGURE)}
+          pendingEdits={pendingEdits} onDiscardEdits={discardEdits}
           onLaunch={handleLaunch}
           launched={launched}
           launching={launching}

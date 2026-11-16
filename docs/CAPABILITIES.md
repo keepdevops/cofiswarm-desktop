@@ -88,39 +88,6 @@ On boot the coordinator logs **`[config] …`** for malformed types (for example
 - C++: `ccc_code/cpp/yyyyy/cpp_core/src/config/coordinator_config_validate.cpp`
 - UI reference (doc only): `src/config/coordinatorSchema.js`
 
-### Optional config HTTP service (`matrix_config_service`)
-
-A separate process that **owns** one `swarm-config.json` path, useful for
-multi-process setups, CI pipelines, or shared config across machines.
-
-**Build** (`npm run build:bin` installs it in `dist/bin/`):
-
-```bash
-./dist/bin/matrix_config_service --config /path/to/swarm-config.json --port 8011
-```
-
-**Endpoints:**
-
-| Method | Path | Behaviour |
-|--------|------|-----------|
-| `GET` | `/health` | `{"status":"ok"}` liveness check. |
-| `GET` | `/api/v1/config` | Return the full JSON document. |
-| `PUT` | `/api/v1/config` | Replace the document (shallow validation + atomic write). |
-
-Port: `--port` flag or `MATRIX_CONFIG_SERVICE_PORT` env var (default **8011**).
-
-**Coordinator integration:**
-
-Set `MATRIX_SWARM_CONFIG_SERVICE=http://host:8011` in the coordinator's environment:
-- Startup: coordinator loads config via `GET /api/v1/config` instead of reading `--config` from disk.
-- Mode / preset edits: coordinator merges changes back via `GET → merge → PUT`.
-- Agent rows and system prompts still dual-write to the local `--config` path unless you point everything at the shared service.
-
-```bash
-export MATRIX_SWARM_CONFIG_SERVICE=http://localhost:8011
-./ccc_scripts/brewctl up --no-index
-```
-
 ### Pipeline staging prompt
 
 Each non-first stage receives:
@@ -178,8 +145,8 @@ Named bundles of `(mode, agents, synthesizer?, max_select?)`. Saved under
 | `DELETE /api/presets/<name>` | Remove. |
 | `POST /api/presets/<name>/apply` | Copy bundle into `modes_config[mode]`, set that mode active. Unknown agents are dropped and reported in `unknown[]`. |
 
-UI: **PRESETS** panel inside CONFIGURE. "Save active as preset" captures
-the active mode's current state under whatever name you type.
+UI: none for these bundles. On Configure Agents, **Load graph… / 💾 Save… /
+Save As… / Delete** manage saved graphs, which is a separate feature.
 
 ---
 
@@ -189,10 +156,10 @@ the active mode's current state under whatever name you type.
 in memory, rewrites both the active and source config files, and clears the
 response cache (so old cached answers from the old prompt don't leak
 through). Useful for tuning `foreman` — the single biggest lever on router
-quality.
+quality. An empty or whitespace-only prompt is refused with HTTP 400, so an
+agent's role can't be wiped by accident.
 
-UI: pencil button (✏️) next to each agent in the CONFIGURE roles list opens
-a textarea editor with char/word counter and "Revert to default".
+UI: **✎ Edit → Role / Prompt** changes the system prompt at the next launch.
 
 ---
 
@@ -212,7 +179,7 @@ the active mode:
 
 Event payloads:
 
-- `session` — `{session_id}` — fires before the first token; the UI uses this to wire follow-up BROADCASTs to the correct conversation thread.
+- `session` — `{session_id}` — fires before the first token; the UI uses this to wire follow-up prompts to the correct session.
 - `token` — `{agent, delta}`
 - `agent_done` — `{agent}`
 - `stage` — `{step, total, agent}` (pipeline only)
@@ -240,7 +207,6 @@ re-probes (success closes, failure re-opens).
 |---|---|
 | Per-run exclusion | `envelope.meta.excluded_unhealthy: ["name", ...]` |
 | Snapshot endpoint | `GET /api/health/agents` |
-| UI | red banner in PER-MODE ROSTER, polled every 10 s |
 | Coordinator log | `🔴 [health] <name> breaker TRIPPED (...)` / `🟢 [health] <name> breaker reset` |
 
 ### Retry-with-backoff
@@ -288,9 +254,7 @@ Every dispatch envelope carries:
 The streaming endpoint emits the same payload as a final `metrics` event
 before `done`.
 
-UI: **RUN METRICS** strip below FINAL ANSWER. One bar per agent, ranked by
-`total_ms`, with per-agent ms / token counts and percentage of total agent
-time. Themeable — adapts to the dark/light toggle.
+UI: none. The payload is available in the API response and the SSE stream.
 
 Cache hits: `response_cache::lookup` short-circuits without recording, so a
 fully-cached agent shows zero ms. Streaming token counts are word-counts
@@ -306,8 +270,8 @@ count but fine for relative comparison.
 | Per-mode rosters, presets | Active config (`--config <path>`, default `~/.matrix/run/matrix-active-config.json`) | Survives coordinator restart. |
 | Per-mode rosters, presets (durable) | Source config (`MATRIX_SOURCE_CONFIG=<path>`, e.g. `swarm-config.json`) | Survives UI redeploy — `proxy_configure` reads `coordinator.modes` + `coordinator.presets` from source on each deploy. |
 | Agent system prompts | Both active + source config on every `PUT /api/agents/<name>/prompt` | Immediate + durable when `MATRIX_SOURCE_CONFIG` is set. |
-| Conversation sessions | `sessions.json` in the project root | Persists across restarts; cleared per-session by CLEAR KV. |
-| Response cache | In-memory; managed via `/api/cache/*` | Cleared on coordinator restart or explicit `POST /api/cache/clear`. |
+| Conversation sessions | `sessions.json` in the project root | Persists across restarts; **+ New Prompt** starts a new session. |
+| Response cache | In-memory; off unless `coordinator.cache.enabled` (`ttl_secs`, `max_entries`) | Cleared on coordinator restart and by any agent prompt edit. |
 | RAG index | pgvector `chunks` table (Docker container) | Persists across restarts; re-index with `brewctl rag index`. |
 
 If `MATRIX_SOURCE_CONFIG` is unset, only the active config is written — fine for
@@ -330,7 +294,6 @@ manual launches but per-mode edits will vanish on the next UI redeploy.
 | `POST /api/architect {prompt, temperature?, use_rag?, rag_top_k?, session_id?}` | Non-streaming dispatch → `{mode, agents, final, meta}`. |
 | `POST /api/architect/stream {prompt, session_id?}` | Streaming SSE dispatch. First event is always `session {session_id}`. |
 | `POST /api/clear-cache` | Clear all KV slots and reset MLX session state. |
-| `POST /api/cache/clear` · `POST /api/cache/config` · `GET /api/cache` | Response cache management. |
 
 Coordinator port defaults to 8000; override with `MATRIX_COORDINATOR_PORT`.
 
@@ -414,8 +377,7 @@ Key behaviours:
 | `GET  /api/mlx/health` | Per-port health probe; `{ok, backends}` |
 | `GET  /api/mlx/pressure` | Inflight counters + session snapshot |
 | `GET  /api/mlx/agents` | MLX agent roster |
-| `GET  /api/mlx/modes` | Available modes + active |
-| `POST /api/mlx/modes/active` | Set active mode |
+| `GET  /api/mlx/modes` | Available modes; `active` is always `flat` |
 | `POST /api/mlx/session/clear` | Explicit session flush |
 
 The legacy Python coordinator (`service.py`, `:3003`) is **decommissioned** as of MS-144 — it no longer starts on `brewctl up`. Its package survived it and was renamed `orchestration/mlx_coordinator/` → `orchestration/orchestrate/` (Aug 2026), since what still runs there is the engine-agnostic orchestrate sidecar, not an MLX coordinator.
@@ -424,14 +386,14 @@ The legacy Python coordinator (`service.py`, `:3003`) is **decommissioned** as o
 
 ## 12. Conversation / session management
 
-Matrix Swarm supports multi-turn conversations per agent session.
+Cofiswarm supports multi-turn conversations per agent session.
 
 - Each broadcast optionally continues an existing session (auto-continued from the UI after the first prompt).
-- The `ConversationThread` component shows the full turn history in a collapsible panel.
+- The **Prompt Session** panel shows the turns of the current session; **⟲ Prompt History** reopens earlier ones.
 - Session state persists in `sessions.json`; each session has an ID, agent roster, and message history.
 - The streaming route emits a `session` SSE event carrying `{session_id}` before the first token so the UI can wire follow-ups to the correct session.
 - `POST /api/architect/stream` with `{session_id}` continues the thread; without it a new session is created.
-- CLEAR KV resets session state for all MLX servers (llama.cpp KV cache is cleared separately).
+- **🧹 Clear KV cache** restarts MLX servers, which drops their state, and frees llama.cpp KV slots. **+ New Prompt** starts a new session.
 
 ---
 
@@ -443,17 +405,18 @@ Matrix Swarm supports multi-turn conversations per agent session.
 # Start pgvector (convenience wrapper)
 bash ccc_scripts/rag-docker-compose.sh up
 
-# Index a directory (one path per run)
-./ccc_scripts/brewctl rag index ./ccc_code/cpp/yyyyy/cpp_core --embedder hash
-./ccc_scripts/brewctl rag index ./ccc_inf/orchestration --embedder hash
+# Index a directory (one path per run; off without RAG_ALLOW_FILE_INGEST=1)
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./ccc_code/cpp/yyyyy/cpp_core --embedder hash
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./ccc_inf/orchestration --embedder hash
 
 # Query the index
 ./ccc_scripts/brewctl rag query "kv router" --embedder hash
 ./ccc_scripts/brewctl rag query "session management" -k 5 --embedder hash
 ```
 
-`brewctl up` indexes nothing unless you name a directory with `--index-path DIR`. Leave that out, or pass
-`--no-index`, to keep application source out of the vector store. Override the DSN with `RAG_DSN=postgresql://...`.
+Filesystem indexing is off by default, which keeps application source out of the vector store. `rag index` and
+`brewctl up --index-path DIR` both need `RAG_ALLOW_FILE_INGEST=1`, and exit with an error without it. A plain
+`brewctl up` indexes nothing. Override the DSN with `RAG_DSN=postgresql://...`.
 
 `ccc_scripts/rag-docker-compose.sh` subcommands: `up`, `down`, `restart`, `logs`,
 `status`, `wait` (blocks until `pg_isready`), `psql` (shell into `matrix_rag`),
@@ -474,35 +437,18 @@ When `swarm-config.json` carries `"rag": {"enabled": true}`, the C++ coordinator
 
 Config shape: `"rag": { "enabled": true, "top_k": 3, "min_score": 1.0, "embedder": "hash" }`
 
-## 14. Monitor & live telemetry
+## 14. Live Statistics & telemetry
 
-The Brewlatte **Monitor** popout (header trigger) surfaces live runtime health:
+The **📊 Live Statistics** tab on Workspace Prompt surfaces live runtime health:
 
-| Element | Source | Notes |
-|---|---|---|
-| **KV cache** status/size + **KV pressure gauge** (header) | `/api/kv-pressure` per-port readings | Llama ports show fill %; segments per port. |
-| **Unified Memory** gauge | `/api/mlx/pressure` `unified_memory` → falls back to `/api/memory` | Works on **every** coordinator build: native/INPROC builds report the richer `unified_memory`; plain builds use the always-served host snapshot and compute pressure % from total/free. |
-| **MLX pressure** (per MLX port: Q / W / D) | `/api/mlx/pressure` | Inflight, waiting, decode pressure per `mlx_lm` port. |
-| **Llama ports** | `/api/kv-pressure` (backend ≠ mlx) | Per-port KV readings. |
-| **Clear KV** button | `POST /api/clear-cache` | Drops llama KV, restarts MLX servers, resets sessions. |
-| **RSS feeds** tabs (History / Config / Token Regulation) | `GET /api/rss/<category>` | See below. |
+| Element | Notes |
+|---|---|
+| **Auto-tune table** | Proposed context and model per agent, with advice, when a plan applies. |
+| **Memory by model group** | Memory per model server against this machine's budget. |
+| **KV cache by slot** | Per-port, per-slot KV use, including MLX ports. |
+| **Active Agents** | Real-time cache usage per agent. **💾 Save to file** downloads a JSON snapshot. |
+| **🧹 Clear KV cache** | `POST /api/clear-cache`. Frees KV slots and restarts MLX servers. It does not end the session. |
 
-### RSS event feeds (opt-in)
+Telemetry endpoints: `/api/kv-pressure`, `/api/mlx/pressure` (falls back to `/api/memory`
+for host memory on plain builds).
 
-Set `"coordinator": { "rss": { "enabled": true, "max_items": 100 } }` in
-`swarm-config.json` to register the `/api/rss/*` routes (RSS 2.0 XML). When
-disabled (the default — no `rss` key), the routes return 404 and the Monitor
-shows *"No events yet."*
-
-**Events are only published by the in-process MLX build** (`MATRIX_MLX_INPROC=1`),
-since the publishers live in `model_registry_embed.cpp` /
-`model_registry_prompt_cache.cpp`:
-
-| Category | Event | Trigger |
-|---|---|---|
-| History | `MLX model loaded: <id>` | first in-process generation for a model |
-| History | `MLX model evicted: <id>` (`reason=idle`) | `evict_idle()` reclaims an idle resident model |
-| Token Regulation | `Prompt-cache sessions evicted: N` | idle prompt-cache session sweep |
-
-On a plain (non-INPROC) coordinator the feeds are served but stay empty — there
-are no compiled publishers.

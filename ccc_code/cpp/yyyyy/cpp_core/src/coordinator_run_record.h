@@ -26,6 +26,10 @@ struct RunRecord {
     nlohmann::json entry_mode = nullptr;            // history "_mode"; null = omit
     nlohmann::json final = nullptr;                 // history "_final"; null = omit
     nlohmann::json meta = nullptr;                  // history "_meta"; null = omit
+    // history "_shown": agent -> what the screen showed, where that is not its work
+    // (refusals, time-budget notices). History only; never session context.
+    nlohmann::json shown = nullptr;
+    bool stopped = false;  // the user stopped it: history "_stopped", never session context
     nlohmann::json session_extra = nlohmann::json::object();  // merged into the session run
 };
 
@@ -38,6 +42,8 @@ inline nlohmann::json run_history_entry(const RunRecord& r) {
     if (!r.final.is_null())      entry["_final"] = r.final;
     if (!r.entry_mode.is_null()) entry["_mode"]  = r.entry_mode;
     if (!r.meta.is_null())       entry["_meta"]  = r.meta;
+    if (r.shown.is_object() && !r.shown.empty()) entry["_shown"] = r.shown;
+    if (r.stopped)               entry["_stopped"] = true;
     entry["_session_id"] = r.session_id;
     entry["_run_id"]     = r.run_id;
     code_fence::normalize_agents_in_entry(entry);

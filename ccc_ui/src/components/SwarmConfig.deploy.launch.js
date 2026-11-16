@@ -41,9 +41,13 @@ export async function runDeploy({
 }) {
   if (riskEstimate.blockedGroups.length > 0) {
     const blocked = riskEstimate.blockedGroups
-      .map(g => `${g.modelLabel} (ctx ${g.effectiveCtx})`).join(', ');
+      .map(g => `${g.modelLabel} (ctx ${g.rawCtx})`).join(', ');
+    const overLimit = riskEstimate.totalRamGb > riskEstimate.blockGb;
+    const reason = overLimit
+      ? `projected memory ~${riskEstimate.totalRamGb.toFixed(1)} GB is over the ${riskEstimate.blockGb.toFixed(1)} GB safety limit`
+      : 'projected memory is too high for these model groups';
     setStatus('error');
-    setStatusMsg(`Launch blocked: projected OOM risk is too high for ${blocked}. Reduce heavy groups, lower context, or switch to SAFE profile.`);
+    setStatusMsg(`Launch blocked: ${reason}. Groups: ${blocked}. Use Auto-tune, lower Context, or remove agents.`);
     return { ok: false, error: new Error('Launch blocked: projected OOM risk too high.') };
   }
   if (riskEstimate.liveRamHigh && riskEstimate.band.id !== 'high') {
@@ -65,7 +69,7 @@ export async function runDeploy({
       if (!model) return null;
       const modelMeta = models.find(m => m.path === model);
       const backend = modelMeta?.backend || r.backend || r.engine;
-      // Per-agent Context/ctx_cap edited in the wizard win over the role defaults.
+      // Per-agent edits made in the wizard win over the role and catalogue defaults.
       const agent = backend
         ? { ...r, model, backend, ...(agentOverrides[r.name] || {}) }
         : { ...r, model, ...(agentOverrides[r.name] || {}) };
@@ -79,7 +83,7 @@ export async function runDeploy({
       //    servers").
       //  Exception: server-only agents (swarm:false, e.g. OpenHands) keep their
       //  pin — an external tool addresses them by that fixed port.
-      const backendChanged = backend && backend !== (r.backend || r.engine);
+      const backendChanged = agent.backend && agent.backend !== (r.backend || r.engine);
       const serverOnly = r.swarm === false;
       if (!serverOnly && (stripPorts || model !== r.model || backendChanged)) {
         delete agent.port;
@@ -116,7 +120,7 @@ export async function runDeploy({
     stopPolling();
     setStatus('idle');
     onDeployed?.();
-    return { ok: true, data };
+    return { ok: true, data, agents };
   } catch (e) {
     stopPolling();
     setStatus('error');
@@ -124,7 +128,10 @@ export async function runDeploy({
     setAgentStatuses(new Map());
     const ports = (e.failedPorts && e.failedPorts.length > 0) ? e.failedPorts : layout.map(s => s.port);
     if (ports.length > 0) {
-      fetchLogs(ports).then(({ logs }) => setLogTail(logs)).catch(() => setLogTail([]));
+      fetchLogs(ports).then(({ logs }) => setLogTail(logs)).catch((err) => {
+        console.error('deploy: fetching the failed servers\' logs failed:', err);
+        setLogTail([]);
+      });
     }
     // Return the error rather than throwing: several callers fire-and-forget
     // deploy() with no catch. Callers that care (useCoordinatorWiring) inspect

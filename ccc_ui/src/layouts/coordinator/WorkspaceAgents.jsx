@@ -41,15 +41,15 @@ function CacheSummary({ summary, kvReadings, kvHistory, isOpen, onToggle }) {
           <div className="cf-cachesum__card" key={s.backend}>
             <div className="cf-cachesum__top">
               <span className="cf-cachesum__label">{s.label}</span>
-              <span className="cf-cachesum__pct">{s.avgPct}%</span>
+              <span className="cf-cachesum__pct">{s.live ? `${s.avgPct}%` : '—'}</span>
             </div>
             <div className="cf-bar">
               <span className="cf-bar__fill" style={{ width: `${s.avgPct}%`, background: barColor(s.maxPct) }} />
             </div>
             <div className="cf-cachesum__meta">
               {s.count} agent{s.count === 1 ? '' : 's'}
-              {s.count > 0 && ` · peak ${s.maxPct}%`}
-              {s.count > 0 && !s.live && ' · demo'}
+              {s.live && ` · peak ${s.maxPct}%`}
+              {s.count > 0 && !s.live && ' · no live reading'}
             </div>
             <ExpandBtn open={open} onClick={() => onToggle(id)} controls={id} label="History" />
             {open && (
@@ -124,7 +124,7 @@ export default function WorkspaceAgents({ roster, kvReadings = [], kvHistory = n
 
   const filtered = useMemo(() => (
     q ? roster.filter((a) => (
-      `${a.name} ${a.model || a.engine || ''} ${a.role || a.description || ''}`.toLowerCase().includes(q)
+      `${a.name} ${a.model || a.engine || ''} ${a.description || ''} ${a.role || ''}`.toLowerCase().includes(q)
     )) : roster
   ), [roster, q]);
 
@@ -173,14 +173,14 @@ export default function WorkspaceAgents({ roster, kvReadings = [], kvHistory = n
 
       <div className="cf-agents__list">
         {filtered.map((a) => {
-          const { label, pct, backend } = cacheInfo(a, kvReadings);
+          const { label, pct, backend, live } = cacheInfo(a, kvReadings);
           const id = `agent-${a.id || a.name}`;
           const open = isOpen(id);
           return (
             <div className="cf-agentrow" key={a.id || a.name}>
               <div className="cf-agentrow__id">
                 <span className="cf-agentrow__name">{a.name}</span>
-                <span className="cf-agentrow__desc">{a.role || a.description || ''}</span>
+                <span className="cf-agentrow__desc">{a.description || a.role || ''}</span>
                 <ExpandBtn open={open} onClick={() => toggleOpen(id)} controls={id} label="History" />
               </div>
               <div className="cf-agentrow__model">
@@ -190,7 +190,7 @@ export default function WorkspaceAgents({ roster, kvReadings = [], kvHistory = n
               <div className="cf-agentrow__cache">
                 <div className="cf-agentrow__cache-top">
                   <span className="cf-agentrow__key">{label}</span>
-                  <span className="cf-agentrow__pct">{pct}%</span>
+                  <span className="cf-agentrow__pct">{live ? `${pct}%` : '—'}</span>
                 </div>
                 <div className="cf-bar">
                   <span className="cf-bar__fill" style={{ width: `${pct}%`, background: barColor(pct) }} />

@@ -20,6 +20,7 @@ export default function ConfigureRoster({ agents, missingModels, onAdd, onEdit, 
             <div className="cf-roster__meta">
               <span className="cf-roster__name">{a.name}</span>
               <span className="cf-roster__model" title={a.model}>{shortModel(a.model) || a.model}</span>
+              {a.description && <span className="cf-roster__desc" title={a.description}>{a.description}</span>}
               {missingModels.has(a.id) && (
                 <span className="cf-roster__warn" role="img" aria-label="Model missing from catalogue"
                   title="This model is not in the scanned catalogue — memory is estimated and launch will fail. Pick another in Edit.">⚠</span>

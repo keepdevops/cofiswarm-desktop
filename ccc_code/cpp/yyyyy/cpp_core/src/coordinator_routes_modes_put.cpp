@@ -1,4 +1,7 @@
+#include "coordinator_graph_rounds.h"
+#include "http_body.h"
 #include "coordinator_routes_includes.h"
+#include "json_kind.h"
 #include "coordinator_routes_internal.h"
 #include "coordinator_routes_modes_put_impl.h"
 #include "coordinator_routes_modes_put_apply.h"
@@ -10,7 +13,14 @@ void handle_mode_agents_put(CoordinatorState& st,
                              httplib::Response& res)
 {
     try {
-        auto body = json::parse(req.body);
+        json body;
+        if (!http_body::parse_object(req, res, body, ("modes/" + mode_name + "/agents").c_str())) return;
+        if (const std::string bad = modes_put_impl::type_error(body); !bad.empty()) {
+            std::cerr << "❌ [modes/" << mode_name << "/agents] refused: " << bad << std::endl;
+            res.status = 400;
+            res.set_content(json({{"error", bad}, {"mode", mode_name}}).dump(), "application/json");
+            return;
+        }
         const bool has_agents  = body.contains("agents") && body["agents"].is_array();
         const bool has_max     = body.contains("max_select") && body["max_select"].is_number_integer();
         const bool has_synth   = body.contains("synthesizer")
@@ -80,8 +90,8 @@ void handle_mode_agents_put(CoordinatorState& st,
         std::string unknown_synth_name;
         int max_select_val = 0;
         if (has_max) {
-            max_select_val = body["max_select"].get<int>();
-            if (max_select_val < 1) max_select_val = 1;
+            // Clamped in 64 bits: get<int>() wraps 2^32+3 to 3.
+            max_select_val = json_kind::clamped(body["max_select"], 1, INT_MAX);
         }
         bool persisted = false;
         {
@@ -97,16 +107,12 @@ void handle_mode_agents_put(CoordinatorState& st,
             modes_put_apply::apply_string_option(body, cfg, "synthesis_policy",     has_synth_policy);
             modes_put_apply::apply_string_option(body, cfg, "classifier_policy",    has_classifier_policy);
             if (has_stage_context) {
-                int v = body["stage_context_chars"].get<int>();
-                if (v < 0) v = 0;
-                cfg["stage_context_chars"] = v;
+                cfg["stage_context_chars"] = json_kind::clamped(body["stage_context_chars"], 0, INT_MAX);
             }
             if (has_order) modes_put_apply::apply_order(body, cfg, mode_name, active_names);
             if (has_edges) modes_put_apply::apply_edges(body, cfg, active_names);
             if (has_rounds) {
-                int v = body["rounds"].get<int>();
-                if (v < 1) v = 1;
-                cfg["rounds"] = v;
+                cfg["rounds"] = json_kind::clamped(body["rounds"], 1, kMaxGraphRounds);
             }
             persisted = coordinator_persist_modes_locked(st);
         }

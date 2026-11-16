@@ -53,7 +53,13 @@ void scan_dir(const std::string& dir, json& result, int depth) {
         } else {
             struct stat st{};
             if (stat(p.c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) continue;
+            // models/embed/ holds the RAG embedder, which cannot serve chat.
+            if (name == "embed") continue;
             if (access((p + "/config.json").c_str(), F_OK) == 0) {
+                if (!models_scan_impl::hf_dir_has_weights(p)) {
+                    std::cerr << "⚠️  [scan] skipping model folder with no weights: " << p << std::endl;
+                    continue;
+                }
                 result.push_back({{"name", name}, {"path", p}, {"backend", hf_dir_backend()},
                                   {"size_bytes", models_scan_impl::mlx_dir_size(p)}});
             } else if (depth > 0) {

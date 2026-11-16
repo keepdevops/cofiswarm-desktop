@@ -1,7 +1,7 @@
 #!/bin/bash
 # build-dist-bin.sh — recompile every native binary from scratch into dist/bin/.
 #
-# Clean-builds coordinator, proxy and matrix_config_service (no tests), installs
+# Clean-builds coordinator and proxy (no tests), installs
 # them into dist/bin/ with their third-party dylibs bundled into dist/bin/lib/
 # (bundle_native_libs.sh), then checks the result is complete, built for this
 # host's CPU, signed (macOS) and free of absolute Homebrew paths.
@@ -37,7 +37,7 @@ esac
 
 CPP_TREE="$ROOT/ccc_code/cpp/yyyyy"
 DEST="$ROOT/dist/bin"
-BINARIES=(coordinator proxy matrix_config_service)
+BINARIES=(coordinator proxy)
 
 # Reproducible: the compiler reads __DATE__/__TIME__ (the coordinator's
 # /api/version "built") from SOURCE_DATE_EPOCH instead of the wall clock, so the

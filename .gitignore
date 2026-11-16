@@ -23,11 +23,9 @@ archive
 # shadow source directories/files that share these names.
 /coordinator
 /proxy
-/matrix_config_service
 # C++ build outputs (staged from ccc_code/cpp/yyyyy)
 ccc_code/cpp/yyyyy/coordinator
 ccc_code/cpp/yyyyy/proxy
-ccc_code/cpp/yyyyy/matrix_config_service
 *.o
 *.dSYM/
 swarm_config_store_test

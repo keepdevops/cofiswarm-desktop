@@ -2,7 +2,7 @@
 # Install the freshly-built C++ binaries from the build tree
 # (ccc_code/cpp/yyyyy/) into the runtime binary dir.
 #
-# build_cpp_binaries.sh emits coordinator/proxy/matrix_config_service into its
+# build_cpp_binaries.sh emits coordinator/proxy into its
 # own ROOT (the build tree). Both launchers run them from dist/bin/ — the shipped
 # layout, which dev follows: cofiswarm-desktop.mjs always, brewctl unless
 # $MATRIX_BIN_DIR overrides it. This script bridges that gap so `npm run build:bin`
@@ -33,7 +33,7 @@ case "$DEST" in
 esac
 mkdir -p "$DEST"
 
-BINARIES=(coordinator proxy matrix_config_service)
+BINARIES=(coordinator proxy)
 for name in "${BINARIES[@]}"; do
   built="$SRC/$name"
   if [ ! -f "$built" ]; then

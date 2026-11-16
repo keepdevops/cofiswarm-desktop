@@ -3,9 +3,23 @@ import SwarmEditor from '../../components/SwarmEditor';
 import { parseFenceInfo } from '../../utils/codeExtractorFence.parse';
 import { normalizeLanguage } from '../../utils/codeExtractorDetect';
 
-// Session-workspace files use the same extension map as the files sidecar
-// (orchestration/files/session.py). .md / .markdown open in this editor.
+// .md / .markdown files open in this editor.
 const MARKDOWN_FILE = /\.(md|markdown)$/i;
+
+// A whole line of **name**: how a multi-agent reply labels each agent's part.
+const AGENT_HEADING = /^\*\*([^*\n]+)\*\*[ \t]*$/gm;
+
+function Prose({ text }) {
+  // split() with a capture group puts each heading's name at the odd indexes.
+  const pieces = text.split(AGENT_HEADING);
+  return (
+    <span className="cf-msg__prose">
+      {pieces.map((piece, i) => (i % 2 === 1
+        ? <span key={i} className="cf-msg__agent">{piece}</span>
+        : (i > 0 ? piece.replace(/^\n/, '') : piece)))}
+    </span>
+  );
+}
 
 function editorLanguage(infoLine) {
   const { lang, filename } = parseFenceInfo(infoLine);
@@ -61,9 +75,7 @@ function CoordinatorBody({ text, messageId, onEdit }) {
       {parts.map((seg, i) => {
         // Even index → prose. Preserve whitespace/newlines with a wrapper.
         if (i % 2 === 0) {
-          return seg ? (
-            <span key={i} className="cf-msg__prose">{seg}</span>
-          ) : null;
+          return seg ? <Prose key={i} text={seg} /> : null;
         }
         // Odd index → fenced file. First line is an optional language hint
         // (```python, ```markdown, ```md filename=README.md). Markdown files

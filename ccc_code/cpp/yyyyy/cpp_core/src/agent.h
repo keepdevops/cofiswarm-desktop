@@ -44,10 +44,10 @@ struct Agent {
     /// 0 = use agent.max_tokens (default).
     int max_output_tokens = 0;
 
-    /// Per-port KV token budget: max total tokens (prompt+completion) that may
-    /// be in-flight simultaneously across all agents sharing this port.
-    /// 0 = disabled (default). Set via coordinator.json kv_token_budget or
-    /// agents[].kv_token_budget in swarm-config.
+    /// Override for the KV pool size that requests to this port are gated
+    /// against (kv_pool_gate.h): max prompt+completion tokens in flight across
+    /// the agents sharing it. 0 (default) = the llama server's own pool from
+    /// /props. Set it on every agent of a port, or they disagree.
     int kv_token_budget = 0;
 
     /// Inference backend override: "" (legacy), "auto", "llama_metal", "python_mlx".

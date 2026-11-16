@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 class GenerateRequest:
     prompt: str
     max_tokens: int = 512
-    temperature: float = 0.2
+    temperature: float | None = None  # None: the backend's own setting
     stop: Sequence[str] = ()
     extra: dict[str, Any] | None = None
     # Partial assistant turn the model should CONTINUE rather than answer afresh.
@@ -25,6 +25,16 @@ class GenerateRequest:
     # restarting from the top. That is what made speculative emit the same
     # opening nine times in one response.
     prefill: str = ""
+    # Sent instead of the agent's own role for this request. None keeps the role.
+    role: str | None = None
+
+
+class EngineError(RuntimeError):
+    """The engine answered with an HTTP error, so there is no reply.
+
+    str(exc) is written for the user. Show it to them, but never pass it on as an
+    agent's output: the next agent would take it for work and invent an answer.
+    """
 
 
 @dataclass(frozen=True)

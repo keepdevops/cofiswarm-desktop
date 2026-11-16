@@ -1,6 +1,7 @@
 #include "proxy_routes_system.h"
 #include "matrix_env.h"
 #include "proxy_mlx_restart.h"
+#include "proxy_sse_error.h"
 #include "json.hpp"
 #include "httplib.h"
 
@@ -10,12 +11,7 @@
 using json = nlohmann::json;
 
 void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_root) {
-    auto cors = [](httplib::Response& res) {
-        res.set_header("Access-Control-Allow-Origin", "*");
-    };
-
-    svr.Get("/api/swarm/status", [&cors](const httplib::Request&, httplib::Response& res) {
-        cors(res);
+    svr.Get("/api/swarm/status", [](const httplib::Request&, httplib::Response& res) {
         try {
             httplib::Client coord("127.0.0.1", g_env.coordinator_port);
             coord.set_connection_timeout(2);
@@ -28,7 +24,8 @@ void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_
             auto agents_r = coord.Get("/api/agents");
             int agent_count = 0;
             if (agents_r && agents_r->status == 200) {
-                try { agent_count = (int)json::parse(agents_r->body).size(); } catch (...) {}
+                try { agent_count = (int)json::parse(agents_r->body).size(); }
+                catch (const std::exception& e) { std::cerr << "[swarm/status] /api/agents reply unreadable: " << e.what() << "\n"; }
             }
             res.set_content(json{{"online", true}, {"agents", agent_count}}.dump(), "application/json");
         } catch (const std::exception& e) {
@@ -41,8 +38,7 @@ void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_
     // out to scripts/start_vllm_servers.sh (which doesn't exist) with hardcoded
     // ports. vLLM is launched through the normal /api/configure spawn path.
 
-    svr.Post("/api/clear-cache", [&cors, proj_root](const httplib::Request&, httplib::Response& res) {
-        cors(res);
+    svr.Post("/api/clear-cache", [proj_root](const httplib::Request&, httplib::Response& res) {
         json result;
         try {
             // mlx_lm.server cannot clear its prompt cache over HTTP; restart
@@ -69,8 +65,7 @@ void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_
 
     // SSE must be forwarded as it arrives. The catch-all below reads the whole
     // coordinator body first, which holds every token until the agent finishes.
-    auto sse = [&cors](const httplib::Request& req, httplib::Response& res) {
-        cors(res);
+    auto sse = [](const httplib::Request& req, httplib::Response& res) {
         res.set_header("Cache-Control", "no-cache");
         res.set_header("X-Accel-Buffering", "no");
         const std::string path = req.path;
@@ -81,19 +76,45 @@ void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_
                 httplib::Client coord("127.0.0.1", port);
                 coord.set_connection_timeout(5);
                 coord.set_read_timeout(300);
-                auto r = coord.Post(path, httplib::Headers{}, req_body,
-                    "application/json",
-                    [&sink](const char* data, size_t len) {
-                        return sink.write(data, len);
-                    });
-                if (!r) {
-                    std::cerr << "[sse] " << path << " coordinator unreachable\n";
-                    const std::string err =
-                        "event: error\ndata: {\"error\":\"Coordinator offline\"}\n\n";
+                // Learn the status before the body: a refusal is buffered and sent
+                // as one error event instead of a line the UI's reader skips.
+                int status = 0;
+                std::string refused_body;
+                httplib::Request creq;
+                creq.method = "POST";
+                creq.path = path;
+                creq.body = req_body;
+                creq.set_header("Content-Type", "application/json");
+                creq.response_handler = [&status](const httplib::Response& cres) {
+                    status = cres.status;
+                    return true;
+                };
+                creq.content_receiver = [&](const char* data, size_t len, uint64_t, uint64_t) {
+                    if (status == 200) return sink.write(data, len);
+                    if (refused_body.size() < 4096) refused_body.append(data, len);
+                    return true;
+                };
+                auto r = coord.send(creq);
+                if (!r && r.error() == httplib::Error::Canceled) {
+                    // Our receiver returned false: the browser went away (reload,
+                    // closed tab), not the coordinator. Nobody is left to tell.
+                    std::cerr << "[sse] " << path << " browser disconnected; stream closed\n";
+                } else if (!r) {
+                    const bool silent = r.error() == httplib::Error::Read
+                                     || r.error() == httplib::Error::Timeout;
+                    std::cerr << "[sse] " << path << " coordinator "
+                              << (silent ? "stopped sending" : "unreachable") << ": "
+                              << httplib::to_string(r.error()) << "\n";
+                    const std::string err = silent
+                        ? "event: error\ndata: {\"error\":\"The coordinator sent nothing for 300 s, "
+                          "so the stream was closed. The run may still finish; check Prompt History.\"}\n\n"
+                        : "event: error\ndata: {\"error\":\"Coordinator offline\"}\n\n";
                     sink.write(err.data(), err.size());
                 } else if (r->status != 200) {
                     std::cerr << "[sse] " << path << " coordinator status "
-                              << r->status << "\n";
+                              << r->status << ": " << refused_body.substr(0, 300) << "\n";
+                    const std::string err = proxy_sse::error_frame(r->status, refused_body);
+                    sink.write(err.data(), err.size());
                 }
                 sink.done();
                 return true;
@@ -103,22 +124,28 @@ void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_
     svr.Post("/api/mlx/stream", sse);
 
     // Catch-all forward to coordinator
-    auto fwd = [&cors](const httplib::Request& req, httplib::Response& res) {
-        cors(res);
+    auto fwd = [](const httplib::Request& req, httplib::Response& res) {
         httplib::Client coord("127.0.0.1", g_env.coordinator_port);
         coord.set_connection_timeout(5);
         coord.set_read_timeout(300);
+        // Forward the request target exactly as the browser sent it. req.path is
+        // already decoded, so a name holding "?", "#" or "%" (a graph called
+        // "a?b" arrives as /api/graphs/a%3Fb) was re-sent as /api/graphs/a?b and
+        // the coordinator saved it as "a". The raw target comes from a parsed
+        // request line, so it holds no CR/LF and needs no re-encoding.
+        coord.set_path_encode(false);
+        const std::string& target = req.target.empty() ? req.path : req.target;
         httplib::Result r;
         if (req.method == "POST" || req.method == "PUT") {
             std::string ct = req.get_header_value("Content-Type");
             const char* mime = ct.empty() ? "application/json" : ct.c_str();
             r = (req.method == "POST")
-                ? coord.Post(req.path.c_str(), req.body, mime)
-                : coord.Put (req.path.c_str(), req.body, mime);
+                ? coord.Post(target.c_str(), req.body, mime)
+                : coord.Put (target.c_str(), req.body, mime);
         } else if (req.method == "DELETE") {
-            r = coord.Delete(req.path.c_str());
+            r = coord.Delete(target.c_str());
         } else {
-            r = coord.Get(req.path.c_str());
+            r = coord.Get(target.c_str());
         }
         if (r) {
             res.status = r->status;

@@ -65,7 +65,8 @@ bool coordinator_healthy() {
         cli.set_read_timeout(2);
         auto r = cli.Get("/api/health");
         return r && r->status == 200;
-    } catch (...) {
+    } catch (const std::exception& e) {
+        std::cerr << "[Configure] coordinator health probe failed: " << e.what() << std::endl;
         return false;
     }
 }

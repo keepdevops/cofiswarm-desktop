@@ -8,6 +8,8 @@
 
 #include "config/coordinator_config_validate.h"
 #include "stack_ports.h"
+#include "origin_gate.h"
+#include "http_exception_log.h"
 #include "modes/mode.h"
 
 #include <cstdlib>
@@ -44,7 +46,7 @@ int main(int argc, char* argv[]) {
 
     coordinator_wire_agents(state, config);
     std::cout << "✅ Loaded " << state.agents.size() << " agents from "
-              << (std::getenv("MATRIX_SWARM_CONFIG_SERVICE") ? "MATRIX_SWARM_CONFIG_SERVICE" : config_path)
+              << config_path
               << std::endl;
 
     coordinator_apply_coordinator_section(state, config);
@@ -72,17 +74,16 @@ int main(int argc, char* argv[]) {
         res.set_content(telemetry::Registry::instance().render(),
                         "text/plain; version=0.0.4");
     });
-    svr.set_default_headers({{"Access-Control-Allow-Origin", "*"}});
-    svr.set_pre_routing_handler(
-        [](const httplib::Request& req, httplib::Response&) {
+    origin_gate::install(svr, origin_gate::from_env(stack_ports::ui()), "Coordinator",
+        [](const httplib::Request& req) {
             telemetry::Registry::instance()
                 .counter("coordinator_http_requests_total",
                          "Coordinator HTTP requests handled.",
                          {{"method", req.method}})
                 .Increment();
-            return httplib::Server::HandlerResponse::Unhandled;
         });
 
+    http_exception_log::install(svr, "Coordinator");
     register_coordinator_routes(svr, state);
 
     const int listen_port = stack_ports::coordinator();
@@ -90,7 +91,7 @@ int main(int argc, char* argv[]) {
     // (127.0.0.1) for non-networked use; default 0.0.0.0 (server/dev).
     const char* bh = std::getenv("MATRIX_BIND_HOST");
     const std::string bind_host = (bh && bh[0]) ? bh : "0.0.0.0";
-    std::cout << "🌐 Swarm Matrix coordinator ONLINE — listening on " << bind_host
+    std::cout << "🌐 Cofiswarm coordinator ONLINE — listening on " << bind_host
               << ":" << listen_port << std::endl;
     svr.listen(bind_host.c_str(), listen_port);
     return 0;

@@ -76,7 +76,7 @@ npx --no-install oxlint -c .oxlintrc.json --deny-warnings ccc_ui/src || die "lin
 npx --no-install vite build || die "vite build failed"
 
 # ── 2/3  Native C++ binaries → dist/bin/ ─────────────────────────────────────
-# Clean rebuild of coordinator / proxy / matrix_config_service, installed with
+# Clean rebuild of coordinator / proxy, installed with
 # their dylibs bundled into dist/bin/lib and verified. See build-dist-bin.sh.
 echo "[build-dist] 2/3  rebuilding C++ binaries into dist/bin/…"
 bash "$ROOT/ccc_scripts/build-dist-bin.sh" ${BIN_BUILDER:+"$BIN_BUILDER"}

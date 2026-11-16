@@ -1,6 +1,22 @@
 import { useEffect, useRef } from 'react';
 
-const META_KEYS = new Set(['prompt', 'temperature', 'timestamp', '_final', '_mode', '_session_id', '_run_id']);
+// Bookkeeping in a history entry: these three, and every "_" key (_final, _mode,
+// _meta, _shown, _orchestrate, …). Same rule as run_entry_keys.h on the server.
+const META_KEYS = new Set(['prompt', 'temperature', 'timestamp']);
+const isMeta = (key) => key.startsWith('_') || META_KEYS.has(key);
+
+const shortTokens = (n) => (n < 1024 ? String(n) : `${Math.round(n / 1024)}k`);
+
+/** The roster's context window as `8k` or `2k–32k`; null when no agent has one. */
+export function contextLabel(agents) {
+  const sizes = (agents || []).map((a) => Number(a.context)).filter((n) => n > 0);
+  if (!sizes.length) return null;
+  const lo = Math.min(...sizes);
+  const hi = Math.max(...sizes);
+  return lo === hi ? shortTokens(lo) : `${shortTokens(lo)}–${shortTokens(hi)}`;
+}
+
+export const NO_OUTPUT_TEXT = '⚠ The run finished without any output. Try again, or pick different agents for this mode.';
 
 export function greeting(session, patternName, count) {
   return {
@@ -11,17 +27,34 @@ export function greeting(session, patternName, count) {
 }
 
 /** One agent is plain text. Several are labelled blocks. History metadata is skipped. */
-export function joinAgentReplies(record) {
-  const names = Object.keys(record || {}).filter((k) => !META_KEYS.has(k) && record[k]);
-  if (names.length === 0) return '';
-  if (names.length === 1) return record[names[0]];
-  return names.map((n) => `**${n}**\n${record[n]}`).join('\n\n');
+/** The end of a session id: ids start with a shared prefix and timestamp. */
+export function shortSessionId(id) {
+  return id ? String(id).slice(-8) : '';
 }
+
+// A saved run's `_shown` holds what an agent showed on screen where that is not
+// its stored work: an engine refusal or a time-budget notice. Prefer it, so a
+// reopened run shows what the user saw, failures included.
+export function joinAgentReplies(record) {
+  const shown = record && typeof record._shown === 'object' && record._shown ? record._shown : {};
+  const text = (k) => (typeof shown[k] === 'string' ? shown[k] : record[k]);
+  const keys = new Set([...Object.keys(record || {}), ...Object.keys(shown)]);
+  const names = [...keys].filter((k) => !isMeta(k) && typeof text(k) === 'string' && text(k));
+  if (names.length === 0) return '';
+  if (names.length === 1) return text(names[0]);
+  return names.map((n) => `**${n}**\n${text(n)}`).join('\n\n');
+}
+
+export const STOPPED_NOTE = 'Stopped. The reply above is incomplete.';
+export const STOPPED_EMPTY_TEXT = 'Stopped before any agent replied.';
+
+/** A stopped run's reply: what had arrived, marked incomplete. */
+export const stoppedReply = (text) => (text ? `${text}\n\n${STOPPED_NOTE}` : STOPPED_EMPTY_TEXT);
 
 export function entryToReply(entry) {
   if (!entry) return '';
-  if (entry._final) return entry._final;
-  return joinAgentReplies(entry);
+  const text = entry._final || joinAgentReplies(entry);
+  return entry._stopped ? stoppedReply(text) : text;
 }
 
 /**

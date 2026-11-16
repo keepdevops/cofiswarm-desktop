@@ -3,13 +3,14 @@
 // The Coordinator graph is the source of truth for what runs: every node on the
 // canvas should be spawned, whether it mirrors a live brew role or was added in
 // the wizard. Nodes whose name matches an existing role reuse that role's
-// definition (with wizard model/context edits layered on); brand-new nodes get a
+// definition (with wizard edits to model, context, temperature, prompt and backend
+// layered on); brand-new nodes get a
 // synthesized role backed by an existing scanned model (the proxy folds agents
 // onto one server per model, so no new server is provisioned).
 //
 // Pure function — no React, no I/O — so it can be unit-tested in isolation.
 
-import { normalizeBackend, DEFAULT_BACKEND } from './coordinatorData';
+import { normalizeBackend, DEFAULT_BACKEND, seedRolePrompt } from './coordinatorData';
 
 const num = (v) => (Number(v) > 0 ? Number(v) : undefined);
 
@@ -53,9 +54,33 @@ export function buildDeployRoster(roles, wizardAgents, roleModels = {}, catalog 
     // `> 0` num() guard — accept any finite value.
     if (a.temperature != null && Number.isFinite(Number(a.temperature)))
       overrides.temperature = Number(a.temperature);
+    const existing = roleByName.get(a.name);
+    // Cleared in the dialog: an undefined override removes the role's own value,
+    // since JSON leaves it out. Context stays, because the proxy requires one.
+    if (existing?.temperature != null && a.temperature == null) overrides.temperature = undefined;
+    if (existing?.ctx_cap != null && a.ctx_cap == null) overrides.ctx_cap = undefined;
+    if (a.context_pinned === true && existing?.context_pinned !== true) overrides.context_pinned = true;
+    if (a.description !== undefined && a.description !== (existing?.description || '')) {
+      overrides.description = a.description;
+    }
+
+    // Prompt and backend count only when they differ from what the agent started
+    // with: the role's own values, or for a new node its model's catalogue entry.
+    // Otherwise an untouched agent keeps its definition and its model's backend.
+    const chosenBackend = normalizeBackend(a.backend);
+    const seedBackend = existing
+      ? normalizeBackend(existing.engine || existing.backend) || DEFAULT_BACKEND
+      : normalizeBackend((catalog || []).find((m) => m?.path === a.model)?.backend);
+    if (chosenBackend && chosenBackend !== seedBackend) {
+      overrides.backend = chosenBackend;
+      overrides.engine = chosenBackend;
+    }
+    if (existing && a.role?.trim() && a.role !== seedRolePrompt(existing)) {
+      overrides.system_prompt = a.role;
+    }
     if (Object.keys(overrides).length) agentOverrides[a.name] = overrides;
 
-    if (roleByName.has(a.name)) continue; // existing role — reuse its definition
+    if (existing) continue; // existing role — reuse its definition
 
     // New node: must run on a real scanned model path, else fail loudly.
     if (!a.model || !catalogPaths.has(a.model)) {
@@ -67,7 +92,7 @@ export function buildDeployRoster(roles, wizardAgents, roleModels = {}, catalog 
       model: a.model,
       engine: normalizeBackend(a.backend) || DEFAULT_BACKEND,
       backend: normalizeBackend(a.backend) || DEFAULT_BACKEND,
-      system_prompt: a.role || `${a.name} agent`,
+      system_prompt: a.role?.trim() ? a.role : `${a.name} agent`,  // never blank
       context: overrides.context !== undefined ? overrides.context : DEFAULT_NODE_CONTEXT,
       ...(overrides.ctx_cap !== undefined ? { ctx_cap: overrides.ctx_cap } : {}),
       ...(overrides.temperature !== undefined ? { temperature: overrides.temperature } : {}),

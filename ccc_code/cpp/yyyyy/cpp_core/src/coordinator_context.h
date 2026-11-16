@@ -49,23 +49,12 @@ struct CoordinatorState {
     /// Per-dispatch contract ledger (reset each run, guarded by contract_mutex).
     ContractLedger contract_ledger;
 
-    // Keep backward-compat accessor for code that reads global_token_budget directly.
-    int global_token_budget() const { return token_budget_hierarchy.global; }
-
-    json       templates = json::object();
-    std::mutex templates_mutex;
-
-    std::map<std::string, json> annotations;
-    std::mutex                  annotations_mutex;
-
     // Distillation app integration
     std::string distillation_push_url;
     double      distillation_quality_threshold = 0.6;
 
     // Supervisor policy engine
     bool       supervisor_enabled = false;
-    json       supervisor_audit   = json::array();
-    std::mutex supervisor_audit_mutex;
 
     context_gate::Config  context_gate_config;
     kv_auto_clear::Config kv_auto_clear_config;

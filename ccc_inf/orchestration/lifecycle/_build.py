@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 # Source tree the build script expects as its ROOT (see module docstring).
 _CPP_ROOT_REL = ("ccc_code", "cpp", "yyyyy")
 _BUILD_SCRIPT_REL = ("ccc_scripts", "yyyyy", "build_cpp_binaries.sh")
-_BINARIES = ("coordinator", "proxy", "matrix_config_service")
+_BINARIES = ("coordinator", "proxy")
 
 
 def _newer_sources(cpp_src: Path, binary_mtime: float) -> list[Path]:

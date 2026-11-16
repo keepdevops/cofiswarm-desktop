@@ -46,9 +46,10 @@ export function runOrchestrateStream({
 }) {
   const { assembled, scheduleFlush, flushNow, cancelFlush } =
     createRafResponseAccumulator(setResponses);
+  const agentFailures = [];
 
   return new Promise((resolve, reject) => {
-    cancelRef.current = submitOrchestrateStream(
+    const abort = submitOrchestrateStream(
       orchestrateMode,
       prompt,
       orchestrateParams,
@@ -68,9 +69,15 @@ export function runOrchestrateStream({
         onDone(data) {
           flushNow();
           if (typeof data?.meta?.tes === 'number') onTes?.(data.meta.tes);
+          // No final answer, and an agent said why: that reason is the outcome. Any
+          // tokens so far are only the steps that ran before it failed.
+          if (!data?.result && agentFailures.length) setError(agentFailures.join('\n'));
           const resultText = data?.result
             || Object.values(assembled).map(a => a.join('')).join('');
-          setFinalAnswer(resultText || null);
+          // An answer built without every agent says so, or it reads as complete.
+          const shown = data?.result && agentFailures.length
+            ? `${resultText}\n\n⚠ ${agentFailures.join('\n⚠ ')}` : resultText;
+          setFinalAnswer(shown || null);
           const ragChunks = data?.meta?.rag_chunks;
           const ragMeta = Array.isArray(ragChunks) && ragChunks.length > 0 ? {
             requested: true, used: true, top_k: ragChunks.length,
@@ -91,8 +98,9 @@ export function runOrchestrateStream({
             result: resultText || '',
             mode: orchestrateMode,
             sessionId: data?.session_id || '',
-          }).catch(() => {});
-          resolve({ final: resultText, meta: data?.meta });
+          }).catch((err) => console.error('[useOrchestrateStream] history save failed:', err))
+            // After the save, so the caller's history reload includes this run.
+            .finally(() => resolve({ final: resultText, meta: data?.meta }));
         },
         onError(agentId, message) {
           console.error('[useOrchestrateStream] error:', agentId, message);
@@ -103,10 +111,13 @@ export function runOrchestrateStream({
             cancelRef.current = null;
             reject(new Error(message));
           } else {
+            agentFailures.push(message);
             setAgentErrors(prev => ({ ...prev, [agentId]: message }));
           }
         },
       },
     );
+    // Stopped or superseded: show what had arrived and settle (see useSwarmSubmit).
+    cancelRef.current = () => { abort(); flushNow(); resolve(null); };
   });
 }

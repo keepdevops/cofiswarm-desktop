@@ -47,6 +47,7 @@ export function useCoordinatorWiring({ brewConfig, deploy, onModeChange, riskEst
     // once the freshly-spawned coordinator is up.
     let deployed = false;
     let deployAttempted = false;
+    let sentAgents;
     let deployError = null;
     if (Array.isArray(roles) && roles.length > 0) {
       // The graph roster is the source of truth: every node runs, existing role
@@ -72,6 +73,7 @@ export function useCoordinatorWiring({ brewConfig, deploy, onModeChange, riskEst
         });
         if (result?.ok) {
           deployed = true;
+          sentAgents = result.agents;
         } else {
           deployError = result?.error || null;
           if (deployError) console.error('Coordinator: deploy failed:', deployError);
@@ -96,13 +98,16 @@ export function useCoordinatorWiring({ brewConfig, deploy, onModeChange, riskEst
 
     // Apply the pattern's mode to the (now-live) coordinator. Also runs in the
     // offline/demo path to update the UI optimistically. Never swallowed.
+    let modeError = null;
     try {
-      await onModeChange?.(mode);
+      const switched = await onModeChange?.(mode);
+      if (switched === false) modeError = `Swarm launched, but switching to ${mode} failed.`;
     } catch (err) {
       console.error('Coordinator: onModeChange failed:', err);
+      modeError = `Swarm launched, but switching to ${mode} failed: ${err.message}`;
     }
 
-    return { deployed, error: null };
+    return { deployed, error: null, modeError, sentAgents };
   }, [roles, roleModels, models, engine, riskEstimate, serverLayout, deploy, onModeChange]);
 
   return { launch };

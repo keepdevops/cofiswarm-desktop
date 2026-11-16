@@ -1,11 +1,11 @@
 # Application Analysis — Cofiswarm
 
-> **Point-in-time snapshot, kept for reference.** Its paths, package name, version and licence are out of
-> date. See [README.md](../README.md) and [legal/](../legal/) for the current ones.
+> **Point-in-time snapshot, kept for reference.** Its paths, package name and version are out of date. See
+> [README.md](../README.md) for the current ones.
 
 > Analysis based on the **running instance** at `http://localhost:3000` plus the
 > live coordinator on `:3002`, cross-checked against the source.
-> Repo: `keepdevops/cofiswarmdev` · npm package: `@keepdevops/matrix` v2.1.0 · License: AGPL-3.0-only
+> Repo: `keepdevops/cofiswarmdev` · npm package: `@keepdevops/matrix` v2.1.0 · License: Apache-2.0, see [LICENSE.md](../LICENSE.md)
 >
 > Naming: the project has been rebranded to **Cofiswarm**. The running UI title
 > is "Cofiswarm — Local Multi-Agent LLM Workbench" and the header logo reads
@@ -186,8 +186,8 @@ auto-tune table sizes that roster from this machine's memory map
   into a dedicated CODE OUTPUT pane; SAVE CODE exports all agents' code blocks
   to one timestamped file.
 - **Broadcast history** — last 10 prompts + full responses, click to reload.
-- **Model converter** — GGUF → MLX conversion tooling (`scripts/gguf_to_mlx.py`,
-  `ModelConverter` UI).
+- **Model converter** — GGUF → MLX conversion from the CLI
+  (`ccc_scripts/convert-to-mlx.sh`, `ccc_scripts/gguf_to_mlx.py`).
 - **Quality passes, variant comparison, response rating, token budgets,
   trajectory/impact dashboards, distillation** — additional analysis panels.
 - **SSE streaming** end-to-end for both llama and MLX paths.

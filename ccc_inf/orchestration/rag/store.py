@@ -17,6 +17,16 @@ from .store_types import (  # noqa: F401  (re-exported: callers import these fro
 logger = logging.getLogger(__name__)
 
 
+
+def _deleted_count(tag: object, what: str) -> int:
+    """Rows removed, from asyncpg's status tag ("DELETE 3"). The delete has run;
+    an unexpected tag is logged rather than silently reported as 0."""
+    try:
+        return int(str(tag).rsplit(" ", 1)[-1])
+    except ValueError:
+        logger.warning("rag: %s ran but its status %r has no row count; reporting 0", what, tag)
+        return 0
+
 class PgVectorStore:
     def __init__(self, dsn: str = DEFAULT_DSN) -> None:
         self.dsn = dsn
@@ -192,10 +202,7 @@ class PgVectorStore:
             logger.error("rag: delete_source(%s) failed: %s", source_path, exc)
             RAG_DB_ERRORS.labels(op="delete").inc()
             raise
-        try:
-            return int(tag.rsplit(" ", 1)[-1])
-        except (ValueError, AttributeError):
-            return 0
+        return _deleted_count(tag, f"delete_source({source_path})")
 
     async def delete_sources(self, source_paths: Sequence[str]) -> int:
         """Atomically delete all chunks for many source_paths in one
@@ -213,10 +220,7 @@ class PgVectorStore:
             logger.error("rag: delete_sources(%d paths) failed: %s", len(paths), exc)
             RAG_DB_ERRORS.labels(op="delete").inc()
             raise
-        try:
-            return int(tag.rsplit(" ", 1)[-1])
-        except (ValueError, AttributeError):
-            return 0
+        return _deleted_count(tag, f"delete_sources({len(paths)} paths)")
 
     async def search(
         self,

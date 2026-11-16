@@ -54,7 +54,9 @@ bool endpoint_ready(const Agent& a) {
         cli.set_connection_timeout(1);
         cli.set_read_timeout(1);
         ok = static_cast<bool>(cli.Get(path));
-    } catch (...) {}
+    } catch (const std::exception& e) {
+        std::cerr << "[router] readiness probe of port " << a.port << " failed: " << e.what() << std::endl;
+    }
     g_ready_cache.set(a.port, ok);
     return ok;
 }

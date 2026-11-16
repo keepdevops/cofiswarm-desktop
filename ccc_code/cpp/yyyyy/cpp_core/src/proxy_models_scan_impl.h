@@ -42,4 +42,23 @@ inline off_t mlx_dir_size(const std::string& dir) {
     return total;
 }
 
+inline bool ends_with(const std::string& s, const char* suffix) {
+    const std::string t = suffix;
+    return s.size() > t.size() && s.compare(s.size() - t.size(), t.size(), t) == 0;
+}
+
+// A HuggingFace folder can load only if its weights are there. One with just a
+// config (an interrupted download, a test fixture) would be offered and never start.
+inline bool hf_dir_has_weights(const std::string& dir) {
+    DIR* d = opendir(dir.c_str());
+    if (!d) return false;
+    bool found = false;
+    for (struct dirent* e; !found && (e = readdir(d)) != nullptr;) {
+        const std::string n = e->d_name;
+        found = ends_with(n, ".safetensors") || ends_with(n, ".bin");
+    }
+    closedir(d);
+    return found;
+}
+
 }  // namespace models_scan_impl

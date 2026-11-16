@@ -1,5 +1,6 @@
 #include "agent_stream.h"
 #include "agent_stream_llama.h"
+#include "agent_stream_mlx.h"
 #include "backend_router.h"
 
 namespace agent_stream {

@@ -1,4 +1,4 @@
-# Project environment for the Swarm Matrix stack.
+# Project environment for the Cofiswarm Desktop stack.
 #
 # Sourced (with `set -a`) by orchestration/lifecycle/launch.py on every
 # `brewctl up` / `brewctl launch`, so these exports are inherited by the

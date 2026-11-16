@@ -4,14 +4,17 @@ import WorkspaceAutotuneTable from './WorkspaceAutotuneTable';
 import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
 import KvSlotsPanel from './KvSlotsPanel';
 import CoordinatorBody from './CoordinatorBody';
+import UserPromptBody from './UserPromptBody';
 import SessionSwitcher from './SessionSwitcher';
 import DeployProgress from './DeployProgress';
+import PendingEditsNotice from './PendingEditsNotice';
 import WorkspaceModeBadge from './WorkspaceModeBadge';
 import OrchestrationBar, { modeParamsOpts } from './OrchestrationBar';
 import LivePathways from './LivePathways';
 import { useModeGraph } from './useModeGraph';
-import { updateOrchestrateHistory } from '../../api/orchestrateApi';
-import { entryToReply, greeting, joinAgentReplies, useCreatedGraphReset } from './workspaceSession';
+import { useReplyEdits } from './useReplyEdits';
+import { useLiveRunCommit } from './useLiveRunCommit';
+import { contextLabel, greeting, joinAgentReplies, useCreatedGraphReset, shortSessionId } from './workspaceSession';
 
 /**
  * Step 3 — "Workspace". A live coordinator session. Prompts are sent through
@@ -24,8 +27,8 @@ export default function Workspace({
   patternName, activeMode = null, modes = [], agents, edges = [], caption = '', online, activeAgents = [],
   kvReadings = [], kvHistory = new Map(),
   responses, finalAnswer, loading, stageOutputs, error, currentSession, risk = null,
-  history = [], onSubmit, onConfigure, onClearSession, onSwitchSession, onModeChange,
-  onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
+  history = [], onSubmit, onStop, onRefreshHistory, onConfigure, onClearSession, onSwitchSession, onModeChange,
+  pendingEdits = 0, onDiscardEdits, onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
   onShutdown, shuttingDown = false, shutdownError = null,
   autotunePlan = null, models = [], mapReady = false,
   onEditProposal, onDropProposal, onAppendProposal, onApplyAutotune,
@@ -42,6 +45,7 @@ export default function Workspace({
   const setModeParams = useCallback((p) => { modeParamsRef.current = p; setRoleParams(p || {}); }, []);
   const [draft, setDraft] = useState('');
   const [awaiting, setAwaiting] = useState(false);
+  const sentPromptRef = useRef('');    // the prompt the pending reply answers
   // Drop the previous run's responses until the next send. Parent state can lag.
   const [hiddenLive, setHiddenLive] = useState(false);
   const bodyRef = useRef(null);
@@ -71,35 +75,18 @@ export default function Workspace({
     }
   }, [messages, liveText, awaiting]);
 
-  // When a live run settles (loading falls, text or error arrived), commit the
-  // result into the transcript and stop showing the streaming block.
-  useEffect(() => {
-    if (hiddenLive || !awaiting || loading) return;
-    const text = error ? `⚠ ${error}` : liveText;
-    if (!text) return;
-    setMessages((m) => [...m, { id: `c${m.length}`, from: 'coordinator', text }]);
-    setAwaiting(false);
-  }, [hiddenLive, awaiting, loading, error, liveText]);
+  const { begin: beginRun, stop: stopRun, abandon: abandonRun } = useLiveRunCommit({
+    hiddenLive, awaiting, loading, error, liveText, sentPromptRef, setMessages, setAwaiting, onStop });
 
-  // Persist an in-editor code edit back into a committed message. Stable so
-  // CoordinatorBody's React.memo isn't defeated by a fresh callback each render.
-  // Updates the local transcript immediately, and — when the message is backed
-  // by a history entry (has a runId) — writes the edit through to history.json
-  // so it survives reload/session-switch. Messages without a runId (greeting,
-  // or a live reply not yet re-loaded from history) update locally only.
-  const editMessage = useCallback((id, newText) => {
-    const target = messagesRef.current.find((msg) => msg.id === id);
-    setMessages((m) => m.map((msg) => (msg.id === id ? { ...msg, text: newText } : msg)));
-    // Persist through to history.json when this reply is backed by a server
-    // entry. Fire-and-forget; failures are logged inside updateOrchestrateHistory.
-    if (target?.runId) updateOrchestrateHistory({ runId: target.runId, result: newText });
-  }, []);
+  const { editMessage, replyFor } = useReplyEdits({ messagesRef, setMessages, history });
 
   const send = useCallback(() => {
     const text = draft.trim();
     if (!text || awaiting) return;
     stickRef.current = true; // re-pin: the user wants to watch their new reply
     setHiddenLive(false);
+    sentPromptRef.current = text;
+    beginRun();
     setMessages((m) => [...m, { id: `u${m.length}`, from: 'user', text }]);
     setDraft('');
     if (typeof onSubmit === 'function') {
@@ -120,7 +107,7 @@ export default function Workspace({
         text: `Routing your request through the ${patternName} pattern across ${agents.length} agents… (offline demo)`,
       }]);
     }
-  }, [draft, awaiting, onSubmit, patternName, agents.length]);
+  }, [draft, awaiting, onSubmit, patternName, agents.length, beginRun]);
 
   // Start a fresh session: clear the live coordinator session (so a new
   // session_id is minted on the next prompt) and reset the transcript.
@@ -148,14 +135,13 @@ export default function Workspace({
   const switchSession = useCallback((sessionId) => {
     const entries = (history || []).filter((e) => e._session_id === sessionId);
     if (entries.length === 0) return;
+    abandonRun();
     stickRef.current = true; // rebuilt transcript starts pinned to the bottom
     const rebuilt = [greeting('history', patternName, agents.length)];
     entries.forEach((e, i) => {
       if (e.prompt) rebuilt.push({ id: `hu${i}`, from: 'user', text: e.prompt });
-      const reply = entryToReply(e);
-      // Carry the server key so in-editor edits of this reply can be persisted
-      // back into history.json (see editMessage). Entries always have _run_id
-      // now (stamped on append, backfilled on load).
+      const reply = replyFor(e);
+      // Carry the server key so in-editor edits can be saved (useReplyEdits).
       if (reply) rebuilt.push({ id: `hc${i}`, from: 'coordinator', text: reply, runId: e._run_id });
     });
     setHiddenLive(false);
@@ -164,7 +150,7 @@ export default function Workspace({
     setAwaiting(false);
     setTab('session');
     onSwitchSession?.(sessionId);
-  }, [history, patternName, agents.length, onSwitchSession]);
+  }, [history, patternName, agents.length, onSwitchSession, replyFor, abandonRun]);
 
   const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
   const roster = activeAgents.length > 0 ? activeAgents : agents;
@@ -194,10 +180,10 @@ export default function Workspace({
         <SessionSwitcher
           history={history}
           currentSessionId={currentSession?.sessionId}
-          onPick={switchSession}
+          onPick={switchSession} onOpen={onRefreshHistory}
         />
         <button type="button" className="cf-btn cf-btn--light" onClick={onLaunch}
-          disabled={!onLaunch || deploying || launched || agents.length === 0}>
+          disabled={!onLaunch || deploying || (launched && !pendingEdits) || agents.length === 0}>
           {deploying ? 'Launching…' : <>🚀 Launch Agent Swarm</>}
         </button>
         <button type="button" className="cf-btn cf-btn--ghost cf-btn--danger" onClick={onShutdown}
@@ -209,7 +195,8 @@ export default function Workspace({
         </button>
       </div>
 
-      {deploying && (
+      <PendingEditsNotice count={pendingEdits} onDiscard={onDiscardEdits} />
+      {(deploying || deployStatus === 'error') && (
         deployStatus === 'error'
           ? <p className="cf-deploy-status cf-deploy-status--error">Launch error: {deployMsg}</p>
           : <DeployProgress label="Starting servers…" />
@@ -239,10 +226,10 @@ export default function Workspace({
               </h2>
               <p className="cf-session__sub">
                 Multi-agent orchestration active
-                {currentSession?.sessionId ? ` · ${String(currentSession.sessionId).slice(0, 8)}` : ''}
+                {currentSession?.sessionId ? ` · ${shortSessionId(currentSession.sessionId)}` : ''}
               </p>
             </div>
-            <span className="cf-context">🧠 Context: 128k</span>
+            {contextLabel(agents) && <span className="cf-context" title="Context window per agent">🧠 Context: {contextLabel(agents)}</span>}
           </div>
           <LivePathways
             agents={graph.agents} edges={graph.edges} loading={hiddenLive ? false : loading}
@@ -255,9 +242,8 @@ export default function Workspace({
                 <div className="cf-msg__col">
                   {m.from === 'coordinator' && <span className="cf-msg__who">Coordinator Team</span>}
                   <div className="cf-msg__bubble">
-                    {m.from === 'coordinator'
-                      ? <CoordinatorBody text={m.text} messageId={m.id} onEdit={editMessage} />
-                      : m.text}
+                    {m.from === 'coordinator' ? <CoordinatorBody text={m.text} messageId={m.id} onEdit={editMessage} />
+                      : <UserPromptBody text={m.text} />}
                   </div>
                 </div>
               </div>
@@ -279,8 +265,13 @@ export default function Workspace({
           <div className="cf-composer">
             <input className="cf-input cf-composer__input" placeholder="Ask the coordinator team anything…"
               value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} />
-            <button type="button" className="cf-send" aria-label="Send" disabled={!draft.trim() || awaiting}
-              onClick={send}>➤</button>
+            {awaiting && onStop ? (
+              <button type="button" className="cf-send cf-send--stop" aria-label="Stop"
+                title="Stop this run and keep what has arrived" onClick={stopRun}>■</button>
+            ) : (
+              <button type="button" className="cf-send" aria-label="Send" disabled={!draft.trim() || awaiting}
+                onClick={send}>➤</button>
+            )}
           </div>
         </div>
       ) : (

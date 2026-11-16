@@ -17,8 +17,8 @@ npm run build:bin
 ./ccc_scripts/cofiswarm-2-launch.sh
 
 # 4. Open http://localhost:3000
-#    To change the roster: CONFIGURE → pick engine + agents → LAUNCH SWARM → wait for ONLINE
-#    Type a prompt → BROADCAST (Cmd+Enter)
+#    Configure Agents: pick an engine and a pattern → Workspace Prompt →
+#    Workspace Prompt: 🚀 Launch Agent Swarm → wait for LIVE → type a prompt → Enter
 ```
 
 ---
@@ -49,22 +49,24 @@ Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage) → `PO
 
 | Control | What it does |
 |---|---|
-| **ONLINE / OFFLINE** | Coordinator status. OFFLINE (red, blinking) means no swarm is deployed — open CONFIGURE and LAUNCH SWARM first. |
-| **MODE dropdown** | Orchestration strategy: flat / pipeline / cascade / router. |
-| **CONFIGURE** | Open swarm panel. Choose engine, agents, models; edit system prompts (✏️); click LAUNCH SWARM. |
-| **PER-MODE ROSTER** | (Inside CONFIGURE.) Which agents participate per mode; pipeline order; synthesizer; max_select for router. |
-| **PRESETS** | Save mode + roster bundle under a name; apply in one click. |
-| **CLEAR KV** | Wipe KV cache on llama agents, restart MLX servers, and reset conversation session state. Do this before every new major prompt. |
-| **MONITOR** | Live health popout: KV-cache status + per-port pressure gauge, **Unified Memory** gauge (host memory; works on any build), MLX per-port Q/W/D pressure, Clear KV, and opt-in RSS feeds. RSS needs `coordinator.rss.enabled` (events only on the in-process MLX build). |
-| **HISTORY (N)** | Last 10 broadcasts; click any to reload prompt + responses. |
-| **Temperature** | Default 0.20. Keep 0.10–0.25 for code; 0.40–0.70 for brainstorming. |
-| **BROADCAST / Cmd+Enter** | Send prompt under active mode. |
-| **ConversationThread** | Collapsible panel showing the multi-turn session history. Sessions auto-continue after the first BROADCAST. |
-| **Layout** | The UI is the **SwarmForge** dashboard (icon rail + Quick Start + tabbed Orchestration + Configure overlay). `?layout=default` resolves to SwarmForge; build custom dashboards in the visual editor (`/editor`). |
-| **RUN METRICS** | Per-agent ms + token bars below FINAL ANSWER. |
-| **⤢ on a card** | Open that agent's full response in a CodeMirror editor. |
-| **SAVE CODE** | Export all code blocks to a timestamped file. |
-| **?** | In-app help modal; links to full docs. |
+| **Workspace Prompt →** / **← Configure Agents** | Switch between the two screens. |
+| **Stack engine** | (Configure Agents.) `llama.cpp (llama-server)`, `vLLM` or `MLX` for the whole roster. |
+| **⚡ Auto-tune to fit budget** / **↺ Restore defaults** | (Configure Agents.) Fit the roster to this machine's memory, or undo that. |
+| **+ Add Agent** / **✎ Edit** / **🗑** | (Agents in Workspace.) Add, edit or remove an agent. Edit covers model, context, temperature, prompt and inference backend, applied at the next launch. |
+| **Agent Execution Graph** | (Configure Agents.) Pick one of eight patterns, then **🔗 Add Edge**, **+ Add Node**, **↺ Reset to Pattern**, **⤺ Restore Defaults**, **↻ Refresh Models**. |
+| **Load graph… / 💾 Save… / Save As… / Delete** | Save a drawn graph under a name and load it again. A saved graph appears in the mode selector. |
+| **LIVE / OFFLINE** | Coordinator status on Workspace Prompt. OFFLINE means no swarm is deployed — click **🚀 Launch Agent Swarm** first. |
+| **Mode selector** | (Workspace Prompt.) flat / pipeline / cascade / router / map_reduce / speculative / critic_debate / tree_of_thought, plus saved graphs. |
+| **🚀 Launch Agent Swarm** / **⏹ Shutdown Agent Swarm** | Start or stop the swarm. |
+| **+ New Prompt** | Start a new session. |
+| **⟲ Prompt History** | Reopen an earlier session. |
+| **💬 Session** | Tab with Message pathways, the Coordinator Team replies and the composer. |
+| **Send (➤) / Enter** | Send the prompt under the active mode. |
+| **📊 Live Statistics** | Tab with Memory by model group, KV cache by slot and Active Agents (**💾 Save to file**, **🧹 Clear KV cache**). |
+| **🧹 Clear KV cache** | Free KV slots on all servers and restart MLX servers. It does not start a new session; **+ New Prompt** does. |
+| **Code block toolbar** | Edit, copy, open or save a code block in a reply. |
+| **☾** | Theme. |
+| **?** | In-app help. |
 
 ---
 
@@ -76,6 +78,12 @@ Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage) → `PO
 | `pipeline` | Sequential chain; each agent gets the previous output. Optional synthesizer consolidates. | Architect → programmer → reviewer workflows. |
 | `cascade` | Parallel broadcast + synthesizer reduces all answers into one. | Best answer from N models with a coherent final response. |
 | `router` | Classifier (foreman) picks ≤ `max_select` agents from the roster; load-aware. | Save tokens when only a subset of agents is relevant. |
+| `map_reduce` | Splits the prompt into chunks, maps across agents, synthesizes findings. | Long inputs. |
+| `speculative` | Drafter proposes; verifier confirms or corrects. Pick both agents beside the mode selector. The verifier sees each draft block and repeats or corrects it, under a fixed instruction rather than its own role. | Fast drafts with a check. |
+| `critic_debate` | Generator proposes; critic reviews until SHIP or max rounds. Pick both roles beside the mode selector. | Iterative refinement. |
+| `tree_of_thought` | Branches candidates per depth, scores and prunes, returns the best path. Pick generator and scorer. | Open design questions. |
+
+A graph you save on Configure Agents also appears in the mode selector (for example `graph-orchestrator`).
 
 ---
 
@@ -86,19 +94,16 @@ Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage) → `PO
 | `architect` | System design, ASCII UML, component diagrams |
 | `foreman` | Planning, role assignment; classifier in router mode |
 | `programmer` | Full production-ready code (4096 token output) |
-| `specialist` | C++/Go, performance, memory, concurrency |
 | `security` | OWASP top 10, vulnerability analysis |
-| `api` | REST/GraphQL design, OpenAPI specs |
 | `database` | Schemas, queries, indexing, SQL/NoSQL |
 | `frontend` | React, CSS, accessibility, UX patterns |
 | `reviewer` | Bugs, code smells, anti-patterns |
 | `tester` | Unit tests, integration tests, edge cases |
 | `optimizer` | CPU/memory/IO bottlenecks, algorithms |
 | `debugger` | Root cause analysis, targeted fixes |
-| `devops` | CI/CD, containers, infrastructure-as-code |
-| `scout` | Codebase analysis, module boundaries |
-| `synthesis` | Execution roadmaps, risk analysis |
-| `documenter` | API docs, READMEs, inline comments |
+| `reasoner` | Long-form reasoning and root-cause analysis |
+| `scout` | Researches options, gathers context, summarises findings |
+| `synthesis` | Merges multiple agent outputs into one response |
 
 ---
 
@@ -106,10 +111,10 @@ Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage) → `PO
 
 | Engine | Notes |
 |---|---|
-| **LLAMA** | `llama-server` from llama.cpp. Loads `.gguf` files. `--parallel N` shares one process across same-model agents. |
+| **llama.cpp (llama-server)** | Loads `.gguf` files. `--parallel N` shares one process across same-model agents. |
 | **MLX** | `mlx_lm.server` on Apple Silicon (Metal). Loads model directories. Requests serialise per server. |
-| **vLLM** | Docker Model Runner on ports 8080–8083. Four pre-configured models (Qwen2.5-14B, Llama-3.2-3B, DeepSeek-Coder-V2, Phi-4-mini). |
-| **Mixed** | Any combination — LLAMA and MLX agents can coexist in one swarm. MLX traffic routes to port 3003 (Python coordinator). |
+| **vLLM** | Linux/CUDA, from the `matrix-vllm` conda env. Loads directories of safetensors, not `.gguf`. Cannot share a GPU with llama.cpp. |
+| **Mixed** | Set **Inference Backend** per agent under **✎ Edit**. llama.cpp and MLX agents can coexist in one swarm. MLX traffic routes to port 3003 (Python coordinator). |
 
 ---
 
@@ -117,14 +122,14 @@ Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage) → `PO
 
 | Issue | Fix |
 |---|---|
-| UI shows OFFLINE | Click CONFIGURE → LAUNCH SWARM. Check `logs/coordinator.log` if it fails. |
-| Agents seem stuck / contradicting | Click CLEAR KV to reset inference state and conversation session. |
-| Session not continuing | CLEAR KV was clicked (resets sessions) — BROADCAST again to start a new session. |
-| Only one agent responds in router mode | `foreman` system prompt may need tuning — edit it with ✏️ in CONFIGURE. |
+| UI shows OFFLINE | On Workspace Prompt, click **🚀 Launch Agent Swarm**. Check `logs/coordinator.log` if it fails. |
+| Agents seem stuck / contradicting | Click **🧹 Clear KV cache** on Live Statistics, then **+ New Prompt**. |
+| Session not continuing | **+ New Prompt** starts a new session. Reopen the old one from **⟲ Prompt History**. |
+| Only one agent responds in router mode | `foreman` system prompt may need tuning — edit it with **✎ Edit → Role / Prompt**, then launch again. |
 | Pipeline output is garbage after stage 2 | A stage failed; check `meta.errors[]` in the API response. The coordinator skips the bad stage automatically. |
 | MLX server not starting | Ensure `mlx_lm` is installed (`pip install mlx-lm`) and `MATRIX_MLX_PYTHON` points to the right interpreter. |
-| RAG returns no results | Check `bash ccc_scripts/rag-docker-compose.sh status`; index what you need with `./ccc_scripts/brewctl rag index DIR --embedder hash`. |
-| Out of VRAM / KV overflow | Reduce active agents to 5–7. Click CLEAR KV between prompts. |
+| RAG returns no results | Check `bash ccc_scripts/rag-docker-compose.sh status`; index what you need with `RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index DIR --embedder hash`. |
+| Out of VRAM / KV overflow | Reduce active agents to 5–7, or use **⚡ Auto-tune to fit budget**. Click **🧹 Clear KV cache** (Live Statistics) between prompts. |
 | Cascade taking too long | A slow/runaway proposer is holding the synthesis barrier. Lower `MATRIX_CASCADE_AGENT_DEADLINE_SECS` (default 90s) in `ccc_scripts/matrix-env.sh` and relaunch. |
 
 ---
@@ -133,8 +138,7 @@ Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage) → `PO
 
 | Shortcut | Action |
 |---|---|
-| `Cmd+Enter` | BROADCAST |
-| `Shift+Enter` | Insert newline in prompt box |
+| `Enter` | Send the prompt from the composer |
 | `⌘/Ctrl+Enter` | Validate (standalone config editor) |
 | `⌘/Ctrl+S` | Download config when valid; re-validate otherwise (standalone editor) |
 | `⌘/Ctrl+G` | Go to line (standalone editor) |
@@ -147,5 +151,6 @@ Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage) → `PO
 
 - **[SETUP.md](xxxxx/SETUP.md)** — installation and first-run walkthrough.
 - **[USER_MANUAL.md](xxxxx/USER_MANUAL.md)** — end-to-end usage guide with examples.
+- **[USER_MANUAL_ADVANCED.md](xxxxx/USER_MANUAL_ADVANCED.md)** — RAG, per-run metrics, resilience and the config editor.
 - **[CAPABILITIES.md](CAPABILITIES.md)** — full API, event taxonomy, env vars, and internals reference.
 - **README.md** — project overview, feature list, and repo layout.

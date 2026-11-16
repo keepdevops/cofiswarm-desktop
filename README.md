@@ -3,7 +3,6 @@
 [![npm version](https://img.shields.io/npm/v/@keepdevops/cofiswarm-desktop?style=flat-square&logo=npm&color=00ccff)](https://www.npmjs.com/package/@keepdevops/cofiswarm-desktop)
 [![npm downloads](https://img.shields.io/npm/dm/@keepdevops/cofiswarm-desktop?style=flat-square&color=8a8a99&label=downloads)](https://www.npmjs.com/package/@keepdevops/cofiswarm-desktop)
 [![GitHub stars](https://img.shields.io/github/stars/keepdevops/cofiswarmdev?style=flat-square&logo=github&color=00ff9d)](https://github.com/keepdevops/cofiswarmdev)
-[![Release](https://img.shields.io/github/actions/workflow/status/keepdevops/cofiswarmdev/release.yml?style=flat-square&label=release%20build)](https://github.com/keepdevops/cofiswarmdev/actions/workflows/release.yml)
 
 A multi-agent local-LLM workbench for **one machine**: Apple Silicon macOS, or
 Linux x64/arm64. Intel macOS is unsupported. Dispatches prompts to specialized
@@ -33,12 +32,12 @@ only (no message bus). The proxy forwards `/api/architect/stream` as it arrives.
 
 | | Cofiswarm Desktop | CrewAI | LangGraph | AutoGen | OpenDevin | MetaGPT |
 |---|---|---|---|---|---|---|
-| Core focus | **Local coding / DevOps swarm** | Role-based crews | Stateful graph workflows | Conversational multi-agent | Autonomous coding agent | Software-company sim |
+| Core focus | **Local coding swarm** | Role-based crews | Stateful graph workflows | Conversational multi-agent | Autonomous coding agent | Software-company sim |
 | Local-first / air-gapped | **Yes (default)** | Optional | Optional | Optional | Strong | Optional |
 | Backends | **MLX + llama.cpp + vLLM mixable per agent** | Any | LangChain ecosystem | Multiple + local | Ollama / local | Any |
 | Pre-built agents | **13 specialised + synthesis** | User-defined | Graph nodes | Dynamic | Single + tools | Fixed dev team |
 | Orchestration | **Flat · Pipeline · Cascade · Router** | Sequential / hierarchical | Graph (loops, branches) | Message-based | Tool-loop | Pipeline |
-| Multi-turn sessions | **Yes (ConversationThread)** | Yes | Yes | Yes | Yes | Limited |
+| Multi-turn sessions | **Yes (Prompt Session)** | Yes | Yes | Yes | Yes | Limited |
 | RAG | **Yes (pgvector, per-agent targeting)** | Optional | Optional | Optional | Yes | Optional |
 | UI | **Real-time React + layouts + code editor** | CLI | Visualisation tools | AutoGen Studio | VS Code-like | CLI |
 | Hardware tuning | **Apple Silicon (MLX) + CUDA presets** | Neutral | Neutral | Neutral | Good | Neutral |
@@ -68,11 +67,11 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
 
 ## Features
 
-- **Specialised agent roles** — architect, foreman, programmer, specialist,
-  security, api, database, frontend, reviewer, tester, optimizer, debugger,
-  devops, scout, synthesis, documenter. Each has a tuned system prompt and a
+- **Specialised agent roles** — architect, foreman, programmer, security,
+  database, frontend, reviewer, tester, optimizer, debugger, reasoner, scout,
+  synthesis. Each has a tuned system prompt and a
   colour in the UI.
-- **Eight orchestration modes** (selectable from the UI MODE menu):
+- **Eight orchestration modes** (selectable from the mode selector on Workspace Prompt):
   - `flat` — broadcast the prompt to every agent in parallel; no reducer.
   - `pipeline` — sequential chain; each agent receives the previous agent's
     output. Optional **synthesizer** agent runs last and consolidates all stage
@@ -86,11 +85,11 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
     "no agents selected" error).
   - **Python orchestration modes** — `map_reduce` (chunk → map → synthesize),
     `speculative` (drafter/verifier), `critic_debate` (generator/critic),
-    `tree_of_thought` (branch/score/prune). Selectable from the same MODE menu
-    with a `python` badge; roles are chosen in the prompt-bar controls. They run
+    `tree_of_thought` (branch/score/prune). Selectable from the same mode selector
+    with a `python` badge; roles are chosen beside it. They run
     in the orchestrate sidecar (`:3003`).
 - **Three inference engines**, mixable in one swarm:
-  - **LLAMA** — `llama-server` from llama.cpp; loads `.gguf` files; uses
+  - **llama.cpp** — `llama-server` from llama.cpp; loads `.gguf` files; uses
     `--parallel N` so same-model agents share one process. Supports KV-cache clear.
   - **MLX** — Apple Silicon / Metal; served by an external `mlx_lm server`
     (OpenAI-compatible, spawned by the proxy like vLLM); loads model directories;
@@ -103,9 +102,9 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
     Cannot share a GPU with llama.cpp.
 - **Per-agent model override** — point any agent at any model file/dir from
   Configure Agents (✎ Edit).
-- **Multi-turn conversation threads** — sessions auto-continue after the first
-  BROADCAST. The `ConversationThread` panel shows the full turn history.
-  Session state is persisted in `sessions.json` and reset by CLEAR KV.
+- **Multi-turn sessions** — sessions auto-continue after the first prompt. The
+  **Prompt Session** panel shows the turns. Session state is persisted in
+  `sessions.json`; **+ New Prompt** starts a new session.
 - **Coordinator layout (default)** — `?layout=coordinator` (also the fallback
   for `?layout=default`). **Configure Agents** draws the roster and directed
   message pathways; **Workspace Prompt** keeps those pathways up while a
@@ -116,21 +115,14 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   Prompt sit left under the title. On Configure Agents the stack engine
   (llama.cpp / vLLM / MLX) is a left-aligned column under the title;
   **Workspace Prompt →** is on the title row, right.
-- **CodeMirror response viewer** — auto-language-detect, edit, copy, save. Each
-  card has an expand (⤢) button for a full-screen editor.
-- **Auto code extraction** — the `programmer` agent's first code block is pulled
-  into a syntax-highlighted CODE OUTPUT pane below the grid (C++, Go, Python,
-  JS, Rust, SQL, …).
-- **Broadcast history** — last 10 prompts and full responses, click to reload.
-- **CLEAR KV** — drop llama-server KV cache, restart MLX servers, and reset
-  conversation session state between unrelated prompts.
-- **Monitor popout** — live runtime telemetry: KV-cache status + per-port KV
-  pressure gauge, a **Unified Memory** gauge (works on any coordinator build —
-  native/INPROC report `unified_memory`, plain builds fall back to the host
-  `/api/memory` snapshot), MLX per-port Q/W/D pressure, and opt-in RSS event
-  feeds (`coordinator.rss.enabled`; model load/evict + token-regulation events,
-  published by the in-process MLX build).
-- **SAVE CODE** — export every agent's code blocks to one timestamped file.
+- **CodeMirror code blocks** — code in a reply lands in an editor with language
+  detection and buttons to edit, copy, open and save.
+- **⟲ Prompt History** — reopen earlier sessions from Workspace Prompt.
+- **🧹 Clear KV cache** — on Live Statistics: free KV slots and restart MLX servers
+  between unrelated prompts.
+- **📊 Live Statistics** — Memory by model group, KV cache by slot and Active Agents,
+  with **💾 Save to file** for a JSON snapshot. Opt-in RSS event routes
+  (`coordinator.rss.enabled`) are API only.
 - **One swarm config** — `swarm-config.json` (generated; see below). The
   Workspace auto-tune table sizes that roster from this machine's memory map
   (`GET /api/memory`), not from a 12/16/32 GB file.
@@ -150,20 +142,17 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   Agent JSONs use `${MATRIX_MODEL_DIR}/...` for model paths; the
   `SwarmFactory` loader and the build script expand these at load time
   and fail loudly on any unresolved `${VAR}`.
-- **Per-mode agent rosters** — pick which agents participate in each mode from
-  the **PER-MODE ROSTER** panel. Order matters in pipeline. Empty roster ⇒
+- **Per-mode agent rosters** — set which agents participate in each mode in the
+  coordinator config (`/api/modes/<mode>/agents` reads them). Order matters in pipeline. Empty roster ⇒
   mode falls back to the full deployed swarm. Persists across coordinator
   restarts and (with `MATRIX_SOURCE_CONFIG` set) across UI redeploys.
-- **Mode presets** — save the current mode + roster + synthesizer + max_select
-  under a name (`design-review`, `router-fast`, …). One click switches modes
-  and applies the bundle.
-- **Memory-aware profiles** — the CONFIGURE **Preset** dropdown (safe / balanced /
-  max / mixed) fills the roster for a context tier, then **auto-fits it to host
-  RAM** so deploying won't OOM: it projects model weights + KV against live host
-  usage, prefers smaller models, then trims the least-important agents. A
-  `♻ Fitted…` hint shows what changed — `safe` leaves headroom, `max` uses the most.
-- **Live system-prompt editing** — pencil button next to each agent in
-  CONFIGURE opens a textarea editor for that agent's `system_prompt`. Saves
+- **Mode presets** — `/api/presets` saves the current mode + roster + synthesizer
+  + max_select under a name. API only; the UI saves drawn graphs instead.
+- **⚡ Auto-tune to fit budget** — on Configure Agents: projects model weights + KV
+  against this machine's memory and proposes context and model changes so launching
+  won't run out of memory. **↺ Restore defaults** undoes it.
+- **Live system-prompt editing** — `PUT /api/agents/<name>/prompt` replaces an
+  agent's `system_prompt` (**✎ Edit → Role / Prompt** changes it at the next launch). Saves
   to active + source config; clears the response cache. The most useful lever
   on router quality is the classifier agent's system prompt (the configured
   `classifier`, else the first `planning`-tagged agent — often `foreman` or
@@ -185,8 +174,8 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   Cascade filters failed agents out of the synthesizer's input.
 - **Per-run metrics dashboard** — every dispatch envelope carries
   `meta.timings { agent: { calls, total_ms, completion_tokens } }` and
-  `meta.wall_ms`. The `MetricsStrip` component renders this as a per-agent
-  bar chart below FINAL ANSWER. Themeable via the existing light/dark toggle.
+  `meta.wall_ms`, and the SSE stream ends with the same payload. No UI panel
+  shows it yet.
 - **RAG (opt-in)** — pgvector-backed retrieval (not sqlite-vec). Embedders
   are `hash` or `mlx`. `brewctl rag` covers `index` · `query` · `sources` ·
   `delete` · `purge-files` · `health` · `export`. `brewctl rag export
@@ -225,7 +214,7 @@ Full table with install commands: [INSTALL.md](INSTALL.md#prerequisites). On a M
 - **Node ≥ 22, npm ≥ 10** — React UI and the npm CLI.
 - **conda env `vllm-env`** (Python 3.11, from `environment.yml`) — `brewctl`, orchestration layer, and RAG pipeline. The tarball (Path A) needs only Python ≥ 3.10 for its venv.
 - **C++17 toolchain (clang)** — `xcode-select --install` builds `coordinator` and `proxy`; Homebrew `cmake`, `libpq`, `prometheus-cpp`.
-- **For LLAMA**: a static `llama-server` at `/opt/cofiswarm-desktop/llama.cpp/build/bin/` — `bash ccc_scripts/llama.sh` builds it on macOS; `MATRIX_LLAMA_SERVER` overrides.
+- **For llama.cpp**: a static `llama-server` at `/opt/cofiswarm-desktop/llama.cpp/build/bin/` — `bash ccc_scripts/llama.sh` builds it on macOS; `MATRIX_LLAMA_SERVER` overrides.
 - **For MLX**: included in `environment.yml` (Apple Silicon only). MLX routes are handled natively by the C++ coordinator — no separate Python process required.
 - **For vLLM**: optional conda env `matrix-vllm` and weights under
   `$MATRIX_MODEL_DIR/vllm/`; create a vLLM profile (`ccc_config/rosters/README.md`), then launch with
@@ -241,7 +230,7 @@ See **[INSTALL.md](INSTALL.md)** for step-by-step new-machine setup, or
 ## Quick start
 
 ```bash
-# 1. Build the C++ production binaries (coordinator + proxy; modes → build/libmatrix_modes.a; matrix_config_service)
+# 1. Build the C++ production binaries (coordinator + proxy; modes → build/libmatrix_modes.a)
 npm run build:bin    # shipped build (native-sources.list + build_cpp_binaries.sh) → dist/bin/
 
 # 2. (optional) load env defaults — bind host 127.0.0.1, per-OS llama-server, FlashInfer sampler off
@@ -346,44 +335,39 @@ Lifecycle (`check` / `up` / `down` / `launch` / `shutdown` / `rag`) is `./ccc_sc
 - **Message pathways** — directed graph of who can send to whom. While a
   prompt streams, the speaking node lights and chips show live tokens; drag
   (or arrow keys on the separator) to resize the canvas.
-- **MODE: FLAT/PIPELINE/CASCADE/ROUTER** — orchestration strategy (see Features).
-  Graph edges on the canvas become graph-mode when the coordinator has an
-  acyclic edge list.
-- **PER-MODE ROSTER** — pick which agents participate in each mode.
-  Synthesizer dropdown for pipeline + cascade. `max_select` for router.
-  Save a named **PRESET**.
-- **CLEAR KV** — wipe KV cache on llama agents and restart MLX servers; also
-  resets conversation session state.
-- **Prompt History** — recall earlier workspace sessions.
-- **Temperature** — default `0.20`. Stay in `0.10–0.25` for code; `0.40–0.70`
-  only for open-ended brainstorming.
-- **Send / Cmd+Enter** — send the prompt under the active mode.
-  `Shift+Enter` inserts a newline.
-- **RUN METRICS** — per-agent ms + token bars after every dispatch.
-- **🔴 circuit breaker open** when any agent has tripped.
-- **⤢ on a card** — open that agent's full response in a CodeMirror editor.
-- **SAVE CODE** — dump all extracted code to a timestamped file.
-- **?** — in-app help modal; links to full docs.
+- **Mode selector** — on Workspace Prompt: flat, pipeline, cascade, router,
+  map_reduce, speculative, critic_debate, tree_of_thought, plus saved graphs.
+- **Agent Execution Graph** — on Configure Agents: eight patterns, **🔗 Add Edge**,
+  **+ Add Node**, and **Load graph… / 💾 Save… / Save As… / Delete**.
+- **🧹 Clear KV cache** — on Live Statistics: free KV slots and restart MLX servers.
+- **⟲ Prompt History** — reopen earlier sessions; **+ New Prompt** starts one.
+- **Temperature** — per agent under **✎ Edit**; blank uses 0.8 (0.2 in Python
+  modes). Stay in
+  `0.10–0.25` for code; `0.40–0.70` only for open-ended brainstorming.
+- **Send (➤) / Enter** — send the prompt under the active mode.
+- **Code block toolbar** — edit, copy, open or save a code block in a reply.
+- **?** — in-app help.
 
 ## Tips
 
 - **5–7 agents is the sweet spot for coding swarms.** 12–16 agents risks VRAM /
   KV-token exhaustion — reserve large swarms for high-level exploration.
-- **CLEAR KV before every new major prompt.** The first prompt fills KV with
-  context; a second unrelated prompt without clearing can leave agents reading
-  contradictory instructions. CLEAR KV also resets MLX conversation state.
+- **🧹 Clear KV cache and + New Prompt before every new major prompt.** The first
+  prompt fills KV with context; a second unrelated prompt without clearing can
+  leave agents reading contradictory instructions.
 - **Temperature 0.10–0.25 for code.** Higher values cause agents to contradict
   each other or hallucinate new classes across a large parallel swarm.
 - **Use `pipeline` for multi-step generation** (architect → programmer →
   reviewer) and `router` when only a subset of agents is relevant per prompt.
 - **Use `cascade` for best-of-N.** Run agents in parallel then let the
   synthesizer pick the strongest parts of each response.
-- **Save presets for recurring workflows.** Once you find a good mode + roster
-  combination, save it as a preset to apply in one click next session.
+- **Save graphs for recurring workflows.** Once a drawn graph works, **💾 Save…**
+  it on Configure Agents and pick it from **Load graph…** or the mode selector.
 - **Tune `foreman` for router quality.** The foreman system prompt is the main
-  lever on classification quality — edit it live with ✏️ in CONFIGURE.
-- **Mix LLAMA and MLX on Apple Silicon.** Add an MLX agent to a LLAMA swarm to
-  compare Metal-optimised inference against llama.cpp on the same broadcast.
+  lever on classification quality — edit
+  it with **✎ Edit → Role / Prompt**.
+- **Mix llama.cpp and MLX on Apple Silicon.** Set one agent's **Inference Backend**
+  to MLX under **✎ Edit** to compare it against llama.cpp on the same prompt.
 
 ## Repository layout
 
@@ -436,7 +420,7 @@ docs/               Documentation
 ### brewctl quickstart
 
 ```bash
-# Pre-flight: verify ports, binaries, and models
+# List running llama-server processes
 ./ccc_scripts/brewctl check
 
 # pgvector + sidecar + proxy + UI (does not index the repo)
@@ -453,21 +437,16 @@ docs/               Documentation
 # Start the pgvector container (or use the convenience wrapper)
 bash ccc_scripts/rag-docker-compose.sh up
 
-# Index a directory (auto-runs on `brewctl launch` when container is running)
-python3 ccc_scripts/brewctl rag index ./ccc_code/cpp --embedder hash
-
-# Index multiple directories
-python3 ccc_scripts/brewctl rag index ./ccc_code/cpp ./ccc_inf/orchestration --embedder hash
+# Index a directory (one path per run; off without RAG_ALLOW_FILE_INGEST=1)
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./ccc_code/cpp/yyyyy/cpp_core --embedder hash
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./ccc_inf/orchestration --embedder hash
 
 # Query the index
-python3 ccc_scripts/brewctl rag query "kv router" --embedder hash
-python3 ccc_scripts/brewctl rag query "session management" --top-k 5 --embedder hash
+./ccc_scripts/brewctl rag query "kv router" --embedder hash
+./ccc_scripts/brewctl rag query "session management" -k 5 --embedder hash
 
 # Export one session's agent notes as Markdown (read-only)
-python3 ccc_scripts/brewctl rag export <session> -o notes.md
-
-# Re-index after code changes (requires RAG_ALLOW_FILE_INGEST=1)
-RAG_ALLOW_FILE_INGEST=1 python3 ccc_scripts/brewctl rag index . --embedder hash --force
+./ccc_scripts/brewctl rag export <session> -o notes.md
 ```
 
 `ccc_scripts/rag-docker-compose.sh` wraps the pgvector stack with subcommands:
@@ -534,7 +513,6 @@ C++ coordinator on `:8000`. See [docs/CAPABILITIES.md](docs/CAPABILITIES.md) for
 | `POST /api/architect {prompt, temperature?, use_rag?, rag_top_k?, session_id?}` | Dispatch under active mode → `{mode, agents, final, meta}`. |
 | `POST /api/architect/stream {prompt, session_id?}` | SSE dispatch. Events: `session`, `token`, `agent_done`, `stage` (pipeline), `selected` (router), `synthesis_start` (cascade/pipeline), `metrics`, `done`. |
 | `POST /api/clear-cache` | Clear all KV slots and reset MLX session state. |
-| `POST /api/cache/clear` · `POST /api/cache/config` · `GET /api/cache` | Response cache management. |
 
 ### Persistence model
 
@@ -543,8 +521,9 @@ C++ coordinator on `:8000`. See [docs/CAPABILITIES.md](docs/CAPABILITIES.md) for
 | Per-mode rosters, presets | Active config (`--config <path>`, default `~/.matrix/run/matrix-active-config.json`) | Survives coordinator restart. |
 | Per-mode rosters, presets (durable) | Source config (`MATRIX_SOURCE_CONFIG=<path>`, e.g. `swarm-config.json`) | Survives UI redeploy — `proxy_configure` reads `coordinator.modes` + `coordinator.presets` from source on each deploy. |
 | Agent system prompts | Both active + source config on every `PUT /api/agents/<name>/prompt` | Immediate + durable when `MATRIX_SOURCE_CONFIG` is set. |
-| Conversation sessions | `sessions.json` in the project root | Persists across restarts; cleared per-session by CLEAR KV. |
-| Response cache | In-memory; managed via `/api/cache/*` | Cleared on coordinator restart or explicit `POST /api/cache/clear`. |
+| Agent edits from the UI | Browser draft until **Launch**, then `agents` in the source config via `PUT /api/roster` | Survive a restart. `build_swarm_config.py` overwrites them. |
+| Conversation sessions | `sessions.json` in the project root | Persists across restarts; **+ New Prompt** starts a new session. |
+| Response cache | In-memory; off unless `coordinator.cache.enabled` (`ttl_secs`, `max_entries`) | Cleared on coordinator restart and by any agent prompt edit. |
 | RAG index | pgvector `chunks` table (Docker container) | Persists across restarts; re-index with `brewctl rag index`. |
 
 Set `MATRIX_SOURCE_CONFIG` to make mode/preset/prompt edits survive a UI redeploy:
@@ -571,17 +550,12 @@ Tests are local-only: they are gitignored, never committed, pushed, or shipped i
 
 ## License
 
-**Proprietary commercial software — not open source.** All rights reserved
-© 2026 Coficube (Bret Kuhne). Use requires a paid license:
+Cofiswarm Desktop is licensed under the [Apache License 2.0](LICENSE.md).
+© 2026 Coficube (Bret Kuhne). See [NOTICE](NOTICE). Bundled third-party components
+(e.g. cpp-httplib, nlohmann/json) remain under their own MIT licenses.
 
-- **Desktop** — single device, non-networked, **one-time** purchase (perpetual):
-  [legal/LICENSE-DESKTOP.md](legal/LICENSE-DESKTOP.md)
-- **Server** — networked / multi-user, **subscription**:
-  [legal/LICENSE-SERVER.md](legal/LICENSE-SERVER.md)
-
-See [LICENSE.md](LICENSE.md). Purchase / contact: **keepdevops@gmail.com**. Bundled
-third-party components (e.g. cpp-httplib, nlohmann/json) remain under their own MIT
-licenses.
+Cofiswarm Server is a separate product under its own terms:
+[legal/LICENSE-SERVER.md](legal/LICENSE-SERVER.md).
 
 > **Note:** the licence terms above are unchanged, but the runtime **no longer
 > enforces** them — the key check was removed from `cofiswarm-desktop.mjs`, so the stack

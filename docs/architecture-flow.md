@@ -1,6 +1,6 @@
 # Architecture Flow: Agent → Slots → Coordinator → Modes
 
-How a prompt travels through the Swarm Matrix stack, and how the serving layer
+How a prompt travels through the Cofiswarm Desktop stack, and how the serving layer
 (agents grouped into model-server slots) relates to the orchestration layer
 (coordinator modes).
 

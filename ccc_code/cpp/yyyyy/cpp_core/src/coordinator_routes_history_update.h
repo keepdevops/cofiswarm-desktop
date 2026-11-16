@@ -6,6 +6,7 @@
 // on load). Returns { ok, run_id } or 404 if the run_id is unknown.
 
 #include "coordinator_context.h"
+#include "http_body.h"
 #include "httplib.h"
 #include "json.hpp"
 #include <mutex>
@@ -17,7 +18,8 @@ inline void register_coordinator_routes_history_update(httplib::Server& svr,
             [&st](const httplib::Request& req, httplib::Response& res) {
         const std::string run_id = req.matches[1];
         try {
-            auto body = nlohmann::json::parse(req.body);
+            nlohmann::json body;
+            if (!http_body::parse_object(req, res, body, "history PUT")) return;
             // `result` is the edited reply text. Allow empty (clearing a block),
             // but the key must be present so we never blank _final by accident.
             if (!body.contains("result") || !body["result"].is_string()) {

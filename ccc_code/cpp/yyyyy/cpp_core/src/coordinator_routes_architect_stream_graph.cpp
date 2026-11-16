@@ -1,3 +1,5 @@
+#include "json_kind.h"
+#include "coordinator_graph_rounds.h"
 #include "coordinator_routes_architect_stream_modes.h"
 #include "modes/pipeline_prompts.h"
 #include "coordinator_custom_modes.h"
@@ -162,8 +164,11 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
     int rounds = 1;
     if (!back.empty()) {
         rounds = 2;
-        if (cfg.contains("rounds") && cfg["rounds"].is_number_integer())
-            rounds = std::max(1, cfg["rounds"].get<int>());
+        if (cfg.contains("rounds") && cfg["rounds"].is_number_integer()) {
+            rounds = json_kind::clamped(cfg["rounds"], 1, kMaxGraphRounds);  // never wraps
+            if (cfg["rounds"] != rounds)
+                std::cerr << "⚠️  [graph] rounds " << cfg["rounds"].dump() << " out of range; using " << rounds << std::endl;
+        }
     }
 
     // Bound each fan-in source under the per-stage char budget (0 = uncapped),
@@ -213,7 +218,12 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
                 work.emplace_back(g.by_name[name], std::move(node_prompt));
                 if (round == 0) participants.push_back(name); // unique contributors
             }
-            stream_parallel_staged(work, cancel, write_event, outputs, session_id);
+            // A refused node has no output for the layers after it, and they would
+            // invent work from nothing. The user has already seen the refusal.
+            if (!stream_parallel_staged(work, cancel, write_event, outputs, session_id)) {
+                std::cerr << "[graph] stopped: an engine refused a node" << std::endl;
+                return;
+            }
         }
     }
 

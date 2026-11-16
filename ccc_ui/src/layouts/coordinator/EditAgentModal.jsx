@@ -2,10 +2,20 @@ import React, { useState, useEffect } from 'react';
 import { BACKENDS, shortModel } from './coordinatorData';
 import useDialogDismiss from '../../hooks/useDialogDismiss';
 
+// The range POST /api/configure accepts (proxy_configure_agent_check.h), so an
+// edit the dialog allows never fails at Launch.
+const CONTEXT_MIN = 512;
+const CONTEXT_MAX = 262144;
+
 // Normalise a catalogue entry into a select option. Live models are objects
 // ({ name, path, backend }); the static fallback is a bare string. The option's
 // `value` is the absolute path so launch sends a valid local path, and `backend`
 // (when present) lets the model choice drive the inference backend.
+// The names the router can address: its plan parser reads an agent name as
+// /^[A-Za-z][A-Za-z0-9_-]*/ (router_plan_parse.cpp), so anything else is a name
+// no plan can ever route to.
+export const AGENT_NAME_RE = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
+
 const toOption = (m) =>
   typeof m === 'string'
     ? { value: m, label: m }
@@ -17,7 +27,7 @@ const toOption = (m) =>
  * before committing; invalid saves surface an inline error rather than failing
  * silently.
  */
-export default function EditAgentModal({ agent, models, onSave, onCancel }) {
+export default function EditAgentModal({ agent, models, takenNames = [], onSave, onCancel }) {
   const [draft, setDraft] = useState(agent);
   const [error, setError] = useState('');
 
@@ -67,12 +77,26 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
   };
 
   const handleSave = () => {
-    if (!draft.name.trim()) { setError('Agent name is required.'); return; }
+    const name = draft.name.trim();
+    if (!name) { setError('Agent name is required.'); return; }
+    // Only a new name is checked, so an agent saved under an older style still edits.
+    if (name !== agent.name && !AGENT_NAME_RE.test(name)) {
+      setError('Agent name must start with a letter and use only letters, digits, - or _ '
+        + '(up to 40 characters).'); return;
+    }
+    if (name !== agent.name && takenNames.includes(name)) {
+      setError('Another agent already has that name.'); return;
+    }
+    if (!String(draft.role ?? '').trim()) { setError('Role / Prompt is required.'); return; }
     const context = parseNum(draft.context);
     const ctxCap  = parseNum(draft.ctx_cap);
     const temperature = parseTemp(draft.temperature);
-    if (Number.isNaN(context) || (context !== undefined && context < 256)) {
-      setError('Context must be a whole number ≥ 256 (tokens).'); return;
+    if (context === undefined && agent.context != null) {
+      setError('Context is required (the agent cannot launch without one).'); return;
+    }
+    if (Number.isNaN(context)
+        || (context !== undefined && (context < CONTEXT_MIN || context > CONTEXT_MAX))) {
+      setError(`Context must be a whole number from ${CONTEXT_MIN} to ${CONTEXT_MAX} (tokens).`); return;
     }
     if (Number.isNaN(ctxCap) || (ctxCap !== undefined && ctxCap < 256)) {
       setError('Max KV cache must be a whole number ≥ 256 (tokens).'); return;
@@ -84,7 +108,9 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
         (temperature !== undefined && (temperature < 0 || temperature > 2))) {
       setError('Temperature must be a number between 0 and 2.'); return;
     }
-    onSave({ ...draft, context, ctx_cap: ctxCap, temperature });
+    // A Context changed here is the user's choice, so auto-fill must not raise it.
+    const pinned = context !== agent.context ? { context_pinned: true } : {};
+    onSave({ ...draft, ...pinned, name, context, ctx_cap: ctxCap, temperature });
   };
 
   return (
@@ -109,7 +135,7 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
         <div className="cf-backends__row">
           <label className="cf-field" style={{ flex: 1 }}>
             <span className="cf-field__label">Context (tokens)</span>
-            <input className="cf-input" type="number" min={256} step={256}
+            <input className="cf-input" type="number" min={CONTEXT_MIN} max={CONTEXT_MAX} step={256}
               placeholder="model default"
               value={draft.context ?? ''} onChange={setNum('context')} />
           </label>
@@ -127,12 +153,18 @@ export default function EditAgentModal({ agent, models, onSave, onCancel }) {
         <label className="cf-field">
           <span className="cf-field__label">Temperature</span>
           <input className="cf-input" type="number" min={0} max={2} step={0.1}
-            placeholder="model default"
+            placeholder="0.8"
             value={draft.temperature ?? ''} onChange={setNum('temperature')} />
         </label>
         <p className="cf-field__hint">
-          Sampling temperature (0–2). Lower is more deterministic; leave blank to use the model default.
+          Sampling temperature (0–2). Lower is more deterministic. Leave blank for 0.8 (0.2 in Python modes).
         </p>
+
+        <label className="cf-field">
+          <span className="cf-field__label">Description</span>
+          <input className="cf-input" value={draft.description ?? ''} onChange={set('description')}
+            placeholder="A short note on what this agent does" />
+        </label>
 
         <label className="cf-field">
           <span className="cf-field__label">Role / Prompt</span>

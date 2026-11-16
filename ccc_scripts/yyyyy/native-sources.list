@@ -1,5 +1,5 @@
 # One list for the bash build and cmake/MatrixSources.cmake.
-# role is coordinator, proxy, mlx-native, or config-service.
+# role is coordinator, proxy, or mlx-native.
 # Paths are relative to cpp_core/src. modes/*.cpp stays globbed.
 coordinator coordinator.cpp
 coordinator coordinator_setup.cpp
@@ -13,7 +13,6 @@ coordinator mode_module.cpp
 coordinator session_store.cpp
 coordinator session_store_text.cpp
 coordinator token_ledger.cpp
-coordinator rss_generator.cpp
 coordinator synthesis_budget.cpp
 coordinator synthesis_budget_assemble.cpp
 coordinator synthesis_tiered.cpp
@@ -22,6 +21,7 @@ coordinator coordinator_routes_mlx.cpp
 coordinator coordinator_routes_mlx_dispatch.cpp
 coordinator mlx_session_store.cpp
 coordinator coordinator_routes_agents_meta.cpp
+coordinator coordinator_routes_roster.cpp
 coordinator coordinator_routes_agent_tokens.cpp
 coordinator coordinator_routes_core.cpp
 coordinator coordinator_routes_dispatch.cpp
@@ -43,7 +43,6 @@ coordinator coordinator_routes_modes_put.cpp
 coordinator coordinator_routes_graphs.cpp
 coordinator coordinator_custom_modes.cpp
 coordinator coordinator_routes_presets.cpp
-coordinator coordinator_routes_rag_health.cpp
 coordinator swarm_config_store.cpp
 coordinator swarm_config_roster.cpp
 coordinator agent_client.cpp
@@ -52,6 +51,8 @@ coordinator inference_backend.cpp
 coordinator inference_backend_http.cpp
 coordinator backend_router.cpp
 coordinator agent_client_pool.cpp
+coordinator kv_pool_gate.cpp
+coordinator kv_pool_size.cpp
 coordinator agent_health.cpp
 coordinator agent_metrics.cpp
 coordinator agent_stream.cpp
@@ -65,8 +66,6 @@ coordinator host_memory.cpp
 coordinator pressure.cpp
 coordinator kv_slots.cpp
 coordinator kv_slots_mlx.cpp
-coordinator pressure_evict.cpp
-coordinator pressure_evict_score.cpp
 coordinator response_cache.cpp
 coordinator agent_inflight.cpp
 coordinator kv_router.cpp
@@ -78,8 +77,6 @@ coordinator rag_client_http.cpp
 proxy proxy.cpp
 proxy proxy_routes.cpp
 proxy proxy_routes_system.cpp
-proxy proxy_routes_convert.cpp
-proxy proxy_routes_convert_jobs.cpp
 proxy proxy_routes_orchestrate.cpp
 proxy proxy_file_io.cpp
 proxy proxy_models_scan.cpp
@@ -104,4 +101,3 @@ proxy proxy_memory_budget.cpp
 proxy proxy_memory_budget_apply.cpp
 proxy matrix_env.cpp
 mlx-native model_registry.cpp
-config-service config_service_main.cpp

@@ -16,7 +16,6 @@ while read -r _role _rel; do
     coordinator) COORDINATOR_SRCS+=("$CPP_SRC/$_rel") ;;
     proxy)       PROXY_SRCS+=("$CPP_SRC/$_rel") ;;
     mlx-native)  MLX_NATIVE_SRCS+=("$CPP_SRC/$_rel") ;;
-    config-service) ;;
     *) echo "unknown role in native-sources.list: $_role" >&2; return 1 2>/dev/null || exit 1 ;;
   esac
 done < "$_native_list"

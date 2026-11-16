@@ -84,11 +84,15 @@ def _pick_embedder(name: str):
     raise ValueError(f"unknown embedder: {name}")
 
 
+def _log_index_refused(path: Path) -> None:
+    logger.error(
+        "filesystem indexing is disabled (history-only RAG); "
+        "set RAG_ALLOW_FILE_INGEST=1 to index %s", path)
+
+
 async def _index(path: Path, embedder, store: PgVectorStore) -> int:
     if not file_ingest_allowed():
-        logger.error(
-            "filesystem indexing is disabled (history-only RAG); "
-            "set RAG_ALLOW_FILE_INGEST=1 to index %s", path)
+        _log_index_refused(path)
         return 0
     files = [p for p in path.rglob("*")
              if p.is_file() and p.suffix.lower() in INDEXABLE
@@ -215,6 +219,10 @@ def main() -> int:
     if args.rag_cmd == "export":
         from orchestration.rag import session_export_cli
         return session_export_cli.run_export(args.session, args.agents, args.output, args.force)
+
+    if args.rag_cmd == "index" and not file_ingest_allowed():
+        _log_index_refused(args.path)
+        return 1
 
     needs_embedder = args.rag_cmd in {"index", "query"}
     embedder = _pick_embedder(args.embedder) if needs_embedder else None

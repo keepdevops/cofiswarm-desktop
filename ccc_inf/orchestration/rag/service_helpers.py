@@ -35,8 +35,12 @@ def _pick_embedder(name: str):
     raise web.HTTPBadRequest(reason=f"unknown embedder: {name}")
 
 
-def _parse_int(raw: str | None, *, default: int | None, minimum: int) -> int | None:
-    """Parse a query-string int, rejecting malformed/out-of-range values loudly."""
+def _parse_int(raw: str | None, *, default: int | None, minimum: int,
+               maximum: int = 2**31 - 1) -> int | None:
+    """Parse a query-string int, rejecting malformed/out-of-range values loudly.
+
+    The maximum keeps values inside the database's int64: 10**20 used to reach
+    asyncpg and come back as a 500."""
     if raw is None or raw == "":
         return default
     try:
@@ -45,12 +49,16 @@ def _parse_int(raw: str | None, *, default: int | None, minimum: int) -> int | N
         raise web.HTTPBadRequest(reason=f"expected integer, got {raw!r}")
     if val < minimum:
         raise web.HTTPBadRequest(reason=f"value {val} below minimum {minimum}")
+    if val > maximum:
+        raise web.HTTPBadRequest(reason=f"value {val} above maximum {maximum}")
     return val
 
 
-def _safe_segment(raw: str, *, field: str) -> str:
+def _safe_segment(raw: object, *, field: str) -> str:
     """Sanitize a source_path segment (session/agent id) so the `agent://`
     scheme can never be broken or path-traversed. Rejects empty loudly."""
+    if not isinstance(raw, str):
+        raise web.HTTPBadRequest(reason=f"'{field}' must be a string")
     cleaned = SAFE_SEG_RE.sub("_", (raw or "").strip())[:120]
     if not cleaned:
         raise web.HTTPBadRequest(reason=f"'{field}' is empty after sanitizing")

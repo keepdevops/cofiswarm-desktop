@@ -59,6 +59,8 @@ npm run build:bin                              # C++ binaries
   without Homebrew.
 - `dist/config/default.json` is a fresh `build_swarm_config.py --stock --output`, never the live
   `swarm-config.json` with its saved modes and presets.
+- `cofiswarm-desktop` copies its config to `~/.matrix/run` only on the first start or with an explicit
+  `--config`/`--profile`, because Launch saves roster edits into that copy.
 - `npm pack` never rewrites a finished `dist/`. `xxxxx/prepack.sh` ships it as built and refuses one that is
   stale, dirty or altered, so a dirty tree cannot pack, even with `--dry-run`. `verify-dist.sh` and the scan
   preflight check `SHA256SUMS`, so `--dry-run` needs a clean build too; only a missing `dist/` stages one.

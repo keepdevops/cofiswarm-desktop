@@ -2,16 +2,6 @@ import React from 'react';
 import './App.css';
 import './styles/responsive.css';
 import './themes/light.css';
-import './themes/overdrive.css';
-import './themes/synthwave.css';
-import './themes/cobalt.css';
-import './themes/greyscale.css';
-import './themes/cvd-blue-orange.css';
-import './themes/cvd-teal-charcoal.css';
-import './themes/cvd-amber.css';
-import './themes/cvd-light-blue-orange.css';
-import './themes/cvd-light-tritanopia.css';
-import './themes/cvd-light-amber.css';
 import { useToast } from './components/ToastManager';
 import { useAppCoreState } from './hooks/useAppCoreState';
 import { useLayoutPreference } from './hooks/useLayoutPreference';
@@ -31,7 +21,7 @@ function App() {
 
   const {
     responses, finalAnswer, loading, error, history, online, onlineKnown,
-    submit, loadHistory, checkStatus,
+    submit, stop, loadHistory, checkStatus,
     setResponses, setFinalAnswer, lastMeta, setLastMeta,
     currentSession, setCurrentSession,
     activeAgents, modes, activeMode, kvReadings, kvHistory, hostMemory,
@@ -68,7 +58,7 @@ function App() {
   const layoutProps = useAppLayoutProps({
     online, onlineKnown, activeAgents, hostMemory, activeMode, modes, handleModeChange, handleDeployed,
     kvReadings, kvHistory, responses, finalAnswer, loading, error, currentSession, lastMeta,
-    stageOutputs, history, handleSubmit, handleClearSession, handleSwitchSession,
+    stageOutputs, history, handleSubmit, stop, loadHistory, handleClearSession, handleSwitchSession,
     theme, setTheme, showHelp, handleOpenHelp, setShowHelp,
   });
 

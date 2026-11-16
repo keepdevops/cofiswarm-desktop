@@ -1,9 +1,10 @@
 #include "coordinator_routes_includes.h"
+#include "http_body.h"
+#include "coordinator_presets_check.h"
 #include "coordinator_routes_internal.h"
 #include "coordinator_routes_presets_impl.h"
 #include "coordinator_routes_presets_url.h"
 #include "coordinator_presets_dir.h"
-#include "rss_generator.h"
 
 void register_coordinator_routes_presets(httplib::Server& svr, CoordinatorState& st) {
     presets_url::register_get_delete_routes(svr, st);
@@ -12,7 +13,8 @@ void register_coordinator_routes_presets(httplib::Server& svr, CoordinatorState&
             [&st](const httplib::Request& req, httplib::Response& res) {
         const std::string name = presets_url::decode(req.matches[1]);
         try {
-            auto body = json::parse(req.body);
+            json body;
+            if (!http_body::parse_object(req, res, body, "presets PUT")) return;
             if (!body.contains("mode") || !body["mode"].is_string()
                 || !modes::get(body["mode"].get<std::string>())) {
                 res.status = 400;
@@ -20,14 +22,20 @@ void register_coordinator_routes_presets(httplib::Server& svr, CoordinatorState&
                                 "application/json");
                 return;
             }
+            if (const std::string bad = preset_check::type_error(body); !bad.empty()) {
+                std::cerr << "❌ [presets PUT] refused '" << name << "': " << bad << std::endl;
+                res.status = 400;
+                res.set_content(json({{"error", bad}}).dump(), "application/json");
+                return;
+            }
             json bundle = json::object();
             bundle["mode"] = body["mode"];
-            if (body.contains("agents") && body["agents"].is_array())
+            if (body.contains("agents"))
                 bundle["agents"] = body["agents"];
             if (body.contains("synthesizer") && body["synthesizer"].is_string()
                 && !body["synthesizer"].get<std::string>().empty())
                 bundle["synthesizer"] = body["synthesizer"];
-            if (body.contains("max_select") && body["max_select"].is_number_integer())
+            if (body.contains("max_select"))
                 bundle["max_select"] = body["max_select"];
             bool persisted = false;
             { std::lock_guard<std::mutex> lk(st.presets_mutex); st.presets[name] = bundle; }
@@ -36,11 +44,6 @@ void register_coordinator_routes_presets(httplib::Server& svr, CoordinatorState&
             const bool fileWritten = presets_dir::write_file(st.swarm_paths(), name, bundle);
             std::cout << "🎛️  [presets] saved '" << name << "' (mode="
                       << bundle["mode"].get<std::string>() << ")" << std::endl;
-            // RSS Config event (no-op unless rss.enabled).
-            rss_generator::publish(rss_generator::Category::Config,
-                "Preset saved: " + name,
-                "mode=" + bundle.value("mode", std::string("?"))
-                + (persisted ? " (persisted)" : ""));
             res.set_content(json({{"name",name},{"preset",bundle},
                 {"persisted",persisted},{"file_written",fileWritten}
             }).dump(), "application/json");

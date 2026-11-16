@@ -27,6 +27,9 @@ const langMap = {
   cpp, 'c++': cpp,
   python, py: python,
   javascript, js: javascript,
+  jsx: () => javascript({ jsx: true }),
+  typescript: () => javascript({ typescript: true }), ts: () => javascript({ typescript: true }),
+  tsx: () => javascript({ jsx: true, typescript: true }),
   rust, rs: rust,
   go,
   java,
@@ -107,10 +110,15 @@ const themeExtensions = [editorTheme, syntaxHighlighting(highlightStyle)];
  */
 const extMap = {
   cpp: 'cpp', 'c++': 'cpp', python: 'py', py: 'py',
-  javascript: 'js', js: 'js', rust: 'rs', rs: 'rs', go: 'go',
+  javascript: 'js', js: 'js', jsx: 'jsx', typescript: 'ts', ts: 'ts', tsx: 'tsx',
+  rust: 'rs', rs: 'rs', go: 'go',
   java: 'java', json: 'json', html: 'html', css: 'css', sql: 'sql',
-  php: 'php', markdown: 'md', md: 'md', xml: 'xml'
+  php: 'php', markdown: 'md', md: 'md', xml: 'xml',
+  bash: 'sh', sh: 'sh', shell: 'sh', zsh: 'sh', yaml: 'yaml', yml: 'yaml', c: 'c'
 };
+
+// How long a toolbar action's result stays on screen.
+const STATUS_MS = 2500;
 
 const SwarmEditor = ({
   code = '',
@@ -141,12 +149,24 @@ const SwarmEditor = ({
     if (onChange) onChange(val);
   }, [onChange]);
 
+  // The result of the last toolbar action, shown beside the buttons, so a copy or
+  // download that silently did nothing (or was refused) is visible.
+  const [status, setStatus] = useState({ text: '', failed: false });
+  useEffect(() => {
+    if (!status.text) return undefined;
+    const t = setTimeout(() => setStatus({ text: '', failed: false }), STATUS_MS);
+    return () => clearTimeout(t);
+  }, [status]);
+  const report = (text, failed = false) => setStatus({ text, failed });
+
   const handleCopy = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(draft);
+      report('Copied');
     } catch (err) {
       // Fail loudly: clipboard is denied in insecure contexts / some browsers.
       console.error('[SwarmEditor] copy to clipboard failed:', err);
+      report('Copy failed: the browser refused the clipboard', true);
     }
   }, [draft]);
 
@@ -166,8 +186,10 @@ const SwarmEditor = ({
       document.body.appendChild(a);
       a.click();
       a.remove();
+      report(`Downloading ${a.download}`);
     } catch (err) {
       console.error('[SwarmEditor] save/download failed:', err);
+      report('Save failed', true);
     } finally {
       if (url) URL.revokeObjectURL(url);
     }
@@ -177,15 +199,20 @@ const SwarmEditor = ({
     try {
       const blob = new Blob([draft], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);
-      const win = window.open(url, '_blank', 'noopener,noreferrer');
-      if (!win) {
-        // Popup blocked — surface it rather than failing silently.
+      // Not 'noopener': that makes open() return null even on success, so a
+      // blocked popup could not be told apart. Cut the link by hand instead.
+      const win = window.open(url, '_blank');
+      if (win) {
+        win.opener = null;
+      } else {
         console.error('[SwarmEditor] open in new tab was blocked by the browser');
+        report('The browser blocked the new tab', true);
       }
       // Revoke after a tick so the new tab has time to load the blob.
       setTimeout(() => URL.revokeObjectURL(url), 10000);
     } catch (err) {
       console.error('[SwarmEditor] open in new tab failed:', err);
+      report('Open failed', true);
     }
   }, [draft]);
 
@@ -193,6 +220,10 @@ const SwarmEditor = ({
     <div className="matrix-editor-wrapper" style={{ border: '1px solid var(--color-border)', borderRadius: '4px' }}>
       <div className="matrix-editor-toolbar">
         <span className="matrix-editor-toolbar__lang">{language}</span>
+        <span role="status" aria-live="polite"
+          className={`matrix-editor-toolbar__status${status.failed ? ' matrix-editor-toolbar__status--error' : ''}`}>
+          {status.text}
+        </span>
         <div className="matrix-editor-toolbar__actions">
           <button
             type="button"

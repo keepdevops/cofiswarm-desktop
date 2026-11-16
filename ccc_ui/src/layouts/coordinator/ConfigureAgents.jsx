@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import AgentGraph from './AgentGraph';
 import EditAgentModal from './EditAgentModal';
+import PendingEditsNotice from './PendingEditsNotice';
 import ResizableColumns from './ResizableColumns';
 import ResizableGraph from './ResizableGraph';
 import RiskAdvisor from './RiskAdvisor';
@@ -26,7 +27,7 @@ const nextId = () => `n${seq++}`;
 export default function ConfigureAgents({
   patternName, patternId = null, onSelectPattern, agents, edges, setAgents, setEdges, onLaunch,
   models, launching = false, deployStatus = 'idle', deployMsg = '',
-  launchError = null, caption = '', onResetGraph, onRestoreDefaults,
+  launchError = null, caption = '', onResetGraph, onRestoreDefaults, pendingEdits = 0, onDiscardEdits,
   risk = null, autotune = null, tunedPlan = null, onAutotune, onReloadModels, kvReadings = [],
   showRounds = false, rounds = 2, onRoundsChange,
   savedGraphs = [], loadedGraphName = null, onSaveGraph, onLoadGraph, onDeleteGraph,
@@ -63,8 +64,13 @@ export default function ConfigureAgents({
     const first = models?.[0];
     const firstModel = (first && typeof first === 'object') ? (first.path || first.name) : first;
     const firstBackend = (first && typeof first === 'object') ? first.backend : null;
+    // A name the router can address (see AGENT_NAME_RE), and one nobody has yet:
+    // after a delete, the count alone would hand out a name that is taken.
+    const taken = new Set(agents.map((a) => a.name));
+    let n = agents.length + 1;
+    while (taken.has(`agent-${n}`)) n += 1;
     const agent = {
-      id, name: `Agent ${agents.length + 1}`, model: firstModel || '',
+      id, name: `agent-${n}`, model: firstModel || '',
       role: 'New agent role', backend: normalizeBackend(firstBackend) || DEFAULT_BACKEND,
       x: 60 + (agents.length % 4) * 260, y: 40 + Math.floor(agents.length / 4) * 190,
     };
@@ -210,6 +216,7 @@ export default function ConfigureAgents({
       )}
       {/* Fallback for launch failures not reflected in deployStatus (e.g. the
           coordinator-readiness path) so the error is never silently dropped. */}
+      <PendingEditsNotice count={pendingEdits} onDiscard={onDiscardEdits} />
       {launchError && deployStatus !== 'error' && !launching && (
         <p className="cf-deploy-status cf-deploy-status--error">Launch error: {launchError}</p>
       )}
@@ -276,7 +283,8 @@ export default function ConfigureAgents({
         )}
       />
 
-      <EditAgentModal agent={editing} models={models} onSave={saveAgent} onCancel={dismissEdit} />
+      <EditAgentModal agent={editing} models={models} takenNames={agents.map((a) => a.name)}
+        onSave={saveAgent} onCancel={dismissEdit} />
     </div>
   );
 }

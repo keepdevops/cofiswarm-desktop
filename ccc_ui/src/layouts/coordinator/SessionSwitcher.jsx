@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { shortSessionId } from './workspaceSession';
 
 /**
  * Dropdown that lists the distinct coordinator sessions found in the run
@@ -7,8 +8,11 @@ import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react'
  * recent first, labelled by that session's first prompt. Picking one calls
  * onPick(sessionId) — the Workspace rebuilds its transcript from that session's
  * runs and re-points the live coordinator session.
+ *
+ * Opening the list calls onOpen() to reload history, so runs from another tab
+ * or the API show up without a page reload.
  */
-export default function SessionSwitcher({ history = [], currentSessionId, onPick }) {
+export default function SessionSwitcher({ history = [], currentSessionId, onPick, onOpen }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
 
@@ -40,6 +44,14 @@ export default function SessionSwitcher({ history = [], currentSessionId, onPick
     };
   }, [open]);
 
+  const toggle = useCallback(() => {
+    if (!open && onOpen) {
+      const failed = (err) => console.error('SessionSwitcher: reloading history failed:', err);
+      try { Promise.resolve(onOpen()).catch(failed); } catch (err) { failed(err); }
+    }
+    setOpen((o) => !o);
+  }, [open, onOpen]);
+
   const pick = useCallback((sid) => {
     setOpen(false);
     onPick?.(sid);
@@ -54,7 +66,7 @@ export default function SessionSwitcher({ history = [], currentSessionId, onPick
         className="cf-btn cf-btn--ghost"
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={toggle}
       >
         ⟲ Prompt History <span className="cf-count">{sessions.length}</span>
       </button>
@@ -68,10 +80,10 @@ export default function SessionSwitcher({ history = [], currentSessionId, onPick
                 onClick={() => pick(s.sessionId)}
               >
                 <span className="cf-sessions__prompt">
-                  {s.prompt ? `${s.prompt.slice(0, 48)}${s.prompt.length > 48 ? '…' : ''}` : String(s.sessionId).slice(0, 8)}
+                  {s.prompt ? `${s.prompt.slice(0, 48)}${s.prompt.length > 48 ? '…' : ''}` : shortSessionId(s.sessionId)}
                 </span>
                 <span className="cf-sessions__meta">
-                  {String(s.sessionId).slice(0, 8)} · {s.runs} run{s.runs === 1 ? '' : 's'}
+                  {shortSessionId(s.sessionId)} · {s.runs} run{s.runs === 1 ? '' : 's'}
                   {s.timestamp ? ` · ${new Date(s.timestamp).toLocaleTimeString()}` : ''}
                 </span>
               </button>

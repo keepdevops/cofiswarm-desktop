@@ -2,6 +2,8 @@ import React, { useState, useCallback } from 'react';
 import { useToast } from '../../components/ToastManager';
 import { describeLaunchTarget, isReservedGraphName } from './coordinatorLaunchTarget';
 
+const MAX_GRAPH_NAME = 100;
+
 /**
  * Save / Save As / Load controls for the Agent Execution Graph. Presets persist
  * via the coordinator's /api/graphs store (see useGraphPresets), so a drawn
@@ -60,6 +62,14 @@ export default function GraphPresetBar({
     const name = window.prompt('Save Agent Execution Graph as:', seed || '');
     const trimmed = name && name.trim();
     if (!trimmed) return;
+    // The store addresses a graph by name in its URL, which rules these out.
+    if (trimmed.includes('/') || trimmed.length > MAX_GRAPH_NAME) {
+      const why = trimmed.includes('/') ? 'can\'t contain a "/"'
+        : `is too long (${trimmed.length} characters, ${MAX_GRAPH_NAME} at most)`;
+      console.error(`GraphPresetBar: refused graph name: ${why}`);
+      showToast(`A graph name ${why}. Pick another name.`, 'error');
+      return;
+    }
     // The coordinator never promotes these to a mode, so the graph would launch
     // as the plain base mode with its edges dropped. Refuse at save time.
     if (isReservedGraphName(trimmed)) {
@@ -73,8 +83,10 @@ export default function GraphPresetBar({
       showToast(`"${trimmed}" is reserved for unsaved launches — pick another name for this graph.`, 'error');
       return;
     }
+    const overwrites = trimmed !== loadedGraphName && savedGraphs.some((g) => g.name === trimmed);
+    if (overwrites && !window.confirm(`Replace the saved graph "${trimmed}"? This can't be undone.`)) return;
     runSave(() => onSaveGraph(trimmed), trimmed);
-  }, [onSaveGraph, runSave, showToast]);
+  }, [loadedGraphName, onSaveGraph, runSave, savedGraphs, showToast]);
 
   // Save in place when a named preset is loaded; otherwise prompt for a name.
   // The in-place call stays argument-less so CoordinatorLayout's payloadFor can
@@ -88,6 +100,7 @@ export default function GraphPresetBar({
   // and the callback is handed that name alone — never the rest of the list.
   const remove = useCallback(() => {
     if (!loadedGraphName || !onDeleteGraph) return;
+    if (!window.confirm(`Delete the saved graph "${loadedGraphName}"? This can't be undone.`)) return;
     runGuarded(() => onDeleteGraph(loadedGraphName), 'delete', loadedGraphName,
       "the coordinator's graph store is unavailable");
   }, [loadedGraphName, onDeleteGraph, runGuarded]);
