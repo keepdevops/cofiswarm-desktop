@@ -33,7 +33,7 @@ Treat those files, `legal/`, `licensing/` and `licensing-server/` as production 
 | `~/cofiswarm/repos/` | 44 standalone Go repos | networked, multi-host |
 | `~/matrix-project/` | root `e69dd56` | unrelated third lineage |
 
-Separate codebases with unrelated git roots — they do not merge. `cofiswarm-deploy/repos.json`
+Separate codebases with unrelated git roots — they do not merge. The Go lineage's repo manifest
 names this repo as the `monorepo` the Go components were extracted from; that is **provenance,
 not a sync target**. A newer commit date on one lineage does not make another stale.
 
@@ -110,6 +110,16 @@ Requests with no `Origin` (curl, brewctl, service-to-service) pass. Never go bac
 
 This repo and `~/cofiswarm/repos` are **separate products** (Cofiswarm Desktop and
 Cofiswarm Server) and are deliberately disconnected. Do not reconnect them.
+
+**Agents working here stay out of the Go lineage's trees.** This applies to Claude, Cursor or any
+other agent, and it means no reads, runs, pidfile checks, writes, cleanup or commits in:
+
+- `~/cofiswarm/repos/cofiswarm-deploy` (no `make`, no scripts) or any other Go repo
+- `~/cofiswarm/fhs` (`COFISWARM_FHS_ROOT`)
+- `~/cofiswarm/home` (the Go stack's live run/, logs and config)
+- `/Users/Shared/cofiswarm` (the Go binaries)
+
+To operate Cofiswarm Server, use a session in `~/cofiswarm`, not this repo.
 
 ## Gotchas
 

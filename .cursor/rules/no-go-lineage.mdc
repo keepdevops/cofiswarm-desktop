@@ -1,0 +1,19 @@
+---
+description: Stay out of the Cofiswarm Server (Go lineage) trees when working in cofiswarmdev
+alwaysApply: true
+---
+
+# Stay out of the Go lineage
+
+This repo is **Cofiswarm Desktop**. **Cofiswarm Server** (the Go lineage, `~/cofiswarm`) is a
+separate product, deliberately disconnected from this one. Do not reconnect them.
+
+Never read, run, check pidfiles in, write, clean up or commit in:
+
+- `~/cofiswarm/repos/cofiswarm-deploy` (no `make`, no scripts) or any other Go repo
+- `~/cofiswarm/fhs` (`COFISWARM_FHS_ROOT`)
+- `~/cofiswarm/home` (the Go stack's live run/, logs and config)
+- `/Users/Shared/cofiswarm` (the Go binaries)
+
+To operate Cofiswarm Server, use a session in `~/cofiswarm`, not this repo.
+The same rule is in `CLAUDE.md` under "No link to the Go lineage"; keep the two in step.
