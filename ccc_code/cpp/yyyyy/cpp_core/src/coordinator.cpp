@@ -9,6 +9,7 @@
 #include "config/coordinator_config_validate.h"
 #include "stack_ports.h"
 #include "origin_gate.h"
+#include "http_exception_log.h"
 #include "modes/mode.h"
 
 #include <cstdlib>
@@ -82,6 +83,7 @@ int main(int argc, char* argv[]) {
                 .Increment();
         });
 
+    http_exception_log::install(svr, "Coordinator");
     register_coordinator_routes(svr, state);
 
     const int listen_port = stack_ports::coordinator();

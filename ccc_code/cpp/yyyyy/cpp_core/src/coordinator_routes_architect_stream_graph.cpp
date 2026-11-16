@@ -1,3 +1,4 @@
+#include "json_kind.h"
 #include "coordinator_graph_rounds.h"
 #include "coordinator_routes_architect_stream_modes.h"
 #include "modes/pipeline_prompts.h"
@@ -164,10 +165,9 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
     if (!back.empty()) {
         rounds = 2;
         if (cfg.contains("rounds") && cfg["rounds"].is_number_integer()) {
-            const int asked = cfg["rounds"].get<int>();
-            rounds = clamp_graph_rounds(asked);
-            if (rounds != asked)
-                std::cerr << "⚠️  [graph] rounds " << asked << " out of range; using " << rounds << std::endl;
+            rounds = json_kind::clamped(cfg["rounds"], 1, kMaxGraphRounds);  // never wraps
+            if (cfg["rounds"] != rounds)
+                std::cerr << "⚠️  [graph] rounds " << cfg["rounds"].dump() << " out of range; using " << rounds << std::endl;
         }
     }
 

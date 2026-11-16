@@ -1,4 +1,5 @@
 #pragma once
+#include "json_kind.h"
 // Inline helpers for handle_mode_agents_put.
 // Included only by coordinator_routes_modes_put.cpp.
 
@@ -105,7 +106,7 @@ inline json build_response(const json& body, const std::string& mode_name,
         }
     }
     if (has_rounds) {
-        out["rounds"] = clamp_graph_rounds(body["rounds"].get<int>());
+        out["rounds"] = json_kind::clamped(body["rounds"], 1, kMaxGraphRounds);
     }
     return out;
 }

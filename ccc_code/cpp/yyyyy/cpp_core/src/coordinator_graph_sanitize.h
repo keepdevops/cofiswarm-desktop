@@ -1,4 +1,5 @@
 #pragma once
+#include "json_kind.h"
 // Check and normalise a PUT /api/graphs/<name> body into the stored preset.
 //
 // A malformed graph is refused with the problem named. It used to be coerced:
@@ -87,7 +88,7 @@ inline Result sanitize(const nlohmann::json& body) {
 
     if (!absent(body, "rounds")) {
         if (!body["rounds"].is_number_integer()) { r.error = "'rounds' must be a whole number"; return r; }
-        r.preset["rounds"] = clamp_graph_rounds(body["rounds"].get<int>());
+        r.preset["rounds"] = json_kind::clamped(body["rounds"], 1, kMaxGraphRounds);
     }
     return r;
 }

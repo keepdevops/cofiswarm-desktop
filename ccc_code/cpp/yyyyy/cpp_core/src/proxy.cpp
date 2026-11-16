@@ -2,6 +2,7 @@
 #include "matrix_env.h"
 #include "proxy_routes.h"
 #include "origin_gate.h"
+#include "http_exception_log.h"
 #include "stack_ports.h"
 
 #include <iostream>
@@ -70,6 +71,7 @@ int main(int /*argc*/, char* argv[]) {
     svr.set_keep_alive_timeout(PROXY_KEEPALIVE_SEC);
 
     origin_gate::install(svr, origin_gate::from_env(stack_ports::ui()), "Proxy");
+    http_exception_log::install(svr, "Proxy");
     register_proxy_routes(svr, proj_root);
 
     // Bind host — MATRIX_BIND_HOST pins loopback for the non-networked desktop

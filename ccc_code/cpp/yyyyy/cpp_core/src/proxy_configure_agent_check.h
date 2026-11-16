@@ -37,7 +37,13 @@ inline std::string check_and_normalize(nlohmann::json& agents) {
             if (a[field].is_null()) { a.erase(field); continue; }
             if (!json_kind::ok(a[field], kind))
                 return who + ": '" + field + "' must be " + json_kind::name(kind) + ".";
+            // The build reads these with get<int>(), which wraps 2^32+3002 to 3002.
+            if (kind == Kind::Integer && !json_kind::in_range(a[field], INT_MIN, INT_MAX))
+                return who + ": '" + field + "' is too large.";
         }
+        // 0 or below means "assign one" to the build, so only the top is bounded.
+        if (a.contains("port") && !json_kind::in_range(a["port"], INT_MIN, 65535))
+            return who + ": 'port' must be at most 65535 (0 assigns one).";
         if (a.contains("context") && a["context"].is_number()) {
             const auto& c = a["context"];
             if (!c.is_number_integer() || c.get<long long>() < kMinContext || c.get<long long>() > kMaxContext)
