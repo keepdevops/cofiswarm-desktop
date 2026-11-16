@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { slotsDir as defaultSlotsDir, stackPort } from './stack-ports.mjs';
 import { parseArgs, printHelp, runRosterPath, startRoster } from './cli-args.mjs';
+import { startupModelLine } from './models.mjs';
 
 const SUPPORTED = { darwin: ['arm64'], linux: ['arm64', 'x64'] };
 const { platform, arch } = process;
@@ -108,6 +109,11 @@ if (roster.fresh) {
 } else {
   console.log(`[cofiswarm-desktop] keeping saved roster: ${runConfig}`);
 }
+// One line naming roster models that are not on disk. Advisory: it never stops
+// the start, and an unreadable roster or catalogue is reported, not fatal.
+const modelLine = startupModelLine(runConfig,
+  process.env.MATRIX_MODEL_CATALOG || join(pythonDir, 'config', 'model-catalog.json'));
+if (modelLine) console.warn(modelLine);
 // coordinator.json ships in dist/config/; stage it so the proxy's configure +
 // port-write paths resolve it under the run dir.
 const coordJson = join(dist, 'config', 'coordinator.json');
