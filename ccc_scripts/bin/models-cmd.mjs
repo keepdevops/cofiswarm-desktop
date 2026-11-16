@@ -2,11 +2,11 @@
 // MATRIX_MODEL_DIR. Selection and downloads are done by the shipped
 // models_hf.sh / model_catalog.py; this picks the ids and sets the environment.
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { accessSync, constants, existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { startRoster } from './cli-args.mjs';
 import {
-  loadCatalog, modelDir, planMissing, rosterModels, scanGgufs,
+  loadCatalog, mlxDirBytes, modelDir, planMissing, rosterMlxDirs, rosterModels, scanGgufs,
 } from './models.mjs';
 
 const TAG = '[cofiswarm-desktop] models:';
@@ -33,6 +33,20 @@ export function parseModelsArgs(argv) {
     } else return { error: `unknown models option: ${a} (see --help)` };
   }
   return { opts };
+}
+
+/** Null when dir (or the nearest existing parent mkdir -p would start from) is writable. */
+function unwritable(dir) {
+  let probe = dir;
+  while (!existsSync(probe) && dirname(probe) !== probe) probe = dirname(probe);
+  try {
+    accessSync(probe, constants.W_OK);
+    return null;
+  } catch (err) {
+    return `${TAG} cannot write the model directory ${dir} (${err.code} on ${probe}). `
+      + 'Point it somewhere you own, e.g. export MATRIX_MODEL_DIR="$HOME/models", '
+      + `or create it once: sudo mkdir -p ${dir} && sudo chown "$USER" ${dir}`;
+  }
 }
 
 function findScript(pkgRoot) {
@@ -70,6 +84,14 @@ export async function runModels(argv, ctx) {
     return 1;
   }
   const { opts } = parsed;
+  // --skip/--all narrow or widen a catalogue selection; alone, models_hf.sh would
+  // read them as "the default set" (tens of GB) while no options means the roster.
+  const selects = opts.defaults || opts.pass.some((a) => a === '--model' || a === '--tag');
+  if (!selects && opts.pass.some((a) => a === '--skip' || a === '--all')) {
+    console.error(`${TAG} --skip and --all pick from the catalogue: use them with --defaults, --model or --tag `
+      + '(models with no options fetches the roster\'s missing files)');
+    return 1;
+  }
   if (opts.help) {
     const { printHelp } = await import('./cli-args.mjs');
     printHelp();
@@ -86,17 +108,24 @@ export async function runModels(argv, ctx) {
   };
   const script = findScript(ctx.pkgRoot);
   const download = ctx.download ?? ((args) => runDownloader(script.path, args, env));
+  const canWrite = () => {
+    const why = unwritable(dir);
+    if (why) console.error(why);
+    return !why;
+  };
   const needScript = () => {
     if (script.path) return true;
     console.error(`${TAG} downloader not found at ${script.candidates.join(' or ')} — reinstall Cofiswarm Desktop`);
     return false;
   };
 
-  if (opts.list) return needScript() ? download(['--list']) : 1;
-  if (opts.pass.length) return needScript() ? download(opts.pass) : 1;
+  const ready = () => Boolean(ctx.download) || needScript();
+  if (opts.list) return ready() ? download(['--list']) : 1;
+  if (opts.pass.length) return canWrite() && ready() ? download(opts.pass) : 1;
 
   let catalog;
   let rows;
+  let reservedBytes = 0;
   try {
     catalog = loadCatalog(catalogPath);
     if (opts.defaults) {
@@ -104,6 +133,7 @@ export async function runModels(argv, ctx) {
     } else {
       const roster = startRoster(opts, ctx.pkgRoot);
       rows = rosterModels(roster.path, dir);
+      reservedBytes = rosterMlxDirs(roster.path, dir).reduce((n, m) => n + mlxDirBytes(m.path), 0);
       console.log(`${TAG} roster ${roster.path}`);
     }
   } catch (err) {
@@ -129,11 +159,11 @@ export async function runModels(argv, ctx) {
     // Size what Launch will load: a bound row is its substitute file.
     const hits = new Map(bound.map((b) => [b.path, b.hit]));
     const loaded = rows.map((r) => (hits.has(r.path) ? { ...r, path: hits.get(r.path), rel: null } : r));
-    if (ctx.fit && !(await ctx.fit({ rows: loaded, catalog, opts })).proceed) return 1;
-    if (!ctx.download && !needScript()) return 1;
+    if (ctx.fit && !(await ctx.fit({ rows: loaded, catalog, opts, reservedBytes })).proceed) return 1;
+    if (!canWrite() || !ready()) return 1;
     return download(ids.flatMap((id) => ['--model', id]));
   }
 
   // --defaults fetches a library, not a set that runs together: no fit check.
-  return needScript() ? download([]) : 1;
+  return canWrite() && ready() ? download([]) : 1;
 }

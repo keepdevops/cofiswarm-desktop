@@ -45,6 +45,10 @@ check Launch applies: on a Mac an over-limit roster isn't downloaded (`--anyway`
 overrides); on Linux it only warns. The downloader is `scripts/models_hf.sh` and
 needs `bash`, `curl` and `python3`.
 
+`node cofiswarm-desktop-uninstall.mjs` stops this tree's processes and removes its
+runtime data; a tarball is not an npm install, so delete the `dist/` directory
+yourself afterwards.
+
 ## Network binding
 
 No license or activation step is required — `cofiswarm-desktop` starts unconditionally.

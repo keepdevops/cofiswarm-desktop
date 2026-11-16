@@ -62,8 +62,48 @@ export function loadCatalog(path) {
   return out;
 }
 
+// Same order as configure (proxy_configure_ports_build.cpp): backend, then engine,
+// an empty string counting as absent. UI Launch writes backend and keeps a stale
+// engine, so the other order reads a saved MLX agent as llama.
 function agentEngine(agent) {
-  return String(agent.engine ?? agent.backend ?? 'llama');
+  for (const v of [agent.backend, agent.engine]) if (typeof v === 'string' && v) return v;
+  return 'llama';
+}
+
+/** Distinct model dirs of the roster's MLX agents: [{path, agents}]. */
+export function rosterMlxDirs(rosterPath, dir) {
+  const doc = readJson(rosterPath);
+  if (!doc || !Array.isArray(doc.agents)) throw new Error(`${rosterPath}: "agents" must be an array`);
+  const rows = new Map();
+  doc.agents.forEach((agent, i) => {
+    if (!agent || typeof agent !== 'object' || agentEngine(agent) !== 'mlx') return;
+    if (typeof agent.model !== 'string' || !agent.model) return;
+    const path = expandModelPath(agent.model, dir);
+    if (!rows.has(path)) rows.set(path, { path, agents: [] });
+    rows.get(path).agents.push(typeof agent.name === 'string' && agent.name ? agent.name : `agent ${i}`);
+  });
+  return [...rows.values()];
+}
+
+/** models_scan_impl::mlx_dir_size: the top-level *.safetensors of a model dir; 0 if absent. */
+export function mlxDirBytes(path) {
+  let names;
+  try {
+    names = readdirSync(path);
+  } catch (err) {
+    if (err.code !== 'ENOENT' && err.code !== 'ENOTDIR') console.error(`${TAG} cannot read ${path}:`, err);
+    return 0;
+  }
+  let total = 0;
+  for (const n of names.filter((x) => x.endsWith('.safetensors'))) {
+    try {
+      const st = statSync(join(path, n));
+      if (st.isFile()) total += st.size;
+    } catch (err) {
+      console.error(`${TAG} cannot stat ${join(path, n)}:`, err);
+    }
+  }
+  return total;
 }
 
 /**

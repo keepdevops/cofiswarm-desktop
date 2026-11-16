@@ -150,7 +150,11 @@ downloads the models; `llama-server` you build or install yourself.
   cofiswarm-desktop models --list       # the catalogue
   cofiswarm-desktop models --model ID   # one catalogue entry, e.g. llama3.2-1b (0.8 GB)
   cofiswarm-desktop models --defaults   # the catalogue's default set (13 files, 65.8 GB)
+  cofiswarm-desktop models --defaults --skip ID   # the default set minus one entry
   ```
+
+  `--skip` and `--all` only change a catalogue selection, so they need `--defaults`,
+  `--model` or `--tag`. On their own they are refused rather than fetching tens of GB.
 
   Downloads come from `huggingface.co` (set `MODELS_HF_BASE` to use a mirror) and
   skip files already present, so an interrupted run can simply be repeated. A file
@@ -159,7 +163,8 @@ downloads the models; `llama-server` you build or install yourself.
   Q4 for a Q5), Launch uses that one, and `models` says so rather than downloading.
 
   **Fit check.** Before downloading, `models` checks that the roster fits this
-  machine's GPU memory, the same check Launch applies:
+  machine's GPU memory, the same check Launch applies. The roster's MLX models
+  count too, since they share the Mac's GPU memory:
 
   ```
   [cofiswarm-desktop] models: fits — about 17.8 of 28.1 GB GPU memory (metal)
@@ -167,7 +172,12 @@ downloads the models; `llama-server` you build or install yourself.
 
   If it doesn't fit on a Mac, nothing is downloaded, because Launch would refuse
   the roster. Choose smaller models, or pass `--anyway` to download regardless. On
-  Linux it is a warning only, because there the context is cut to fit.
+  Linux it is a warning only, because there the context is cut to fit. With
+  `MATRIX_MEMORY_BUDGET=off` both checks are off.
+
+  If `/opt/cofiswarm-desktop/models` isn't writable, `models` stops before
+  downloading and says how to fix it: `export MATRIX_MODEL_DIR="$HOME/models"`, or
+  create the directory once with `sudo`.
 
   At every start the launcher prints one line when roster models are missing:
 

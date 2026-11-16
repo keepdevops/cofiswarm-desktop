@@ -97,7 +97,8 @@ Models (into MATRIX_MODEL_DIR, default /opt/cofiswarm-desktop/models):
   cofiswarm-desktop models            Fetch the roster's missing models
   cofiswarm-desktop models --list     Show the model catalogue
   cofiswarm-desktop models --defaults Fetch the catalogue's default set
-  --model <id> / --skip <id> / --all / --tag <t>   Pick catalogue entries
+  --model <id> / --tag <t>  Pick catalogue entries instead of the roster's files
+  --skip <id> / --all       Narrow or widen --defaults, --model or --tag
   --config <path> / --profile <name>  Check that roster instead of the saved one
   --anyway                Download even if the roster won't fit this Mac's GPU limit
   Downloads come from huggingface.co (env MODELS_HF_BASE overrides).

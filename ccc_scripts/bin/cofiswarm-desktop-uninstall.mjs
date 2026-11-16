@@ -75,7 +75,9 @@ if (platform() === 'darwin' && existsSync(launchdAgent)) {
   sections.push({ title: 'launchd agent', items: [launchdAgent] });
 }
 
-sections.push({ title: 'npm package', items: [`npm ${npmArgs.join(' ')}`] });
+sections.push({ title: 'npm package', items: [npmPrefix
+  ? `npm ${npmArgs.join(' ')}`
+  : `(not an npm install: ${pkgRoot} stays; delete it yourself)`] });
 
 for (const { title, items } of sections) {
   console.log(`  ${title}:`);
@@ -143,6 +145,13 @@ if (platform() === 'darwin' && existsSync(launchdAgent)) {
 
 // ── 4. npm uninstall ──────────────────────────────────────────────────────
 
+// A tarball or checkout was never installed by npm: a plain `npm uninstall -g`
+// here would remove some other install of this package instead.
+if (!npmPrefix) {
+  console.log(`\n  not an npm install: delete ${pkgRoot} yourself to remove the files.`);
+  console.log('\nCofiswarm Desktop processes and runtime data removed.\n');
+  process.exit(0);
+}
 console.log(`\n  running: npm ${npmArgs.join(' ')}`);
 const r = spawnSync('npm', npmArgs, { stdio: 'inherit' });
 if (r.error) console.error('\n  cannot run npm:', r.error);

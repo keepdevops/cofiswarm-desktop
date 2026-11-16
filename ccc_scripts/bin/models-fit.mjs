@@ -60,7 +60,7 @@ function gpuLayers(a, unified) {
  * once (its file if present, else the catalogue's size_gb) plus the per-server
  * allowance. {needBytes, unknown, partial, fits}.
  */
-export function fitEstimate(rows, catalog, budget, stat = statSync) {
+export function fitEstimate(rows, catalog, budget, stat = statSync, reservedBytes = 0) {
   const sizes = new Map(catalog.map((e) => [`${e.dir}/${e.file}`, e.size_gb]));
   let needBytes = 0;
   let partial = false;
@@ -80,19 +80,26 @@ export function fitEstimate(rows, catalog, budget, stat = statSync) {
     if (bytes === null) unknown.push(r.rel ?? r.path);
     needBytes += (bytes ?? 0) + SERVER_OVERHEAD;
   }
+  // MLX weights: configure reserves them in the shared Mac pool, before llama sizing.
+  if (budget.sharesHostRam) needBytes += reservedBytes;
   return { needBytes, unknown, partial, fits: needBytes <= budget.gpuBytes };
 }
 
 /** The ctx.fit hook for runModels. readBudget is injectable for tests. */
 export function makeFit(pkgRoot, env, readBudget = readGpuBudget) {
-  return async ({ rows, catalog, opts }) => {
+  return async ({ rows, catalog, opts, reservedBytes = 0 }) => {
+    const off = env.MATRIX_MEMORY_BUDGET;
+    if (off === 'off' || off === '0') {
+      console.log(`${TAG} fit check off (MATRIX_MEMORY_BUDGET=${off}), as configure's budget is`);
+      return { proceed: true };
+    }
     const budget = readBudget(pkgRoot, env);
     if (budget.error || !(budget.gpuBytes > 0)) {
       const why = budget.error ?? `no GPU memory limit known (${budget.source})`;
       console.error(`${TAG} cannot check fit: ${why}`);
       return { proceed: true };
     }
-    const e = fitEstimate(rows, catalog, budget);
+    const e = fitEstimate(rows, catalog, budget, statSync, reservedBytes);
     const note = e.unknown.length ? ` (not counted, size unknown: ${e.unknown.join(', ')})` : '';
     if (e.fits) {
       console.log(`${TAG} fits — about ${gb1(e.needBytes)} of ${gb1(budget.gpuBytes)} GB GPU memory (${budget.source})${note}`);
