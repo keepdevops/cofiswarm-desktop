@@ -31,6 +31,8 @@ const defaults = JSON.parse(readFileSync(defaultsPath, 'utf8'));
 export const STACK_PORTS = defaults.ports.map((entry) => [entry.name, entry.default, entry.label]);
 export const DYNAMIC_PORT_BASE = defaults.dynamicPortBase;
 export const DEFAULT_ACTIVE_CONFIG = defaults.activeConfig;
+// { default, legacy[] }: the model root and the older roots path_expand rewrites.
+export const MODEL_DIR_DEFAULTS = defaults.modelDir;
 
 function entry(name) {
   const found = defaults.ports.find((item) => item.name === name);

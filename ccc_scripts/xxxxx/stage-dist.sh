@@ -60,6 +60,7 @@ find "$DIST/python" -type f \( -name '.default*' -o -name '.DS_Store' -o -name '
 cp "$ROOT/ccc_scripts/bin/cofiswarm-desktop.mjs"           "$DIST/cofiswarm-desktop.mjs"
 cp "$ROOT/ccc_scripts/bin/stack-ports.mjs"                 "$DIST/stack-ports.mjs"
 cp "$ROOT/ccc_scripts/bin/cli-args.mjs"                    "$DIST/cli-args.mjs"
+cp "$ROOT/ccc_scripts/bin/models.mjs"                      "$DIST/models.mjs"
 cp "$ROOT/ccc_scripts/bin/cofiswarm-desktop-uninstall.mjs" "$DIST/cofiswarm-desktop-uninstall.mjs"
 
 # One-command installer for the standalone dist/ (chmod + venv + preflight).
