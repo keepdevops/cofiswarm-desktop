@@ -2,11 +2,14 @@
 
 Step-by-step setup for a fresh macOS (Apple Silicon) or Linux (x64 / arm64) box.
 
-There are two ways to install. Pick one:
+There are three ways to install. Pick one:
 
 - **[Path A — End user (tarball)](#path-a--end-user-tarball)** — fastest. Extract
   the prebuilt distributive tarball and run it. Use this if you just want to *run*
   the swarm.
+- **[Path C — npm on macOS](docs/install-npm-macos.md)** — install the
+  `cofiswarm-desktop` command globally with npm and run the stack from it.
+  Apple Silicon only; for now the package is built locally with `npm pack`.
 - **[Path B — From source (developers)](#path-b--from-source-developers)** — clone
   the repo, build the C++ binaries yourself, and run the full dev stack. Use this
   if you want to modify the code.

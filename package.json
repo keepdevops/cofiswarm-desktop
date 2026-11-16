@@ -20,11 +20,13 @@
     "agents"
   ],
   "bin": {
-    "cofiswarm-desktop": "ccc_scripts/bin/cofiswarm-desktop.mjs"
+    "cofiswarm-desktop": "ccc_scripts/bin/cofiswarm-desktop.mjs",
+    "cofiswarm-desktop-uninstall": "ccc_scripts/bin/cofiswarm-desktop-uninstall.mjs"
   },
   "files": [
     "ccc_scripts/bin/",
     "!ccc_scripts/bin/license.mjs",
+    "dist/bin/",
     "dist/web/",
     "dist/config/",
     "dist/python/",
