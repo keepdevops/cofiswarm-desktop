@@ -190,8 +190,9 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   `dist/` (web UI + native C++ binaries + bundled Python sidecars + config +
   `INSTALL.md`); `node ccc_scripts/bin/cofiswarm-desktop.mjs` then runs the whole stack — coordinator,
   proxy, UI, and the orchestrate + RAG-ingest Python sidecars (the latter from a
-  venv built on install, or it runs C++-only). `npm i -g @keepdevops/cofiswarm-desktop` ships
-  the same layout. Install/run details: `dist/INSTALL.md`.
+  venv built on install, or it runs C++-only). `npm pack` turns the same `dist/` into a
+  package that installs the `cofiswarm-desktop` command with `npm i -g`. Install/run details:
+  `dist/INSTALL.md` and [docs/install-npm-macos.md](docs/install-npm-macos.md).
 - **Integration test suite** — `python3 -m pytest ccc_test/python` (local-only, not
   in the repo) runs end-to-end tests
   against a coordinator wired to mock agents (no real models needed). Covers
@@ -200,8 +201,9 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
 ## Installation
 
 New machine? Follow the step-by-step guide in **[INSTALL.md](INSTALL.md)** — it
-covers both the end-user npm install (`npm i -g @keepdevops/cofiswarm-desktop`) and the
-from-source developer setup (build binaries + `brewctl up`).
+covers the end-user tarball and the from-source developer setup (build binaries +
+`brewctl up`). To run the `cofiswarm-desktop` command installed with npm on a Mac, see
+**[docs/install-npm-macos.md](docs/install-npm-macos.md)**.
 
 ## Requirements
 
@@ -221,7 +223,7 @@ Full table with install commands: [INSTALL.md](INSTALL.md#prerequisites). On a M
   `--profile NAME` / `--engine vllm`.
   vLLM cannot share a GPU with llama.cpp.
 - **For RAG**: Docker Desktop for the pgvector container (`docker compose -f ccc_docker/pgvector/docker-compose.yml up -d`).
-- **Distribution (`npm i -g @keepdevops/cofiswarm-desktop`)**: the published package bundles the C++ binaries (`dist/bin/`, fetched per-platform on install) **and** the Python sidecars (`dist/python/`); `postinstall` builds a venv from `dist/python/requirements.txt` and `cofiswarm-desktop` launches the orchestrate (:3003) + rag-ingest (:8001) sidecars alongside the coordinator/proxy. The venv builds on **macOS/arm64 and Linux alike** — `requirements.txt` carries PEP 508 markers on `mlx`/`mlx-lm`, so pip skips them off Apple Silicon. Orchestrate modes need only **Python ≥ 3.11** (`postinstall` looks for one on PATH — stock macOS `python3` is 3.9, so install e.g. `brew install python@3.12` — and rebuilds a venv left on an older Python); the **MLX RAG embedder and MLX backends** are the Apple-Silicon-only parts (use the `hash` embedder elsewhere). RAG needs the pgvector container. If the venv can't be built at all, `cofiswarm-desktop` runs C++-only with orchestrate modes + RAG disabled.
+- **Distribution (`npm i -g @keepdevops/cofiswarm-desktop`)**: the package bundles the C++ binaries and their Homebrew dylibs (`dist/bin/`, built for the packing host's platform) **and** the Python sidecars (`dist/python/`); `postinstall` builds a venv from `dist/python/requirements.txt` and `cofiswarm-desktop` launches the orchestrate (:3003) + rag-ingest (:8001) sidecars alongside the coordinator/proxy. The venv builds on **macOS/arm64 and Linux alike** — `requirements.txt` carries PEP 508 markers on `mlx`/`mlx-lm`, so pip skips them off Apple Silicon. Orchestrate modes need only **Python ≥ 3.11** (`postinstall` looks for one on PATH — stock macOS `python3` is 3.9, so install e.g. `brew install python@3.12` — and rebuilds a venv left on an older Python); the **MLX RAG embedder and MLX backends** are the Apple-Silicon-only parts (use the `hash` embedder elsewhere). RAG needs the pgvector container. If the venv can't be built at all, `cofiswarm-desktop` runs C++-only with orchestrate modes + RAG disabled.
 - **GGUF / MLX model files on disk.** Agent profiles reference models via `${MATRIX_MODEL_DIR}/...` (defaults to `/opt/cofiswarm-desktop/models` on every OS). Override with `export MATRIX_MODEL_DIR=/your/path`, or set per-agent in the UI.
 
 See **[INSTALL.md](INSTALL.md)** for step-by-step new-machine setup, or
@@ -540,7 +542,8 @@ Tests are local-only: they are gitignored, never committed, pushed, or shipped i
 
 ## Documentation
 
-- **[INSTALL.md](INSTALL.md)** — step-by-step install for a new machine (npm end-user + from-source dev paths).
+- **[INSTALL.md](INSTALL.md)** — step-by-step install for a new machine (tarball end-user + from-source dev paths).
+- **[docs/install-npm-macos.md](docs/install-npm-macos.md)** — install and run `cofiswarm-desktop` with npm on Apple Silicon macOS.
 - **[docs/xxxxx/SETUP.md](docs/xxxxx/SETUP.md)** — prerequisites, build steps, model paths, first-run walkthrough, and troubleshooting.
 - **[docs/HELP.md](docs/HELP.md)** — quick-reference: UI controls, modes, agent roles, common issues.
 - **[docs/xxxxx/USER_MANUAL.md](docs/xxxxx/USER_MANUAL.md)** — end-to-end usage guide: configuring swarms, orchestration modes, conversation threads, presets, RAG, layouts, metrics, resilience, and best practices.

@@ -1,0 +1,209 @@
+# Running Cofiswarm Desktop with npm on macOS
+
+This guide installs the `cofiswarm-desktop` command globally with npm and runs the
+whole stack from it: proxy, coordinator, web UI and the Python sidecars. It covers
+**Apple Silicon Macs only**. Intel Macs are refused by the CLI.
+
+> **Not on the npm registry yet.** `@keepdevops/cofiswarm-desktop` is not published
+> (`npm publish` is blocked on purpose by `prepublishOnly`). Until it is, you build
+> the package tarball from a source checkout with `npm pack` and install that file.
+> Once it is published, step 2 becomes `npm i -g @keepdevops/cofiswarm-desktop`.
+
+---
+
+## 1. Prerequisites
+
+| Need | Why | Install |
+|---|---|---|
+| Apple Silicon Mac | the shipped binaries are `darwin-arm64` | — |
+| **Node.js ≥ 22.12**, npm ≥ 10 | the CLI and UI server | `brew install node` |
+| **Python ≥ 3.11** on `PATH` | orchestrate modes + RAG sidecars | `brew install python@3.12` |
+| `llama-server` (llama.cpp) | serves GGUF model agents | see [step 4](#4-models-and-llama-server) |
+| GGUF / MLX model files | the agents | see [step 4](#4-models-and-llama-server) |
+| Docker (optional) | the pgvector container for RAG (step 4) | [docker.com](https://www.docker.com) |
+
+Stock macOS `python3` is the Command Line Tools **3.9**, which is too old. If no
+Python ≥ 3.11 is found, the install still succeeds but the stack runs
+**C++-only**: the Python orchestrate modes and RAG are disabled.
+
+The C++ binaries bring their own Homebrew libraries (`dist/bin/lib`), so you do
+**not** need `brew install libpq prometheus-cpp` for the npm install.
+
+```bash
+node -v             # v22.12+
+python3.12 --version
+```
+
+## 2. Build and install the package
+
+From a clean source checkout (see [INSTALL.md Path B](../INSTALL.md#path-b--from-source-developers)
+for the build toolchain):
+
+```bash
+cd ~/cofiswarmdev
+bash ccc_scripts/build-dist.sh      # stack down first; builds dist/ (web, C++, python, config)
+npm pack                            # → keepdevops-cofiswarm-desktop-<version>.tgz
+npm i -g ./keepdevops-cofiswarm-desktop-*.tgz
+```
+
+`npm pack` ships the existing `dist/` build unchanged and refuses one that is
+stale: built from another commit, from uncommitted changes, or with a dirty
+checkout. Commit first, rebuild, then pack.
+
+The tarball can be copied to another Apple Silicon Mac and installed there with
+the same `npm i -g` line; the target needs only step 1's prerequisites.
+
+### What the install does
+
+`postinstall` runs automatically and:
+
+1. makes `dist/bin/proxy` and `dist/bin/coordinator` executable;
+2. finds a Python ≥ 3.11 (`python3`, then `python3.14` … `python3.11`) and creates
+   a venv at `dist/python/.venv` inside the installed package;
+3. upgrades pip + setuptools and installs the sidecar requirements (incl. `mlx`).
+
+If the Python step fails it prints why and carries on. After installing a newer
+Python, re-run it by hand:
+
+```bash
+node "$(npm root -g)/@keepdevops/cofiswarm-desktop/ccc_scripts/postinstall.mjs"
+```
+
+Set `MATRIX_SKIP_POSTINSTALL=1` to skip `postinstall` entirely.
+
+## 3. Run it
+
+```bash
+cofiswarm-desktop
+```
+
+It runs in the foreground and logs each service. Open <http://localhost:3000>.
+
+| Service | Port | Started when |
+|---|---|---|
+| Web UI | 3000 | always |
+| Proxy | 3002 | always |
+| Coordinator | 8000 | always |
+| Orchestrate sidecar | 3003 | the venv exists |
+| RAG ingest | 8001 | the venv exists |
+
+**No model runs yet.** Engines start only after a configure: in the UI press
+**CONFIGURE → LAUNCH SWARM**, then **BROADCAST** a prompt. Until then, requests
+report no reachable agents. (Scripted equivalent: POST the roster's `agents` array
+to `http://127.0.0.1:3002/api/configure`.) The first prompt loads the model, so
+expect ~30 s on a cold start.
+
+Press **Ctrl-C** to stop. The launcher asks the proxy to shut down its model
+servers before stopping the other processes.
+
+## 4. Models and llama-server
+
+The npm package does not include `llama-server` or any models.
+
+- **llama-server.** The default path is
+  `/opt/cofiswarm-desktop/llama.cpp/build/bin/llama-server`. From a checkout,
+  `bash ccc_scripts/llama.sh` builds a static Metal binary there. To use a build
+  somewhere else:
+
+  ```bash
+  export MATRIX_LLAMA_SERVER=/path/to/llama-server
+  ```
+
+- **Models.** Agent configs name models as `${MATRIX_MODEL_DIR}/…`, which defaults to
+  `/opt/cofiswarm-desktop/models`. Creating that directory needs `sudo` once.
+  Or point at your own:
+
+  ```bash
+  export MATRIX_MODEL_DIR="$HOME/models"
+  ```
+
+  From a checkout, `bash ccc_scripts/models_hf.sh --list` shows the catalogue and
+  `bash ccc_scripts/models_hf.sh` fetches the defaults (several GB).
+
+- **MLX.** On Apple Silicon the C++ coordinator serves MLX routes natively, using
+  the `mlx` installed into the sidecar venv.
+
+- **RAG (optional).** `cofiswarm-desktop` does not start pgvector. Run it yourself;
+  from a checkout, with Docker running:
+
+  ```bash
+  bash ccc_scripts/rag-docker-compose.sh up   # builds the image on first run; listens on :5433
+  ```
+
+  The coordinator and the rag-ingest sidecar connect to
+  `postgresql://matrix:matrix@127.0.0.1:5433/matrix_rag` by default; set `RAG_DSN`
+  to use another database. Without pgvector, everything except RAG still works.
+
+## 5. Options
+
+```bash
+cofiswarm-desktop --help
+```
+
+| Flag | Env var | Default |
+|---|---|---|
+| `--port <n>` | `MATRIX_PROXY_PORT` | 3002 |
+| `--coordinator-port <n>` | `MATRIX_COORDINATOR_PORT` | 8000 |
+| `--ui-port <n>` | `MATRIX_UI_PORT` | 3000 |
+| `--orchestrate-port <n>` | `ORCH_SIDECAR_PORT` | 3003 |
+| `--rag-port <n>` | `RAG_INGEST_PORT` | 8001 |
+| `--rag-embedder <mlx\|hash>` | `RAG_INGEST_EMBEDDER` | `mlx` |
+| `--profile <name>` | — | `default` (`dist/config/<name>.json`) |
+| `--config <path>` | — | see below |
+
+Other environment variables: `MATRIX_MODEL_DIR`, `MATRIX_LLAMA_SERVER`,
+`MATRIX_PREFIX` (moves the whole `/opt/cofiswarm-desktop` root), `RAG_DSN` and
+`MATRIX_BIND_HOST`.
+
+**Network binding.** Everything listens on `127.0.0.1`. The proxy and coordinator
+have no authentication, so exposing them is an explicit opt-in:
+
+```bash
+MATRIX_BIND_HOST=0.0.0.0 cofiswarm-desktop   # reachable on the LAN; put auth in front
+```
+
+## 6. Config and saved state
+
+The roster is chosen in this order, first match wins:
+
+1. `--config <path>`
+2. `--profile <name>` (bundled `dist/config/<name>.json`)
+3. `./matrix.config.json` in the current directory
+4. `~/.matrix/config.json`
+5. the bundled default
+
+Runtime state lives in **`~/.matrix/run/`**: `swarm-config.json`, `logs/`,
+`agent_logs/` and `config/`. Pressing **Launch** in the UI saves the roster to
+`~/.matrix/run/swarm-config.json`, and later starts **keep** it. Pass `--config`
+or `--profile` to replace the saved roster with a fresh copy.
+
+## 7. Update and uninstall
+
+**Update:** build and pack the new version, then `npm i -g` the new tarball. The
+saved roster in `~/.matrix/run/` is kept.
+
+**Uninstall:**
+
+```bash
+cofiswarm-desktop-uninstall --dry-run   # show what would be removed
+cofiswarm-desktop-uninstall             # stop processes, remove runtime data, npm uninstall -g
+cofiswarm-desktop-uninstall --keep-data # keep ~/.matrix/ and /tmp/matrix-*
+```
+
+Add `--yes` to skip the prompts. Plain `npm uninstall -g @keepdevops/cofiswarm-desktop`
+removes only the package and leaves `~/.matrix/` behind.
+
+## 8. Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| `Unsupported platform: darwin-x64` | Intel Mac, or Node running under Rosetta. Use an arm64 Node (`node -p process.arch` → `arm64`). |
+| `Missing binary: …/dist/bin/proxy` | The tarball was packed without a built `dist/bin/`. Run `build-dist.sh`, pack again, reinstall. |
+| `Python sidecar setup skipped: Python >= 3.11 not found` | `brew install python@3.12`, then re-run `postinstall` (step 2). |
+| Proxy dies with *"Code Signature Invalid"* | `codesign --force --sign - "$(npm root -g)/@keepdevops/cofiswarm-desktop/dist/bin/proxy"` (same for `coordinator`). |
+| UI loads but agents are unreachable | Nothing was configured. Press **CONFIGURE → LAUNCH SWARM**. |
+| Agent fails to start, `llama-server` not found | Build it (step 4) or set `MATRIX_LLAMA_SERVER`. |
+| Model file not found | Put models under `MATRIX_MODEL_DIR` (default `/opt/cofiswarm-desktop/models`). |
+| `EADDRINUSE` / port busy | Another stack is running, maybe `brewctl up` from a checkout. Stop it, or move ports with the flags above. |
+| RAG errors | pgvector is not running. Start Docker, then the container (step 4), or set `RAG_DSN`. |
+| Can't reach it from another machine | Working as intended: it binds loopback. See `MATRIX_BIND_HOST`. |

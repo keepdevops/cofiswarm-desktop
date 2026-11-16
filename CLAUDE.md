@@ -95,9 +95,11 @@ anything reach it from another machine" report is usually this, working correctl
 **The binary's own default is the opposite.** `proxy.cpp` falls back to `0.0.0.0`
 when `MATRIX_BIND_HOST` is unset, so running `./proxy` directly — bypassing both
 `brewctl` and `cofiswarm-desktop` — publishes an unauthenticated proxy on every
-interface. Export `MATRIX_BIND_HOST=127.0.0.1` for any ad-hoc launch. Bare `./proxy`
-also defaults `MATRIX_LLAMA_SERVER` to `/usr/local/bin/llama-server`, which exists on
-neither supported OS layout.
+interface. Export `MATRIX_BIND_HOST=127.0.0.1` for any ad-hoc launch. With
+`MATRIX_LLAMA_SERVER` unset, the proxy uses
+`${MATRIX_PREFIX:-/opt/cofiswarm-desktop}/llama.cpp/build/bin/llama-server`
+(`matrix_env.cpp`), on every OS and from every launcher. `cofiswarm-desktop` does
+not set it either.
 
 **One origin rule on every service** (`origin_gate.h`; mirrored in
 `orchestration/http_cors.py`; keep them in step). A request with an `Origin` other than

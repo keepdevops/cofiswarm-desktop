@@ -313,6 +313,9 @@ Options:
   --port <n>              Proxy port (env MATRIX_PROXY_PORT)
   --coordinator-port <n>  Coordinator port (env MATRIX_COORDINATOR_PORT)
   --ui-port <n>           UI HTTP port (env MATRIX_UI_PORT)
+  --orchestrate-port <n>  Python orchestrate sidecar port (env ORCH_SIDECAR_PORT)
+  --rag-port <n>          Python rag-ingest sidecar port (env RAG_INGEST_PORT)
+  --rag-embedder <name>   RAG embedder: mlx (default) | hash (env RAG_INGEST_EMBEDDER)
   --profile <name>        Bundled config: dist/config/<name>.json (default)
   --config <path>         Path to a custom swarm-config.json
   -h, --help              Show this help
