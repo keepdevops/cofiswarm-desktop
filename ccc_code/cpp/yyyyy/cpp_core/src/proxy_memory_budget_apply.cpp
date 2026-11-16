@@ -169,6 +169,19 @@ std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log) {
         std::string draft = g.draft_model;
         if (draft.empty()) draft = arg_value(g.extra_args, "--spec-draft-model", "--model-draft");
         b.weight_bytes = file_bytes(g.model) + file_bytes(draft);
+        if (b.pool == "vram" && pools["vram"].shares_host_ram && g.gpu_layers < gpu_detect::kAllLayers) {
+            // Mac partial offload: only the offloaded layers sit in Metal memory;
+            // the rest are mmapped page cache. Counting the whole file would refuse
+            // a roster the user deliberately split to fit.
+            const GgufKvShape s = read_gguf_kv_shape(g.model);
+            const double model = file_bytes(g.model);
+            b.weight_bytes = gpu_resident_bytes(model, g.gpu_layers, s.ok ? static_cast<int>(s.n_layer) : 0)
+                + file_bytes(draft);
+            if (log)
+                std::cout << "[Budget] :" << port << " partial offload " << g.gpu_layers << "/"
+                          << (s.ok ? std::to_string(s.n_layer) : std::string("?")) << " layers — "
+                          << gb1(b.weight_bytes) << " GB of " << gb1(model) << " GB on the GPU\n";
+        }
         std::string why;
         b.kv_bytes_per_token = kv_bytes_per_token(g, why);
         if (b.kv_bytes_per_token <= 0 && log)

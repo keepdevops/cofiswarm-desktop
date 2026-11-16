@@ -21,6 +21,12 @@ int round_down(int v, int step) { return std::max(step, (v / step) * step); }
 
 }  // namespace
 
+double gpu_resident_bytes(double file_bytes, int gpu_layers, int n_layer) {
+    if (gpu_layers <= 0) return 0;
+    if (n_layer <= 0 || gpu_layers >= n_layer) return file_bytes;
+    return file_bytes * static_cast<double>(gpu_layers) / static_cast<double>(n_layer);
+}
+
 Plan plan_memory_budget(const std::vector<Group>& groups,
                         const std::map<std::string, Pool>& pools) {
     Plan plan;

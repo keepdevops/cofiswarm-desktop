@@ -71,6 +71,10 @@ struct Plan {
     std::map<std::string, PoolSummary> pools;  // by pool name
 };
 
+/** Bytes of a model the GPU holds when gpu_layers of n_layer layers are offloaded.
+ *  >= n_layer (or n_layer unknown) = all of it; <= 0 = none. */
+double gpu_resident_bytes(double file_bytes, int gpu_layers, int n_layer);
+
 Plan plan_memory_budget(const std::vector<Group>& groups,
                         const std::map<std::string, Pool>& pools);
 
