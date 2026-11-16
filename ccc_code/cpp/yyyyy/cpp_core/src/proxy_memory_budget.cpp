@@ -46,11 +46,21 @@ Plan plan_memory_budget(const std::vector<Group>& groups,
             continue;
         }
         const double kv_avail = sum.usable_bytes - sum.weights_bytes;
+        // usable_bytes already has reservations (MLX weights, vLLM) taken out.
+        sum.weights_exceed = (!members.empty() || pool.reserved_bytes > 0)
+            && sum.weights_bytes > sum.usable_bytes;
+        const std::string over_note = "weights alone exceed the " + name + " budget ("
+            + gb(sum.weights_bytes + pool.reserved_bytes) + " > " + gb(pool.usable_bytes) + ")";
         const double factor = sum.kv_requested_bytes <= 0 ? 1.0
             : std::clamp(kv_avail / sum.kv_requested_bytes, 0.0, 1.0);
         for (const Group* g : members) {
             Decision& d = plan.groups[g->port];
-            if (g->kv_bytes_per_token <= 0) {
+            if (sum.weights_exceed) {
+                const int floor_ctx = std::min(g->requested_ctx, g->slots * kMinCtxPerSlot);
+                d.ctx = g->kv_bytes_per_token > 0 ? floor_ctx : g->requested_ctx;
+                d.shrunk = d.ctx < g->requested_ctx;
+                d.note = over_note;
+            } else if (g->kv_bytes_per_token <= 0) {
                 d.note = "KV geometry unknown — context as requested";
             } else if (factor < 1.0) {
                 const int floor_ctx = std::min(g->requested_ctx, g->slots * kMinCtxPerSlot);
@@ -73,6 +83,12 @@ Plan plan_memory_budget(const std::vector<Group>& groups,
     if (ram == pools.end() || ram->second.total_bytes <= 0) return plan;
     const PoolSummary& rs = plan.pools["ram"];
     double left = rs.usable_bytes - rs.weights_bytes - rs.kv_bytes;
+    // A pool that is a cap on host RAM (Mac GPU) spends the same memory.
+    for (const auto& [name, pool] : pools) {
+        if (!pool.shares_host_ram || name == "ram") continue;
+        const PoolSummary& ps = plan.pools[name];
+        left -= ps.weights_bytes + ps.kv_bytes + pool.reserved_bytes;
+    }
     int sharing = 0;
     for (const auto& g : groups) {
         if (g.fixed_cache_ram_mib >= 0) left -= g.fixed_cache_ram_mib * kMiB;
