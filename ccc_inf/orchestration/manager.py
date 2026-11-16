@@ -124,6 +124,17 @@ class SwarmFactory:
 DEPLOYED_CONFIG = REPO_ROOT / "swarm-config.json"
 
 
+def deployed_config_path() -> Path:
+    """swarm-config.json under MATRIX_PROJECT_ROOT, else the repo's.
+
+    An installed package (npm or tarball) has no swarm-config.json beside the
+    code; cofiswarm-desktop stages it in ~/.matrix/run and exports that dir as
+    MATRIX_PROJECT_ROOT (brewctl exports the repo root, so nothing changes there).
+    """
+    root = os.environ.get("MATRIX_PROJECT_ROOT", "").strip()
+    return Path(root) / "swarm-config.json" if root else DEPLOYED_CONFIG
+
+
 def active_config_path() -> Path:
     """The config the proxy last deployed: what is actually running."""
     return Path(os.environ.get("MATRIX_ACTIVE_CONFIG") or active_config())
@@ -149,7 +160,7 @@ def load_roster_file(path: os.PathLike[str] | str) -> dict[str, AgentConfig]:
 
 
 def load_deployed_swarm(
-    config_path: os.PathLike[str] | str = DEPLOYED_CONFIG,
+    config_path: os.PathLike[str] | str | None = None,
     agents_dir: os.PathLike[str] | str = DEFAULT_AGENTS_DIR,
 ) -> dict[str, AgentConfig]:
     """Load the deployed roster, falling back to the per-agent directory.
@@ -159,7 +170,7 @@ def load_deployed_swarm(
     only ccc_config/agents/ — which is exactly the case the old behaviour
     handled, and is still correct when no profile is active.
     """
-    path = Path(config_path)
+    path = Path(config_path) if config_path is not None else deployed_config_path()
     if path.is_file():
         try:
             swarm = load_roster_file(path)
