@@ -70,8 +70,16 @@ export default function CoordinatorMemoryPanel({ risk, kvReadings = [] }) {
   const rows = [...groups].sort((a, b) => b.reclaimGb - a.reclaimGb);
   // Unverified = the fallback tier, not this machine: no budget, no headroom.
   const known = risk.budgetVerified !== false;
-  const headroom = known && risk.ramTotalGb != null && risk.totalRamGb != null
-    ? risk.ramTotalGb - risk.totalRamGb : null;
+  // With a GPU limit (Mac: Metal working set) the budget is that limit, and the
+  // projection is what the GPU must hold; otherwise total RAM vs the full projection.
+  const gpu = known && Number.isFinite(risk.gpuLimitGb) && Number.isFinite(risk.gpuUseGb);
+  const projectedGb = gpu ? risk.gpuUseGb : risk.totalRamGb;
+  const headroom = gpu ? risk.gpuLimitGb - risk.gpuUseGb
+    : known && risk.ramTotalGb != null && risk.totalRamGb != null
+      ? risk.ramTotalGb - risk.totalRamGb : null;
+  const budgetText = !known ? 'budget unknown'
+    : gpu ? `GPU limit ${risk.gpuLimitGb.toFixed(0)} GB${risk.gpuLimitSource ? ` (${risk.gpuLimitSource})` : ''} of ${risk.ramTotalGb.toFixed(0)} GB`
+      : `budget ${risk.ramTotalGb.toFixed(0)} GB`;
 
   return (
     <section className="cf-mem" aria-label="Per-model memory cost and reclaim">
@@ -79,7 +87,7 @@ export default function CoordinatorMemoryPanel({ risk, kvReadings = [] }) {
         <h3 className="cf-mem__title">Memory by model group</h3>
         {risk.totalRamGb != null && (
           <span className="cf-mem__proj">
-            ~{risk.totalRamGb.toFixed(1)} GB projected · budget {known ? `${risk.ramTotalGb.toFixed(0)} GB` : 'unknown'}
+            ~{projectedGb.toFixed(1)} GB projected · {budgetText}
             {headroom != null && <> · ~{headroom.toFixed(1)} GB headroom</>}
           </span>
         )}

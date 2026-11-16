@@ -70,12 +70,24 @@ export function resolveRamBudget(hostMemory) {
   const totalGb = hostMemory?.ok && Number.isFinite(hostMemory.total_gb)
     ? hostMemory.total_gb : null;
   const ramTotalGb = totalGb ?? RAM_TOTAL_GB;
+  const { gpuLimitGb, gpuLimitSource } = resolveGpuLimit(hostMemory);
   return {
     ramTotalGb,
     budgetVerified: totalGb != null,
-    warnGb:  ramTotalGb * RAM_WARN_RATIO,
+    gpuLimitGb,
+    gpuLimitSource,
+    // On a Mac the GPU limit (Metal's working set) is the real ceiling — the
+    // proxy budgets against it — so warn there instead of at a fixed ratio.
+    warnGb:  gpuLimitGb ?? ramTotalGb * RAM_WARN_RATIO,
     blockGb: ramTotalGb * RAM_BLOCK_RATIO,
   };
+}
+
+/** The GPU's memory ceiling from /api/memory (Apple: Metal working set); null when unknown. */
+export function resolveGpuLimit(hostMemory) {
+  const gb = hostMemory?.ok && Number.isFinite(hostMemory.gpu_limit_gb) && hostMemory.gpu_limit_gb > 0
+    ? hostMemory.gpu_limit_gb : null;
+  return { gpuLimitGb: gb, gpuLimitSource: gb != null ? (hostMemory.gpu_limit_source ?? null) : null };
 }
 
 /**
@@ -139,6 +151,9 @@ export function computeRiskEstimate(roles, selected, roleModels, models, hostMem
   const liveRamHigh    = liveUsedGb !== null && liveUsedGb > warnGb;
 
   const blockGb = ramTotalGb * RAM_BLOCK_RATIO;
+  // What the GPU must hold (weights + KV + per-server buffers), against its limit.
+  const { gpuLimitGb, gpuLimitSource } = resolveGpuLimit(hostMemory);
+  const gpuUseGb = modelWeightRamGb + totalKvGb + serverOverheadGb;
   const blockedGroups = [
     ...computed.filter(g => g.riskLevel === 'block'),
     ...(totalRamGb > blockGb ? computed : []),
@@ -152,7 +167,7 @@ export function computeRiskEstimate(roles, selected, roleModels, models, hostMem
     modelWeightRamGb, mlxModelRamGb, modeOverheadGb, serverOverheadGb,
     baselineGb, osFloorGb, deployedWeightGb, activeMode,
     liveUsedGb, liveTotalGb, ramSource, liveRamHigh, budgetVerified, warnGb, blockGb,
-    band, blockedGroups, warnGroups,
+    band, blockedGroups, warnGroups, gpuLimitGb, gpuLimitSource, gpuUseGb,
   };
 }
 
