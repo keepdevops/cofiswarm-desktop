@@ -225,8 +225,8 @@ export function startupModelLine(rosterPath, catalogPath, env = process.env) {
     const agents = new Set(missing.flatMap((m) => m.agents));
     const unknown = missing.filter((m) => m.id === null).length;
     return `${TAG} ${missing.length} of ${rows.length} roster model files missing `
-      + `(${agents.size} agents affected) — fetch them with: cofiswarm-desktop models`
-      + (unknown ? ` (${unknown} not in the catalogue: place them in ${dir} yourself)` : '');
+      + `(${agents.size} ${agents.size === 1 ? 'agent' : 'agents'} affected) — fetch them with: cofiswarm-desktop models`
+      + (unknown ? ` (${unknown} not in the catalogue: place ${unknown === 1 ? 'it' : 'them'} in ${dir} yourself)` : '');
   } catch (err) {
     console.error(`${TAG} roster model check failed:`, err);
     return `${TAG} cannot check roster models: ${err.message}`;
