@@ -6,7 +6,7 @@ import { accessSync, constants, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { startRoster } from './cli-args.mjs';
 import {
-  loadCatalog, mlxDirBytes, modelDir, planMissing, rosterMlxDirs, rosterModels, scanGgufs,
+  loadCatalog, mlxDirBytes, modelDir, nonEmpty, planMissing, rosterMlxDirs, rosterModels, scanGgufs,
 } from './models.mjs';
 
 const TAG = '[cofiswarm-desktop] models:';
@@ -84,6 +84,27 @@ export async function runModels(argv, ctx) {
     return 1;
   }
   const { opts } = parsed;
+  if (opts.help) {
+    const { printHelp } = await import('./cli-args.mjs');
+    printHelp();
+    return 0;
+  }
+  const refuse = (msg) => {
+    console.error(`${TAG} ${msg}`);
+    return 1;
+  };
+  const picks = opts.pass.some((a) => a === '--model' || a === '--tag');
+  // models_hf.sh would honour one of these and drop the other without a word.
+  if (opts.list && (opts.pass.length || opts.defaults || opts.anyway || opts.config || opts.profile)) {
+    return refuse('--list takes no other options');
+  }
+  if (opts.defaults && picks) {
+    return refuse('--defaults cannot be combined with --model or --tag: use --defaults [--skip ID] '
+      + 'for the default set, or --model / --tag for a chosen one');
+  }
+  if ((opts.config || opts.profile) && (opts.defaults || opts.pass.length)) {
+    return refuse('--config and --profile choose the roster, which --defaults, --model and --tag do not use');
+  }
   // --skip/--all narrow or widen a catalogue selection; alone, models_hf.sh would
   // read them as "the default set" (tens of GB) while no options means the roster.
   const selects = opts.defaults || opts.pass.some((a) => a === '--model' || a === '--tag');
@@ -91,11 +112,6 @@ export async function runModels(argv, ctx) {
     console.error(`${TAG} --skip and --all pick from the catalogue: use them with --defaults, --model or --tag `
       + '(models with no options fetches the roster\'s missing files)');
     return 1;
-  }
-  if (opts.help) {
-    const { printHelp } = await import('./cli-args.mjs');
-    printHelp();
-    return 0;
   }
   const dir = modelDir(ctx.env);
   const catalogPath = ctx.env.MATRIX_MODEL_CATALOG
@@ -142,13 +158,17 @@ export async function runModels(argv, ctx) {
   }
 
   if (rows) {
-    const { missing, bound } = planMissing(rows, catalog, existsSync, scanGgufs(dir));
+    const { missing, bound } = planMissing(rows, catalog, nonEmpty, scanGgufs(dir));
     for (const b of bound) {
       console.log(`${TAG} ${b.path} is not on disk; Launch uses ${b.hit} instead (same model family)`);
     }
     if (!missing.length) {
       console.log(`${TAG} all ${rows.length} roster model files present in ${dir}`);
       return 0;
+    }
+    for (const m of missing.filter((x) => x.empty)) {
+      const next = m.id === null ? 'replace it yourself' : 'fetching it again';
+      console.warn(`${TAG} ${m.path} is empty (an interrupted download?); ${next}`);
     }
     for (const m of missing.filter((x) => x.id === null)) {
       console.error(`${TAG} not in the catalogue, place it yourself: ${m.path} (agents: ${m.agents.join(', ')})`);

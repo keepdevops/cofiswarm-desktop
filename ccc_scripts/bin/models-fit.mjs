@@ -49,10 +49,23 @@ function pinnedToCpu(extraArgs) {
 }
 
 /** Layers an agent puts on the GPU, after the Mac's pin lift (as the proxy does). */
-function gpuLayers(a, unified) {
+function gpuLayers(a, unified, defaultLayers) {
   if (unified && pinnedToCpu(a.extra_args)) return ALL_LAYERS;
   if (!unified && pinnedToCpu(a.extra_args)) return 0;
-  return a.gpu_layers ?? ALL_LAYERS;
+  return a.gpu_layers ?? defaultLayers;
+}
+
+/**
+ * gpu_detect::default_gpu_layers for a host whose GPU was found (a known
+ * budget): MATRIX_DEFAULT_GPU_LAYERS when it parses like std::stoi, else all.
+ */
+export function defaultGpuLayers(env) {
+  const raw = env.MATRIX_DEFAULT_GPU_LAYERS;
+  if (!raw) return ALL_LAYERS;
+  const m = /^\s*([+-]?\d+)/.exec(raw);
+  if (m) return Number.parseInt(m[1], 10);
+  console.warn(`${TAG} MATRIX_DEFAULT_GPU_LAYERS='${raw}' is not an integer; ignoring.`);
+  return ALL_LAYERS;
 }
 
 /**
@@ -60,13 +73,14 @@ function gpuLayers(a, unified) {
  * once (its file if present, else the catalogue's size_gb) plus the per-server
  * allowance. {needBytes, unknown, partial, fits}.
  */
-export function fitEstimate(rows, catalog, budget, stat = statSync, reservedBytes = 0) {
+export function fitEstimate(rows, catalog, budget, stat = statSync, reservedBytes = 0,
+  defaultLayers = ALL_LAYERS) {
   const sizes = new Map(catalog.map((e) => [`${e.dir}/${e.file}`, e.size_gb]));
   let needBytes = 0;
   let partial = false;
   const unknown = [];
   for (const r of rows) {
-    const layers = r.agentsDetail.map((a) => gpuLayers(a, budget.sharesHostRam));
+    const layers = r.agentsDetail.map((a) => gpuLayers(a, budget.sharesHostRam, defaultLayers));
     if (!layers.some((n) => n > 0)) continue;
     if (layers.some((n) => n > 0 && n < ALL_LAYERS)) partial = true;
     let bytes = null;
@@ -78,7 +92,8 @@ export function fitEstimate(rows, catalog, budget, stat = statSync, reservedByte
       if (typeof gb === 'number') bytes = gb * 1e9;
     }
     if (bytes === null) unknown.push(r.rel ?? r.path);
-    needBytes += (bytes ?? 0) + SERVER_OVERHEAD;
+    // A draft-only file is loaded by its main model's server: no allowance of its own.
+    needBytes += (bytes ?? 0) + (r.main === false ? 0 : SERVER_OVERHEAD);
   }
   // MLX weights: configure reserves them in the shared Mac pool, before llama sizing.
   if (budget.sharesHostRam) needBytes += reservedBytes;
@@ -99,7 +114,7 @@ export function makeFit(pkgRoot, env, readBudget = readGpuBudget) {
       console.error(`${TAG} cannot check fit: ${why}`);
       return { proceed: true };
     }
-    const e = fitEstimate(rows, catalog, budget, statSync, reservedBytes);
+    const e = fitEstimate(rows, catalog, budget, statSync, reservedBytes, defaultGpuLayers(env));
     const note = e.unknown.length ? ` (not counted, size unknown: ${e.unknown.join(', ')})` : '';
     if (e.fits) {
       console.log(`${TAG} fits — about ${gb1(e.needBytes)} of ${gb1(budget.gpuBytes)} GB GPU memory (${budget.source})${note}`);
@@ -107,8 +122,11 @@ export function makeFit(pkgRoot, env, readBudget = readGpuBudget) {
     }
     const head = `${TAG} this roster needs about ${gb1(e.needBytes)} GB of GPU memory but this `
       + `machine's GPU limit is ${gb1(budget.gpuBytes)} GB (${budget.source}).`;
+    // The estimate is weights plus allowances, no KV cache: over the limit means
+    // the weights alone do not fit, and the proxy only cuts context to its floor.
     if (!budget.sharesHostRam) {
-      console.warn(`${head} Context will be cut to fit.${note}`);
+      console.warn(`${head} The weights alone exceed it: engines may fail to load or run partly `
+        + `on the CPU. Choose smaller models, run fewer distinct models, or lower gpu_layers.${note}`);
       return { proceed: true };
     }
     if (e.partial) {

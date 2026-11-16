@@ -106,10 +106,21 @@ export function mlxDirBytes(path) {
   return total;
 }
 
+// proxy_memory_budget_apply: draft_model, else the draft named in extra_args.
+const DRAFT_FLAGS = ['--spec-draft-model', '--model-draft'];
+
+function draftOf(agent) {
+  if (typeof agent.draft_model === 'string' && agent.draft_model) return agent.draft_model;
+  const args = Array.isArray(agent.extra_args) ? agent.extra_args.map(String) : [];
+  const i = args.findIndex((a) => DRAFT_FLAGS.includes(a));
+  return i >= 0 && i + 1 < args.length ? args[i + 1] : null;
+}
+
 /**
- * One row per distinct GGUF the roster's llama agents load (model and
- * draft_model): {path, rel, agents, agentsDetail}. rel is relative to dir,
- * or null when the file lives outside it.
+ * One row per distinct GGUF the roster's llama agents load (model and draft):
+ * {path, rel, main, agents, agentsDetail}. rel is relative to dir, or null when
+ * the file lives outside it; main is false for a file only loaded as a draft,
+ * which shares its server's allowance.
  */
 export function rosterModels(rosterPath, dir) {
   const doc = readJson(rosterPath);
@@ -119,14 +130,16 @@ export function rosterModels(rosterPath, dir) {
     if (!agent || typeof agent !== 'object') throw new Error(`${rosterPath}: agent ${i}: not an object`);
     if (agentEngine(agent) !== 'llama') return;
     const name = typeof agent.name === 'string' && agent.name ? agent.name : `agent ${i}`;
-    const files = [agent.model, agent.draft_model].filter((m) => typeof m === 'string' && m.endsWith('.gguf'));
-    for (const file of files) {
+    const files = [[agent.model, true], [draftOf(agent), false]]
+      .filter(([m]) => typeof m === 'string' && m.endsWith('.gguf'));
+    for (const [file, main] of files) {
       const path = expandModelPath(file, dir);
       if (!rows.has(path)) {
         const rel = path.startsWith(`${dir}/`) ? path.slice(dir.length + 1) : null;
-        rows.set(path, { path, rel, agents: [], agentsDetail: [] });
+        rows.set(path, { path, rel, main: false, agents: [], agentsDetail: [] });
       }
       const row = rows.get(path);
+      if (main) row.main = true;
       if (!row.agents.includes(name)) {
         row.agents.push(name);
         row.agentsDetail.push({
@@ -198,19 +211,38 @@ export function bindOnDisk(path, scan) {
 }
 
 /**
- * Rows whose file is not on disk, each with the catalogue id that fetches it
- * (or null), and the rows configure will bind to another file on disk instead
- * ({...row, hit}): those are not missing, Launch runs them.
+ * A model file that is there and not empty. models_hf.sh skips only those
+ * (`[ -s ]`), so an empty file left by an interrupted download is missing.
  */
-export function planMissing(rows, catalog, exists = existsSync, scan = []) {
+export function nonEmpty(path) {
+  try {
+    return statSync(path).size > 0;
+  } catch (err) {
+    if (err.code !== 'ENOENT' && err.code !== 'ENOTDIR') console.error(`${TAG} cannot stat ${path}:`, err);
+    return false;
+  }
+}
+
+/**
+ * Rows whose file is not on disk (or is empty: {empty: true}), each with the
+ * catalogue id that fetches it (or null), and the rows configure will bind to
+ * another file on disk instead ({...row, hit}): those are not missing, Launch
+ * runs them. An empty file is never bound: configure loads the path as named.
+ */
+export function planMissing(rows, catalog, exists = nonEmpty, scan = []) {
   const byRel = new Map(catalog.map((e) => [`${e.dir}/${e.file}`, e.id]));
   const missing = [];
   const bound = [];
   for (const r of rows) {
     if (exists(r.path)) continue;
+    const id = r.rel ? byRel.get(r.rel) ?? null : null;
+    if (existsSync(r.path)) {
+      missing.push({ ...r, id, empty: true });
+      continue;
+    }
     const hit = bindOnDisk(r.path, scan);
     if (hit) bound.push({ ...r, hit });
-    else missing.push({ ...r, id: r.rel ? byRel.get(r.rel) ?? null : null });
+    else missing.push({ ...r, id });
   }
   return { missing, bound };
 }
@@ -220,7 +252,7 @@ export function startupModelLine(rosterPath, catalogPath, env = process.env) {
   try {
     const dir = modelDir(env);
     const rows = rosterModels(rosterPath, dir);
-    const { missing } = planMissing(rows, loadCatalog(catalogPath), existsSync, scanGgufs(dir));
+    const { missing } = planMissing(rows, loadCatalog(catalogPath), nonEmpty, scanGgufs(dir));
     if (!missing.length) return null;
     const agents = new Set(missing.flatMap((m) => m.agents));
     const unknown = missing.filter((m) => m.id === null).length;
