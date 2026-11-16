@@ -43,15 +43,19 @@ for the build toolchain):
 cd ~/cofiswarmdev
 bash ccc_scripts/build-dist.sh      # stack down first; builds dist/ (web, C++, python, config)
 npm pack                            # → keepdevops-cofiswarm-desktop-<version>.tgz
-npm i -g ./keepdevops-cofiswarm-desktop-*.tgz
+T="$PWD/$(ls keepdevops-cofiswarm-desktop-*.tgz | tail -1)"
+npm i -g --allow-scripts="$T" "$T"
 ```
+
+`--allow-scripts` names the tarball's full path, not the package name; see
+[npm 11 and install scripts](#npm-11-and-install-scripts).
 
 `npm pack` ships the existing `dist/` build unchanged and refuses one that is
 stale: built from another commit, from uncommitted changes, or with a dirty
 checkout. Commit first, rebuild, then pack.
 
 The tarball can be copied to another Apple Silicon Mac and installed there with
-the same `npm i -g` line; the target needs only step 1's prerequisites.
+the same two `T=` and `npm i -g` lines; the target needs only step 1's prerequisites.
 
 ### What the install does
 
@@ -73,24 +77,34 @@ Set `MATRIX_SKIP_POSTINSTALL=1` to skip `postinstall` entirely.
 
 ### npm 11 and install scripts
 
-npm 11 warns about packages that run install scripts during a global install:
+npm 11 checks install scripts against an allow list. Install without one and it
+warns:
 
 ```
-npm warn install-scripts Run `npm install -g --allow-scripts=@keepdevops/cofiswarm-desktop` …
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   @keepdevops/cofiswarm-desktop@2.1.4 (postinstall: node ccc_scripts/postinstall.mjs)
 ```
 
-As of npm 11.20 this is only a warning and `postinstall` still runs. A later npm
-may skip scripts that are not allowed. Then the install succeeds, but there is no
-venv, and `cofiswarm-desktop` runs C++-only with orchestrate modes and RAG disabled.
-To allow the script explicitly:
+As of npm 11.20 this is only a warning and `postinstall` still runs. With
+`--strict-allow-scripts`, or a later npm that makes it the default, the install
+fails or skips the script. Without the script there is no venv, and
+`cofiswarm-desktop` runs C++-only with orchestrate modes and RAG disabled.
+
+**Allow it by the tarball's path, not the package name.** npm matches a name
+only for packages from the npm registry. For a tarball it matches the exact
+resolved path, because a tarball can claim any name. So
+`--allow-scripts=@keepdevops/cofiswarm-desktop`, which npm's own warning
+suggests, has no effect on a tarball install, and the warning stays. Use the
+path, as in step 2:
 
 ```bash
-# this install only
-npm i -g --allow-scripts=@keepdevops/cofiswarm-desktop ./keepdevops-cofiswarm-desktop-*.tgz
-
-# or every future global install of this package
-npm config set allow-scripts=@keepdevops/cofiswarm-desktop --location=user
+T="$PWD/keepdevops-cofiswarm-desktop-2.1.4.tgz"   # the full path to your tarball
+npm i -g --allow-scripts="$T" "$T"
 ```
+
+`npm config set allow-scripts=… --location=user` doesn't help either: the path
+changes with every version. Once the package is on the registry, the name form
+(`--allow-scripts=@keepdevops/cofiswarm-desktop`) is the one to use.
 
 To check that it ran, look for the venv:
 `ls "$(npm root -g)/@keepdevops/cofiswarm-desktop/dist/python/.venv/bin/python"`.
@@ -248,7 +262,8 @@ or `--profile` to replace the saved roster with a fresh copy.
 
 ## 7. Update and uninstall
 
-**Update:** build and pack the new version, then `npm i -g` the new tarball. The
+**Update:** build and pack the new version, then install the new tarball with
+the step 2 `T=` and `npm i -g` lines. The
 saved roster in `~/.matrix/run/` is kept.
 
 **Uninstall:**
@@ -266,10 +281,10 @@ removes only the package and leaves `~/.matrix/` behind.
 
 | Symptom | Cause / fix |
 |---|---|
-| `npm i -g` fails with `EACCES` under `/opt/homebrew/lib/node_modules` | npm's global folder belongs to another macOS account (common when Homebrew was installed by a different user). Don't use `sudo`; install to a prefix you own: `npm i -g --prefix ~/.npm-global ./keepdevops-cofiswarm-desktop-*.tgz`, then add `~/.npm-global/bin` to `PATH` (e.g. in `~/.zshrc`). |
+| `npm i -g` fails with `EACCES` under `/opt/homebrew/lib/node_modules` | npm's global folder belongs to another macOS account (common when Homebrew was installed by a different user). Don't use `sudo`; install to a prefix you own: `npm i -g --prefix ~/.npm-global --allow-scripts="$T" "$T"`, then add `~/.npm-global/bin` to `PATH` (e.g. in `~/.zshrc`). |
 | `Unsupported platform: darwin-x64` | Intel Mac, or Node running under Rosetta. Use an arm64 Node (`node -p process.arch` → `arm64`). |
 | `Missing binary: …/dist/bin/proxy` | The tarball was packed without a built `dist/bin/`. Run `build-dist.sh`, pack again, reinstall. |
-| `Python venv not found (dist/python/.venv)` at launch, with no Python error during install | npm skipped `postinstall`. Reinstall with `--allow-scripts=@keepdevops/cofiswarm-desktop`, or run `postinstall` by hand (step 2). |
+| `Python venv not found (dist/python/.venv)` at launch, with no Python error during install | npm skipped `postinstall`. Reinstall with the tarball's full path as the allow value (`npm i -g --allow-scripts="$T" "$T"`, step 2), or run `postinstall` by hand. |
 | `Python sidecar setup skipped: Python >= 3.11 not found` | `brew install python@3.12`, then re-run `postinstall` (step 2). |
 | Proxy dies with *"Code Signature Invalid"* | `codesign --force --sign - "$(npm root -g)/@keepdevops/cofiswarm-desktop/dist/bin/proxy"` (same for `coordinator`). |
 | UI loads but agents are unreachable | Nothing was configured. Press **CONFIGURE → LAUNCH SWARM**. |
