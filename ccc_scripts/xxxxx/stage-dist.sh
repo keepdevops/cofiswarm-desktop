@@ -61,6 +61,12 @@ cp "$ROOT/ccc_scripts/bin/cofiswarm-desktop.mjs"           "$DIST/cofiswarm-desk
 cp "$ROOT/ccc_scripts/bin/stack-ports.mjs"                 "$DIST/stack-ports.mjs"
 cp "$ROOT/ccc_scripts/bin/cli-args.mjs"                    "$DIST/cli-args.mjs"
 cp "$ROOT/ccc_scripts/bin/models.mjs"                      "$DIST/models.mjs"
+cp "$ROOT/ccc_scripts/bin/models-cmd.mjs"                  "$DIST/models-cmd.mjs"
+# `cofiswarm-desktop models` runs the catalogue downloader; a tarball has no ccc_scripts/.
+mkdir -p "$DIST/scripts"
+for f in models_hf.sh model_catalog.py model-dir.sh stack-defaults.sh; do
+  cp "$ROOT/ccc_scripts/$f" "$DIST/scripts/$f"
+done
 cp "$ROOT/ccc_scripts/bin/cofiswarm-desktop-uninstall.mjs" "$DIST/cofiswarm-desktop-uninstall.mjs"
 
 # One-command installer for the standalone dist/ (chmod + venv + preflight).

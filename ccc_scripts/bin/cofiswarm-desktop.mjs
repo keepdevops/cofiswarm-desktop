@@ -48,6 +48,13 @@ if (process.argv[2] === 'activate') {
   process.exit(0);
 }
 
+// `cofiswarm-desktop models`: fetch the roster's models. Needs no binaries,
+// venv or running stack, so it is dispatched before those checks.
+if (process.argv[2] === 'models') {
+  const { runModels } = await import('./models-cmd.mjs');
+  process.exit(await runModels(process.argv.slice(3), { pkgRoot, env: process.env }));
+}
+
 for (const p of [proxyBin, coordBin]) {
   if (!existsSync(p)) {
     console.error(

@@ -76,6 +76,7 @@ export function printHelp() {
 
 Usage:
   cofiswarm-desktop [options]      Start the stack in the foreground; Ctrl-C stops it
+  cofiswarm-desktop models [opts]  Download the models the roster needs (see below)
 
 Options:
   --port <n>              Proxy port (env MATRIX_PROXY_PORT)
@@ -91,5 +92,13 @@ Options:
 Config resolution order:
   --config  >  --profile  >  ./matrix.config.json
             >  ~/.matrix/config.json  >  bundled default
+
+Models (into MATRIX_MODEL_DIR, default /opt/cofiswarm-desktop/models):
+  cofiswarm-desktop models            Fetch the roster's missing models
+  cofiswarm-desktop models --list     Show the model catalogue
+  cofiswarm-desktop models --defaults Fetch the catalogue's default set
+  --model <id> / --skip <id> / --all / --tag <t>   Pick catalogue entries
+  --config <path> / --profile <name>  Check that roster instead of the saved one
+  Downloads come from huggingface.co (env MODELS_HF_BASE overrides).
 `);
 }

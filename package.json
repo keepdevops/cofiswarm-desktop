@@ -31,6 +31,10 @@
     "dist/config/",
     "dist/python/",
     "ccc_scripts/postinstall.mjs",
+    "ccc_scripts/models_hf.sh",
+    "ccc_scripts/model_catalog.py",
+    "ccc_scripts/model-dir.sh",
+    "ccc_scripts/stack-defaults.sh",
     "README.md",
     "LICENSE.md",
     "NOTICE"
