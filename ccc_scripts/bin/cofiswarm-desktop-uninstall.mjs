@@ -3,10 +3,15 @@
 //   1. Stops any running Cofiswarm Desktop processes (proxy, coordinator, UI server)
 //   2. Removes runtime data under ~/.matrix/ and /tmp/matrix-*
 //   3. Unloads the legacy launchd agent (macOS only)
-//   4. Runs: npm uninstall -g @keepdevops/cofiswarm-desktop
+//   4. Runs: npm uninstall -g [--prefix <the prefix it was installed into>] @keepdevops/cofiswarm-desktop
+//
+// Only this package's processes are stopped: a port's listener is signalled when
+// its command line runs from this package (or is the cofiswarm-desktop launcher).
+// Clients of those ports (a browser on the UI) and other programs are left alone.
 
 import { existsSync, rmSync, unlinkSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { homedir, platform } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
@@ -21,6 +26,18 @@ const KEEP_DATA = args['keep-data'];
 
 // ── paths ─────────────────────────────────────────────────────────────────
 
+const PKG_NAME = '@keepdevops/cofiswarm-desktop';
+const here = dirname(fileURLToPath(import.meta.url));
+// npm/repo: <root>/ccc_scripts/bin/ ; tarball: <root>/dist/ (same rule as the launcher)
+const pkgRoot = [resolve(here, '..'), resolve(here, '..', '..')]
+  .find((r) => existsSync(join(r, 'dist', 'config'))) ?? resolve(here, '..', '..');
+// An npm install lives at <prefix>/lib/node_modules/@keepdevops/cofiswarm-desktop. Uninstall
+// from that prefix: a plain `npm uninstall -g` targets npm's default one and, for an
+// install made with --prefix (the EACCES workaround), removes nothing.
+const npmTail = `${sep}lib${sep}node_modules${sep}@keepdevops${sep}cofiswarm-desktop`;
+const npmPrefix = pkgRoot.endsWith(npmTail) ? pkgRoot.slice(0, -npmTail.length) : null;
+const npmArgs = ['uninstall', '-g', ...(npmPrefix ? ['--prefix', npmPrefix] : []), PKG_NAME];
+
 const matrixHome    = join(homedir(), '.matrix');
 const tmpConfig     = activeConfigPath();
 const tmpSlots      = slotsDir();
@@ -28,12 +45,9 @@ const launchdAgent  = join(homedir(), 'Library', 'LaunchAgents', 'com.ccccc.swar
 
 const PORTS = STACK_PORTS.map(([name, , label]) => ({ port: stackPort(name), label }));
 
-const PROCESS_PATTERNS = [
-  'matrix/dist/bin/proxy',
-  'matrix/dist/bin/coordinator',
-  'matrix-project/proxy',
-  'matrix-project/coordinator',
-];
+// This package's binaries only: never a bare name or another product's tree.
+const escapeRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const PROCESS_PATTERNS = ['proxy', 'coordinator'].map((b) => `^${escapeRe(join(pkgRoot, 'dist', 'bin', b))}( |$)`);
 
 // ── plan ──────────────────────────────────────────────────────────────────
 
@@ -61,7 +75,7 @@ if (platform() === 'darwin' && existsSync(launchdAgent)) {
   sections.push({ title: 'launchd agent', items: [launchdAgent] });
 }
 
-sections.push({ title: 'npm package', items: ['npm uninstall -g @keepdevops/cofiswarm-desktop'] });
+sections.push({ title: 'npm package', items: [`npm ${npmArgs.join(' ')}`] });
 
 for (const { title, items } of sections) {
   console.log(`  ${title}:`);
@@ -83,11 +97,16 @@ console.log('');
 // ── 1. stop processes ─────────────────────────────────────────────────────
 
 for (const { port, label } of PORTS) {
-  const pids = pidsOnPort(port);
-  if (!pids.length) { log(`  (no process on :${port})`); continue; }
+  const pids = [];
+  for (const pid of pidsOnPort(port)) {
+    const cmd = commandOf(pid);
+    if (isOurs(cmd)) pids.push(pid);
+    else log(`  leaving PID ${pid} (${cmd || 'unknown command'}) on :${port} — not started by Cofiswarm Desktop`);
+  }
+  if (!pids.length) { log(`  (no Cofiswarm Desktop process on :${port})`); continue; }
   process.stdout.write(`  stopping ${label} on :${port} (PID ${pids.join(', ')})… `);
   killPids(pids);
-  const still = pidsOnPort(port);
+  const still = pidsOnPort(port).filter((pid) => pids.includes(pid));
   if (still.length) {
     process.stdout.write('still alive, force-killing… ');
     killPids(still, 'SIGKILL');
@@ -124,22 +143,43 @@ if (platform() === 'darwin' && existsSync(launchdAgent)) {
 
 // ── 4. npm uninstall ──────────────────────────────────────────────────────
 
-console.log('\n  running: npm uninstall -g @keepdevops/cofiswarm-desktop');
-const r = spawnSync('npm', ['uninstall', '-g', '@keepdevops/cofiswarm-desktop'], { stdio: 'inherit' });
+console.log(`\n  running: npm ${npmArgs.join(' ')}`);
+const r = spawnSync('npm', npmArgs, { stdio: 'inherit' });
+if (r.error) console.error('\n  cannot run npm:', r.error);
 if (r.status !== 0) {
-  console.error('\n  npm uninstall failed (exit code ' + r.status + ')');
-  console.error('  Run manually: npm uninstall -g @keepdevops/cofiswarm-desktop');
-  process.exit(r.status ?? 1);
+  console.error('\n  npm uninstall failed (exit code ' + (r.status ?? r.signal) + ')');
+  console.error(`  Run manually: npm ${npmArgs.join(' ')}`);
+  process.exit(r.status || 1);
+}
+// npm exits 0 for a package that is not in the prefix it looked at: check.
+if (npmPrefix && existsSync(pkgRoot)) {
+  console.error(`\n  ${PKG_NAME} is still installed at ${pkgRoot}`);
+  console.error(`  Run manually: npm ${npmArgs.join(' ')}`);
+  process.exit(1);
 }
 
 console.log('\nCofiswarm Desktop uninstalled successfully.\n');
 
 // ── helpers ───────────────────────────────────────────────────────────────
 
+// Listeners only: a bare `lsof -ti :PORT` also returns every client, such as a
+// browser tab on the UI.
 function pidsOnPort(port) {
-  const r = spawnSync('lsof', ['-ti', `:${port}`], { stdio: 'pipe' });
+  const r = spawnSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], { stdio: 'pipe' });
+  if (r.error) console.error(`  cannot run lsof for :${port}:`, r.error);
   if (r.status !== 0 || !r.stdout) return [];
-  return r.stdout.toString().trim().split('\n').filter(Boolean);
+  return [...new Set(r.stdout.toString().trim().split('\n').filter(Boolean))];
+}
+
+function commandOf(pid) {
+  const r = spawnSync('ps', ['-o', 'command=', '-p', String(pid)], { stdio: 'pipe' });
+  if (r.error) console.error(`  cannot run ps for PID ${pid}:`, r.error);
+  return r.status === 0 && r.stdout ? r.stdout.toString().trim() : '';
+}
+
+// Started from this package (binaries, venv sidecars) or the launcher itself.
+function isOurs(cmd) {
+  return cmd.includes(pkgRoot + sep) || /(^|[\s/])cofiswarm-desktop(\.mjs)?(\s|$)/.test(cmd);
 }
 
 function killPids(pids, signal = 'SIGTERM') {
