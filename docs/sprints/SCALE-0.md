@@ -14,7 +14,7 @@
 - Default mode: `router` (`max_select: 2`)
 - Cascade synthesizer: `synthesis`
 - RAG: enabled (`top_k: 3`)
-- `MATRIX_LLAMA_SERVER` in `cofiswarm-deploy/.env`
+- `MATRIX_LLAMA_SERVER` from `ccc_scripts/matrix-env.sh`
 
 ```bash
 CONFIGURE_LIVE=1 make test-configure-live

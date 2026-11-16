@@ -33,7 +33,7 @@ Treat those files, `legal/`, `licensing/` and `licensing-server/` as production 
 | `~/cofiswarm/repos/` | 44 standalone Go repos | networked, multi-host |
 | `~/matrix-project/` | root `e69dd56` | unrelated third lineage |
 
-Separate codebases with unrelated git roots — they do not merge. `cofiswarm-deploy/repos.json`
+Separate codebases with unrelated git roots — they do not merge. The Go lineage's repo manifest
 names this repo as the `monorepo` the Go components were extracted from; that is **provenance,
 not a sync target**. A newer commit date on one lineage does not make another stale.
 

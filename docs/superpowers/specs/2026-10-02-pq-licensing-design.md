@@ -1,7 +1,7 @@
 # Post-quantum offline licensing — design
 
 **Date:** 2026-10-02 · **Status:** approved in brainstorming, pending written-spec review
-**Products:** Cofiswarm Desktop (this repo) · Cofiswarm Server (Go lineage, `~/cofiswarm/repos`)
+**Products:** Cofiswarm Desktop (this repo) · Cofiswarm Server (Go lineage, separate repos)
 
 ## 1. Goal
 

@@ -121,9 +121,9 @@ bash ccc_scripts/vllm-models.sh --model coder7b # -> $MATRIX_MODEL_DIR/vllm/
 
 - The CLI runs only this repo's stack, in the foreground; Ctrl-C stops it. Positional arguments fail with
   "unknown argument". Do not bring back the `up`/`down` subcommands, `--legacy`, `MATRIX_LEGACY`,
-  `COFISWARM_CUTOVER`, `COFISWARM_REPOS_ROOT` or the delegation to `cofiswarm-deploy/scripts/stack-up.sh`.
-- Go-side release gates in `cofiswarm-deploy/test/scripts/` may still read `$HOME/cofiswarmdev` or expect tag
-  `v1.1.0-migration`. Fix those in the Go repos, not here.
+  `COFISWARM_CUTOVER`, `COFISWARM_REPOS_ROOT` or any delegation to the Go stack's scripts.
+- Go-side release gates may still read `$HOME/cofiswarmdev` or expect tag `v1.1.0-migration`. That is
+  for the Go repos to fix; nothing here calls into them.
 
 ## llama.cpp binary
 
