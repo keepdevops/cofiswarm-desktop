@@ -78,7 +78,7 @@ export default function ConfigureAgents({
     setAgents((list) => [...list, agent]);
     setSelectedId(id);
     setEditing(agent);
-  }, [setAgents, agents.length, models]);
+  }, [setAgents, agents, models]);
 
   const deleteEdge = useCallback((id) => {
     setEdges((list) => list.filter((e) => e.id !== id));
