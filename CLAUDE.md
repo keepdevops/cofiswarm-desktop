@@ -111,6 +111,16 @@ Requests with no `Origin` (curl, brewctl, service-to-service) pass. Never go bac
 This repo and `~/cofiswarm/repos` are **separate products** (Cofiswarm Desktop and
 Cofiswarm Server) and are deliberately disconnected. Do not reconnect them.
 
+**Agents working here stay out of the Go lineage's trees.** This applies to Claude, Cursor or any
+other agent, and it means no reads, runs, pidfile checks, writes, cleanup or commits in:
+
+- `~/cofiswarm/repos/cofiswarm-deploy` (no `make`, no scripts) or any other Go repo
+- `~/cofiswarm/fhs` (`COFISWARM_FHS_ROOT`)
+- `~/cofiswarm/home` (the Go stack's live run/, logs and config)
+- `/Users/Shared/cofiswarm` (the Go binaries)
+
+To operate Cofiswarm Server, use a session in `~/cofiswarm`, not this repo.
+
 ## Gotchas
 
 Before changing rosters or engine selection, read `docs/roster-profiles.md`; backend ids, built-in modes and the memory
