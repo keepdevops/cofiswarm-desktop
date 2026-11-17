@@ -18,6 +18,7 @@ from orchestration.modes.map_reduce import MapReduceMode
 from orchestration.modes.speculative import SpeculativeMode
 from orchestration.modes.tree_of_thought import TreeOfThoughtMode
 from orchestration.memory_utils import check_mode_memory_ok
+from orchestration.orchestrate.pressure_route import handle_orchestrate_pressure
 from orchestration.orchestrate.request_check import OrchestrateRequest, RequestError, read_request
 
 logger = logging.getLogger(__name__)
@@ -276,3 +277,4 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
 def register_orchestrate_routes(app: web.Application) -> None:
     app.router.add_post("/api/orchestrate", handle_orchestrate)
     app.router.add_post("/api/orchestrate/stream", handle_orchestrate_stream)
+    app.router.add_get("/api/orchestrate/pressure", handle_orchestrate_pressure)

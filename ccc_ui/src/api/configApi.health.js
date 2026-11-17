@@ -26,6 +26,21 @@ export async function fetchKvPressure() {
   }
 }
 
+// The orchestrate sidecar's MLX queue readings (Python modes), same entry shape
+// as /api/pressure. The proxy answers [] when the sidecar is down.
+export async function fetchOrchestratePressure() {
+  try {
+    const res = await fetch(`${API_BASE}/orchestrate/pressure`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`status ${res.status}`);
+    const data = await res.json();
+    if (!Array.isArray(data)) throw new Error('expected array from /api/orchestrate/pressure');
+    return data;
+  } catch (e) {
+    console.error('Orchestrate pressure fetch failed:', e);
+    return [];
+  }
+}
+
 // Per-server, per-slot KV with the agent that last used each slot (GET /api/kv/slots).
 // Throws so the panel can show the failure instead of an empty table.
 export async function fetchKvSlots() {

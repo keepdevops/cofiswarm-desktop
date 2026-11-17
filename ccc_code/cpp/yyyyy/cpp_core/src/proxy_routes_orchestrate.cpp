@@ -2,11 +2,59 @@
 #include "http_body.h"
 #include "matrix_env.h"
 #include "json.hpp"
+#include <atomic>
 #include <iostream>
 
 using json = nlohmann::json;
 
+namespace {
+
+// GET /api/orchestrate/pressure: the sidecar's MLX requests for the UI's MLX
+// CACHE bar (Python modes call MLX engines from the sidecar, so agent_inflight
+// never sees them). Polled every second: answer [] when the sidecar is down so
+// the bar keeps the C++ reading, and log the outage once, not once a second.
+std::atomic<bool> g_pressure_sidecar_down{false};
+
+void forward_orchestrate_pressure(httplib::Response& res) {
+    const int port = g_env.python_coord_port;
+    httplib::Client py("127.0.0.1", port);
+    py.set_connection_timeout(1);
+    py.set_read_timeout(2);
+    auto r = py.Get("/api/orchestrate/pressure");
+    json body = json::array();
+    std::string why;
+    if (!r) {
+        why = "sidecar unreachable on 127.0.0.1:" + std::to_string(port)
+            + " (" + httplib::to_string(r.error()) + ")";
+    } else if (r->status != 200) {
+        why = "sidecar returned HTTP " + std::to_string(r->status);
+    } else {
+        try {
+            json parsed = json::parse(r->body);
+            if (parsed.is_array()) body = std::move(parsed);
+            else why = "sidecar answer is not a JSON array";
+        } catch (const std::exception& e) {
+            why = std::string("sidecar answer is not JSON: ") + e.what();
+        }
+    }
+    if (!why.empty()) {
+        if (!g_pressure_sidecar_down.exchange(true))
+            std::cerr << "⚠️ [orchestrate/pressure] " << why
+                      << " — MLX CACHE shows C++ dispatch only until it answers" << std::endl;
+    } else if (g_pressure_sidecar_down.exchange(false)) {
+        std::cerr << "[orchestrate/pressure] sidecar answering again" << std::endl;
+    }
+    res.status = 200;
+    res.set_content(body.dump(), "application/json");
+}
+
+}  // namespace
+
 void register_proxy_orchestrate_routes(httplib::Server& svr) {
+    svr.Get("/api/orchestrate/pressure", [](const httplib::Request&, httplib::Response& res) {
+        forward_orchestrate_pressure(res);
+    });
+
     // SSE streaming passthrough for Python orchestration modes.
     // Pre-flight validates mode + prompt before committing to 200 + chunked.
     svr.Post("/api/orchestrate/stream", [](const httplib::Request& req, httplib::Response& res) {

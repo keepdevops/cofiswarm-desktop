@@ -36,6 +36,9 @@ class AgentConfig(BaseModel):
     max_tokens: int = Field(gt=0)
 
     # Optional engine/transport fields preserved from legacy swarm-config.json.
+    # backend wins over engine, as in configure: UI Launch writes backend and
+    # keeps the agent file's engine, so a saved MLX agent reads engine "llama".
+    backend: str | None = None
     engine: str | None = None
     server_group: str | None = None
     port: int | None = None

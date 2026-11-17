@@ -184,13 +184,19 @@ class MlxBackend(InferenceBackend):
         if req.stop:
             payload["stop"] = list(req.stop)
 
-        sem = await _get_semaphore(self.port)
-        async with sem:
-            async for chunk in self._do_generate(req, messages, payload):
-                yield chunk
+        # Pending from here, while queued on the port's semaphore too: the C++
+        # agent_inflight counts waiting requests, and /api/orchestrate/pressure
+        # reports this counter in the same shape.
+        await _inc(self.port)
+        try:
+            sem = await _get_semaphore(self.port)
+            async with sem:
+                async for chunk in self._do_generate(req, messages, payload):
+                    yield chunk
+        finally:
+            await _dec(self.port)
 
     async def _do_generate(self, req: GenerateRequest, messages: list, payload: dict) -> AsyncIterator[TokenChunk]:
-        await _inc(self.port)
         t_start = time.monotonic()
         completion_tokens = 0
         strip = _PrefillStripper(req.prefill)
@@ -238,7 +244,6 @@ class MlxBackend(InferenceBackend):
             logger.error("mlx-backend %s: connection error: %s", self.agent_id, exc)
             raise EngineError(f"Agent {self.agent_id} (port {self.port}) is not responding.") from exc
         finally:
-            await _dec(self.port)
             elapsed = time.monotonic() - t_start
             logger.debug("mlx-backend %s: %d tokens in %.2fs", self.agent_id, completion_tokens, elapsed)
 
