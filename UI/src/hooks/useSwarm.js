@@ -60,8 +60,9 @@ export function useSwarm() {
     try {
       const data = await fetchHistory();
       setHistory(Array.isArray(data) ? data : []);
-      setOnline(true);
-      setOnlineKnown(true);
+      // Online is the health check's call alone (checkStatus). Setting it here
+      // too made a failing /api/health and a working /api/history flip it back
+      // and forth, and every flip re-ran the pollers.
       return data;
     } catch (err) {
       console.error('[useSwarm] loadHistory failed:', err);
