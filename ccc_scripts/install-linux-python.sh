@@ -45,7 +45,7 @@ stage_python_deps() {
     log "conda env 'vllm-env' ready ✓ — activate it before ./ccc_scripts/cofiswarm-2-launch.sh"
 
   elif [ "$PY_MODE" = conda-active ] || [ "$PY_MODE" = venv ]; then
-    REQ="$ROOT/ccc_inf/orchestration/requirements.txt"
+    REQ="$ROOT/COMPUTE/orchestration/requirements.txt"
     [ -f "$REQ" ] || { err "missing $REQ — incomplete checkout?"; exit 1; }
 
     # Guard the marker contract. If an mlx pin ever loses its marker, pip would try
@@ -81,7 +81,7 @@ stage_python_deps() {
     # Precompile the sidecar sources (.pyc is version-specific) so the first
     # start doesn't pay for it, and an install tree the service user cannot
     # write to doesn't recompile on every start.
-    "$COMPILE_PY" -m compileall -q -j 0 "$ROOT/ccc_inf" \
+    "$COMPILE_PY" -m compileall -q -j 0 "$ROOT/COMPUTE" "$ROOT/DATA" \
       || { err "bytecode compile failed — a sidecar source file has an error (see above)."; exit 1; }
     log "Python sidecars ready ✓ (orchestrate :3003, rag-ingest :8001)"
   else

@@ -1,0 +1,99 @@
+#include "coordinator_context.h"
+#include "coordinator_routes.h"
+#include "coordinator_setup.h"
+#include "telemetry.h"
+
+#include "httplib.h"
+#include "json.hpp"
+
+#include "config/coordinator_config_validate.h"
+#include "stack_ports.h"
+#include "origin_gate.h"
+#include "http_exception_log.h"
+#include "modes/mode.h"
+#include "cari_store/swarm_config_repo.h"
+
+#include <cstdlib>
+#include <iostream>
+#include <string>
+
+int main(int argc, char* argv[]) {
+    CoordinatorState state;
+    std::string config_path = cari_store::SwarmConfigRepo::kFilename;
+    for (int i = 1; i < argc; i++) {
+        if (std::string(argv[i]) == "--config" && i + 1 < argc) {
+            config_path = argv[i + 1];
+            i++;
+        }
+    }
+
+    state.config_path_global = config_path;
+    if (const char* src = std::getenv("MATRIX_SOURCE_CONFIG")) {
+        state.source_config_path_global = src;
+        std::cout << "📎 source config (mirror target): "
+                  << state.source_config_path_global << std::endl;
+    }
+
+    coordinator_set_state_paths(state, config_path);
+
+    json config;
+    if (!coordinator_load_config(config_path, config)) return 1;
+    state.startup_config = config;
+
+    if (!coordinator_config::validate_swarm_config_document(config, true).ok) {
+        std::cerr << "❌ swarm config validation failed\n";
+        return 1;
+    }
+
+    coordinator_wire_agents(state, config);
+    std::cout << "✅ Loaded " << state.agents.size() << " agents from "
+              << config_path
+              << std::endl;
+
+    coordinator_apply_coordinator_section(state, config);
+    std::cout << "🧠 active mode: " << modes::active() << std::endl;
+
+    coordinator_load_history(state);
+    std::cout << "📜 Loaded " << state.history.size() << " history entries from "
+              << state.history_repo.path() << std::endl;
+    coordinator_load_sessions(state);
+    std::cout << "🧵 Loaded " << state.sessions.size() << " session(s) from "
+              << state.sessions_repo.path() << std::endl;
+
+    httplib::Server svr;
+
+    {
+        auto& boot = telemetry::Registry::instance().counter(
+            "coordinator_boot_total", "Coordinator process starts.");
+        boot.Increment();
+        auto& loaded = telemetry::Registry::instance().gauge(
+            "coordinator_agents_loaded", "Agents loaded from the active swarm config.");
+        loaded.Set(static_cast<double>(state.agents.size()));
+    }
+
+    svr.Get("/metrics", [](const httplib::Request&, httplib::Response& res) {
+        res.set_content(telemetry::Registry::instance().render(),
+                        "text/plain; version=0.0.4");
+    });
+    origin_gate::install(svr, origin_gate::from_env(stack_ports::ui()), "Coordinator",
+        [](const httplib::Request& req) {
+            telemetry::Registry::instance()
+                .counter("coordinator_http_requests_total",
+                         "Coordinator HTTP requests handled.",
+                         {{"method", req.method}})
+                .Increment();
+        });
+
+    http_exception_log::install(svr, "Coordinator");
+    register_coordinator_routes(svr, state);
+
+    const int listen_port = stack_ports::coordinator();
+    // Bind host — MATRIX_BIND_HOST lets the desktop license pin loopback
+    // (127.0.0.1) for non-networked use; default 0.0.0.0 (server/dev).
+    const char* bh = std::getenv("MATRIX_BIND_HOST");
+    const std::string bind_host = (bh && bh[0]) ? bh : "0.0.0.0";
+    std::cout << "🌐 Cofiswarm coordinator ONLINE — listening on " << bind_host
+              << ":" << listen_port << std::endl;
+    svr.listen(bind_host.c_str(), listen_port);
+    return 0;
+}

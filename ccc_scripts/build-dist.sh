@@ -72,7 +72,9 @@ mkdir -p "$ROOT/dist"
 # ── 1/3  Web UI ──────────────────────────────────────────────────────────────
 echo "[build-dist] 1/3  linting and building web UI (oxlint, vite build)…"
 # Vite does not lint, so the gate CRA ran during its build is an explicit step.
-npx --no-install oxlint -c .oxlintrc.json --deny-warnings ccc_ui/src || die "lint failed"
+npx --no-install oxlint -c .oxlintrc.json --deny-warnings UI/src || die "lint failed"
+# Presentation / compute / data boundaries (.claude/skills/*-layer); see check_layers.py.
+python3 ccc_scripts/check_layers.py || die "layer boundaries violated"
 npx --no-install vite build || die "vite build failed"
 
 # ── 2/3  Native C++ binaries → dist/bin/ ─────────────────────────────────────

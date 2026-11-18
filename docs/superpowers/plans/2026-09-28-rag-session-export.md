@@ -4,7 +4,7 @@
 
 **Goal:** `brewctl rag export <session>` writes one swarm session's agent notes from pgvector as reviewable Markdown, so OpenHands can build from them.
 
-**Architecture:** Three small modules under `ccc_inf/orchestration/rag/`: a SELECT-only pgvector reader (`session_reader.py`), pure rebuild and render logic (`session_export.py`), and the command (`session_export_cli.py`: validation, orchestration, file output). `brewctl` gains an `export` subcommand that calls `run_export`. Nothing writes to the store; no embedder, swarm or sidecar is needed.
+**Architecture:** Three small modules under `COMPUTE/orchestration/rag/`: a SELECT-only pgvector reader (`session_reader.py`), pure rebuild and render logic (`session_export.py`), and the command (`session_export_cli.py`: validation, orchestration, file output). `brewctl` gains an `export` subcommand that calls `run_export`. Nothing writes to the store; no embedder, swarm or sidecar is needed.
 
 **Tech Stack:** Python 3.11 (conda `mlx-env`), asyncpg, pydantic v2, pytest, pgvector (Docker).
 
@@ -12,27 +12,27 @@
 
 ## Global Constraints
 
-- Files stay within 250–300 lines; new modules here target ≤ 150 each. `ccc_inf/orchestration/rag/store.py` (319 lines) must not grow.
+- Files stay within 250–300 lines; new modules here target ≤ 150 each. `COMPUTE/orchestration/rag/store.py` (319 lines) must not grow.
 - No silent failures: every `except` logs via `logger.error`/`logger.warning`; no empty `except`/`pass`.
 - Validate external input with pydantic at the CLI boundary.
 - Read-only: SELECT statements only. Never import or call store write paths.
 - RAG is pgvector here, not sqlite-vec. Do not touch embedders.
 - Session prefix and agent names must match `[A-Za-z0-9._-]` (`SAFE_SEG_RE` in `rag/service.py`); prefix ≥ 4 characters.
 - `ccc_scripts/brewctl` and `ccc_scripts/brewctl.py` are two tracked, byte-identical copies (not a symlink). Edit `brewctl.py`, then copy it over `brewctl`.
-- Run Python tests from `ccc_code/cpp/yyyyy`: `python3 -m pytest tests/<file> -q` (`tests/conftest.py` puts `ccc_inf` on `sys.path`).
+- Run Python tests from `COMPUTE/cpp/yyyyy`: `python3 -m pytest tests/<file> -q` (`tests/conftest.py` puts `COMPUTE` on `sys.path`).
 - End commit messages with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ## File Structure
 
 | File | Responsibility |
 |---|---|
-| Create `ccc_inf/orchestration/rag/session_reader.py` | `SourceRow`, `ChunkRow`, `SessionReader` protocol, `PgSessionReader` (own asyncpg pool, SELECT-only) |
-| Create `ccc_inf/orchestration/rag/session_export.py` | Pure: `ExportError`, `AgentNotes`, `split_source`, `format_time`, `sessions_by_latest`, `resolve_session`, `reassemble`, `build_notes`, `render_markdown` |
-| Create `ccc_inf/orchestration/rag/session_export_cli.py` | `ExportRequest` (pydantic), `parse_agents`, `check_output`, `write_output`, `export_session`, `run_export` |
+| Create `COMPUTE/orchestration/rag/session_reader.py` | `SourceRow`, `ChunkRow`, `SessionReader` protocol, `PgSessionReader` (own asyncpg pool, SELECT-only) |
+| Create `COMPUTE/orchestration/rag/session_export.py` | Pure: `ExportError`, `AgentNotes`, `split_source`, `format_time`, `sessions_by_latest`, `resolve_session`, `reassemble`, `build_notes`, `render_markdown` |
+| Create `COMPUTE/orchestration/rag/session_export_cli.py` | `ExportRequest` (pydantic), `parse_agents`, `check_output`, `write_output`, `export_session`, `run_export` |
 | Modify `ccc_scripts/brewctl.py` (+ copy to `ccc_scripts/brewctl`) | `rag export` subparser + early dispatch + docstring line |
-| Create `ccc_code/cpp/yyyyy/tests/test_rag_session_reader.py` | Reader SQL/params and row mapping with a fake pool |
-| Create `ccc_code/cpp/yyyyy/tests/test_rag_session_export.py` | Pure logic, including a round-trip through the real chunker |
-| Create `ccc_code/cpp/yyyyy/tests/test_rag_session_export_cli.py` | Command behaviour with a fake reader; `brewctl` wiring; copies identical |
+| Create `COMPUTE/cpp/yyyyy/tests/test_rag_session_reader.py` | Reader SQL/params and row mapping with a fake pool |
+| Create `COMPUTE/cpp/yyyyy/tests/test_rag_session_export.py` | Pure logic, including a round-trip through the real chunker |
+| Create `COMPUTE/cpp/yyyyy/tests/test_rag_session_export_cli.py` | Command behaviour with a fake reader; `brewctl` wiring; copies identical |
 | Modify `CLAUDE.md`, `docs/rag-history-only.md` | Document the command and workflow |
 | Modify `~/.claude/skills/matrix-rag/SKILL.md` | Add the command (outside the repo: edit, don't commit) |
 
@@ -41,8 +41,8 @@
 ### Task 1: Read-only session reader
 
 **Files:**
-- Create: `ccc_inf/orchestration/rag/session_reader.py`
-- Test: `ccc_code/cpp/yyyyy/tests/test_rag_session_reader.py`
+- Create: `COMPUTE/orchestration/rag/session_reader.py`
+- Test: `COMPUTE/cpp/yyyyy/tests/test_rag_session_reader.py`
 
 **Interfaces:**
 - Consumes: `DEFAULT_DSN` from `orchestration.rag.store`.
@@ -56,7 +56,7 @@
 
 - [ ] **Step 1: Write the failing tests**
 
-Create `ccc_code/cpp/yyyyy/tests/test_rag_session_reader.py`:
+Create `COMPUTE/cpp/yyyyy/tests/test_rag_session_reader.py`:
 
 ```python
 """PgSessionReader: SELECT-only access to agent:// sessions in pgvector.
@@ -179,12 +179,12 @@ def test_unreachable_database_logs_and_raises(monkeypatch, caplog):
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: `cd ccc_code/cpp/yyyyy && python3 -m pytest tests/test_rag_session_reader.py -q`
+Run: `cd COMPUTE/cpp/yyyyy && python3 -m pytest tests/test_rag_session_reader.py -q`
 Expected: FAIL at collection with `ModuleNotFoundError: No module named 'orchestration.rag.session_reader'`
 
 - [ ] **Step 3: Write the implementation**
 
-Create `ccc_inf/orchestration/rag/session_reader.py`:
+Create `COMPUTE/orchestration/rag/session_reader.py`:
 
 ```python
 """Read-only pgvector access for `brewctl rag export` (agent:// sessions only).
@@ -310,13 +310,13 @@ class PgSessionReader:
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
-Run: `cd ccc_code/cpp/yyyyy && python3 -m pytest tests/test_rag_session_reader.py -q`
+Run: `cd COMPUTE/cpp/yyyyy && python3 -m pytest tests/test_rag_session_reader.py -q`
 Expected: `6 passed`
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add ccc_inf/orchestration/rag/session_reader.py ccc_code/cpp/yyyyy/tests/test_rag_session_reader.py
+git add COMPUTE/orchestration/rag/session_reader.py COMPUTE/cpp/yyyyy/tests/test_rag_session_reader.py
 git commit -m "Add read-only pgvector reader for RAG session export
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -327,8 +327,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 2: Rebuild and render (pure logic)
 
 **Files:**
-- Create: `ccc_inf/orchestration/rag/session_export.py`
-- Test: `ccc_code/cpp/yyyyy/tests/test_rag_session_export.py`
+- Create: `COMPUTE/orchestration/rag/session_export.py`
+- Test: `COMPUTE/cpp/yyyyy/tests/test_rag_session_export.py`
 
 **Interfaces:**
 - Consumes: `AGENT_PREFIX`, `ChunkRow`, `SourceRow` from Task 1; `chunk_text(source_path, text)` from `orchestration.rag.chunker` (tests only).
@@ -345,7 +345,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Write the failing tests**
 
-Create `ccc_code/cpp/yyyyy/tests/test_rag_session_export.py`:
+Create `COMPUTE/cpp/yyyyy/tests/test_rag_session_export.py`:
 
 ```python
 """Pure session-export logic: rebuild text from chunks, pick the session,
@@ -471,12 +471,12 @@ def test_render_markdown():
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: `cd ccc_code/cpp/yyyyy && python3 -m pytest tests/test_rag_session_export.py -q`
+Run: `cd COMPUTE/cpp/yyyyy && python3 -m pytest tests/test_rag_session_export.py -q`
 Expected: FAIL at collection with `ModuleNotFoundError: No module named 'orchestration.rag.session_export'`
 
 - [ ] **Step 3: Write the implementation**
 
-Create `ccc_inf/orchestration/rag/session_export.py`:
+Create `COMPUTE/orchestration/rag/session_export.py`:
 
 ```python
 """Rebuild a swarm session's agent notes from RAG chunks and render Markdown.
@@ -612,13 +612,13 @@ def render_markdown(session_id: str, notes: Sequence[AgentNotes], exported_at: d
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
-Run: `cd ccc_code/cpp/yyyyy && python3 -m pytest tests/test_rag_session_export.py -q`
+Run: `cd COMPUTE/cpp/yyyyy && python3 -m pytest tests/test_rag_session_export.py -q`
 Expected: `13 passed`
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add ccc_inf/orchestration/rag/session_export.py ccc_code/cpp/yyyyy/tests/test_rag_session_export.py
+git add COMPUTE/orchestration/rag/session_export.py COMPUTE/cpp/yyyyy/tests/test_rag_session_export.py
 git commit -m "Add session rebuild and Markdown render for RAG export
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -629,8 +629,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 3: The export command (validation, orchestration, file output)
 
 **Files:**
-- Create: `ccc_inf/orchestration/rag/session_export_cli.py`
-- Test: `ccc_code/cpp/yyyyy/tests/test_rag_session_export_cli.py`
+- Create: `COMPUTE/orchestration/rag/session_export_cli.py`
+- Test: `COMPUTE/cpp/yyyyy/tests/test_rag_session_export_cli.py`
 
 **Interfaces:**
 - Consumes: Task 1 (`PgSessionReader`, `SessionReader`, `SourceRow`, `ChunkRow`); Task 2 (`ExportError`, `build_notes`, `format_time`, `render_markdown`, `resolve_session`, `sessions_by_latest`).
@@ -644,7 +644,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Write the failing tests**
 
-Create `ccc_code/cpp/yyyyy/tests/test_rag_session_export_cli.py`:
+Create `COMPUTE/cpp/yyyyy/tests/test_rag_session_export_cli.py`:
 
 ```python
 """run_export: the `brewctl rag export` command, driven with a fake reader."""
@@ -767,12 +767,12 @@ def test_unreachable_database_points_at_health_check(capsys, caplog):
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: `cd ccc_code/cpp/yyyyy && python3 -m pytest tests/test_rag_session_export_cli.py -q`
+Run: `cd COMPUTE/cpp/yyyyy && python3 -m pytest tests/test_rag_session_export_cli.py -q`
 Expected: FAIL at collection with `ModuleNotFoundError: No module named 'orchestration.rag.session_export_cli'`
 
 - [ ] **Step 3: Write the implementation**
 
-Create `ccc_inf/orchestration/rag/session_export_cli.py`:
+Create `COMPUTE/orchestration/rag/session_export_cli.py`:
 
 ```python
 """`brewctl rag export`: validate input, read one session, render, write.
@@ -898,13 +898,13 @@ def run_export(session: str, agents_csv: str | None, output: Path | None, force:
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
-Run: `cd ccc_code/cpp/yyyyy && python3 -m pytest tests/test_rag_session_export_cli.py -q`
+Run: `cd COMPUTE/cpp/yyyyy && python3 -m pytest tests/test_rag_session_export_cli.py -q`
 Expected: `9 passed`
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add ccc_inf/orchestration/rag/session_export_cli.py ccc_code/cpp/yyyyy/tests/test_rag_session_export_cli.py
+git add COMPUTE/orchestration/rag/session_export_cli.py COMPUTE/cpp/yyyyy/tests/test_rag_session_export_cli.py
 git commit -m "Add the RAG session export command
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -918,7 +918,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Modify: `ccc_scripts/brewctl.py` (docstring near line 13; `rag` subparsers near line 229; dispatch near line 250), then copy to `ccc_scripts/brewctl`
 - Modify: `CLAUDE.md` (RAG section), `docs/rag-history-only.md` (append a section)
 - Modify (not committed, outside repo): `~/.claude/skills/matrix-rag/SKILL.md`
-- Test: append to `ccc_code/cpp/yyyyy/tests/test_rag_session_export_cli.py`
+- Test: append to `COMPUTE/cpp/yyyyy/tests/test_rag_session_export_cli.py`
 
 **Interfaces:**
 - Consumes: `run_export(session, agents_csv, output, force)` from Task 3.
@@ -926,7 +926,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Write the failing tests**
 
-Append to `ccc_code/cpp/yyyyy/tests/test_rag_session_export_cli.py`:
+Append to `COMPUTE/cpp/yyyyy/tests/test_rag_session_export_cli.py`:
 
 ```python
 # --- brewctl wiring ---------------------------------------------------------
@@ -965,7 +965,7 @@ def test_brewctl_copies_are_identical():
 
 - [ ] **Step 2: Run the tests to verify the wiring test fails**
 
-Run: `cd ccc_code/cpp/yyyyy && python3 -m pytest tests/test_rag_session_export_cli.py -q`
+Run: `cd COMPUTE/cpp/yyyyy && python3 -m pytest tests/test_rag_session_export_cli.py -q`
 Expected: `test_brewctl_rag_export_calls_run_export` FAILS (argparse exits with `invalid choice: 'export'`); `test_brewctl_copies_are_identical` passes.
 
 - [ ] **Step 3: Implement the wiring in `ccc_scripts/brewctl.py`**
@@ -1002,10 +1002,10 @@ cp ccc_scripts/brewctl.py ccc_scripts/brewctl
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
-Run: `cd ccc_code/cpp/yyyyy && python3 -m pytest tests/test_rag_session_reader.py tests/test_rag_session_export.py tests/test_rag_session_export_cli.py tests/test_brewctl_rag.py -q`
+Run: `cd COMPUTE/cpp/yyyyy && python3 -m pytest tests/test_rag_session_reader.py tests/test_rag_session_export.py tests/test_rag_session_export_cli.py tests/test_brewctl_rag.py -q`
 Expected: all pass (`6 + 13 + 11` new, plus the existing `test_brewctl_rag.py` tests).
 
-Then check file sizes: `wc -l ccc_scripts/brewctl.py ccc_inf/orchestration/rag/session_*.py`. Expected: `brewctl.py` ≤ 290, each new module ≤ 150.
+Then check file sizes: `wc -l ccc_scripts/brewctl.py COMPUTE/orchestration/rag/session_*.py`. Expected: `brewctl.py` ≤ 290, each new module ≤ 150.
 
 - [ ] **Step 5: Smoke-test against the real store**
 
@@ -1057,7 +1057,7 @@ In `~/.claude/skills/matrix-rag/SKILL.md`, under "## Inspect first", after the `
 
 ```bash
 git add ccc_scripts/brewctl.py ccc_scripts/brewctl CLAUDE.md docs/rag-history-only.md \
-        ccc_code/cpp/yyyyy/tests/test_rag_session_export_cli.py
+        COMPUTE/cpp/yyyyy/tests/test_rag_session_export_cli.py
 git commit -m "Wire brewctl rag export and document the OpenHands workflow
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"

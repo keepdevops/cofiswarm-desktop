@@ -9,7 +9,7 @@ sequence actually occupies (llama_memory_seq_pos_min/max), summed against
 llama_n_ctx. Chat completion responses also carry "id_slot", so a caller knows
 which slot (and so which KV) served it; the coordinator joins the two in
 GET /api/kv/slots (kv_slots.cpp). The proxy reads both in
-ccc_code/cpp/yyyyy/cpp_core/src/pressure_snapshot_llama*.{h,cpp}; without
+COMPUTE/cpp/yyyyy/cpp_core/src/pressure_snapshot_llama*.{h,cpp}; without
 them it falls back to a /slots estimate. Upstream llama.cpp has no such
 metrics.
 

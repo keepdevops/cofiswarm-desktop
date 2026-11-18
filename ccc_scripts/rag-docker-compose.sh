@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # pgvector stack wrapper — the RAG store's only supported lifecycle entrypoint.
 #
-# ccc_inf/orchestration/lifecycle/full.py shells out to `up` then `wait` during
+# COMPUTE/orchestration/lifecycle/full.py shells out to `up` then `wait` during
 # `brewctl up`, and to `down` during `brewctl down --full`. The sidecar on :8001
 # connects to this container at startup and dies if it is not reachable, so a
 # silent no-op here surfaces later as an opaque "sidecar never bound :8001".
@@ -74,7 +74,7 @@ cmd_up() {
         die "the RAG store is still on the old volume ${PROJECT}_pgvector_data — migrate it first: bash $REPO/ccc_scripts/pgvector-migrate.sh (stack down)" 2
     fi
     # First run builds the image from ccc_docker/pgvector/Dockerfile (a minute
-    # or two) and seeds the DB from ccc_inf/orchestration/rag/migrations via
+    # or two) and seeds the DB from COMPUTE/orchestration/rag/migrations via
     # /docker-entrypoint-initdb.d, so the port can take a while. Not a hang.
     echo "  compose up -d (project=$PROJECT)"
     "${COMPOSE[@]}" up -d || die "compose up failed — see the output above"

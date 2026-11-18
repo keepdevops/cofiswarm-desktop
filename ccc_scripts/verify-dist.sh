@@ -22,7 +22,7 @@ bad() { echo "[verify-dist] FAIL: $*" >&2; fail=1; }
 for f in bin/coordinator bin/proxy \
          web/index.html config/default.json config/coordinator.json \
          config/stack-defaults.json python/requirements.txt \
-         python/scripts/rag-ingest-server.py \
+         python/scripts/rag-ingest-server.py python/cari_store/__init__.py \
          cofiswarm-desktop.mjs stack-ports.mjs cofiswarm-desktop-uninstall.mjs \
          cli-args.mjs models.mjs models-cmd.mjs models-fit.mjs \
          python/config/model-catalog.json \

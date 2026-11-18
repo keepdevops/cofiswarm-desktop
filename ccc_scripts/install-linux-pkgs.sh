@@ -175,7 +175,7 @@ ensure_pkgs() {
 # ── prometheus-cpp ───────────────────────────────────────────────────────────
 # There used to be a build_prometheus_cpp() here that git-cloned prometheus-cpp,
 # built it, and `sudo cmake --install`ed it into /usr/local. It is gone: the CMake
-# build (ccc_code/cpp/yyyyy/cmake/MatrixDeps.cmake) now fetches and compiles it
+# build (COMPUTE/cpp/yyyyy/cmake/MatrixDeps.cmake) now fetches and compiles it
 # in-tree when no installed copy is found — no sudo, no writes outside the repo,
 # and the version is pinned rather than whatever HEAD happened to be.
 #

@@ -7,7 +7,7 @@
 #          install-linux.sh; reads DO_CUDA/CHECK_ONLY, sets CUDA_OK as a GLOBAL)
 #
 # Why this stage exists: the proxy already offloads to a GPU on its own —
-# ccc_code/cpp/yyyyy/cpp_core/src/gpu_detect.h defaults every llama group to
+# COMPUTE/cpp/yyyyy/cpp_core/src/gpu_detect.h defaults every llama group to
 # --n-gpu-layers 99 the moment it sees /dev/nvidiactl, and no agent config pins
 # gpu_layers. That default buys nothing if llama.cpp itself was built without
 # CUDA: a CPU-only binary accepts the flag and ignores it. So whether this is a

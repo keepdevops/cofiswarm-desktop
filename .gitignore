@@ -23,29 +23,30 @@ archive
 # shadow source directories/files that share these names.
 /coordinator
 /proxy
-# C++ build outputs (staged from ccc_code/cpp/yyyyy)
-ccc_code/cpp/yyyyy/coordinator
-ccc_code/cpp/yyyyy/proxy
+# C++ build outputs (staged from COMPUTE/cpp/yyyyy)
+COMPUTE/cpp/yyyyy/coordinator
+COMPUTE/cpp/yyyyy/proxy
 *.o
 *.dSYM/
 swarm_config_store_test
 rag_embed_test
 code_fence_normalize_test
-# Tests are local-only: never committed, pushed, or shipped. They live on the
-# developer's machine (ccc_test/, ccc_ui/src/**/*.test.js) and run from there.
-ccc_test/
+# Tests are local-only: never committed, pushed, or shipped. Every test lives
+# in TESTS/ (python/, cpp/ with its build/, ui/, launcher/, licensing/,
+# catalog/) and runs from there. A pre-commit hook and
+# ccc_scripts/check_layers.py refuse a commit or build that tracks one.
+/TESTS/
+# Belt and braces: a test file created anywhere else stays out of git too.
 conftest.py
 setupTests.js
 __tests__/
 *.test.js
 *.test.jsx
+*.test.mjs
 *.test.ts
 *.test.tsx
 *.spec.js
 *.spec.ts
-# Test sources, test build scripts and test binaries at any depth.
-ccc_scripts/yyyyy/build_cpp_tests.sh
-ccc_code/cpp/yyyyy/build-tests/
 test_[a-z]*
 *_test
 *_test.py
@@ -55,17 +56,17 @@ zzzzzz/
 
 # IDE / tooling
 .clangd
-ccc_code/cpp/yyyyy/cpp_core/.clangd
+COMPUTE/cpp/yyyyy/cpp_core/.clangd
 .claude/
 .continue/
 .windsurf/
 
 # Build artifacts / cruft
-ccc_code/cpp/yyyyy/_buildtmp/
+COMPUTE/cpp/yyyyy/_buildtmp/
 # Scratch copy of build_cpp_binaries.sh used by build:bin + build-dist.sh (left on a failed build).
 # lifecycle/_build.py also drops a copy here to run the C++ rebuild with a correct ROOT.
 # Regenerated on every stale-source launch, so a tracked copy just drifts from ccc_scripts/yyyyy/ — the real one.
-ccc_code/cpp/yyyyy/_distbuild/
+COMPUTE/cpp/yyyyy/_distbuild/
 **/a.out
 **/a.out.txt
 *.bak
@@ -82,7 +83,7 @@ memory_default.json
 # No longer written (no public/ mirror, no per-profile copies) — still ignored
 # so copies left in older checkouts never get committed.
 /swarm-config-*.json
-/ccc_ui/public/swarm-config*.json
+/UI/public/swarm-config*.json
 
 # Logs
 logs/
@@ -112,11 +113,11 @@ pyvenv.cfg
 
 # CMake build probe artifacts (MS-151 mlx_embed)
 __cmake_systeminformation/
-ccc_code/cpp/yyyyy/cpp_core/build/
+COMPUTE/cpp/yyyyy/cpp_core/build/
 
 # CMake build tree for the native binaries (ccc_scripts/yyyyy/build_cpp_cmake.sh).
 # Holds the object files and the FetchContent copy of prometheus-cpp under _deps/.
-ccc_code/cpp/yyyyy/build-cmake/
+COMPUTE/cpp/yyyyy/build-cmake/
 
 # Keep the build scripts — source, not output. These must never be caught by a
 # broad rule above. (Generated cmake_install.cmake / CTestTestfile.cmake inside
@@ -127,8 +128,8 @@ ccc_code/cpp/yyyyy/build-cmake/
 !ccc_scripts/yyyyy/install_cpp_binaries.sh
 # CMake compile (`npm run build:bin:cmake`)
 !CMakeLists.txt
-!ccc_code/cpp/yyyyy/cmake/
-!ccc_code/cpp/yyyyy/cmake/*.cmake
+!COMPUTE/cpp/yyyyy/cmake/
+!COMPUTE/cpp/yyyyy/cmake/*.cmake
 !ccc_scripts/yyyyy/build_cpp_cmake.sh
 # Dist packaging (build-dist.sh → dist/ + tarball)
 !ccc_scripts/build-dist.sh
@@ -146,8 +147,8 @@ ccc_scripts/matrix-env.local.sh
 
 # Roster default markers are per-machine choices (--set-default / --engine),
 # never shipped: a committed one imposed one box's roster on every checkout.
-/ccc_config/rosters/.default
-/ccc_config/rosters/.default-*
+/DATA/config/rosters/.default
+/DATA/config/rosters/.default-*
 
 # Payload-scan output (cofiswarm-ansible-scan.sh): SBOMs + scanner reports, regenerated each run
 /build_reports/

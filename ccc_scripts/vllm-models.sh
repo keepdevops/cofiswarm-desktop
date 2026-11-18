@@ -32,7 +32,7 @@ MODEL_DIR="$(default_model_dir)"
 DEST_ROOT="$MODEL_DIR/vllm"
 MODEL_KEY=""   # empty = the catalogue's "default": true vllm entry
 
-# Known models come from ccc_config/model-catalog.json (backend "vllm"), read
+# Known models come from DATA/config/model-catalog.json (backend "vllm"), read
 # through model_catalog.py. AWQ 4-bit throughout: an fp16 7B is ~15 GB and would
 # leave no room for anything else on a typical single GPU.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

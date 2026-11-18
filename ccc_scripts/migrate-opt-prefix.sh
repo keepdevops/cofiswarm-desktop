@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # migrate-opt-prefix.sh — move a pre-Oct-2026 install tree from /opt/matrix to
 # /opt/cofiswarm-desktop, the install root every component now defaults to
-# (ccc_config/stack-defaults.json). For a box set up with the old
+# (DATA/config/stack-defaults.json). For a box set up with the old
 # install-linux-tree.sh (or any --from/--to pair).
 #
 #   bash ccc_scripts/migrate-opt-prefix.sh            # dry run: report only

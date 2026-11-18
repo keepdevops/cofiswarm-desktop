@@ -35,7 +35,7 @@ case "$(uname -s)/$(uname -m)" in
   *) err "unsupported host: $(uname -s)/$(uname -m)"; exit 1 ;;
 esac
 
-CPP_TREE="$ROOT/ccc_code/cpp/yyyyy"
+CPP_TREE="$ROOT/COMPUTE/cpp/yyyyy"
 DEST="$ROOT/dist/bin"
 BINARIES=(coordinator proxy)
 

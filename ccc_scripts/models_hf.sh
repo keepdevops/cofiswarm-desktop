@@ -2,7 +2,7 @@
 # models_hf.sh — fetch the GGUF roster into the model tree.
 #
 # Destination is MATRIX_MODEL_DIR (default /opt/cofiswarm-desktop/models), the same path
-# ccc_config/agents/*.json reference and that install-linux-tree.sh creates.
+# DATA/config/agents/*.json reference and that install-linux-tree.sh creates.
 # The tier subdirectories (small/medium/large/embed) are a contract with those
 # configs — see install-linux-tree.sh MODEL_TIERS.
 #
@@ -15,7 +15,7 @@
 # Every download is skipped when the target already exists, so re-running this
 # after a partial fetch costs nothing and cannot produce duplicates.
 #
-# WHAT is fetched comes from ccc_config/model-catalog.json (backend "llama"),
+# WHAT is fetched comes from DATA/config/model-catalog.json (backend "llama"),
 # read through model_catalog.py — not from a table in this file. Sizes, notes
 # and measured VRAM live there too.
 #

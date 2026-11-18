@@ -15,8 +15,8 @@ When RAG is enabled and the pgvector container is running, the coordinator retri
 bash ccc_scripts/rag-docker-compose.sh up
 
 # Index a directory (one path per run; off without RAG_ALLOW_FILE_INGEST=1)
-RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./ccc_code/cpp/yyyyy/cpp_core --embedder hash
-RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./ccc_inf/orchestration --embedder hash
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./COMPUTE/cpp/yyyyy/cpp_core --embedder hash
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./COMPUTE/orchestration --embedder hash
 
 # Query the index
 ./ccc_scripts/brewctl rag query "kv router" -k 5 --embedder hash

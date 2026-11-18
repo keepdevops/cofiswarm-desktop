@@ -1,4 +1,4 @@
-# Generated from ccc_config/stack-defaults.json by ccc_scripts/gen_stack_defaults.py.
+# Generated from DATA/config/stack-defaults.json by ccc_scripts/gen_stack_defaults.py.
 # Do not edit. Sourced by stack-ports.sh, llama-bin.sh, model-dir.sh, and mlx-env.sh.
 if [ -n "${_STACK_DEFAULTS_LOADED:-}" ]; then
   return 0
@@ -11,6 +11,7 @@ STACK_PORT_NAMES=(
   ORCH_SIDECAR_PORT
   MATRIX_COORDINATOR_PORT
   RAG_INGEST_PORT
+  RAG_EMBED_PORT
 )
 MATRIX_UI_PORT_DEFAULT=3000
 MATRIX_PROXY_PORT_DEFAULT=3002
@@ -18,7 +19,9 @@ ORCH_SIDECAR_PORT_DEFAULT=3003
 ORCH_SIDECAR_PORT_ALIAS=MLX_COORD_PORT
 MATRIX_COORDINATOR_PORT_DEFAULT=8000
 RAG_INGEST_PORT_DEFAULT=8001
-DYNAMIC_PORT_BASE=8080
+RAG_EMBED_PORT_DEFAULT=8090
+DYNAMIC_PORT_FIRST=8080
+DYNAMIC_PORT_LAST=8099
 PREFIX_DEFAULT='/opt/cofiswarm-desktop'
 LLAMA_SERVER_SUFFIX='/llama.cpp/build/bin/llama-server'
 MODEL_DIR_DEFAULT='/opt/cofiswarm-desktop/models'
@@ -46,3 +49,4 @@ VLLM_ENV_NAME='matrix-vllm'
 ACTIVE_CONFIG_DEFAULT='/tmp/matrix-active-config.json'
 OWNED_LLAMA_PATTERN='llama-server.*--slot-save-path {slots}( |$)'
 OWNED_MARKER_PATTERN='-X matrix_owner={slots}( |$)'
+OWNED_EMBED_PATTERN='--embedding .*--slot-save-path {slots}/embed( |$)'

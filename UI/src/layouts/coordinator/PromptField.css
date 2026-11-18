@@ -1,0 +1,61 @@
+/* PromptField: Markdown system prompt with Write / Preview tabs. Tokens only. */
+.cf-prompt__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-bottom: var(--space-sm);
+}
+.cf-prompt__head .cf-field__label { margin: 0; }
+
+.cf-prompt__tabs { display: flex; gap: var(--space-xs); }
+.cf-prompt__tab {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+.cf-prompt__tab:hover { color: var(--color-text-body); }
+.cf-prompt__tab:focus-visible { outline: 2px solid var(--cf-blue); outline-offset: 1px; }
+.cf-prompt__tab--active { color: var(--cf-blue); border-color: var(--cf-card-border); }
+
+.cf-prompt__source { font-family: var(--font-mono); line-height: 1.5; min-height: 120px; }
+
+.cf-prompt__preview {
+  box-sizing: border-box;
+  min-height: 120px;
+  max-height: 320px;
+  overflow: auto;
+  padding: var(--space-md);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--cf-card-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-body);
+  font-size: var(--font-size-sm);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.cf-prompt__preview > :first-child { margin-top: 0; }
+.cf-prompt__preview > :last-child { margin-bottom: 0; }
+.cf-prompt__preview h1,
+.cf-prompt__preview h2,
+.cf-prompt__preview h3 { font-size: var(--font-size-md); margin: var(--space-md) 0 var(--space-sm); }
+.cf-prompt__preview p,
+.cf-prompt__preview ul,
+.cf-prompt__preview ol { margin: 0 0 var(--space-sm); }
+.cf-prompt__preview ul,
+.cf-prompt__preview ol { padding-left: var(--space-lg); }
+.cf-prompt__preview code {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  background: var(--color-bg-surface);
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-sm);
+}
+.cf-prompt__preview pre { background: var(--color-bg-surface); padding: var(--space-sm); border-radius: var(--radius-sm); overflow: auto; }
+.cf-prompt__preview pre code { background: none; padding: 0; }
+.cf-prompt__empty { color: var(--color-text-muted); font-style: italic; }

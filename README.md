@@ -98,7 +98,7 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
     health, inflight) on the coordinator.
   - **vLLM** — optional conda env `matrix-vllm` and weights under
     `$MATRIX_MODEL_DIR/vllm/`; stack-wide via `--engine vllm` / `--profile NAME` once you create a vLLM
-    profile (`ccc_config/rosters/README.md`).
+    profile (`DATA/config/rosters/README.md`).
     Cannot share a GPU with llama.cpp.
 - **Per-agent model override** — point any agent at any model file/dir from
   Configure Agents (✎ Edit).
@@ -127,15 +127,15 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   Workspace auto-tune table sizes that roster from this machine's memory map
   (`GET /api/memory`), not from a 12/16/32 GB file.
 - **Roster profiles** — which models sit on the GPU is a profile under
-  `ccc_config/rosters/<name>/`, not a code change. Each agent is defined once in
-  `ccc_config/agents/`; a profile only overrides placement (model, port, context…)
+  `DATA/config/rosters/<name>/`, not a code change. Each agent is defined once in
+  `DATA/config/agents/`; a profile only overrides placement (model, port, context…)
   for the agents it moves. `python3
   ccc_scripts/build_swarm_config.py --engine llama|vllm|mlx` / `--profile NAME`
   (or `brewctl up --engine` / `--profile`) swaps `agents[]` and keeps
   saved `coordinator` / `ui` / `rag` blocks. The engines cannot share one
   GPU, so the engine is stack-wide.
-- **Per-agent config source of truth** — edit `ccc_config/agents/<name>.json`
-  (one file per agent) and `ccc_config/coordinator.json`, then run
+- **Per-agent config source of truth** — edit `DATA/config/agents/<name>.json`
+  (one file per agent) and `DATA/config/coordinator.json`, then run
   `python3 ccc_scripts/build_swarm_config.py` to regenerate `swarm-config.json`
   and its `public/` copy. Both are gitignored build artifacts;
   `ccc_scripts/xxxxx/stage-dist.sh` runs the generator automatically before publish.
@@ -193,10 +193,10 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   venv built on install, or it runs C++-only). `npm pack` turns the same `dist/` into a
   package that installs the `cofiswarm-desktop` command with `npm i -g`. Install/run details:
   `dist/INSTALL.md` and [docs/install-npm-macos.md](docs/install-npm-macos.md).
-- **Integration test suite** — `python3 -m pytest ccc_test/python` (local-only, not
-  in the repo) runs end-to-end tests
-  against a coordinator wired to mock agents (no real models needed). Covers
-  every mode, streaming, breaker, presets, retry/skip, prompt editing.
+- **Test suite** — `TESTS/run.sh` (local-only, not in the repo) runs one standalone
+  suite per layer: data, compute, presentation, contract and tooling. The contract
+  layer runs the built coordinator against mock agents (no real models needed) and
+  covers every mode, streaming, breaker, presets, retry/skip, prompt editing.
 
 ## Installation
 
@@ -219,7 +219,7 @@ Full table with install commands: [INSTALL.md](INSTALL.md#prerequisites). On a M
 - **For llama.cpp**: a static `llama-server` at `/opt/cofiswarm-desktop/llama.cpp/build/bin/` — `bash ccc_scripts/llama.sh` builds it on macOS; `MATRIX_LLAMA_SERVER` overrides.
 - **For MLX**: included in `environment.yml` (Apple Silicon only). MLX routes are handled natively by the C++ coordinator — no separate Python process required.
 - **For vLLM**: optional conda env `matrix-vllm` and weights under
-  `$MATRIX_MODEL_DIR/vllm/`; create a vLLM profile (`ccc_config/rosters/README.md`), then launch with
+  `$MATRIX_MODEL_DIR/vllm/`; create a vLLM profile (`DATA/config/rosters/README.md`), then launch with
   `--profile NAME` / `--engine vllm`.
   vLLM cannot share a GPU with llama.cpp.
 - **For RAG**: Docker Desktop for the pgvector container (`docker compose -f ccc_docker/pgvector/docker-compose.yml up -d`).
@@ -274,7 +274,7 @@ before deploying to a new machine.
 ```bash
 bash ccc_scripts/open-swarmconfig-editor.sh
 # or open directly
-open ccc_ui/tools/swarmconfig-editor.html
+open ccc_scripts/tools/swarmconfig-editor.html
 ```
 
 **Validation enforced before export:**
@@ -377,22 +377,21 @@ The repo is grouped into `ccc_*` buckets (UI / code / infra / config / docker /
 scripts / test):
 
 ```
-ccc_ui/             React UI + browser tooling
+UI/             React UI + browser tooling
   ├─ src/           App, components, hooks, api, layouts, editor
-  ├─ public/        CRA static assets + index.html
-  └─ tools/         Standalone swarmconfig-editor.html
-ccc_code/cpp/       C++ sources
+  └─ public/        CRA static assets + index.html
+COMPUTE/cpp/       C++ sources
   └─ yyyyy/cpp_core/src/   coordinator + proxy + modes (flat/pipeline/cascade/router)
-ccc_inf/            Python control plane (infra)
+COMPUTE/            Python control plane (infra)
   ├─ backends/      InferenceBackend ABC + per-engine adapters (llama_cpp, mlx, vllm)
   └─ orchestration/
-      ├─ manager.py     SwarmFactory: loads ccc_config/agents/*.json (Pydantic)
+      ├─ manager.py     SwarmFactory: loads DATA/config/agents/*.json (Pydantic)
       ├─ orchestrate/   Orchestrate sidecar (:3003) — engine-agnostic, was mlx_coordinator/
       ├─ modes/         Plugin modes: flat/pipeline/cascade/router + …
       ├─ lifecycle/     Process lifecycle helpers
       ├─ telemetry/     structlog JSON logging + Prometheus /metrics
       └─ rag/           pgvector chunker / embedder / store / retrieve
-ccc_config/
+DATA/config/
   ├─ system_cluster.yaml   Global infra (ports, modes, presets)
   └─ agents/*.json         One file per agent (13; built → swarm-config.json)
 ccc_docker/
@@ -405,11 +404,11 @@ ccc_scripts/
   ├─ yyyyy/native-sources.list  One list for bash + CMake coordinator/proxy sources
   ├─ yyyyy/build_cpp_binaries.sh  C++ shipped build (`npm run build:bin`, build-dist.sh)
   ├─ yyyyy/build_cpp_cmake.sh     Same build via CMake (`npm run build:bin:cmake`)
-  ├─ build_swarm_config.py  Merge ccc_config/agents/*.json → swarm-config.json
+  ├─ build_swarm_config.py  Merge DATA/config/agents/*.json → swarm-config.json
   └─ rag-docker-compose.sh  pgvector stack wrapper (up/down/psql/nuke/…)
-ccc_test/           Local-only tests — gitignored, never committed or shipped
+TESTS/           Local-only tests — gitignored, never committed or shipped
 licensing/ legal/ licensing-server/
-vite.config.mjs     UI build, dev server and Vitest config (app root is ccc_ui/)
+vite.config.mjs     UI build, dev server and Vitest config (app root is UI/)
 .oxlintrc.json      UI lint rules (`npm run lint`; build-dist.sh gates on it)
 swarm-config.json   Generated merged agent config (gitignored)
 docs/               Documentation
@@ -440,8 +439,8 @@ docs/               Documentation
 bash ccc_scripts/rag-docker-compose.sh up
 
 # Index a directory (one path per run; off without RAG_ALLOW_FILE_INGEST=1)
-RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./ccc_code/cpp/yyyyy/cpp_core --embedder hash
-RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./ccc_inf/orchestration --embedder hash
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./COMPUTE/cpp/yyyyy/cpp_core --embedder hash
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./COMPUTE/orchestration --embedder hash
 
 # Query the index
 ./ccc_scripts/brewctl rag query "kv router" --embedder hash
@@ -463,8 +462,8 @@ Conda env: `conda env update -n vllm-env -f environment.yml`.
 When `swarm-config.json` carries a top-level `"rag"` block with `"enabled": true`,
 the C++ coordinator injects retrieved context into every dispatch:
 
-1. Embeds the prompt using the hash embedder (`ccc_code/cpp/yyyyy/cpp_core/src/rag_embed.cpp`,
-   byte-matched against `ccc_inf/orchestration/rag/embed.py:HashEmbedder`).
+1. Embeds the prompt using the hash embedder (`COMPUTE/cpp/yyyyy/cpp_core/src/rag_embed.cpp`,
+   byte-matched against `COMPUTE/orchestration/rag/embed.py:HashEmbedder`).
 2. Runs a cosine-distance ANN query against the `chunks` table in pgvector.
 3. Prepends a `<context source="rag">…</context>` block to the prompt before
    mode dispatch.

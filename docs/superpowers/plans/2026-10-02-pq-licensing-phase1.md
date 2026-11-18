@@ -1508,7 +1508,7 @@ The smoke test writes into `legacy/licensing-server/data/licenses.json`. Before 
 
 **Files (cofiswarmdev):**
 - Delete: `licensing/`, `licensing-server/`
-- Modify: `.gitignore` (drop `licensing/keys/`), `CLAUDE.md` (lines ~14–15, ~42, licensing section ~108–126), `README.md` (~582), `ccc_test/README.md` (licensing test line), `ccc_scripts/bin/license.mjs` (header comment only)
+- Modify: `.gitignore` (drop `licensing/keys/`), `CLAUDE.md` (lines ~14–15, ~42, licensing section ~108–126), `README.md` (~582), `TESTS/README.md` (licensing test line), `ccc_scripts/bin/license.mjs` (header comment only)
 
 - [ ] **Step 1: Confirm Task 9 moved the secrets and nothing else is left untracked**
 
@@ -1536,7 +1536,7 @@ perl -ni -e 'print unless m#^licensing/keys/$#' .gitignore
 
 `README.md` ~582: replace "verification tooling (`licensing/`, `licensing-server/`) is still present and" with "issuing tooling now lives in the separate `coficube-licensing` repo and" (read the surrounding sentence and keep it grammatical).
 
-`ccc_test/README.md`: change "`licensing`\n(`node --test licensing/*.test.mjs`), C++" to "C++".
+`TESTS/README.md`: change "`licensing`\n(`node --test licensing/*.test.mjs`), C++" to "C++".
 
 `ccc_scripts/bin/license.mjs` lines 1–3: replace the header with
 ```js
@@ -1549,14 +1549,14 @@ perl -ni -e 'print unless m#^licensing/keys/$#' .gitignore
 ```bash
 git grep -n -I -E '(^|[^a-z_/-])licensing(-server)?/' -- ':!docs/**' || echo "no references"
 CI=true npx craco test --watchAll=false 2>&1 | grep -E '^Tests:'
-node --test ccc_test/launcher/*.test.mjs 2>&1 | grep -E '^ℹ (pass|fail)'
+node --test TESTS/launcher/*.test.mjs 2>&1 | grep -E '^ℹ (pass|fail)'
 npm pack --dry-run --ignore-scripts --json 2>/dev/null | node -e "const f=JSON.parse(require('fs').readFileSync(0))[0].files.map(x=>x.path);console.log(f.some(p=>p.startsWith('licensing'))?'LEAK':'package clean')"
 ```
 Expected: `no references` (docs history excepted), UI tests all pass, launcher 3 pass, `package clean`.
 
 - [ ] **Step 5: Commit** — stage only these paths (the owner may have uncommitted UI work; never use `git add -A` here). The deletions are already staged by `git rm`:
 ```bash
-git add .gitignore CLAUDE.md README.md ccc_test/README.md ccc_scripts/bin/license.mjs
+git add .gitignore CLAUDE.md README.md TESTS/README.md ccc_scripts/bin/license.mjs
 git commit -m "Move licence issuing to the coficube-licensing repo"   # + Co-Authored-By line
 ```
 

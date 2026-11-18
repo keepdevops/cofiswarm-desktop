@@ -7,7 +7,7 @@
 #   cleanup-models.sh [DIR] --apply --yes   remove it without the prompt
 #
 # DIR defaults to $MATRIX_MODEL_DIR, else the default the proxy uses
-# (ccc_config/stack-defaults.json): /opt/cofiswarm-desktop/models on every OS.
+# (DATA/config/stack-defaults.json): /opt/cofiswarm-desktop/models on every OS.
 #
 # The old script scanned all of /Users/Shared, $HOME/Models and
 # $HOME/.cache/huggingface, then ran `rm -rf` on every directory whose name

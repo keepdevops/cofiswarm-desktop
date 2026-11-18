@@ -2,7 +2,7 @@
 # curl-model-download-36GB.sh — fetch the model set sized for a 36 GB M3.
 #
 # The models are the catalogue entries tagged "m3-36gb" in
-# ccc_config/model-catalog.json (~35 GB): Qwen2.5-14B, DeepSeek-Coder-V2-Lite,
+# DATA/config/model-catalog.json (~35 GB): Qwen2.5-14B, DeepSeek-Coder-V2-Lite,
 # Gemma-2-9B, Llama-3.1-8B Q4, Qwen2.5-Coder-7B Q4, Phi-3-mini, Gemma-2-2B.
 # This used to be its own hardcoded list of bare curl calls; it is now
 # models_hf.sh --tag m3-36gb, so it shares the catalogue, the target directory

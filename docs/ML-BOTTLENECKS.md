@@ -263,7 +263,7 @@ sprint nominal workload (see SCALE-GATES §3).
 | `max_select` | `coordinator.modes.router` | Cost |
 | `MATRIX_CASCADE_AGENT_DEADLINE_SECS` | `matrix-env.sh` | Speed vs quality |
 | `auto_clear_kv.*` | coordinator config | KV pressure |
-| `rag.top_k` | `ccc_config/coordinator.json` | Attention / prefill |
+| `rag.top_k` | `DATA/config/coordinator.json` | Attention / prefill |
 
 ---
 

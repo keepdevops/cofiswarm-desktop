@@ -1,0 +1,21 @@
+{
+  "agent_id": "security",
+  "context": 1024,
+  "ctx_cap": 8192,
+  "description": "Identifies vulnerabilities and hardens code against attacks",
+  "engine": "llama",
+  "extra_args": [],
+  "flash_attn": true,
+  "gpu_layers": 99,
+  "max_tokens": 1024,
+  "model": "${MATRIX_MODEL_DIR}/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+  "name": "security",
+  "parallel": 4,
+  "port": 8084,
+  "read_timeout_secs": 120,
+  "server_group": "utility",
+  "system_prompt_file": "security.md",
+  "tags": [
+    "review"
+  ]
+}

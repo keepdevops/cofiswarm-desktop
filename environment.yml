@@ -24,7 +24,7 @@ dependencies:
   # RAG / embedding stack
   - numpy>=1.26
   # Local test tooling. requests is test/tooling only — the sidecars never
-  # import it, so it is deliberately NOT in ccc_inf/orchestration/requirements.txt,
+  # import it, so it is deliberately NOT in COMPUTE/orchestration/requirements.txt,
   # which is scoped to sidecar runtime.
   - pytest>=8
   - pytest-asyncio>=0.23

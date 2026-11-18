@@ -276,7 +276,7 @@ cat <<EOF
   1. $LLAMA_NOTE
   2. Drop GGUF models into the tier the shipped configs expect (override the
      $MATRIX_PREFIX/models default with MATRIX_MODEL_DIR). The paths in
-     ccc_config/agents/*.json are exact — the filename has to match:
+     DATA/config/agents/*.json are exact — the filename has to match:
        $MATRIX_PREFIX/models/small/    Llama-3.2-3B-Instruct-Q4_K_M.gguf   (scout)
        $MATRIX_PREFIX/models/medium/   Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf (most agents)
        $MATRIX_PREFIX/models/large/    Qwen2.5-14B-Instruct-...  (only if a preset uses it)

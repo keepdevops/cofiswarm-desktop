@@ -12,6 +12,7 @@ import os
 import sys
 from pathlib import Path
 
+from cari_store import AgentsRepo
 from swarm_profiles import ROSTERS_SUBDIR, STOCK_SUBDIR, list_profiles, roster_agents
 
 log = logging.getLogger("build_swarm_config")
@@ -24,7 +25,7 @@ AGENT_INTERNAL_KEYS = {"agent_id"}
 def agents_dir_for(root: Path, profile: str | None) -> Path:
     """Where this run reads its per-agent files from."""
     if profile is None:
-        return root / "ccc_config" / "agents"
+        return root / "DATA/config" / "agents"
     d = root / ROSTERS_SUBDIR / profile
     if not d.is_dir():
         available = [n for n, _, _ in list_profiles(root)]
@@ -90,8 +91,12 @@ def load_agents(agents_dir: Path) -> list[dict]:
     if not agents_dir.is_dir():
         log.error("agents directory missing: %s", agents_dir)
         sys.exit(1)
-    return _finish([clean_agent(p, load_json(p)) for p in sorted(agents_dir.glob("*.json"))],
-                   agents_dir)
+    try:
+        loaded = AgentsRepo(agents_dir).load_all()  # inlines system_prompt_file
+    except (OSError, ValueError) as exc:  # the repo has logged the detail
+        log.error("cannot load agents from %s: %s", agents_dir, exc)
+        sys.exit(1)
+    return _finish([clean_agent(p, d) for p, d in loaded], agents_dir)
 
 
 def load_roster(root: Path, profile: str | None) -> list[dict]:

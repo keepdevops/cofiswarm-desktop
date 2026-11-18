@@ -4,8 +4,8 @@
 **Status:** Living document — update on every API change  
 **MVP platform:** macOS Apple Silicon · HTTP → `mlx_lm.server`  
 **Deferred:** Metal/CUDA/CPU native columns → epic **MS-170** (see §2 note)  
-**Baseline (Python):** `service.py` (since removed), `ccc_inf/orchestration/orchestrate/service_orchestrate.py`  
-**Target (C++):** `ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_mlx.*` (MS-132+)  
+**Baseline (Python):** `service.py` (since removed), `COMPUTE/orchestration/orchestrate/service_orchestrate.py`  
+**Target (C++):** `COMPUTE/cpp/yyyyy/cpp_core/src/coordinator_routes_mlx.*` (MS-132+)  
 **Validation:** `ccc_scripts/xxxxx/validate_mlx_parity_schema.sh`
 
 ---
@@ -255,7 +255,7 @@ C++ must expose equivalent fields: `name`, `port`, `engine`, `model`, `system_pr
 
 **Decision: Option A — minimal Python sidecar for `/api/orchestrate*` only.**
 
-`ccc_inf/orchestration/orchestrate/sidecar.py` — a lean aiohttp process started by
+`COMPUTE/orchestration/orchestrate/sidecar.py` — a lean aiohttp process started by
 `brewctl launch` — serves only `POST /api/orchestrate` and
 `POST /api/orchestrate/stream`. No `/api/mlx/*` traffic reaches Python.
 Port: `ORCH_SIDECAR_PORT` (default **3003**); proxy forwards via `g_env.python_coord_port`.
@@ -339,16 +339,14 @@ All routes: `Access-Control-Allow-Origin: *`, methods `GET, POST, OPTIONS`, head
 | `/pressure` | `test_backend.py`, `test_chaos.py` | — | MS-135 |
 | `/session/clear` | `test_session.py` | `swarmApi.test.js` | MS-141 |
 | `/modes/*` | `test_service.py` | — | MS-141 |
-| orchestrate | `ccc_test/python/test_orchestrate.py` | `orchestrateApi` | MS-146 |
+| orchestrate | `TESTS/compute/python/test_orchestrate_*.py` | `orchestrateApi` | MS-146 |
 | VRAM guard | `test_vram_guard.py` (new) | — | MS-155 |
 | 10-stream sync | `test_chaos.py` | — | MS-157 |
 
-**Run against C++ base:**
-```bash
-export MLX_COORD_BASE_URL=http://127.0.0.1:3002/api/mlx
-export MATRIX_MLX_NATIVE_COORD=1
-python3 -m pytest ccc_test/python/mlx_coordinator -v
-```
+**Run against C++ base:** the `mlx_coordinator` suite that ran these against a live
+C++ base was retired (Nov 2026). The orchestrate service, backend and sidecar are
+covered by `TESTS/compute/python`, and the proxy relay by `TESTS/contract`
+(`TESTS/run.sh compute contract`).
 
 ---
 

@@ -62,11 +62,11 @@ _matrix_env_local="$(dirname "${BASH_SOURCE[0]}")/matrix-env.local.sh"
 [ -f "$_matrix_env_local" ] && source "$_matrix_env_local"
 unset _matrix_env_local
 
-# Reorg: the `orchestration` package now lives under ccc_inf/. The orchestrate
+# Reorg: the `orchestration` package now lives under COMPUTE/. The orchestrate
 # sidecar is launched as `python -m orchestration...` with cwd=REPO, so make the
 # package importable for every process that inherits this env.
 _ccc_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-export PYTHONPATH="${_ccc_root}/ccc_inf:${PYTHONPATH:-}"
+export PYTHONPATH="${_ccc_root}/COMPUTE:${_ccc_root}/DATA:${PYTHONPATH:-}"
 unset _ccc_root
 export HF_HUB_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1

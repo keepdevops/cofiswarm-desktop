@@ -5,12 +5,12 @@
 # Exports: MATRIX_PREFIX, MODEL_TIERS, create_install_tree, write_env_local
 #
 # The tree mirrors what the shipped configs ALREADY reference — every agent in
-# ccc_config/agents/ points at models/{small,medium,large}/ and the RAG embedder
+# DATA/config/agents/ points at models/{small,medium,large}/ and the RAG embedder
 # at models/embed/. Nothing here invents a new convention; it creates the one the
 # configs have always assumed and the Linux installer never made.
 #
 # Default prefix is /opt/cofiswarm-desktop because that is already the built-in
-# model dir on every OS (ccc_config/stack-defaults.json), so the common case
+# model dir on every OS (DATA/config/stack-defaults.json), so the common case
 # needs no environment override at all.
 #
 # Policy matches install-linux-pkgs.sh: this library NEVER creates anything
@@ -19,7 +19,7 @@
 
 MATRIX_PREFIX="${MATRIX_PREFIX:-/opt/cofiswarm-desktop}"
 
-# Tier names are load-bearing: ccc_config/agents/*.json and swarm-config*.json
+# Tier names are load-bearing: DATA/config/agents/*.json and swarm-config*.json
 # hardcode these exact path segments. Renaming one orphans every model reference
 # in the shipped configs, so they are a contract, not a preference.
 MODEL_TIERS=(small medium large embed)

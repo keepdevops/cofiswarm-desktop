@@ -1,0 +1,47 @@
+import { send } from './httpClient';
+export { submitOrchestrateStream, splitIntoChunks } from './orchestrateApi.stream';
+
+/**
+ * Persist an orchestrate run into the coordinator's shared history
+ * so it appears in the conversation thread alongside streaming runs.
+ */
+export async function saveOrchestrateHistory({ prompt, result, mode, sessionId, temperature = 0.2 }) {
+  try {
+    const res = await send(`/history/entry`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt, result, mode, session_id: sessionId, temperature }),
+    });
+    if (!res.ok) {
+      console.error('[orchestrate] history save failed:', res.status);
+    }
+  } catch (err) {
+    console.error('[orchestrate] history save network error:', err);
+  }
+}
+
+/**
+ * Persist an in-editor edit of a past coordinator reply back into history.
+ * Addresses the entry by its stable `runId` (_run_id) and overwrites `_final`.
+ * Fire-and-forget: failures are logged, never thrown, so a bad network call
+ * can't wedge the editor — the edit still stands in the local transcript.
+ */
+export async function updateOrchestrateHistory({ runId, result }) {
+  if (!runId) {
+    console.error('[orchestrate] history edit skipped: missing runId');
+    return;
+  }
+  try {
+    const res = await send(`/history/${encodeURIComponent(runId)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ result }),
+    });
+    if (!res.ok) {
+      console.error('[orchestrate] history edit save failed:', res.status);
+    }
+  } catch (err) {
+    console.error('[orchestrate] history edit network error:', err);
+  }
+}
+

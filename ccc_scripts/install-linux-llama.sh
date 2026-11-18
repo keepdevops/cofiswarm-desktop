@@ -7,7 +7,7 @@
 # This produces exactly the binary MATRIX_LLAMA_SERVER already points at —
 # matrix-env.sh and cofiswarm-2-launch.sh derive that path from MATRIX_PREFIX
 # (write_env_local() pins it only for a non-default prefix). Every llama agent in
-# ccc_config/agents/ is served by it.
+# DATA/config/agents/ is served by it.
 #
 # Whether it is built with CUDA is the whole difference between a GPU install and
 # a CPU one: the proxy passes --n-gpu-layers 99 either way (gpu_detect.h), and a

@@ -1,10 +1,10 @@
-// UI build, dev server and test runner. The app lives in ccc_ui/; `build/` at
+// UI build, dev server and test runner. The app lives in UI/; `build/` at
 // the repo root is what stage-dist.sh copies into dist/web.
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
-  root: 'ccc_ui',
+  root: 'UI',
   base: './',
   plugins: [react()],
   build: {
@@ -19,12 +19,20 @@ export default defineConfig({
     strictPort: true, // a taken port fails loudly instead of moving silently
     host: process.env.MATRIX_BIND_HOST || '127.0.0.1',
     open: process.env.BROWSER !== 'none',
-    fs: { allow: ['..'] }, // stackPorts.js imports ccc_config/stack-defaults.json
+    fs: { allow: ['..'] }, // stackPorts.js imports DATA/config/stack-defaults.json
   },
   test: {
+    // Tests live outside the app, in TESTS/presentation (gitignored, never
+    // committed); they import the code under test from UI/src only.
+    root: '.',
     globals: true,
     environment: 'jsdom',
-    include: ['src/**/*.test.{js,jsx}'],
     mockReset: true, // matches CRA's Jest default (resetMocks)
+    projects: [
+      // The standalone layer suite: UI/src only, the backend faked under httpClient
+      // (TESTS/presentation/fakes/backend.js); an unscripted request fails the test.
+      { extends: true, test: { name: 'presentation', include: ['TESTS/presentation/**/*.test.{js,jsx}'],
+                               setupFiles: ['TESTS/presentation/setup.js'] } },
+    ],
   },
 });

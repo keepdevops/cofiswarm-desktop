@@ -35,15 +35,15 @@ npm install
 npm run build:bin
 ```
 
-This compiles the **coordinator**, **proxy** and **matrix_config_service** from `ccc_code/cpp/yyyyy/cpp_core/src/` and installs them in `dist/bin/`.
+This compiles the **coordinator**, **proxy** and **matrix_config_service** from `COMPUTE/cpp/yyyyy/cpp_core/src/` and installs them in `dist/bin/`.
 
-Re-run after any change under `ccc_code/cpp/yyyyy/cpp_core/src/`.
+Re-run after any change under `COMPUTE/cpp/yyyyy/cpp_core/src/`.
 
 ---
 
 ## 3. Model paths
 
-Agent profiles in `ccc_config/agents/*.json` reference models as:
+Agent profiles in `DATA/config/agents/*.json` reference models as:
 
 ```
 "${MATRIX_MODEL_DIR}/path/to/model.gguf"
@@ -89,7 +89,7 @@ Fix any reported issues before proceeding.
 python3 ccc_scripts/build_swarm_config.py
 ```
 
-Merges `ccc_config/coordinator.json` and all `ccc_config/agents/*.json` into `swarm-config.json`. Run after editing any agent file or the coordinator config.
+Merges `DATA/config/coordinator.json` and all `DATA/config/agents/*.json` into `swarm-config.json`. Run after editing any agent file or the coordinator config.
 
 There is one generated `swarm-config.json`. The Workspace auto-tune table sizes that roster from this machine's memory map (`GET /api/memory`).
 
@@ -138,8 +138,8 @@ The `environment.yml` pins `mlx-lm`, `pydantic`, `structlog`, `psycopg2`, and ot
 bash ccc_scripts/rag-docker-compose.sh up
 
 # Index a directory (one path per run; off without RAG_ALLOW_FILE_INGEST=1)
-RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./ccc_code/cpp/yyyyy/cpp_core --embedder hash
-RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./ccc_inf/orchestration --embedder hash
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./COMPUTE/cpp/yyyyy/cpp_core --embedder hash
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./COMPUTE/orchestration --embedder hash
 
 # Query the index
 ./ccc_scripts/brewctl rag query "kv router" --embedder hash
@@ -169,10 +169,10 @@ Then set `MATRIX_SWARM_CONFIG_SERVICE=http://host:8011` in the coordinator's env
 ## 12. Verify
 
 ```bash
-python3 -m pytest ccc_test/python
+TESTS/run.sh
 ```
 
-Tests are local-only, so this needs a checkout that has `ccc_test/`. Runs integration tests against mock agents (no real models needed). All should pass before deploying to a shared environment.
+Tests are local-only, so this needs a checkout that has `TESTS/`. Runs every layer's suite, including integration tests against mock agents (no real models needed). All should pass before deploying to a shared environment.
 
 ---
 
@@ -186,4 +186,4 @@ Tests are local-only, so this needs a checkout that has `ccc_test/`. Runs integr
 | MLX server not responding | Check `logs/mlx_coordinator.log`; ensure `mlx_lm` is installed in the active Python env. |
 | vLLM containers not starting | Open Docker Desktop → Model Runner; verify GPU is available. |
 | Build fails: missing headers | Run `xcode-select --install`; ensure `clang++` supports C++17. |
-| Tests fail on port reuse | Run `./ccc_scripts/brewctl shutdown` first, then re-run `python3 -m pytest ccc_test/python`. |
+| Tests fail on port reuse | Run `./ccc_scripts/brewctl shutdown` first, then re-run `TESTS/run.sh`. |

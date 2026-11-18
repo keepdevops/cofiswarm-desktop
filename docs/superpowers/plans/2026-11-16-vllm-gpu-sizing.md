@@ -40,7 +40,7 @@
 
 ### Task 1: The `plan_vllm_shares` planner (pure)
 
-**Files:** Create `cpp_core/src/vllm_budget.h` and `vllm_budget.cpp`; add `native-sources.list` role `proxy`. Test (local only): `ccc_test/cpp/test_vllm_budget.cpp`.
+**Files:** Create `cpp_core/src/vllm_budget.h` and `vllm_budget.cpp`; add `native-sources.list` role `proxy`. Test (local only): `TESTS/cpp/test_vllm_budget.cpp`.
 
 **Interfaces:**
 - Produces:
@@ -62,7 +62,7 @@
 
 ### Task 2: Inputs. Card VRAM, model size and KV geometry
 
-**Files:** Create `cpp_core/src/vllm_model_shape.h` and `.cpp` (read `config.json`, and size the directory's `*.safetensors`). Modify `proxy_configure_internal.h` (`gpu_mem_util_explicit`) and the place where the agent's `gpu_mem_util` is parsed (`proxy_configure_ports_build.cpp`) to set it. Test (local only): `ccc_test/cpp/test_vllm_model_shape.cpp`, using fixture `config.json` files for Qwen2.5-7B (GQA) and a model with an explicit `head_dim`.
+**Files:** Create `cpp_core/src/vllm_model_shape.h` and `.cpp` (read `config.json`, and size the directory's `*.safetensors`). Modify `proxy_configure_internal.h` (`gpu_mem_util_explicit`) and the place where the agent's `gpu_mem_util` is parsed (`proxy_configure_ports_build.cpp`) to set it. Test (local only): `TESTS/cpp/test_vllm_model_shape.cpp`, using fixture `config.json` files for Qwen2.5-7B (GQA) and a model with an explicit `head_dim`.
 
 **Interfaces:**
 - Produces: `struct VllmShape { bool ok; double weight_bytes; double kv_bytes_per_token; std::string error; };` and `VllmShape read_vllm_shape(const std::string& model_dir, bool fp8_kv);`
@@ -93,16 +93,16 @@
 
 ### Task 4: Check the card's compute capability against the PyTorch build
 
-**Files:** Modify `ccc_inf/orchestration/lifecycle/_env.py` (or a new `lifecycle/vllm_arch.py` if `_env.py` would go past 300 lines) to add `vllm_arch_problem(python: str) -> str | None`. It runs the `matrix-vllm` python with `-c` to print `torch.cuda.get_device_capability()`, `torch.cuda.get_arch_list()` and `torch.version.cuda`. It returns a message when `sm_<maj><min>` is not covered, plus the advisory FP8 line below 8.9. Call it from `brewctl check` and before a vLLM launch. Test (local only): `ccc_test/python/test_vllm_arch.py`.
+**Files:** Modify `COMPUTE/orchestration/lifecycle/_env.py` (or a new `lifecycle/vllm_arch.py` if `_env.py` would go past 300 lines) to add `vllm_arch_problem(python: str) -> str | None`. It runs the `matrix-vllm` python with `-c` to print `torch.cuda.get_device_capability()`, `torch.cuda.get_arch_list()` and `torch.version.cuda`. It returns a message when `sm_<maj><min>` is not covered, plus the advisory FP8 line below 8.9. Call it from `brewctl check` and before a vLLM launch. Test (local only): `TESTS/python/test_vllm_arch.py`.
 
 - [ ] **Step 1: Write the tests,** with the subprocess output stubbed:
   - `arch_check_reports_missing_sm`: capability (12, 0) with an arch list `['sm_80','sm_86','sm_90']` gives a message containing `sm_120` and `CUDA 12.8`.
   - `arch_check_ok`: (8, 6) with a list containing `sm_86` gives `None`.
   - `arch_check_unreadable`: a subprocess failure gives a message naming the python path. It is logged, not raised.
-- [ ] **Step 2:** Run and expect FAIL. Implement. Run `python3 -m pytest -q ccc_test/python/test_vllm_arch.py` and expect PASS.
+- [ ] **Step 2:** Run and expect FAIL. Implement. Run `python3 -m pytest -q TESTS/python/test_vllm_arch.py` and expect PASS.
 - [ ] **Step 3:** Commit: "Check the GPU's compute capability against the vLLM PyTorch build".
 
 ### Task 5: Docs
 
-- [ ] **Step 1:** Update `ccc_code/cpp/CLAUDE.md` (Memory budget: the vLLM share, the cap, `MATRIX_VLLM_MAX_UTIL`, the refusal) and `ccc_scripts/CLAUDE.md` (vLLM backend: the arch check).
+- [ ] **Step 1:** Update `COMPUTE/cpp/CLAUDE.md` (Memory budget: the vLLM share, the cap, `MATRIX_VLLM_MAX_UTIL`, the refusal) and `ccc_scripts/CLAUDE.md` (vLLM backend: the arch check).
 - [ ] **Step 2:** Commit: "Document vLLM GPU sizing".

@@ -1,5 +1,5 @@
 # MLX conda prefix. MLX_ENV_PREFIX wins. The fallback and the search list
-# come from stack-defaults.sh (ccc_config/stack-defaults.json).
+# come from stack-defaults.sh (DATA/config/stack-defaults.json).
 # shellcheck shell=bash
 if [ -z "${_STACK_DEFAULTS_LOADED:-}" ]; then
   # shellcheck source=stack-defaults.sh
