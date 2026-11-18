@@ -34,9 +34,13 @@ export default function Workspace({
   onEditProposal, onDropProposal, onAppendProposal, onApplyAutotune,
   createdGraph = null,
 }) {
+  // What is deployed, else the roster being edited. The greeting says how many
+  // agents "are ready", so unlaunched Edit-dialog changes must not count.
+  const roster = activeAgents.length > 0 ? activeAgents : agents;
+  const readyCount = roster.length;
   const [tab, setTab] = useState('session');
   const [session, setSession] = useState(1);
-  const [messages, setMessages] = useState(() => [greeting(1, patternName, agents.length)]);
+  const [messages, setMessages] = useState(() => [greeting(1, patternName, readyCount)]);
   // Latest `messages` for stable callbacks (keeps CoordinatorBody's React.memo intact).
   const messagesRef = useRef(messages);
   useEffect(() => { messagesRef.current = messages; }, [messages]);
@@ -120,11 +124,11 @@ export default function Workspace({
     setHiddenLive(true);
     const next = session + 1;
     setSession(next);
-    setMessages([greeting(next, patternName, agents.length)]);
+    setMessages([greeting(next, patternName, readyCount)]);
     setDraft('');
     setAwaiting(false);
     setTab('session');
-  }, [onClearSession, session, patternName, agents.length]);
+  }, [onClearSession, session, patternName, readyCount]);
   const resetRef = useRef(newSession);
   resetRef.current = newSession;
   useCreatedGraphReset(createdGraph, activeMode, resetRef);
@@ -137,7 +141,7 @@ export default function Workspace({
     if (entries.length === 0) return;
     abandonRun();
     stickRef.current = true; // rebuilt transcript starts pinned to the bottom
-    const rebuilt = [greeting('history', patternName, agents.length)];
+    const rebuilt = [greeting('history', patternName, readyCount)];
     entries.forEach((e, i) => {
       if (e.prompt) rebuilt.push({ id: `hu${i}`, from: 'user', text: e.prompt });
       const reply = replyFor(e);
@@ -150,10 +154,9 @@ export default function Workspace({
     setAwaiting(false);
     setTab('session');
     onSwitchSession?.(sessionId);
-  }, [history, patternName, agents.length, onSwitchSession, replyFor, abandonRun]);
+  }, [history, patternName, readyCount, onSwitchSession, replyFor, abandonRun]);
 
   const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
-  const roster = activeAgents.length > 0 ? activeAgents : agents;
   const liveLabel = online ? '↻ LIVE' : '○ OFFLINE';
   const deploying = launching || deployStatus === 'deploying';
   // The DAG follows the Orchestration dropdown, not just what Launch deployed.
