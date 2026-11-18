@@ -3,7 +3,7 @@
 # ./cofiswarm-check-conda.sh calls resolve regardless of the caller's cwd.
 cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 
-# --profile NAME selects an agent roster from ccc_config/rosters/NAME/ and
+# --profile NAME selects an agent roster from DATA/config/rosters/NAME/ and
 # installs it as swarm-config.json before bring-up. One GPU cannot hold every
 # model at once, so which models are resident is a launch-time choice.
 # Unrecognised flags are forwarded to brewctl, so `--index-path DIR` etc. still
@@ -69,7 +69,7 @@ elif [ -n "$PROFILE" ]; then
         echo "Roster profile '$PROFILE' failed to build — not starting."
         exit 1
     }
-elif [ -s ../ccc_config/rosters/.default ]; then
+elif [ -s ../DATA/config/rosters/.default ]; then
     # A recorded default profile is installed on every bare launch, so the
     # roster the stack boots with always matches what --list reports. With no
     # default recorded, swarm-config.json is left untouched (original behaviour).

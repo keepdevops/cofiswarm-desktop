@@ -1,20 +1,24 @@
 # Roster profiles and engines
 
-Keep this file out of `ccc_config/`: `stage-dist.sh` copies that whole directory into the shipped package.
-The memory budget is in `ccc_code/cpp/CLAUDE.md`.
+Keep this file out of `DATA/config/`: `stage-dist.sh` copies that whole directory into the shipped package.
+The memory budget is in `COMPUTE/cpp/CLAUDE.md`.
 
 ## Roster profiles
 
 One GPU cannot hold every model at once, so which models are resident is a deployment choice, not a code change.
 
-- **Each agent exists once**, in `ccc_config/agents/<name>.json`: identity (`name`, `system_prompt`,
-  `description`, `tags`, `max_tokens`, …) plus its stock placement. To change a prompt, edit it there.
-- **A profile overrides placement only.** `ccc_config/rosters/<name>/` holds a file only for agents it places
+- **Each agent exists once**, in `DATA/config/agents/<name>.json`: identity (`name`, `system_prompt_file`,
+  `description`, `tags`, `max_tokens`, …) plus its stock placement.
+- **The system prompt is Markdown**, in `DATA/config/agents/<name>.md`, named by `"system_prompt_file"`. The
+  file is the prompt verbatim (one trailing newline is dropped). To change a prompt, edit the `.md` file. The
+  loaders (`cari_store.AgentsRepo`, Python and C++) inline it as `system_prompt`, so `swarm-config.json` and
+  the UI see the same shape as before. An inline `system_prompt` still works; naming both is an error.
+- **A profile overrides placement only.** `DATA/config/rosters/<name>/` holds a file only for agents it places
   differently, with placement fields only (`model`, `backend`, `port`, `context`, `gpu_layers`, `extra_args`, …).
 - **That file replaces the stock placement as a whole**, never field by field, so a stock `--device none`
   cannot leak into a vLLM profile.
 - **The merge happens only in `swarm_profiles.roster_agents()`.** A profile file that restates an identity
-  field, or names an agent missing from `ccc_config/agents/`, is a hard error.
+  field, or names an agent missing from `DATA/config/agents/`, is a hard error.
 
 ```bash
 python3 ccc_scripts/build_swarm_config.py --list                     # profiles, engines, default
@@ -22,23 +26,23 @@ python3 ccc_scripts/build_swarm_config.py --engine vllm              # stack-wid
 python3 ccc_scripts/build_swarm_config.py --profile NAME             # build only
 python3 ccc_scripts/build_swarm_config.py --profile NAME --activate
 python3 ccc_scripts/build_swarm_config.py --set-default NAME
-python3 ccc_scripts/build_swarm_config.py --stock                    # ignore default, use ccc_config/agents/
+python3 ccc_scripts/build_swarm_config.py --stock                    # ignore default, use DATA/config/agents/
 ./ccc_scripts/cofiswarm-2-launch.sh --profile NAME                   # or --engine vllm
 ```
 
-Resolution order: `--profile` → `--engine` → `--stock` → the name in `ccc_config/rosters/.default` →
-`ccc_config/agents/`. A bare invocation that resolves through the default marker activates it. `--profile`
+Resolution order: `--profile` → `--engine` → `--stock` → the name in `DATA/config/rosters/.default` →
+`DATA/config/agents/`. A bare invocation that resolves through the default marker activates it. `--profile`
 and `--engine` together is an error, because a profile already fixes its engine.
 
 **No default is shipped.** The `.default` / `.default-<engine>` markers are per-machine state, gitignored, and
 written only by `--set-default` or `--engine`. Do not track them: that once imposed one machine's roster on
 every checkout, and bare launches failed configure on a Mac without its models. On a fresh checkout, a bare
 `cofiswarm-2-launch.sh` leaves `swarm-config.json` untouched and a bare `build_swarm_config.py` builds the stock
-`ccc_config/agents/`.
+`DATA/config/agents/`.
 
 **No profiles are shipped either.** The old ones were each tuned for one GPU. The proxy now sizes any roster to
 its machine, so the stock roster is the default everywhere. `--engine X` with no profile using X is a clear
-error ("no roster profile uses the X engine"). To write a profile, see `ccc_config/rosters/README.md`.
+error ("no roster profile uses the X engine"). To write a profile, see `DATA/config/rosters/README.md`.
 
 ## Engine selection is stack-wide, not per agent
 
@@ -50,7 +54,7 @@ modelled at the profile layer (`ccc_scripts/swarm_profiles.py`).
 - `--engine X` resolves to the profile in `.default-X`, else the sole profile using X. Ambiguity is an error,
   because picking one of several llama rosters would silently change which models load.
 - `--engine` is sticky: it rewrites `.default` and `.default-<engine>`, so the next bare launch keeps the choice.
-- Mixed-engine rosters are still supported and tested (`ccc_ui/src/components/mixedEngines.test.js` covers
+- Mixed-engine rosters are still supported and tested (`UI/src/components/mixedEngines.test.js` covers
   engine-segregated port groups, per-engine KV accounting and 200-case stress runs). They need more VRAM than
   one card has unless the card is large.
 
@@ -67,12 +71,12 @@ every agent. Per-agent override stays in `EditAgentModal`.
 ## swarm-config.json
 
 - **Activation swaps `agents[]` only and preserves `coordinator`/`ui`/`rag`.** The live file accumulates modes
-  and presets saved at runtime (~13 KB of coordinator block against the ~0.9 KB `ccc_config/coordinator.json`
+  and presets saved at runtime (~13 KB of coordinator block against the ~0.9 KB `DATA/config/coordinator.json`
   generates), so overwriting it would delete them. Stock builds (bare or `--stock`) go through the same
   `activate()`.
 - **`./swarm-config.json` is the only assembled file** (gitignored); roster directories are tracked. `--profile
   X` alone builds and validates without writing, and `--activate` writes it. Nothing is mirrored into
-  `ccc_ui/public/`.
+  `UI/public/`.
 - The UI reads the roster from the proxy (`/api/swarm-config`) with no static fallback, so proxy down means
   "offline", not a stale snapshot. Sizing is the live memory map (`GET /api/memory`), not a 12/16/32 GB config
   file.

@@ -1,0 +1,21 @@
+{
+  "agent_id": "tester",
+  "context": 1024,
+  "ctx_cap": 8192,
+  "description": "Writes and evaluates tests, verifies correctness and edge cases",
+  "engine": "llama",
+  "extra_args": [],
+  "flash_attn": true,
+  "gpu_layers": 99,
+  "max_tokens": 1024,
+  "model": "${MATRIX_MODEL_DIR}/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+  "name": "tester",
+  "parallel": 4,
+  "port": 8084,
+  "read_timeout_secs": 150,
+  "server_group": "utility",
+  "system_prompt_file": "tester.md",
+  "tags": [
+    "review"
+  ]
+}

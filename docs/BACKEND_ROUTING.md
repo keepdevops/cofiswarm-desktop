@@ -9,7 +9,7 @@ Pluggable inference backends and an opt-in smart router for sequential modes on 
 | `llama_metal` | `BackendId::LlamaMetal` | HTTP → `llama-server` (Metal GPU layers) |
 | `python_mlx` | `BackendId::PythonMlx` | HTTP → `mlx_lm.server` |
 
-Implementation: `ccc_code/cpp/yyyyy/cpp_core/src/inference_backend.{h,cpp}`
+Implementation: `COMPUTE/cpp/yyyyy/cpp_core/src/inference_backend.{h,cpp}`
 
 ## Router
 
@@ -40,8 +40,7 @@ Values: `auto`, `llama_metal`, `python_mlx`, or omit for legacy.
 
 ```bash
 npm run build:bin
-# Tests are local-only: run these from a checkout that has ccc_test/.
-bash ccc_scripts/yyyyy/build_cpp_tests.sh
-(cd ccc_code/cpp/yyyyy/build-tests && ./test_backend_registry && ./test_backend_selection && ./test_backend_router && ./test_routing_decision_log)
-python3 -m pytest ccc_test/python/mlx_coordinator/test_mlx_backend_wrapper.py -q
+# Tests are local-only: run these from a checkout that has TESTS/.
+bash TESTS/compute/cpp/run.sh        # builds and runs every compute C++ test, routing included
+python3 -m pytest TESTS/compute/python/test_orchestrate_backend.py -q
 ```

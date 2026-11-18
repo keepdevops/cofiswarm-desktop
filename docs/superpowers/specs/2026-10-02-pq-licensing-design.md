@@ -167,7 +167,7 @@ installed"), and nothing for `valid`. Under `brewctl` in development there is no
 | `ccc_scripts/bin/license/keys.mjs` | production `desktop-*` kid → public keys only |
 | `ccc_scripts/bin/license/cli.mjs` | `install` / `show` / `request` |
 | `ccc_scripts/bin/cofiswarm-desktop.mjs` | wiring only |
-| `ccc_ui/src/components/LicenseBanner.js` (mounted once in `App.js`) | banner, fetches `/license.json` once |
+| `UI/src/components/LicenseBanner.js` (mounted once in `App.js`) | banner, fetches `/license.json` once |
 
 Removed: `ccc_scripts/bin/license.mjs`, `ccc_scripts/bin/pubkey.pem`, `~/.matrix/license.key` support.
 `stage-dist.sh` copies `license/`. Install-script wording ("activate your license") is replaced.

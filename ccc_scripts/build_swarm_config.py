@@ -2,13 +2,13 @@
 """Generate swarm-config.json from config/coordinator.json + config/agents/*.json.
 
 swarm-config.json is the ONE assembled roster, a gitignored build artifact:
-edit per-agent files in ccc_config/agents/ (or a roster profile) and re-run.
+edit per-agent files in DATA/config/agents/ (or a roster profile) and re-run.
 Nothing else is written — no public/ mirror, no per-profile copies.
 
 ROSTER PROFILES
 ---------------
-Each agent is defined once, in ccc_config/agents/<name>.json. A profile in
-ccc_config/rosters/<name>/ holds placement-only files (model, backend, port,
+Each agent is defined once, in DATA/config/agents/<name>.json. A profile in
+DATA/config/rosters/<name>/ holds placement-only files (model, backend, port,
 context, ...) for the agents it places differently; see
 swarm_profiles.roster_agents. It exists because one GPU
 cannot host every model at once: which models are resident is a deployment
@@ -36,8 +36,9 @@ import sys
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parent.parent
-if str(_REPO / "ccc_inf") not in sys.path:
-    sys.path.insert(0, str(_REPO / "ccc_inf"))
+for _layer in ("COMPUTE", "DATA"):  # orchestration, cari_store
+    if str(_REPO / _layer) not in sys.path:
+        sys.path.insert(0, str(_REPO / _layer))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from orchestration.model_dir import default_model_dir as _default_model_dir  # noqa: E402
 from roster_load import (  # noqa: E402,F401  (re-exported: callers and tests use them here)
@@ -73,7 +74,7 @@ def safe_profile(name: str) -> str:
 def build(root: Path, profile: str | None = None) -> dict:
     """Assemble the monolith. The coordinator/ui/rag sections are shared across
     profiles — a profile varies the agent roster only, never the control plane."""
-    coord = load_json(root / "ccc_config" / "coordinator.json")
+    coord = load_json(root / "DATA/config" / "coordinator.json")
     out: dict = {
         "agents": load_roster(root, profile),
         "coordinator": coord.get("coordinator", {}),
@@ -93,7 +94,7 @@ def emit(root: Path, payload: str, name: str) -> None:
 
 # Sections a profile must NOT touch. The live swarm-config.json accumulates
 # modes and presets saved through the coordinator at runtime — its coordinator
-# block is an order of magnitude larger than the one ccc_config/coordinator.json
+# block is an order of magnitude larger than the one DATA/config/coordinator.json
 # generates. Overwriting it on a roster switch would silently delete every saved
 # mode and preset, so activation swaps `agents` and leaves these alone.
 CONTROL_PLANE_SECTIONS = ("coordinator", "ui", "rag")
@@ -122,7 +123,7 @@ def activate(root: Path, config: dict) -> None:
                  len(live.get("coordinator", {}).get("presets", {}) or {}))
     else:
         log.info("no existing swarm-config.json — writing control plane from "
-                 "ccc_config/coordinator.json")
+                 "DATA/config/coordinator.json")
     emit(root, json.dumps(merged, indent=2, sort_keys=True) + "\n", "swarm-config.json")
 
 
@@ -132,8 +133,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT,
                         help="repo root (default: parent of this script)")
     parser.add_argument("--profile", metavar="NAME", default=None,
-                        help="build from ccc_config/rosters/NAME/ instead of "
-                             "ccc_config/agents/ (built and checked; see --activate)")
+                        help="build from DATA/config/rosters/NAME/ instead of "
+                             "DATA/config/agents/ (built and checked; see --activate)")
     parser.add_argument("--activate", action="store_true",
                         help="with --profile: write it to swarm-config.json, making "
                              "this profile what the stack boots with")
@@ -144,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
                              "omitted, then exit")
     parser.add_argument("--stock", action="store_true",
                         help="ignore the default profile and build from "
-                             "ccc_config/agents/")
+                             "DATA/config/agents/")
     parser.add_argument("--engine", metavar="ID", default=None,
                         choices=list(ENGINES),
                         help="select the stack-wide inference engine "
@@ -200,7 +201,7 @@ def main(argv: list[str] | None = None) -> int:
             log.info("  %-12s %-7s %2d    %s", name, engine, count,
                      "<- default" if name == default else "")
         if default is None:
-            log.info("  (no default set — bare invocations use ccc_config/agents/)")
+            log.info("  (no default set — bare invocations use DATA/config/agents/)")
         active_engine = profile_engine(root, default) if default else "-"
         log.info("stack engine: %s", active_engine)
         log.info("active swarm-config.json: %s",
@@ -209,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     # Resolution order: explicit --profile, then --engine, then --stock, then the
-    # recorded default, then the historical ccc_config/agents/ roster.
+    # recorded default, then the historical DATA/config/agents/ roster.
     implicit_default = False
     if args.profile:
         profile = safe_profile(args.profile)
@@ -241,7 +242,7 @@ def main(argv: list[str] | None = None) -> int:
         # Not emit(): rewriting the whole file from coordinator.json deleted every
         # mode and preset saved at runtime. Stock swaps the roster like a profile.
         activate(root, config)
-        log.info("stock roster (ccc_config/agents/): %d agents", n)
+        log.info("stock roster (DATA/config/agents/): %d agents", n)
         return 0
 
     # A bare invocation that resolved through the default marker installs it —

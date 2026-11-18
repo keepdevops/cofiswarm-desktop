@@ -29,6 +29,9 @@ SLOTS_DIR="$(default_slots_dir)"
 SLOTS_RE="$(_ere "$SLOTS_DIR")"
 LLAMA_RE="$(apply_slots_pattern "$OWNED_LLAMA_PATTERN" "$SLOTS_RE")"
 MARKER_RE="$(apply_slots_pattern "$OWNED_MARKER_PATTERN" "$SLOTS_RE")"
+# The RAG embedding server carries its own marker (<slots>/embed) so the proxy's
+# sweeps leave it alone; this blunt instrument stops it too.
+EMBED_RE="$(apply_slots_pattern "$OWNED_EMBED_PATTERN" "$SLOTS_RE")"
 
 # The proxy/coordinator are spawned as <bin_dir>/proxy (see lifecycle/launch.py).
 pkill -f "${BIN_RE}/(proxy|coordinator)" 2>/dev/null || true
@@ -36,6 +39,7 @@ pkill -f "${BIN_RE}/(proxy|coordinator)" 2>/dev/null || true
 # The marker covers mlx_lm and vllm.entrypoints this stack spawned.
 pkill -f -- "$LLAMA_RE" 2>/dev/null || true
 pkill -f -- "$MARKER_RE" 2>/dev/null || true
+pkill -f -- "$EMBED_RE" 2>/dev/null || true
 # The vLLM engine worker retitles itself VLLM::EngineCore and drops the marker
 # while holding the GPU. The title is unique to that worker.
 pkill -f 'VLLM::' 2>/dev/null || true
@@ -70,7 +74,7 @@ _owned() {
         *"$REPO/"*|*"${BIN_DIR%/}/"*) return 0 ;;
         *orchestration.orchestrate.sidecar*|*orchestration.mlx_coordinator.sidecar*|*orchestration.files.service*|*rag-ingest-server.py*|*VLLM::*) return 0 ;;
     esac
-    printf '%s\n' "$cmd" | grep -Eq -- "${LLAMA_RE}|${MARKER_RE}"
+    printf '%s\n' "$cmd" | grep -Eq -- "${LLAMA_RE}|${MARKER_RE}|${EMBED_RE}"
 }
 
 # lsof is on macOS by default but optional on a minimal Linux install; ss

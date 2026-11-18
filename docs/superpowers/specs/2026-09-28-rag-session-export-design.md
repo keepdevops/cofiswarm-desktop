@@ -88,7 +88,7 @@ unless `--agents` sets the order.
 
 ## Section 2: components and data flow
 
-- **New `ccc_inf/orchestration/rag/session_export.py`** (target ≤ 200 lines).
+- **New `COMPUTE/orchestration/rag/session_export.py`** (target ≤ 200 lines).
   `store.py` is already 319 lines, so it is not extended. The module opens its
   own asyncpg pool using the same DSN resolution as `PgVectorStore`
   (`RAG_DSN` / `DEFAULT_DSN`), read-only queries only.
@@ -127,7 +127,7 @@ to `_` when stored). The prefix needs at least 4 characters.
 
 ## Section 4: testing
 
-Unit tests in `ccc_code/cpp/yyyyy/tests/test_rag_session_export.py`, following
+Unit tests in `COMPUTE/cpp/yyyyy/tests/test_rag_session_export.py`, following
 `test_brewctl_rag.py`: database mocked, no pgvector needed.
 
 - `reassemble`: overlapping windows rebuild the exact original; a single chunk;

@@ -12,9 +12,9 @@ COPY package.json package-lock.json* ./
 RUN npm ci --ignore-scripts
 
 COPY vite.config.mjs ./
-COPY ccc_ui ./ccc_ui
+COPY UI ./UI
 # stackPorts.js imports the port defaults from here.
-COPY ccc_config/stack-defaults.json ./ccc_config/stack-defaults.json
+COPY DATA/config/stack-defaults.json ./DATA/config/stack-defaults.json
 
 # Same-origin API via nginx → host proxy (inlined by Vite at build time)
 ARG VITE_API_BASE=/api

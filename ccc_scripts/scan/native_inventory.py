@@ -125,8 +125,8 @@ def vendored_headers(src_dir):
 
 
 def llama_server_path(repo):
-    """MATRIX_LLAMA_SERVER, else the stack default (ccc_config/stack-defaults.json)."""
-    with open(os.path.join(repo, "ccc_config", "stack-defaults.json")) as fh:
+    """MATRIX_LLAMA_SERVER, else the stack default (DATA/config/stack-defaults.json)."""
+    with open(os.path.join(repo, "DATA/config", "stack-defaults.json")) as fh:
         defaults = json.load(fh)
     default = os.environ.get("MATRIX_PREFIX", defaults["prefix"]) + defaults["llamaServer"]["suffix"]
     return os.environ.get("MATRIX_LLAMA_SERVER", default)
@@ -156,5 +156,5 @@ def llama_component(binary):
 
 
 def native_components(repo, dist):
-    src = os.path.join(repo, "ccc_code", "cpp", "yyyyy", "cpp_core", "src")
+    src = os.path.join(repo, "COMPUTE", "cpp", "yyyyy", "cpp_core", "src")
     return bundled_libs(dist) + vendored_headers(src) + llama_server(repo)

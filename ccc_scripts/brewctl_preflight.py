@@ -8,7 +8,7 @@ cofiswarm-2-launch.sh guards against this; calling brewctl directly did not.
 
 Checked before anything from `orchestration` is imported. The list is what
 brewctl itself loads at startup (measured with --help in vllm-env); the rest
-of ccc_inf/orchestration/requirements.txt is only needed by the services.
+of COMPUTE/orchestration/requirements.txt is only needed by the services.
 """
 from __future__ import annotations
 

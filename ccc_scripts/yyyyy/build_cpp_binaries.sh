@@ -7,9 +7,15 @@ echo "ROOT=${ROOT}"
 mkdir -p "$ROOT/build/modes"
 
 # C++ sources live under cpp_core/src/ (moved from src2/ in Phase 1).
-# ROOT is ccc_code/cpp/yyyyy: build:bin and build-dist.sh run this script from
-# a copy in ccc_code/cpp/yyyyy/_distbuild/, never from ccc_scripts/yyyyy/.
+# ROOT is COMPUTE/cpp/yyyyy: build:bin and build-dist.sh run this script from
+# a copy in COMPUTE/cpp/yyyyy/_distbuild/, never from ccc_scripts/yyyyy/.
 CPP_SRC="$ROOT/cpp_core/src"
+# Data-layer repositories (header-only cari_store/*.h), at the repo root.
+DATA_INC="$(cd "$ROOT/../../.." && pwd)/DATA/cpp"
+[ -d "$DATA_INC/cari_store" ] || { echo "❌ $DATA_INC/cari_store not found" >&2; exit 1; }
+# Bundled third-party headers (json.hpp, httplib.h), shared by compute and data.
+TP_INC="$(cd "$ROOT/../../.." && pwd)/third_party"
+[ -f "$TP_INC/json.hpp" ] || { echo "❌ $TP_INC/json.hpp not found" >&2; exit 1; }
 [ -d "$CPP_SRC" ] || { echo "❌ $CPP_SRC not found — run via 'npm run build:bin', not from ccc_scripts/yyyyy/" >&2; exit 1; }
 
 # Source lists live in build_cpp_sources.sh. This script is usually run from a
@@ -30,7 +36,7 @@ fi
 # installs resolve from.
 #
 # It is NOT simply "$ROOT/.." — `npm run build:bin` copies this script into
-# ccc_code/cpp/yyyyy/_distbuild/, which makes ROOT=ccc_code/cpp/yyyyy and
+# COMPUTE/cpp/yyyyy/_distbuild/, which makes ROOT=COMPUTE/cpp/yyyyy and
 # ROOT/../package.json a path that does not exist. That silently stamped every
 # npm-driven build as "dev". Resolve it by walking up to the package.json that
 # actually belongs to this product, and say so loudly when it can't be found.
@@ -142,7 +148,7 @@ if [ "${#SRCS[@]}" -eq 0 ]; then
   echo "❌ No sources under cpp_core/src/modes/*.cpp" >&2
   exit 1
 fi
-CXX_FLAGS=(-std=c++17 -O2 -I"$CPP_SRC")
+CXX_FLAGS=(-std=c++17 -O2 -I"$CPP_SRC" -I"$DATA_INC" -I"$TP_INC")
 compile_all "$ROOT/build/modes"
 rm -f "$ROOT/build/libmatrix_modes.a"
 ar rcs "$ROOT/build/libmatrix_modes.a" "${OBJS[@]}"
@@ -261,7 +267,7 @@ fi
 SRCS=("${COORDINATOR_SRCS[@]}" "${MLX_SOURCES[@]}" "${INPROC_SOURCES[@]}")
 CXX_FLAGS=(-std=c++17 -O2 -pthread "${VERSION_FLAG[@]}" "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}"
            "${INPROC_FLAGS[@]}" "${INPROC_INCLUDES[@]}" "${PROM_INC_FLAGS[@]}" "${PQ_INC_FLAGS[@]}"
-           -I"$CPP_SRC")
+           -I"$CPP_SRC" -I"$DATA_INC" -I"$TP_INC")
 compile_all "$ROOT/build/obj/coordinator"
 "$CXX_BIN" -std=c++17 -O2 -pthread "${SANITIZE_FLAGS[@]}" -o "$ROOT/coordinator" \
    "${OBJS[@]}" "$ROOT/build/blake2b.o" \
@@ -270,7 +276,7 @@ compile_all "$ROOT/build/obj/coordinator"
 
 echo "Building proxy..."
 SRCS=("${PROXY_SRCS[@]}")
-CXX_FLAGS=(-std=c++17 -O2 -pthread -I"$CPP_SRC")
+CXX_FLAGS=(-std=c++17 -O2 -pthread -I"$CPP_SRC" -I"$DATA_INC" -I"$TP_INC")
 compile_all "$ROOT/build/obj/proxy"
 "$CXX_BIN" -std=c++17 -O2 -pthread -o "$ROOT/proxy" "${OBJS[@]}"
 

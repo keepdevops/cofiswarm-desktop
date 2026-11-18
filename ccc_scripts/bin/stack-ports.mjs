@@ -1,4 +1,4 @@
-// Desktop stack ports. Numbers come from ccc_config/stack-defaults.json.
+// Desktop stack ports. Numbers come from DATA/config/stack-defaults.json.
 // Copied next to the launcher by stage-dist.sh; import it as ./stack-ports.mjs.
 import { readFileSync } from 'fs';
 import { homedir } from 'os';
@@ -7,10 +7,10 @@ import { fileURLToPath } from 'url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 // Repo checkout, npm package, dist tarball — in that order. The npm package
-// ships dist/config/ but not ccc_config/, so without the middle entry an
+// ships dist/config/ but not DATA/config/, so without the middle entry an
 // installed cofiswarm-desktop exited at import time.
 const candidates = [
-  join(here, '..', '..', 'ccc_config', 'stack-defaults.json'),  // repo: ccc_scripts/bin/
+  join(here, '..', '..', 'DATA/config', 'stack-defaults.json'),  // repo: ccc_scripts/bin/
   join(here, '..', '..', 'dist', 'config', 'stack-defaults.json'),  // npm: ccc_scripts/bin/
   join(here, 'config', 'stack-defaults.json'),  // tarball: dist/
 ];
@@ -29,7 +29,8 @@ if (!defaultsPath) {
 const defaults = JSON.parse(readFileSync(defaultsPath, 'utf8'));
 
 export const STACK_PORTS = defaults.ports.map((entry) => [entry.name, entry.default, entry.label]);
-export const DYNAMIC_PORT_BASE = defaults.dynamicPortBase;
+// { first, last }: engine ports the proxy auto-assigns, skipping the named ports.
+export const DYNAMIC_PORTS = defaults.dynamicPorts;
 export const DEFAULT_ACTIVE_CONFIG = defaults.activeConfig;
 // { default, legacy[] }: the model root and the older roots path_expand rewrites.
 export const MODEL_DIR_DEFAULTS = defaults.modelDir;

@@ -30,7 +30,7 @@ def build_parser(rag_default: str) -> argparse.ArgumentParser:
                              "roster profile, activates it, and makes the choice "
                              "sticky for the next bare launch")
         sp.add_argument("--profile", metavar="NAME", default=None,
-                        help="activate an exact roster from ccc_config/rosters/NAME/ "
+                        help="activate an exact roster from DATA/config/rosters/NAME/ "
                              "(a profile already fixes its own engine, so this is "
                              "mutually exclusive with --engine)")
 

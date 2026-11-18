@@ -4,8 +4,8 @@
 
 | File | Tracked | Purpose |
 |------|---------|---------|
-| `ccc_config/coordinator.json` | yes | Coordinator modes, presets, RAG defaults |
-| `ccc_config/agents/*.json` | yes | Per-agent source of truth |
+| `DATA/config/coordinator.json` | yes | Coordinator modes, presets, RAG defaults |
+| `DATA/config/agents/*.json` | yes | Per-agent source of truth |
 | `swarm-config.json` | no (gitignored) | Runtime monolith read by C++ coordinator |
 | `public/swarm-config.json` | no | UI static copy from build script |
 

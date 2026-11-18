@@ -3,7 +3,9 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-EDITOR_PATH="${REPO_ROOT}/ccc_ui/tools/swarmconfig-editor.html"
+# A file:// dev tool that reads and writes swarm-config.json itself, so it lives
+# with the scripts, not in the presentation layer (UI/).
+EDITOR_PATH="${REPO_ROOT}/ccc_scripts/tools/swarmconfig-editor.html"
 
 if [[ ! -f "${EDITOR_PATH}" ]]; then
   echo "Standalone editor not found at: ${EDITOR_PATH}" >&2

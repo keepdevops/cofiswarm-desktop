@@ -31,8 +31,8 @@ find "$DIST/web" -name '*.map' -delete
 
 # coordinator.json — the launcher stages this into the run dir so the proxy's
 # configure + port-write paths (config/coordinator.json) resolve.
-cp "$ROOT/ccc_config/coordinator.json"              "$DIST/config/coordinator.json"
-cp "$ROOT/ccc_config/stack-defaults.json"           "$DIST/config/stack-defaults.json"
+cp "$ROOT/DATA/config/coordinator.json"              "$DIST/config/coordinator.json"
+cp "$ROOT/DATA/config/stack-defaults.json"           "$DIST/config/stack-defaults.json"
 
 # ── Python sidecars: orchestrate (:3003) + rag-ingest (:8001) ─────────────────
 # Mirror the repo's relative layout (orchestration/ + scripts/rag-ingest-server.py)
@@ -41,13 +41,15 @@ cp "$ROOT/ccc_config/stack-defaults.json"           "$DIST/config/stack-defaults
 # __pycache__ are pruned so dist/python mirrors the test-free dist/bin.
 rm -rf "$DIST/python"
 mkdir -p "$DIST/python/scripts"
-cp -R "$ROOT/ccc_inf/orchestration"               "$DIST/python/orchestration"
-cp -R "$ROOT/ccc_inf/backends"                    "$DIST/python/backends"
+cp -R "$ROOT/COMPUTE/orchestration"               "$DIST/python/orchestration"
+cp -R "$ROOT/COMPUTE/backends"                    "$DIST/python/backends"
+# Data-layer repositories, imported by orchestration as top-level cari_store.
+cp -R "$ROOT/DATA/cari_store"                 "$DIST/python/cari_store"
 # config/agents/*.json + coordinator.json — SwarmFactory loads these relative to
 # the package root (dist/python/config) at sidecar startup.
-cp -R "$ROOT/ccc_config"                      "$DIST/python/config"
+cp -R "$ROOT/DATA/config"                      "$DIST/python/config"
 cp "$ROOT/ccc_scripts/rag-ingest-server.py"   "$DIST/python/scripts/"
-cp "$ROOT/ccc_inf/orchestration/requirements.txt" "$DIST/python/requirements.txt"
+cp "$ROOT/COMPUTE/orchestration/requirements.txt" "$DIST/python/requirements.txt"
 find "$DIST/python" -type d -name '__pycache__' -prune -exec rm -rf {} +
 find "$DIST/python" -type d -name 'tests'        -prune -exec rm -rf {} +
 find "$DIST/python" -type f \( -name 'test_*.py' -o -name '*_test.py' -o -name 'conftest.py' \) -delete

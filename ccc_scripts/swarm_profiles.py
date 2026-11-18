@@ -1,8 +1,8 @@
 """Roster profiles and the stack-wide inference engine.
 
-Each agent exists ONCE, in ccc_config/agents/<name>.json: who it is (name,
+Each agent exists ONCE, in DATA/config/agents/<name>.json: who it is (name,
 system_prompt, description, ...) plus its stock placement. A profile under
-ccc_config/rosters/<name>/ holds a file only for agents it places differently,
+DATA/config/rosters/<name>/ holds a file only for agents it places differently,
 and that file carries placement fields only (model, backend, port, context,
 ...). It REPLACES the agent's stock placement as a whole — nothing is mixed
 field by field, so a stock `--device none` cannot leak into a vLLM profile.
@@ -24,21 +24,22 @@ stagger) silently misses it.
 """
 from __future__ import annotations
 
-import json
 import logging
 import platform
 import sys
 from pathlib import Path
 
+from cari_store import AgentsRepo
+
 log = logging.getLogger("swarm_profiles")
 
-ROSTERS_SUBDIR = Path("ccc_config") / "rosters"
-STOCK_SUBDIR = Path("ccc_config") / "agents"
+ROSTERS_SUBDIR = Path("DATA/config") / "rosters"
+STOCK_SUBDIR = Path("DATA/config") / "agents"
 
-# Who an agent is. These live only in ccc_config/agents/; every other field is
+# Who an agent is. These live only in DATA/config/agents/; every other field is
 # placement and may differ per profile.
 IDENTITY_FIELDS = frozenset({
-    "name", "agent_id", "description", "system_prompt", "tags",
+    "name", "agent_id", "description", "system_prompt", "system_prompt_file", "tags",
     "max_tokens", "read_timeout_secs",
 })
 
@@ -54,7 +55,7 @@ def mlx_unsupported_reason() -> str | None:
     """Why MLX cannot run on this host, or None where it can (Apple Silicon only).
 
     Mirrored in orchestration/lifecycle/_env.py for the RAG embedder; kept as
-    two copies because tests import this module without ccc_inf on the path.
+    two copies because tests import this module without COMPUTE on the path.
     """
     if sys.platform == "darwin" and platform.machine() == "arm64":
         return None
@@ -87,22 +88,24 @@ def profile_dir(root: Path, name: str) -> Path:
 def roster_agents(root: Path, name: str | None = None) -> list[tuple[Path, dict]]:
     """(source file, agent dict) for every agent in the stock roster or in
     profile NAME. Raises ValueError for a malformed profile, OSError /
-    json.JSONDecodeError for an unreadable file."""
+    json.JSONDecodeError for an unreadable file. A stock agent's
+    system_prompt_file is inlined as system_prompt (cari_store.AgentsRepo)."""
+    repo = AgentsRepo(root / STOCK_SUBDIR)
     stock = sorted((root / STOCK_SUBDIR).glob("*.json"))
     if name is None:
-        return [(p, json.loads(p.read_text())) for p in stock]
+        return [(p, repo.load(p)) for p in stock]
     pdir = profile_dir(root, name)
     stray = sorted(p.name for p in pdir.glob("*.json") if not (root / STOCK_SUBDIR / p.name).is_file())
     if stray:
         raise ValueError(f"profile {name!r} places agents that are not in {STOCK_SUBDIR}: {', '.join(stray)}")
     out = []
     for path in stock:
-        base = json.loads(path.read_text())
+        base = repo.load(path)
         override = pdir / path.name
         if not override.is_file():
             out.append((path, base))
             continue
-        placement = json.loads(override.read_text())
+        placement = repo.read_raw(override)
         restated = sorted(IDENTITY_FIELDS & placement.keys())
         if restated:
             raise ValueError(f"{override}: identity fields {restated} belong only in {STOCK_SUBDIR}/{path.name}")
@@ -160,7 +163,7 @@ def _read_marker(root: Path, marker: Path) -> str | None:
                       "removed (%s) — delete it by hand", marker, name, exc)
             return None
         log.warning("%s named profile %r, which no longer exists — removed the marker; "
-                    "using the stock roster (ccc_config/agents/)", marker, name)
+                    "using the stock roster (DATA/config/agents/)", marker, name)
         return None
     return name
 

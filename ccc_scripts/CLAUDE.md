@@ -68,7 +68,7 @@ npm run build:bin                              # C++ binaries
 
 ## Model catalog
 
-`ccc_config/model-catalog.json` is the one table of what can be fetched. `models_hf.sh` (llama) and
+`DATA/config/model-catalog.json` is the one table of what can be fetched. `models_hf.sh` (llama) and
 `vllm-models.sh` (vllm) read it through `model_catalog.py` (`--list`, `--model ID`, `--skip ID`).
 
 What is on disk comes from the proxy scan, `GET /api/models`. The UI uses only that; there is no static
@@ -79,7 +79,7 @@ unmeasured, not zero.
 
 vLLM is optional and self-contained. Delete these three and the stack is unchanged: the conda env
 `matrix-vllm`, the weights under `$MATRIX_MODEL_DIR/vllm/` (never the GGUF tree), and your own roster profile
-(`ccc_config/rosters/README.md` has a vLLM placement example). No vLLM profile is shipped; the UI's Stack
+(`DATA/config/rosters/README.md` has a vLLM placement example). No vLLM profile is shipped; the UI's Stack
 engine selector can also switch a roster to vLLM.
 
 The C++ side needs no changes: `proxy_configure_spawn.cpp` branches per port group,

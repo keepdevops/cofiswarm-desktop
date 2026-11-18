@@ -26,7 +26,7 @@ err()  { echo "[build-cmake] ERROR: $*" >&2; }
 ROOT="$(cd "$(dirname "$0")" && while [ ! -f package.json ] && [ "$PWD" != / ]; do cd ..; done && pwd)"
 [ -f "$ROOT/package.json" ] || { err "could not locate repo root (no package.json above $0)"; exit 1; }
 
-CPP_TREE="$ROOT/ccc_code/cpp/yyyyy"
+CPP_TREE="$ROOT/COMPUTE/cpp/yyyyy"
 [ -f "$CPP_TREE/CMakeLists.txt" ] || { err "missing $CPP_TREE/CMakeLists.txt — incomplete checkout?"; exit 1; }
 
 python3 "$ROOT/ccc_scripts/gen_stack_defaults.py" \

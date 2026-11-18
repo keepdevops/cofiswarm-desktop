@@ -22,7 +22,7 @@
 - Styling uses design tokens only (`var(--cf-gold)`, `var(--space-xs)`, …); no hard-coded colours or spacing.
 - Internal names keep the `matrix` prefix; do not rename anything (`CLAUDE.md`, product split).
 - Before any git work, read and append to `.cursor/rules/claude-coordination.mdc` (the Cursor agent shares this checkout).
-- Commit only the files each task names. `ccc_config/agents/openhands.json` is staged as a deletion from earlier work; do not sweep it into these commits (`git commit -- <paths>`).
+- Commit only the files each task names. `DATA/config/agents/openhands.json` is staged as a deletion from earlier work; do not sweep it into these commits (`git commit -- <paths>`).
 
 ## Review Focus
 
@@ -38,30 +38,30 @@
 
 | File | Change | Responsibility |
 |---|---|---|
-| `ccc_code/cpp/yyyyy/tests/conftest.py` | modify | `_modes` fixture param; `log_path` on the harness |
-| `ccc_code/cpp/yyyyy/tests/test_streaming.py` | modify | graph-execution tests run on graph modes |
-| `ccc_code/cpp/yyyyy/tests/test_modes.py` | modify | edge round-trip tests run on a graph mode |
-| `ccc_code/cpp/yyyyy/tests/test_builtin_mode_edges.py` | create | the new rules: 400, ignore with warning, `kind` |
-| `ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_modes_put.cpp` | modify | reject edges/rounds on built-ins |
-| `ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream_graph.cpp` | modify | `graph_mode_active` ignores built-ins |
-| `ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream_modes.h` | modify | `graph_mode_active` signature |
-| `ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream.cpp` | modify | pass the mode name |
-| `ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_modes.cpp` | modify | `kind` / `base_mode` in `GET /api/modes` |
-| `ccc_ui/src/layouts/coordinator/coordinatorLaunchTarget.js` | create | `launchTarget`, `describeLaunchTarget`, `BUILTIN_MODES` |
-| `ccc_ui/src/layouts/coordinator/coordinatorLaunchPersist.js` | create | post-deploy save and activate (moved out of the layout) |
-| `ccc_ui/src/layouts/coordinator/CoordinatorLayout.js` | modify | use the two modules; drop the `setModeEdges` override |
-| `ccc_ui/src/hooks/useCoordinatorRefresh.js` | modify | `handleModeChange` returns a boolean and refreshes modes |
-| `ccc_ui/src/api/modesApi.js` | modify | delete `setModeEdges` |
-| `ccc_ui/src/layouts/coordinator/GraphPresetBar.js` | modify | label from `launchTarget`; reserved-name guard |
-| `ccc_ui/src/layouts/coordinator/ConfigureAgents.js` | modify | pass `launchTarget` through |
-| `ccc_ui/src/layouts/coordinator/Workspace.js` | modify | `◆ graph` badge |
-| `ccc_ui/src/layouts/coordinator/coordinator-screens.css` | modify | `--graph` label and badge styles |
+| `COMPUTE/cpp/yyyyy/tests/conftest.py` | modify | `_modes` fixture param; `log_path` on the harness |
+| `COMPUTE/cpp/yyyyy/tests/test_streaming.py` | modify | graph-execution tests run on graph modes |
+| `COMPUTE/cpp/yyyyy/tests/test_modes.py` | modify | edge round-trip tests run on a graph mode |
+| `COMPUTE/cpp/yyyyy/tests/test_builtin_mode_edges.py` | create | the new rules: 400, ignore with warning, `kind` |
+| `COMPUTE/cpp/yyyyy/cpp_core/src/coordinator_routes_modes_put.cpp` | modify | reject edges/rounds on built-ins |
+| `COMPUTE/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream_graph.cpp` | modify | `graph_mode_active` ignores built-ins |
+| `COMPUTE/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream_modes.h` | modify | `graph_mode_active` signature |
+| `COMPUTE/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream.cpp` | modify | pass the mode name |
+| `COMPUTE/cpp/yyyyy/cpp_core/src/coordinator_routes_modes.cpp` | modify | `kind` / `base_mode` in `GET /api/modes` |
+| `UI/src/layouts/coordinator/coordinatorLaunchTarget.js` | create | `launchTarget`, `describeLaunchTarget`, `BUILTIN_MODES` |
+| `UI/src/layouts/coordinator/coordinatorLaunchPersist.js` | create | post-deploy save and activate (moved out of the layout) |
+| `UI/src/layouts/coordinator/CoordinatorLayout.js` | modify | use the two modules; drop the `setModeEdges` override |
+| `UI/src/hooks/useCoordinatorRefresh.js` | modify | `handleModeChange` returns a boolean and refreshes modes |
+| `UI/src/api/modesApi.js` | modify | delete `setModeEdges` |
+| `UI/src/layouts/coordinator/GraphPresetBar.js` | modify | label from `launchTarget`; reserved-name guard |
+| `UI/src/layouts/coordinator/ConfigureAgents.js` | modify | pass `launchTarget` through |
+| `UI/src/layouts/coordinator/Workspace.js` | modify | `◆ graph` badge |
+| `UI/src/layouts/coordinator/coordinator-screens.css` | modify | `--graph` label and badge styles |
 | `CLAUDE.md` | modify | one Gotchas bullet |
 
 **Commands used throughout**
 
-- Build the C++ binaries (from the repo root): `npm run build:bin`. This writes `ccc_code/cpp/yyyyy/coordinator`, which pytest runs, and copies it to `dist/bin/`.
-- Run C++ tests (from `ccc_code/cpp/yyyyy`): `python3 -m pytest tests/<file>.py -v`. They bind port 18000; the dev stack on 8000 is unaffected.
+- Build the C++ binaries (from the repo root): `npm run build:bin`. This writes `COMPUTE/cpp/yyyyy/coordinator`, which pytest runs, and copies it to `dist/bin/`.
+- Run C++ tests (from `COMPUTE/cpp/yyyyy`): `python3 -m pytest tests/<file>.py -v`. They bind port 18000; the dev stack on 8000 is unaffected.
 - Run UI tests (from the repo root): `CI=true npm test -- --testPathPattern='<pattern>'`.
 - Activate the control-plane env first: `conda activate vllm-env`.
 
@@ -72,8 +72,8 @@
 These tests write edges onto `flat` / `cascade`, which Task 2 forbids. Move them onto graph modes first, against the **current** binary, so they stay green, and so Tasks 2–3 change behaviour without also changing the tests' meaning. This task only changes tests.
 
 **Files:**
-- Modify: `ccc_code/cpp/yyyyy/tests/test_streaming.py` (the four `test_stream_graph_*` tests, ~lines 106–186)
-- Modify: `ccc_code/cpp/yyyyy/tests/test_modes.py` (the edge tests, ~lines 234–292)
+- Modify: `COMPUTE/cpp/yyyyy/tests/test_streaming.py` (the four `test_stream_graph_*` tests, ~lines 106–186)
+- Modify: `COMPUTE/cpp/yyyyy/tests/test_modes.py` (the edge tests, ~lines 234–292)
 
 **Interfaces:**
 - Produces: `_graph_mode(matrix, name, edges, rounds=None, roster=None, base_mode='flat')` in `test_streaming.py`, and `_make_graph_mode(matrix, name='g1')` in `test_modes.py`. Each test file keeps its own helper, since neither is shared.
@@ -245,7 +245,7 @@ Keep the `# ----` separator line that sat above the old header comment.
 
 - [ ] **Step 4: Run against the current binary and confirm they pass**
 
-Run (from `ccc_code/cpp/yyyyy`): `python3 -m pytest tests/test_streaming.py tests/test_modes.py -v`
+Run (from `COMPUTE/cpp/yyyyy`): `python3 -m pytest tests/test_streaming.py tests/test_modes.py -v`
 Expected: all PASS. Graph modes already execute edges today, so behaviour is unchanged.
 
 - [ ] **Step 5: Check sizes and commit**
@@ -253,10 +253,10 @@ Expected: all PASS. Graph modes already execute edges today, so behaviour is unc
 Run: `wc -l tests/test_streaming.py tests/test_modes.py`. Expected: both ≤ 300. `test_modes.py` grows by about 6 lines from 292; if it passes 300, move `_make_graph_mode` and the five edge tests into `tests/test_graph_mode_edges.py` instead.
 
 ```bash
-git add ccc_code/cpp/yyyyy/tests/test_streaming.py ccc_code/cpp/yyyyy/tests/test_modes.py
+git add COMPUTE/cpp/yyyyy/tests/test_streaming.py COMPUTE/cpp/yyyyy/tests/test_modes.py
 git commit -m "Run graph-execution tests on graph modes, not built-in modes.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ccc_code/cpp/yyyyy/tests/test_streaming.py ccc_code/cpp/yyyyy/tests/test_modes.py
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- COMPUTE/cpp/yyyyy/tests/test_streaming.py COMPUTE/cpp/yyyyy/tests/test_modes.py
 ```
 
 ---
@@ -264,9 +264,9 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ccc_code/cpp/yyyyy/t
 ### Task 2: Coordinator rejects edges and rounds on built-in modes
 
 **Files:**
-- Modify: `ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_modes_put.cpp` (after the `has_order` 400 block, ~line 37)
-- Modify: `ccc_code/cpp/yyyyy/tests/conftest.py` (`_modes` param, `log_path`)
-- Create: `ccc_code/cpp/yyyyy/tests/test_builtin_mode_edges.py`
+- Modify: `COMPUTE/cpp/yyyyy/cpp_core/src/coordinator_routes_modes_put.cpp` (after the `has_order` 400 block, ~line 37)
+- Modify: `COMPUTE/cpp/yyyyy/tests/conftest.py` (`_modes` param, `log_path`)
+- Create: `COMPUTE/cpp/yyyyy/tests/test_builtin_mode_edges.py`
 - Modify: `docs/superpowers/specs/2026-10-15-graph-mode-separation-design.md` (hint wording: `PUT`, not `POST`)
 
 **Interfaces:**
@@ -410,7 +410,7 @@ In `coordinator_routes_modes_put.cpp`, add `#include "coordinator_custom_modes.h
 - [ ] **Step 5: Build, then run the new and migrated tests**
 
 Run (repo root): `npm run build:bin`
-Run (`ccc_code/cpp/yyyyy`): `python3 -m pytest tests/test_builtin_mode_edges.py tests/test_modes.py tests/test_streaming.py tests/test_graphs.py -v`
+Run (`COMPUTE/cpp/yyyyy`): `python3 -m pytest tests/test_builtin_mode_edges.py tests/test_modes.py tests/test_streaming.py tests/test_graphs.py -v`
 Expected: all PASS.
 
 - [ ] **Step 6: Fix the spec's hint wording**
@@ -420,10 +420,10 @@ In the spec, under **1a**, change the hint line to `"hint": "save the graph as a
 - [ ] **Step 7: Commit**
 
 ```bash
-git add ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_modes_put.cpp ccc_code/cpp/yyyyy/tests/conftest.py ccc_code/cpp/yyyyy/tests/test_builtin_mode_edges.py docs/superpowers/specs/2026-10-15-graph-mode-separation-design.md
+git add COMPUTE/cpp/yyyyy/cpp_core/src/coordinator_routes_modes_put.cpp COMPUTE/cpp/yyyyy/tests/conftest.py COMPUTE/cpp/yyyyy/tests/test_builtin_mode_edges.py docs/superpowers/specs/2026-10-15-graph-mode-separation-design.md
 git commit -m "Coordinator: refuse edges and rounds on built-in modes.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_modes_put.cpp ccc_code/cpp/yyyyy/tests/conftest.py ccc_code/cpp/yyyyy/tests/test_builtin_mode_edges.py docs/superpowers/specs/2026-10-15-graph-mode-separation-design.md
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- COMPUTE/cpp/yyyyy/cpp_core/src/coordinator_routes_modes_put.cpp COMPUTE/cpp/yyyyy/tests/conftest.py COMPUTE/cpp/yyyyy/tests/test_builtin_mode_edges.py docs/superpowers/specs/2026-10-15-graph-mode-separation-design.md
 ```
 
 ---
@@ -431,11 +431,11 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ccc_code/cpp/yyyyy/c
 ### Task 3: Ignore stale edges on built-in modes at dispatch
 
 **Files:**
-- Modify: `ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream_graph.cpp` (`graph_mode_active`, ~line 127)
-- Modify: `ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream_modes.h` (declaration, ~line 52)
-- Modify: `ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream.cpp` (call site, ~line 220)
-- Modify: `ccc_code/cpp/yyyyy/cpp_core/src/config/coordinator_config_validate_entries.h` (`validate_mode_entry`, the `edges` block ~line 85)
-- Modify: `ccc_code/cpp/yyyyy/tests/test_builtin_mode_edges.py`
+- Modify: `COMPUTE/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream_graph.cpp` (`graph_mode_active`, ~line 127)
+- Modify: `COMPUTE/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream_modes.h` (declaration, ~line 52)
+- Modify: `COMPUTE/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream.cpp` (call site, ~line 220)
+- Modify: `COMPUTE/cpp/yyyyy/cpp_core/src/config/coordinator_config_validate_entries.h` (`validate_mode_entry`, the `edges` block ~line 85)
+- Modify: `COMPUTE/cpp/yyyyy/tests/test_builtin_mode_edges.py`
 
 **Interfaces:**
 - Consumes: `matrix.log_text()` and the `'_modes'` fixture param from Task 2.
@@ -563,12 +563,12 @@ Do not set `r.ok = false`. Add `#include <string>` if it is not already reachabl
 
 - [ ] **Step 4: Confirm there are no other callers**
 
-Run (repo root): `grep -rn "graph_mode_active" ccc_code/cpp/yyyyy/cpp_core ccc_code/cpp/yyyyy/tests`
+Run (repo root): `grep -rn "graph_mode_active" COMPUTE/cpp/yyyyy/cpp_core COMPUTE/cpp/yyyyy/tests`
 Expected: only the header declaration, the definition, and the one call site. Update any other hit to pass a mode name.
 
 - [ ] **Step 5: Build and run the C++ suites**
 
-Run: `npm run build:bin`, then from `ccc_code/cpp/yyyyy`: `python3 -m pytest tests/test_builtin_mode_edges.py tests/test_streaming.py tests/test_graphs.py tests/test_modes.py -v`
+Run: `npm run build:bin`, then from `COMPUTE/cpp/yyyyy`: `python3 -m pytest tests/test_builtin_mode_edges.py tests/test_streaming.py tests/test_graphs.py tests/test_modes.py -v`
 Expected: all PASS.
 
 - [ ] **Step 6: Commit**
@@ -576,7 +576,7 @@ Expected: all PASS.
 ```bash
 git commit -m "Coordinator: built-in modes ignore stale edges at dispatch, with warnings at startup and dispatch.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ccc_code/cpp/yyyyy/cpp_core/src/config/coordinator_config_validate_entries.h ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream_graph.cpp ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream_modes.h ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream.cpp ccc_code/cpp/yyyyy/tests/test_builtin_mode_edges.py
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- COMPUTE/cpp/yyyyy/cpp_core/src/config/coordinator_config_validate_entries.h COMPUTE/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream_graph.cpp COMPUTE/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream_modes.h COMPUTE/cpp/yyyyy/cpp_core/src/coordinator_routes_architect_stream.cpp COMPUTE/cpp/yyyyy/tests/test_builtin_mode_edges.py
 ```
 
 ---
@@ -584,8 +584,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ccc_code/cpp/yyyyy/c
 ### Task 4: `GET /api/modes` reports `kind` and `base_mode`
 
 **Files:**
-- Modify: `ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_modes.cpp` (the `/api/modes` GET handler)
-- Modify: `ccc_code/cpp/yyyyy/tests/test_builtin_mode_edges.py`
+- Modify: `COMPUTE/cpp/yyyyy/cpp_core/src/coordinator_routes_modes.cpp` (the `/api/modes` GET handler)
+- Modify: `COMPUTE/cpp/yyyyy/tests/test_builtin_mode_edges.py`
 
 **Interfaces:**
 - Produces: each `/api/modes` entry is `{name, description, active, kind: "builtin"|"graph", base_mode?: string}`. Task 8 reads `kind` and `base_mode`.
@@ -659,7 +659,7 @@ Expected: all PASS.
 
 - [ ] **Step 5: Run the full C++ suite once**
 
-Run (from `ccc_code/cpp/yyyyy`): `bash tests/run.sh`
+Run (from `COMPUTE/cpp/yyyyy`): `bash tests/run.sh`
 Expected: no failures in tests that touch modes, graphs or streaming. Do not stash or check out other revisions to compare: the checkout is shared with the Cursor agent and carries a staged deletion. Record any failure outside modes/graphs/streaming in the task report, with the test name and first error line, rather than fixing it here.
 
 - [ ] **Step 6: Commit**
@@ -667,7 +667,7 @@ Expected: no failures in tests that touch modes, graphs or streaming. Do not sta
 ```bash
 git commit -m "Coordinator: /api/modes reports kind (builtin|graph) and base_mode.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ccc_code/cpp/yyyyy/cpp_core/src/coordinator_routes_modes.cpp ccc_code/cpp/yyyyy/tests/test_builtin_mode_edges.py
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- COMPUTE/cpp/yyyyy/cpp_core/src/coordinator_routes_modes.cpp COMPUTE/cpp/yyyyy/tests/test_builtin_mode_edges.py
 ```
 
 ---
@@ -675,8 +675,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ccc_code/cpp/yyyyy/c
 ### Task 5: `launchTarget`, the single launch decision
 
 **Files:**
-- Create: `ccc_ui/src/layouts/coordinator/coordinatorLaunchTarget.js`
-- Create: `ccc_ui/src/layouts/coordinator/coordinatorLaunchTarget.test.js`
+- Create: `UI/src/layouts/coordinator/coordinatorLaunchTarget.js`
+- Create: `UI/src/layouts/coordinator/coordinatorLaunchTarget.test.js`
 
 **Interfaces:**
 - Consumes: `PATTERN_TO_MODE` from `./coordinatorData`.
@@ -807,10 +807,10 @@ Expected: PASS (11 tests).
 - [ ] **Step 5: Commit**
 
 ```bash
-git add ccc_ui/src/layouts/coordinator/coordinatorLaunchTarget.js ccc_ui/src/layouts/coordinator/coordinatorLaunchTarget.test.js
+git add UI/src/layouts/coordinator/coordinatorLaunchTarget.js UI/src/layouts/coordinator/coordinatorLaunchTarget.test.js
 git commit -m "UI: launchTarget decides built-in vs graph mode in one place.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ccc_ui/src/layouts/coordinator/coordinatorLaunchTarget.js ccc_ui/src/layouts/coordinator/coordinatorLaunchTarget.test.js
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- UI/src/layouts/coordinator/coordinatorLaunchTarget.js UI/src/layouts/coordinator/coordinatorLaunchTarget.test.js
 ```
 
 ---
@@ -818,12 +818,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ccc_ui/src/layouts/c
 ### Task 6: Launch saves a graph mode instead of overriding a built-in mode
 
 **Files:**
-- Create: `ccc_ui/src/layouts/coordinator/coordinatorLaunchPersist.js`
-- Create: `ccc_ui/src/layouts/coordinator/coordinatorLaunchPersist.test.js`
-- Modify: `ccc_ui/src/layouts/coordinator/CoordinatorLayout.js` (import, ~lines 211–216, and the persist block in `handleLaunch`, ~lines 252–282)
-- Modify: `ccc_ui/src/hooks/useCoordinatorRefresh.js` (`handleModeChange`, ~line 94)
-- Modify: `ccc_ui/src/api/modesApi.js` (delete `setModeEdges`)
-- Modify: `ccc_ui/src/layouts/coordinator/CoordinatorLayout.relaunch.test.js` (drop the `setModeEdges` mock line)
+- Create: `UI/src/layouts/coordinator/coordinatorLaunchPersist.js`
+- Create: `UI/src/layouts/coordinator/coordinatorLaunchPersist.test.js`
+- Modify: `UI/src/layouts/coordinator/CoordinatorLayout.js` (import, ~lines 211–216, and the persist block in `handleLaunch`, ~lines 252–282)
+- Modify: `UI/src/hooks/useCoordinatorRefresh.js` (`handleModeChange`, ~line 94)
+- Modify: `UI/src/api/modesApi.js` (delete `setModeEdges`)
+- Modify: `UI/src/layouts/coordinator/CoordinatorLayout.relaunch.test.js` (drop the `setModeEdges` mock line)
 
 **Interfaces:**
 - Consumes: `launchTarget`, `describeLaunchTarget` (Task 5). `graphPresets` from `useGraphPresets`: `{ loadedName, loadedBase, payload(pattern, agents, edges, rounds, hasCycle), saveAs(name, payload) → Promise<boolean>, autosave(pattern, payload) → Promise<void> }`.
@@ -1005,7 +1005,7 @@ In `useCoordinatorRefresh.js`, replace `handleModeChange`:
   }, [activeModeRef, setActiveModeState, setModes, refreshModeReadiness, refreshModes]);
 ```
 
-Confirm `refreshModes` is defined above `handleModeChange` in the same hook (it is, ~line 37). Then run `grep -rn "onModeChange\|handleModeChange" ccc_ui/src --include=*.js | grep -v test` and check that no caller relied on it resolving `undefined`.
+Confirm `refreshModes` is defined above `handleModeChange` in the same hook (it is, ~line 37). Then run `grep -rn "onModeChange\|handleModeChange" UI/src --include=*.js | grep -v test` and check that no caller relied on it resolving `undefined`.
 
 - [ ] **Step 6: Wire the layout and remove the override**
 
@@ -1049,9 +1049,9 @@ In `CoordinatorLayout.js`:
 
 - [ ] **Step 7: Delete `setModeEdges` and its doc comment**
 
-In `ccc_ui/src/api/modesApi.js`, delete `export async function setModeEdges(…) { … }` and the `/** … */` comment directly above it. Then delete `modesApi.setModeEdges.mockResolvedValue({});` from `CoordinatorLayout.relaunch.test.js`.
+In `UI/src/api/modesApi.js`, delete `export async function setModeEdges(…) { … }` and the `/** … */` comment directly above it. Then delete `modesApi.setModeEdges.mockResolvedValue({});` from `CoordinatorLayout.relaunch.test.js`.
 
-Run: `grep -rn "setModeEdges" ccc_ui/src`
+Run: `grep -rn "setModeEdges" UI/src`
 Expected: no output.
 
 - [ ] **Step 8: Run the affected suites**
@@ -1061,7 +1061,7 @@ Expected: all PASS.
 
 - [ ] **Step 9: Check file sizes**
 
-Run: `wc -l ccc_ui/src/layouts/coordinator/CoordinatorLayout.js ccc_ui/src/layouts/coordinator/coordinatorLaunchPersist.js ccc_ui/src/hooks/useCoordinatorRefresh.js`
+Run: `wc -l UI/src/layouts/coordinator/CoordinatorLayout.js UI/src/layouts/coordinator/coordinatorLaunchPersist.js UI/src/hooks/useCoordinatorRefresh.js`
 Expected: `CoordinatorLayout.js` below its 422-line start; the persist block (~30 lines) moved out. It will still be over 300. Record the number in the task report. Splitting the layout further is not in this plan's scope; the spec only requires that it not grow.
 
 - [ ] **Step 10: Commit**
@@ -1069,7 +1069,7 @@ Expected: `CoordinatorLayout.js` below its 422-line start; the persist block (~3
 ```bash
 git commit -m "UI: Launch saves drawn edges as a graph mode, never onto a built-in mode.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ccc_ui/src/layouts/coordinator/coordinatorLaunchPersist.js ccc_ui/src/layouts/coordinator/coordinatorLaunchPersist.test.js ccc_ui/src/layouts/coordinator/CoordinatorLayout.js ccc_ui/src/hooks/useCoordinatorRefresh.js ccc_ui/src/api/modesApi.js ccc_ui/src/layouts/coordinator/CoordinatorLayout.relaunch.test.js
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- UI/src/layouts/coordinator/coordinatorLaunchPersist.js UI/src/layouts/coordinator/coordinatorLaunchPersist.test.js UI/src/layouts/coordinator/CoordinatorLayout.js UI/src/hooks/useCoordinatorRefresh.js UI/src/api/modesApi.js UI/src/layouts/coordinator/CoordinatorLayout.relaunch.test.js
 ```
 
 (Add the two new files with `git add` first.)
@@ -1079,10 +1079,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ccc_ui/src/layouts/c
 ### Task 7: Configure label shows the real launch target; reserved names refused
 
 **Files:**
-- Modify: `ccc_ui/src/layouts/coordinator/GraphPresetBar.js`
-- Modify: `ccc_ui/src/layouts/coordinator/ConfigureAgents.js` (~line 30 prop, ~line 266 pass-through)
-- Modify: `ccc_ui/src/layouts/coordinator/coordinator-screens.css` (after `.cf-graph__effmode--on`, ~line 137)
-- Modify: `ccc_ui/src/layouts/coordinator/GraphPresetBar.test.js`
+- Modify: `UI/src/layouts/coordinator/GraphPresetBar.js`
+- Modify: `UI/src/layouts/coordinator/ConfigureAgents.js` (~line 30 prop, ~line 266 pass-through)
+- Modify: `UI/src/layouts/coordinator/coordinator-screens.css` (after `.cf-graph__effmode--on`, ~line 137)
+- Modify: `UI/src/layouts/coordinator/GraphPresetBar.test.js`
 
 **Interfaces:**
 - Consumes: `launchTarget` result (Task 6 passes `launchTarget={target}`); `describeLaunchTarget`, `isReservedGraphName` (Task 5).
@@ -1167,7 +1167,7 @@ Replace the `effectiveMode` label block:
 
 Replace `effectiveMode = '',` with `launchTarget = null,` in the props, and `effectiveMode={effectiveMode}` with `launchTarget={launchTarget}` on `<GraphPresetBar>`.
 
-Run: `grep -rn "effectiveMode" ccc_ui/src`
+Run: `grep -rn "effectiveMode" UI/src`
 Expected: no output. Fix any remaining hit, test files included.
 
 - [ ] **Step 5: Add the style**
@@ -1189,7 +1189,7 @@ Expected: all PASS.
 ```bash
 git commit -m "UI: Configure label shows built-in vs graph mode; refuse reserved graph names.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ccc_ui/src/layouts/coordinator/GraphPresetBar.js ccc_ui/src/layouts/coordinator/GraphPresetBar.test.js ccc_ui/src/layouts/coordinator/ConfigureAgents.js ccc_ui/src/layouts/coordinator/coordinator-screens.css
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- UI/src/layouts/coordinator/GraphPresetBar.js UI/src/layouts/coordinator/GraphPresetBar.test.js UI/src/layouts/coordinator/ConfigureAgents.js UI/src/layouts/coordinator/coordinator-screens.css
 ```
 
 ---
@@ -1197,10 +1197,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ccc_ui/src/layouts/c
 ### Task 8: Workspace shows a `◆ graph` badge
 
 **Files:**
-- Modify: `ccc_ui/src/layouts/coordinator/Workspace.js` (props ~line 37, sub-header ~line 187)
-- Modify: `ccc_ui/src/layouts/coordinator/CoordinatorLayout.js` (destructure `modes`, pass to `<Workspace>`)
-- Modify: `ccc_ui/src/layouts/coordinator/coordinator-screens.css`
-- Create: `ccc_ui/src/layouts/coordinator/Workspace.graphbadge.test.js`
+- Modify: `UI/src/layouts/coordinator/Workspace.js` (props ~line 37, sub-header ~line 187)
+- Modify: `UI/src/layouts/coordinator/CoordinatorLayout.js` (destructure `modes`, pass to `<Workspace>`)
+- Modify: `UI/src/layouts/coordinator/coordinator-screens.css`
+- Create: `UI/src/layouts/coordinator/Workspace.graphbadge.test.js`
 
 **Interfaces:**
 - Consumes: `/api/modes` entries `{name, kind, base_mode}` (Task 4), which flow as `modes` through `useAppLayoutProps`. `applyModeManifest` spreads `...m`, so `kind` and `base_mode` survive it.
@@ -1282,15 +1282,15 @@ In `coordinator-screens.css`:
 
 Run: `CI=true npm test -- --testPathPattern='Workspace'`
 Expected: all PASS.
-Run: `wc -l ccc_ui/src/layouts/coordinator/Workspace.js`. Expected: ≤ 300 (it starts at 291 and gains ~10). If it goes over, move the badge into `WorkspaceModeBadge.js` (a 15-line component taking `{ modes, activeMode }`) and render that.
+Run: `wc -l UI/src/layouts/coordinator/Workspace.js`. Expected: ≤ 300 (it starts at 291 and gains ~10). If it goes over, move the badge into `WorkspaceModeBadge.js` (a 15-line component taking `{ modes, activeMode }`) and render that.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add ccc_ui/src/layouts/coordinator/Workspace.graphbadge.test.js
+git add UI/src/layouts/coordinator/Workspace.graphbadge.test.js
 git commit -m "UI: Workspace marks an active graph mode with its base.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ccc_ui/src/layouts/coordinator/Workspace.js ccc_ui/src/layouts/coordinator/Workspace.graphbadge.test.js ccc_ui/src/layouts/coordinator/CoordinatorLayout.js ccc_ui/src/layouts/coordinator/coordinator-screens.css
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- UI/src/layouts/coordinator/Workspace.js UI/src/layouts/coordinator/Workspace.graphbadge.test.js UI/src/layouts/coordinator/CoordinatorLayout.js UI/src/layouts/coordinator/coordinator-screens.css
 ```
 
 ---
@@ -1303,7 +1303,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ccc_ui/src/layouts/c
 - [ ] **Step 1: Full test runs**
 
 Run: `CI=true npm test` (repo root). Expected: no failures beyond those already failing at the commit before Task 1. Name any pre-existing failure in the report, with the test name and its first error line.
-Run: `bash ccc_code/cpp/yyyyy/tests/run.sh`. Same expectation.
+Run: `bash COMPUTE/cpp/yyyyy/tests/run.sh`. Same expectation.
 
 - [ ] **Step 2: Rebuild and restart the dev stack's coordinator and proxy**
 

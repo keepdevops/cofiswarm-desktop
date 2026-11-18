@@ -37,9 +37,10 @@ logger = logging.getLogger("rag-backfill")
 
 _REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_SESSIONS = os.path.join(_REPO, "sessions.json")
-_INF = os.path.join(_REPO, "ccc_inf")
-if _INF not in sys.path:
-    sys.path.insert(0, _INF)
+for _layer in ("COMPUTE", "DATA"):  # orchestration, cari_store
+    _dir = os.path.join(_REPO, _layer)
+    if _dir not in sys.path:
+        sys.path.insert(0, _dir)
 from orchestration.stack_ports import stack_port  # noqa: E402
 
 

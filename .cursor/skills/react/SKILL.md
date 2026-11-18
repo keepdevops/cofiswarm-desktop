@@ -1,13 +1,13 @@
 ---
 name: react
 description: >-
-  Edit the Cofiswarm Desktop React UI in ccc_ui (Vite + Vitest, Coordinator
+  Edit the Cofiswarm Desktop React UI in UI (Vite + Vitest, Coordinator
   layout). Use when changing components, layouts, CSS, Workspace Prompt,
   Configure Agents, Message pathways, SwarmEditor, or when the user mentions
   React, the UI, buttons, screens, or localhost:3000.
 ---
 
-# Cofiswarm Desktop React (`ccc_ui`)
+# Cofiswarm Desktop React (`UI`)
 
 ## Layout
 
@@ -17,14 +17,14 @@ Brewlate/SwarmForge layout.
 
 | Screen | File |
 |---|---|
-| Shell | `ccc_ui/src/layouts/coordinator/CoordinatorLayout.js` |
+| Shell | `UI/src/layouts/coordinator/CoordinatorLayout.js` |
 | Configure Agents | `ConfigureAgents.js`, `StackEngineSelect.js`, `AgentGraph.js` |
 | Workspace Prompt | `Workspace.js`, `LivePathways.js`, `ResizableGraph.js` |
 | Screen CSS | `coordinator-screens.css` (imported by `coordinator.css`) |
-| Tokens | `ccc_ui/src/styles/tokens.css` |
+| Tokens | `UI/src/styles/tokens.css` |
 
 Do not reintroduce a visual layout editor. Code replies use `SwarmEditor`
-(CodeMirror). JSON tool is `ccc_ui/tools/swarmconfig-editor.html`.
+(CodeMirror). JSON tool is `ccc_scripts/tools/swarmconfig-editor.html`.
 
 ## Header contract (do not undo)
 
@@ -56,17 +56,18 @@ Buttons size to their labels at **36px** height. Title row uses
 - Backend ids: `llama` · `mlx` · `vllm` (never `llamacpp`). Default `llama`.
 - The proxy model scan **is** what is on disk, even when empty (`configApi.js`).
   There is no static fallback: proxy down → `fetchModels` rejects. Downloadable
-  models are `ccc_config/model-catalog.json` (scripts only, not the UI).
+  models are `DATA/config/model-catalog.json` (scripts only, not the UI).
 
 ## Tests
 
 From repo root:
 
 ```bash
-npx vitest run layouts/coordinator/<Name>
+npx vitest run TESTS/presentation/layouts/coordinator/<Name>
 ```
 
-Update `Workspace.session.test.js` (and LivePathways tests) when header or
+Tests live in `TESTS/presentation/` (mirroring `UI/src/`, gitignored, never committed);
+never create a test file under `UI/`. Update `TESTS/presentation/layouts/coordinator/Workspace.session.test.js` (and LivePathways tests) when header or
 pathway chips change. Do not wrap tests in ToastProvider unless the file
 already does.
 

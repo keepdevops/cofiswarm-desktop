@@ -230,7 +230,7 @@ def main():
     for b in binaries + [llama]:
         if not os.access(b, os.X_OK):
             die(f"{b} missing or not executable - build the stack before scanning it")
-    src = os.path.join(a.repo, "ccc_code", "cpp", "yyyyy", "cpp_core", "src")
+    src = os.path.join(a.repo, "COMPUTE", "cpp", "yyyyy", "cpp_core", "src")
     os.makedirs(a.out, exist_ok=True)
     llama_comp = llama_component(llama)
     if int(llama_comp[0]["version"][1:]) < 1000:

@@ -19,7 +19,7 @@
 
 - **No arguments fetches the roster's models, not the catalogue defaults.** The stock roster needs 4 files (17.7 GB). The catalogue's `default: true` llama set is 13 files (65.8 GB). `--defaults` fetches the catalogue default set, and `--model ID`, `--skip ID`, `--all` and `--tag T` pass through to `models_hf.sh` unchanged.
 - **The CLI downloads from `https://huggingface.co` by default.** `models_hf.sh` defaults to `https://hf-mirror.com`, a third-party mirror. A shipped product should not send users there without saying so. The CLI sets `MODELS_HF_BASE=https://huggingface.co` unless the user already set it. `models_hf.sh` keeps its own default for checkout users.
-- **The catalogue comes from `dist/python/config/model-catalog.json`.** `stage-dist.sh` already copies all of `ccc_config/` there, so it exists in both the npm and the tarball layouts. The CLI passes it as `MATRIX_MODEL_CATALOG`, which `model_catalog.py` already honours.
+- **The catalogue comes from `dist/python/config/model-catalog.json`.** `stage-dist.sh` already copies all of `DATA/config/` there, so it exists in both the npm and the tarball layouts. The CLI passes it as `MATRIX_MODEL_CATALOG`, which `model_catalog.py` already honours.
 
 - **The GPU budget has one source: the proxy binary.** `proxy --print-gpu-budget` prints the `vram` pool the planner would use, as JSON, and exits. On a Mac it is the GPU limit (`MATRIX_GPU_LIMIT_MB`, `iogpu.wired_limit_mb`, then Metal). On Linux it is `MATRIX_GPU_LIMIT_MB`, else the NVIDIA card's total − 1 GiB. Node can't read Metal's limit, and a second copy of the rule would drift. Without the binary, or when it fails, `models` logs why and skips the fit check; it never blocks on a check it couldn't run. This mirrors the proxy, which refuses nothing when the limit is unknown.
 - **A Mac roster that won't fit is not downloaded; Linux only warns.** On a Mac the proxy will refuse it with a 422, so the download would be wasted: `models` exits 1 with the numbers and the three ways out, and `--anyway` downloads regardless. The Linux proxy does not refuse (it shrinks context), so there the same numbers are a warning and the download goes ahead. A Mac roster with an explicit partial offload is also a warning only, because the share on the GPU can't be known before the file's layer count is.
@@ -33,7 +33,7 @@
 - No new npm dependencies. Validate external JSON (the roster and the catalogue) with explicit field checks that throw an `Error` naming the file and the field.
 - Every catch logs with `console.error`. No empty catch blocks.
 - 250–300 LOC per file. `cofiswarm-desktop.mjs` is 327 lines today, and Task 1 brings it under 300 before anything is added.
-- Tests are local only: `ccc_test/` is gitignored. Never `git add -f` a test, and check `git diff --cached --name-only` before every commit.
+- Tests are local only: `TESTS/` is gitignored. Never `git add -f` a test, and check `git diff --cached --name-only` before every commit.
 - Commit messages have no Claude trailer.
 - Internal names keep `matrix` (`MATRIX_MODEL_DIR`, `MATRIX_MODEL_CATALOG`). Customer-facing text says Cofiswarm Desktop.
 - The model directory resolves the same way the C++ does: `MATRIX_MODEL_DIR`, else `modelDir.default` from `stack-defaults.json`. Roster paths starting with `${MATRIX_MODEL_DIR}`, `modelDir.default` or any `modelDir.legacy` root are rewritten to that directory (mirrors `path_expand`).
@@ -58,7 +58,7 @@ Refactor only, with no change in behaviour. This makes room under 300 LOC and gi
 - Create: `ccc_scripts/bin/cli-args.mjs`
 - Modify: `ccc_scripts/bin/cofiswarm-desktop.mjs` (remove `parseArgs`, `resolveConfig`, `printHelp`, and the inline "which roster starts" logic at lines 95–101)
 - Modify: `ccc_scripts/xxxxx/stage-dist.sh:60-62` (also copy `cli-args.mjs` into `dist/`)
-- Modify (local only): `ccc_test/launcher/pkg-root.test.mjs` and `ui-bind.test.mjs` copy helpers, so they also copy `cli-args.mjs`
+- Modify (local only): `TESTS/launcher/pkg-root.test.mjs` and `ui-bind.test.mjs` copy helpers, so they also copy `cli-args.mjs`
 
 **Interfaces:**
 - Produces:
@@ -68,10 +68,10 @@ Refactor only, with no change in behaviour. This makes room under 300 LOC and gi
   - `runRosterPath(): string`: returns `~/.matrix/run/swarm-config.json`.
   - `startRoster(args: object, pkgRoot: string) -> {path: string, fresh: boolean}`: the roster the next start uses. It is the run copy when that exists and neither `--config` nor `--profile` was given (`fresh: false`), else `resolveConfig(...)` (`fresh: true`).
 
-- [ ] **Step 1:** Record the baseline. Run `node --test ccc_test/launcher/*.test.mjs` and expect it to pass. Save `node ccc_scripts/bin/cofiswarm-desktop.mjs --help` to the scratchpad.
+- [ ] **Step 1:** Record the baseline. Run `node --test TESTS/launcher/*.test.mjs` and expect it to pass. Save `node ccc_scripts/bin/cofiswarm-desktop.mjs --help` to the scratchpad.
 - [ ] **Step 2:** Create `cli-args.mjs` with the functions above, moved verbatim. Import them in the launcher, and replace lines 95–101 with `startRoster` plus `copyFileSync` when `fresh` is true. The "keeping saved roster" log line stays.
 - [ ] **Step 3:** Update `stage-dist.sh` and the two test copy helpers.
-- [ ] **Step 4:** Run `node --test ccc_test/launcher/*.test.mjs` (PASS), then diff `--help` against the baseline (identical). Then `wc -l ccc_scripts/bin/cofiswarm-desktop.mjs` should show fewer than 290 lines.
+- [ ] **Step 4:** Run `node --test TESTS/launcher/*.test.mjs` (PASS), then diff `--help` against the baseline (identical). Then `wc -l ccc_scripts/bin/cofiswarm-desktop.mjs` should show fewer than 290 lines.
 - [ ] **Step 5:** Commit `cli-args.mjs`, the launcher and `stage-dist.sh`: "Move launcher arg and config helpers into cli-args.mjs".
 
 ### Task 2: Roster-vs-disk model check (`models.mjs` core)
@@ -79,7 +79,7 @@ Refactor only, with no change in behaviour. This makes room under 300 LOC and gi
 **Files:**
 - Create: `ccc_scripts/bin/models.mjs`
 - Modify: `ccc_scripts/xxxxx/stage-dist.sh` (copy `models.mjs` into `dist/`)
-- Test (local only): `ccc_test/launcher/models.test.mjs`
+- Test (local only): `TESTS/launcher/models.test.mjs`
 
 **Interfaces:**
 - Consumes: `startRoster` (Task 1); `stack-defaults.json` via the same three-candidate lookup as `stack-ports.mjs`. Add `export const MODEL_DIR_DEFAULTS = defaults.modelDir` to `stack-ports.mjs` instead of reading the file a second time.
@@ -92,7 +92,7 @@ Refactor only, with no change in behaviour. This makes room under 300 LOC and gi
     `[cofiswarm-desktop] models: <n> of <m> roster model files missing (<agent count> agents affected) — fetch them with: cofiswarm-desktop models`
     If any missing file has `id === null`, append ` (<k> not in the catalogue: place them in <dir> yourself)`. If the roster or catalogue can't be read, return `[cofiswarm-desktop] models: cannot check roster models: <message>` and `console.error` the full error.
 
-- [ ] **Step 1: Write the failing tests** in `ccc_test/launcher/models.test.mjs`. Each one uses a temp dir as `MATRIX_MODEL_DIR` and writes small roster and catalogue JSON files.
+- [ ] **Step 1: Write the failing tests** in `TESTS/launcher/models.test.mjs`. Each one uses a temp dir as `MATRIX_MODEL_DIR` and writes small roster and catalogue JSON files.
   - `rosterModels expands ${MATRIX_MODEL_DIR}`: `rel === 'medium/A.gguf'` and `agents` lists both agents that share it.
   - `rosterModels rewrites legacy roots`: `/opt/matrix/models/small/B.gguf` and `/Users/Shared/llama/models/small/B.gguf` both resolve to `<tmp>/small/B.gguf`.
   - `rosterModels ignores mlx, vllm and model-less agents`: returns `[]` for a roster of those three only.
@@ -101,9 +101,9 @@ Refactor only, with no change in behaviour. This makes room under 300 LOC and gi
   - `loadCatalog rejects an entry without file`: throws, and the message contains `entry 0` and `file`.
   - `startupModelLine returns null when complete`, and `startupModelLine names counts and the command`: the line equals the exact copy above, with `n=2, m=3, agents=4`.
   - `startupModelLine returns an error line for unreadable roster`: the line starts with `[cofiswarm-desktop] models: cannot check roster models:`.
-- [ ] **Step 2:** Run `node --test ccc_test/launcher/models.test.mjs` and expect FAIL (module not found).
+- [ ] **Step 2:** Run `node --test TESTS/launcher/models.test.mjs` and expect FAIL (module not found).
 - [ ] **Step 3:** Implement `models.mjs` with the interfaces above. Read the engine from `agent.engine ?? agent.backend ?? 'llama'`.
-- [ ] **Step 4:** Run `node --test ccc_test/launcher/*.test.mjs` and expect PASS.
+- [ ] **Step 4:** Run `node --test TESTS/launcher/*.test.mjs` and expect PASS.
 - [ ] **Step 5:** Check that `node -e "import('./ccc_scripts/bin/models.mjs').then(m=>console.log(m.startupModelLine(process.env.HOME+'/.matrix/run/swarm-config.json','dist/python/config/model-catalog.json')))"` prints the 1-of-4 Qwen-Coder line on this Mac.
 - [ ] **Step 6:** Commit `models.mjs`, `stack-ports.mjs` and `stage-dist.sh`: "Add roster-vs-disk model check for the launcher".
 
@@ -115,7 +115,7 @@ Refactor only, with no change in behaviour. This makes room under 300 LOC and gi
 - Modify: `ccc_scripts/bin/cli-args.mjs`: add a `models` section to `printHelp`
 - Modify: `package.json` `files`: add `ccc_scripts/models_hf.sh`, `ccc_scripts/model_catalog.py`, `ccc_scripts/model-dir.sh` and `ccc_scripts/stack-defaults.sh`
 - Modify: `ccc_scripts/xxxxx/stage-dist.sh`: copy those four into `dist/scripts/`
-- Test (local only): `ccc_test/launcher/models-cmd.test.mjs`
+- Test (local only): `TESTS/launcher/models-cmd.test.mjs`
 
 **Interfaces:**
 - Consumes: everything in Task 2's Produces list, plus `startRoster` from Task 1.
@@ -139,18 +139,18 @@ Refactor only, with no change in behaviour. This makes room under 300 LOC and gi
   - `models runs without binaries`: same as the nothing-missing test, but with no `dist/bin`, using the copy-launcher layout from `pkg-root.test.mjs`. Exit 0.
 - [ ] **Step 2:** Run the tests and expect FAIL.
 - [ ] **Step 3:** Implement `runModels`, the dispatch, the help text, the `files` entries and the `stage-dist.sh` copies.
-- [ ] **Step 4:** Run `node --test ccc_test/launcher/*.test.mjs` (PASS) and `python3 -m pytest -q ccc_test/catalog` (PASS, unchanged).
+- [ ] **Step 4:** Run `node --test TESTS/launcher/*.test.mjs` (PASS) and `python3 -m pytest -q TESTS/catalog` (PASS, unchanged).
 - [ ] **Step 5:** Run `npm pack --dry-run --ignore-scripts --json | grep -E 'models_hf|model_catalog|model-dir|stack-defaults.sh|model-catalog.json'`. Expect all five paths.
 - [ ] **Step 6:** Commit `models.mjs` (and `models-cmd.mjs` if it was split out), the launcher, `cli-args.mjs`, `package.json` and `stage-dist.sh`: "Add `cofiswarm-desktop models` to fetch the roster's models".
 
 ### Task 4: One GPU budget for the proxy and the CLI, and the fit check before download
 
 **Files:**
-- Create: `ccc_code/cpp/yyyyy/cpp_core/src/gpu_budget.h` and `gpu_budget.cpp`; add `gpu_budget.cpp` with role `proxy` only to `ccc_scripts/yyyyy/native-sources.list`
+- Create: `COMPUTE/cpp/yyyyy/cpp_core/src/gpu_budget.h` and `gpu_budget.cpp`; add `gpu_budget.cpp` with role `proxy` only to `ccc_scripts/yyyyy/native-sources.list`
 - Modify: `proxy_memory_budget_apply.cpp`: build the `vram` pool with `vram_pool_from(gpu_memory_limit(), nvidia_vram_bytes())` on both OSes; the vLLM reservation uses the pool's total
 - Modify: `proxy.cpp`: `--print-gpu-budget` prints `gpu_budget_json()` and returns 0 before `matrix_env_init`
 - Create: `ccc_scripts/bin/models-fit.mjs`; modify `models-cmd.mjs` (or `models.mjs`) to call it, and `cli-args.mjs` help for `--anyway`; copy `models-fit.mjs` in `stage-dist.sh`
-- Test (local only): `ccc_test/cpp/test_gpu_memory_limit.cpp` (add cases), `ccc_test/launcher/models-fit.test.mjs`
+- Test (local only): `TESTS/cpp/test_gpu_memory_limit.cpp` (add cases), `TESTS/launcher/models-fit.test.mjs`
 
 **Interfaces:**
 - Consumes: `GpuLimit gpu_memory_limit()` (shipped in #159); `rosterModels`, `loadCatalog`, `modelDir` (Task 2); `runModels` (Task 3).
@@ -184,7 +184,7 @@ Refactor only, with no change in behaviour. This makes room under 300 LOC and gi
   - `models warns but downloads on Linux over the limit`.
   - `fit check skipped without binary`: `readGpuBudget` on a root without `dist/bin/proxy` returns `{error}`, and `models` continues to the download.
   - `readGpuBudget` gets its budget through a `ctx.readBudget` hook in the command tests, so no test needs the real proxy.
-- [ ] **Step 5:** Run and expect FAIL. Implement `models-fit.mjs` and wire it into `runModels` after the missing-file plan and before the downloader, on both the no-argument path and `--defaults`. `--list`, `--model`, `--all` and `--tag` skip it. Run `node --test ccc_test/launcher/*.test.mjs` and expect PASS.
+- [ ] **Step 5:** Run and expect FAIL. Implement `models-fit.mjs` and wire it into `runModels` after the missing-file plan and before the downloader, on both the no-argument path and `--defaults`. `--list`, `--model`, `--all` and `--tag` skip it. Run `node --test TESTS/launcher/*.test.mjs` and expect PASS.
 - [ ] **Step 6:** Check by hand: `MATRIX_GPU_LIMIT_MB=8192 node ccc_scripts/bin/cofiswarm-desktop.mjs models` prints the Mac refusal with exit 1, and without the override prints `fits — about …`.
 - [ ] **Step 7:** Commit in two parts (C++, then Node): "Print the GPU budget from the proxy; honour MATRIX_GPU_LIMIT_MB on Linux" and "Check the roster fits the GPU before downloading models".
 
@@ -208,7 +208,7 @@ Refactor only, with no change in behaviour. This makes room under 300 LOC and gi
 - Modify: `docs/install-npm-macos.md`: step 4 "Models", the step 5 options table, and troubleshooting rows "Model file not found" and "Agent fails to start"
 - Modify: `ccc_scripts/dist-INSTALL.md`: add a short "Models" section
 - Modify: `INSTALL.md` (Path A step 5 mention) and `README.md` CLI table, one line each
-- Modify: `ccc_code/cpp/CLAUDE.md` Memory budget: `MATRIX_GPU_LIMIT_MB` on Linux, `--print-gpu-budget`
+- Modify: `COMPUTE/cpp/CLAUDE.md` Memory budget: `MATRIX_GPU_LIMIT_MB` on Linux, `--print-gpu-budget`
 
 - [ ] **Step 1:** Rewrite step 4 of the guide.
   - `cofiswarm-desktop models` fetches what the roster needs, and gives the size of the stock set (17.7 GB).

@@ -19,11 +19,11 @@ work, not the codebase.
 
 1. **Launch default** — `brewctl up` no longer crawls the repo. Filesystem
    indexing happens only when `--index-path DIR` is passed with the env var below
-   (`ccc_inf/orchestration/lifecycle/full.py`).
+   (`COMPUTE/orchestration/lifecycle/full.py`).
 2. **Launch script** — `cofiswarm-2-launch.sh` calls `brewctl up --no-index`,
    asserted by a test so a regression fails CI.
 3. **Store guard (unbypassable)** — `PgVectorStore.upsert_chunks`
-   (`ccc_inf/orchestration/rag/store.py`) is the single chokepoint for both
+   (`COMPUTE/orchestration/rag/store.py`) is the single chokepoint for both
    `/ingest-agent` and `brewctl rag index`. It drops any row whose
    `source_path` is not `agent://…` and logs the refusal (CLAUDE.md §2),
    short-circuiting without touching the DB when nothing remains.

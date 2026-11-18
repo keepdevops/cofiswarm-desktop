@@ -53,7 +53,7 @@ Every `POST /api/architect` response is shaped as:
 }
 ```
 
-`Mode.run` in C++ (`ccc_code/cpp/yyyyy/cpp_core/src/modes/mode.h`) defines this contract. Session continuation and follow-ups reuse the same envelope on each run.
+`Mode.run` in C++ (`COMPUTE/cpp/yyyyy/cpp_core/src/modes/mode.h`) defines this contract. Session continuation and follow-ups reuse the same envelope on each run.
 
 ### Per-mode config keys (`coordinator.modes.<mode>`)
 
@@ -69,7 +69,7 @@ Every `POST /api/architect` response is shaped as:
 | `max_select` | router | Max agents the classifier may choose. |
 | `classifier_policy` | router | Hint text for the classifier (`code`, `debug`, `docs`, `ops`, …). |
 
-The namespace `mode_module` in C++ (`ccc_code/cpp/yyyyy/cpp_core/src/mode_module.h`) holds **shared helpers** (preset text, policy snippets). It is not the `Mode` struct — each mode still registers a `modes::register_mode({...})` entry.
+The namespace `mode_module` in C++ (`COMPUTE/cpp/yyyyy/cpp_core/src/mode_module.h`) holds **shared helpers** (preset text, policy snippets). It is not the `Mode` struct — each mode still registers a `modes::register_mode({...})` entry.
 
 ### Stable `meta` fields (debugging / UI)
 
@@ -85,7 +85,7 @@ The namespace `mode_module` in C++ (`ccc_code/cpp/yyyyy/cpp_core/src/mode_module
 
 On boot the coordinator logs **`[config] …`** for malformed types (for example `agents` not an array of strings, invalid `max_select`). An unknown **key** under `coordinator.modes` (a name that does not match a registered mode) produces a warning but the file still loads.
 
-- C++: `ccc_code/cpp/yyyyy/cpp_core/src/config/coordinator_config_validate.cpp`
+- C++: `COMPUTE/cpp/yyyyy/cpp_core/src/config/coordinator_config_validate.cpp`
 - UI reference (doc only): `src/config/coordinatorSchema.js`
 
 ### Pipeline staging prompt
@@ -302,21 +302,21 @@ Coordinator port defaults to 8000; override with `MATRIX_COORDINATOR_PORT`.
 ## 9. Tests
 
 ```bash
-# Tests are local-only: run these from a checkout that has ccc_test/.
-# Coordinator, proxy, modes, RAG and lifecycle (mock agents, no real models).
-# Isolated from a running stack. Tests that need Postgres skip unless RAG_DSN names
-# a throwaway database.
-python3 -m pytest ccc_test/python                # full suite
-python3 -m pytest ccc_test/python -k breaker     # filter by name
-python3 -m pytest ccc_test/python -x             # stop on first failure
-python3 -m pytest ccc_test/python/test_chaos.py  # one file
-
-# Tests against a running coordinator are opt-in
-MATRIX_COORD_URL=http://localhost:8000 python3 -m pytest ccc_test/python/mlx_coordinator/test_chaos_native.py
+# Tests are local-only: run these from a checkout that has TESTS/.
+# One standalone suite per layer (data, compute, presentation, contract, tooling),
+# each in its own process. Isolated from a running stack. Tests that need Postgres
+# skip unless RAG_DSN names a throwaway database.
+TESTS/run.sh                                              # every layer
+TESTS/run.sh contract                                     # one layer
+python3 -m pytest TESTS/contract -k breaker               # filter by name
+python3 -m pytest TESTS/contract/python/coordinator/test_chaos.py  # one file
 ```
 
-The C++ harness (`ccc_test/python/conftest.py`) starts mock agents on isolated ports and
-runs the real coordinator binary on port 18000. No real models needed.
+The coordinator harness (`TESTS/contract/python/coordinator/conftest.py`) starts mock
+agents on isolated ports and runs the built coordinator (`build-cmake`, else `dist/bin`;
+`MATRIX_TEST_COORDINATOR_BIN` overrides) on port 18000. No real models needed.
+
+Coordinator files below are in `TESTS/contract/python/coordinator/`.
 
 | File | Coverage |
 |---|---|
@@ -329,11 +329,10 @@ runs the real coordinator binary on port 18000. No real models needed.
 | `test_prompts.py` | Live prompt edit takes effect on next dispatch. |
 | `test_kv_pressure.py` | KV / queue pressure endpoint and router load hint. |
 | `test_chaos.py` | Fault injection for llama-server + MLX coordinator (timeouts, crashes, port conflicts). |
-| `test_build_swarm_config.py` | Config generation from `ccc_config/agents/*.json`. |
-| `mlx_coordinator/` | MLX coordinator serialisation, session management, service helpers. |
-| `modes/` | Python orchestration mode plugins (flat/pipeline/cascade/router + speculative/map_reduce/…). |
-| `rag/` | pgvector chunker, embedder, store, retrieve, hash embedder byte-match. |
-| `telemetry/` | structlog JSON output, Prometheus `/metrics` endpoint. |
+| `TESTS/tooling/python/test_build_swarm_config.py` | Config generation from `DATA/config/agents/*.json`. |
+| `TESTS/compute/python/` | Python orchestration (modes, orchestrate service/backend/sidecar, RAG chunker/embedder/store/retrieve, lifecycle) over a fake data layer. |
+| `TESTS/compute/cpp/` | C++ proxy and coordinator units against fake data headers. |
+| `TESTS/contract/` | Seams: the C++ hash embedder matches the Python one byte for byte; fakes match the real data layer; the built proxy's answers match what the UI expects. |
 
 ---
 
@@ -347,8 +346,8 @@ runs the real coordinator binary on port 18000. No real models needed.
 | `MATRIX_MLX_COORDINATOR_PORT` | *(removed)* | Decommissioned — MLX routes served by C++ coordinator at `:3002` (MS-144). |
 | `MATRIX_ACTIVE_CONFIG` | `~/.matrix/run/matrix-active-config.json` | Where the proxy stages the deployed config. |
 | `MATRIX_SOURCE_CONFIG` | (unset) | If set, coordinator mirrors per-mode + preset edits to this path so they survive UI redeploy. |
-| `MATRIX_MODEL_DIR` | `/opt/cofiswarm-desktop/models` (every OS) | Root for model paths. Agent profiles under `ccc_config/agents/*.json` reference models via `${MATRIX_MODEL_DIR}/...`; the loader (`ccc_inf/orchestration/manager.py`) and `ccc_scripts/build_swarm_config.py` expand the variable at load time and fail loudly on unresolved `${VAR}`. Also scanned by the proxy for model discovery. |
-| `MATRIX_LLAMA_SERVER` | (resolved from PATH) | Path to `llama-server` binary. Also probed by `ccc_inf/orchestration/memory_utils.py` before `PATH`, since the blessed Linux install lives at `$MATRIX_PREFIX/llama.cpp/build/bin/llama-server` and is never symlinked. |
+| `MATRIX_MODEL_DIR` | `/opt/cofiswarm-desktop/models` (every OS) | Root for model paths. Agent profiles under `DATA/config/agents/*.json` reference models via `${MATRIX_MODEL_DIR}/...`; the loader (`COMPUTE/orchestration/manager.py`) and `ccc_scripts/build_swarm_config.py` expand the variable at load time and fail loudly on unresolved `${VAR}`. Also scanned by the proxy for model discovery. |
+| `MATRIX_LLAMA_SERVER` | (resolved from PATH) | Path to `llama-server` binary. Also probed by `COMPUTE/orchestration/memory_utils.py` before `PATH`, since the blessed Linux install lives at `$MATRIX_PREFIX/llama.cpp/build/bin/llama-server` and is never symlinked. |
 | `MATRIX_DEFAULT_GPU_LAYERS` | (host-detected) | Default `--n-gpu-layers` for llama groups when an agent has no `gpu_layers` key. Unset, the proxy detects the host (`gpu_detect.h`): `99` on Apple Silicon (Metal) or when an NVIDIA/ROCm device is present, `0` on a CPU-only host. Set this when you have a GPU the device-node probe can't see (e.g. Vulkan on an iGPU). An explicit per-agent `gpu_layers` still wins over both. |
 | `MATRIX_MLX_PYTHON` | (resolved) | Python interpreter that has `mlx_lm` installed. |
 | `MATRIX_SYNTHESIS_MAX_PROMPT_TOKENS` | `1400` | Approximate max prompt size for pipeline/cascade/stream **synthesis** (concatenated agent outputs). Lower if synthesizer uses a small `--ctx-size`; raise when you increase model context. |
@@ -406,8 +405,8 @@ Cofiswarm supports multi-turn conversations per agent session.
 bash ccc_scripts/rag-docker-compose.sh up
 
 # Index a directory (one path per run; off without RAG_ALLOW_FILE_INGEST=1)
-RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./ccc_code/cpp/yyyyy/cpp_core --embedder hash
-RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./ccc_inf/orchestration --embedder hash
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./COMPUTE/cpp/yyyyy/cpp_core --embedder hash
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./COMPUTE/orchestration --embedder hash
 
 # Query the index
 ./ccc_scripts/brewctl rag query "kv router" --embedder hash

@@ -25,9 +25,9 @@
 - Plans stay deterministic: use the limit and the total, never free memory.
 - Every failure path logs. If the probe fails, it logs once per process with the reason and returns "unknown".
 - Each file stays at 250–300 LOC or less. `proxy_memory_budget_apply.cpp` is at 181 lines.
-- Tests are local only (`ccc_test/` and `build_cpp_tests.sh` are gitignored). Never `git add -f` them.
+- Tests are local only (`TESTS/` and `build_cpp_tests.sh` are gitignored). Never `git add -f` them.
 - Commit messages have no Claude trailer.
-- C++ test binaries build into `ccc_code/cpp/yyyyy/build-tests/`.
+- C++ test binaries build into `TESTS/cpp/build/`.
 
 ## Review Focus
 
@@ -42,10 +42,10 @@
 ### Task 1: GPU limit probe
 
 **Files:**
-- Create: `ccc_code/cpp/yyyyy/cpp_core/src/gpu_memory_limit.h`, `gpu_memory_limit.cpp`
+- Create: `COMPUTE/cpp/yyyyy/cpp_core/src/gpu_memory_limit.h`, `gpu_memory_limit.cpp`
 - Modify: `ccc_scripts/yyyyy/native-sources.list` (add `gpu_memory_limit.cpp` for roles `proxy` and `coordinator`)
-- Modify: `ccc_code/cpp/yyyyy/cpp_core/src/host_memory.cpp`: add `gpu_limit_gb` (a number or null) and `gpu_limit_source` (`"env"|"sysctl"|"metal"|"none"`) to the JSON on every OS
-- Test (local only): `ccc_test/cpp/test_gpu_memory_limit.cpp`, plus a build entry in `ccc_scripts/yyyyy/build_cpp_tests.sh`
+- Modify: `COMPUTE/cpp/yyyyy/cpp_core/src/host_memory.cpp`: add `gpu_limit_gb` (a number or null) and `gpu_limit_source` (`"env"|"sysctl"|"metal"|"none"`) to the JSON on every OS
+- Test (local only): `TESTS/cpp/test_gpu_memory_limit.cpp`, plus a build entry in `TESTS/cpp/build_cpp_tests.sh`
 
 **Interfaces:**
 - Produces:
@@ -58,17 +58,17 @@
   - `gpu_limit_precedence`: `resolve_gpu_limit("8192", 30000, 28.0*GiB)` gives `{8192*MiB, "env"}`. `(nullptr, 30000, 28*GiB)` gives `{30000*MiB, "sysctl"}`. `(nullptr, 0, 28*GiB)` gives `{28*GiB, "metal"}`. `(nullptr, 0, 0)` gives `{0, "none"}`. `("abc", 0, 5*GiB)` gives `{5*GiB, "metal"}`.
   - `metal_probe_on_this_mac` (only `#if __APPLE__`): `metal_recommended_working_set()` is greater than 0 and at most the `hw.memsize` total.
   - `gpu_memory_limit_is_cached`: two calls return equal bytes.
-- [ ] **Step 2:** Run `bash ccc_scripts/yyyyy/build_cpp_tests.sh` and expect the build to fail (header missing).
+- [ ] **Step 2:** Run `bash TESTS/cpp/build_cpp_tests.sh` and expect the build to fail (header missing).
 - [ ] **Step 3:** Implement the header, the `.cpp`, the `native-sources.list` lines and the `host_memory.cpp` fields.
-- [ ] **Step 4:** Build again, then run `ccc_code/cpp/yyyyy/build-tests/test_gpu_memory_limit` and expect all tests to pass. On this M3 Max, the probe should report about 28,753 MiB.
+- [ ] **Step 4:** Build again, then run `TESTS/cpp/build/test_gpu_memory_limit` and expect all tests to pass. On this M3 Max, the probe should report about 28,753 MiB.
 - [ ] **Step 5:** Run `npm run build:bin`, then `curl -s 127.0.0.1:3002/api/memory` on a running stack. It should show `gpu_limit_gb` ≈ 28.1 and `"gpu_limit_source":"metal"`.
 - [ ] **Step 6:** Commit the header, the `.cpp`, `native-sources.list` and `host_memory.cpp`: "Read the Mac GPU memory limit (Metal / iogpu.wired_limit_mb)".
 
 ### Task 2: Planner support for a pool that shares host RAM, and the fit verdict
 
 **Files:**
-- Modify: `ccc_code/cpp/yyyyy/cpp_core/src/proxy_memory_budget.h`, `proxy_memory_budget.cpp`
-- Test (local only): `ccc_test/cpp/test_memory_budget.cpp` (add cases; the existing 8 must still pass unchanged)
+- Modify: `COMPUTE/cpp/yyyyy/cpp_core/src/proxy_memory_budget.h`, `proxy_memory_budget.cpp`
+- Test (local only): `TESTS/cpp/test_memory_budget.cpp` (add cases; the existing 8 must still pass unchanged)
 
 **Interfaces:**
 - Produces:
@@ -90,8 +90,8 @@
 ### Task 3: Apply the GPU pool on the Mac and refuse what cannot fit
 
 **Files:**
-- Modify: `ccc_code/cpp/yyyyy/cpp_core/src/proxy_memory_budget_apply.h`, `.cpp`
-- Modify: `ccc_code/cpp/yyyyy/cpp_core/src/proxy_configure.cpp:66`
+- Modify: `COMPUTE/cpp/yyyyy/cpp_core/src/proxy_memory_budget_apply.h`, `.cpp`
+- Modify: `COMPUTE/cpp/yyyyy/cpp_core/src/proxy_configure.cpp:66`
 
 **Interfaces:**
 - Consumes: `gpu_memory_limit()` (Task 1); `Pool::shares_host_ram` and `PoolSummary::weights_exceed` (Task 2).
@@ -106,7 +106,7 @@
   - add one log line: `[Budget] GPU limit <x> GB (<source>) on <brand_string>, <total> GB unified`.
   Off Apple, nothing changes.
 - [ ] **Step 2:** Return the refusal message when `plan.pools["vram"].weights_exceed && pools["vram"].shares_host_ram`. In `proxy_configure.cpp`, when the result is non-empty, log `[Configure] REJECTED: <msg>` and return `{false, 422, {{"error", msg}}}` before the diff. Nothing is spawned or killed.
-- [ ] **Step 3:** Run `npm run build:bin && bash ccc_scripts/yyyyy/build_cpp_tests.sh`, and run `test_memory_budget` and `test_gpu_memory_limit` (PASS).
+- [ ] **Step 3:** Run `npm run build:bin && bash TESTS/cpp/build_cpp_tests.sh`, and run `test_memory_budget` and `test_gpu_memory_limit` (PASS).
 - [ ] **Step 4: Verify by hand on this Mac.** Bring the stack up with `./ccc_scripts/brewctl up --no-index`, then `grep '\[Budget\]' ~/.matrix/run/logs/proxy.log` (or the repo `logs/proxy.log` for brewctl). Expect:
   - `GPU limit 28.1 GB (metal) on Apple M3 Max, 36.0 GB unified`;
   - `pool vram: 28.1 GB total`;
@@ -118,14 +118,14 @@
 ### Task 4: UI memory panel shows the GPU limit
 
 **Files:**
-- Modify: `ccc_ui/src/components/SwarmConfig.risk.js`: `resolveRamBudget` returns `gpuLimitGb` and `gpuLimitSource`. When `gpu_limit_gb` is a positive number, `warnGb` = `gpu_limit_gb`; otherwise it stays `total × RAM_WARN_RATIO`.
-- Modify: `ccc_ui/src/layouts/coordinator/CoordinatorMemoryPanel.jsx:82`. With a limit, the header reads `~X GB projected · GPU limit Y GB (metal) of Z GB · ~H GB headroom`, where headroom is measured against the GPU limit. Without one, the current text is unchanged.
-- Test (local only): `ccc_ui/src/components/SwarmConfig.risk.test.js` (add cases)
+- Modify: `UI/src/components/SwarmConfig.risk.js`: `resolveRamBudget` returns `gpuLimitGb` and `gpuLimitSource`. When `gpu_limit_gb` is a positive number, `warnGb` = `gpu_limit_gb`; otherwise it stays `total × RAM_WARN_RATIO`.
+- Modify: `UI/src/layouts/coordinator/CoordinatorMemoryPanel.jsx:82`. With a limit, the header reads `~X GB projected · GPU limit Y GB (metal) of Z GB · ~H GB headroom`, where headroom is measured against the GPU limit. Without one, the current text is unchanged.
+- Test (local only): `UI/src/components/SwarmConfig.risk.test.js` (add cases)
 
 - [ ] **Step 1: Write the failing tests:**
   - `resolveRamBudget uses gpu_limit_gb for warnGb`: input `{ok:true,total_gb:16,gpu_limit_gb:10.7,gpu_limit_source:'metal'}` gives `warnGb === 10.7` and `gpuLimitGb === 10.7`.
   - `resolveRamBudget keeps ratio without a limit`: `{ok:true,total_gb:36}` gives `warnGb === 36*0.78` and `gpuLimitGb === null`.
-- [ ] **Step 2:** Run `npx vitest run ccc_ui/src/components/SwarmConfig.risk.test.js` and expect FAIL.
+- [ ] **Step 2:** Run `npx vitest run UI/src/components/SwarmConfig.risk.test.js` and expect FAIL.
 - [ ] **Step 3:** Implement both files.
 - [ ] **Step 4:** Run `npm test` and `npm run lint` (both PASS).
 - [ ] **Step 5:** Run `/verify` against the live stack (do not press Launch). The memory panel header should contain `GPU limit 28 GB (metal) of 36 GB`.
@@ -134,7 +134,7 @@
 ### Task 5: Docs and the shipped build
 
 **Files:**
-- Modify: `ccc_code/cpp/CLAUDE.md`, "Memory budget" section. Replace the Pools bullet with the Mac GPU pool and its precedence, add the refusal and `MATRIX_GPU_LIMIT_MB`, and keep the CPU-pin text.
+- Modify: `COMPUTE/cpp/CLAUDE.md`, "Memory budget" section. Replace the Pools bullet with the Mac GPU pool and its precedence, add the refusal and `MATRIX_GPU_LIMIT_MB`, and keep the CPU-pin text.
 - Modify: `docs/install-npm-macos.md`, troubleshooting. Add a row for `Launch refused: GPU memory: model weights need …` that explains the GPU limit and the three ways out.
 
 - [ ] **Step 1:** Edit both docs.

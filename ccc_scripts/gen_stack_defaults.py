@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Write the C++ header and shell snippet from ccc_config/stack-defaults.json.
+"""Write the C++ header, shell snippet and UI module from DATA/config/stack-defaults.json.
 
 Python and Node read the JSON themselves. C++ and shell cannot, and
-matrix-kill.sh has to run when Python is broken, so those two copies are
-generated and checked in. --check fails when either copy drifts.
+matrix-kill.sh has to run when Python is broken; the UI bundle must not import
+another layer's files. So those three copies are generated and checked in.
+--check fails when any copy drifts.
 """
 from __future__ import annotations
 
@@ -11,12 +12,14 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO / "ccc_inf"))
+sys.path.insert(0, str(REPO / "COMPUTE"))
+sys.path.insert(0, str(REPO / "DATA"))
 
 from orchestration.stack_defaults import cpp_const, table  # noqa: E402
 
-HEADER = REPO / "ccc_code" / "cpp" / "yyyyy" / "cpp_core" / "src" / "stack_defaults_gen.h"
+HEADER = REPO / "COMPUTE" / "cpp" / "yyyyy" / "cpp_core" / "src" / "stack_defaults_gen.h"
 SHELL = REPO / "ccc_scripts" / "stack-defaults.sh"
+UI_JS = REPO / "UI" / "src" / "api" / "stackDefaults.gen.js"
 
 
 def _c_string(text: str) -> str:
@@ -35,7 +38,7 @@ def _alias(entry: dict) -> str:
 def render_header(data: dict) -> str:
     lines = [
         "#pragma once",
-        "// Generated from ccc_config/stack-defaults.json by ccc_scripts/gen_stack_defaults.py.",
+        "// Generated from DATA/config/stack-defaults.json by ccc_scripts/gen_stack_defaults.py.",
         "// Do not edit.",
         "namespace stack_defaults {",
         "",
@@ -45,7 +48,8 @@ def render_header(data: dict) -> str:
         lines.append(f"inline constexpr const char* kName{const[1:]} = {_c_string(entry['name'])};")
         lines.append(f"inline constexpr int {const} = {entry['default']};")
         lines.append(f"inline constexpr const char* kAlias{const[1:]} = {_c_string(_alias(entry))};")
-    lines.append(f"inline constexpr int kDynamicPortBase = {data['dynamicPortBase']};")
+    lines.append(f"inline constexpr int kDynamicPortFirst = {data['dynamicPorts']['first']};")
+    lines.append(f"inline constexpr int kDynamicPortLast = {data['dynamicPorts']['last']};")
     lines.append(f"inline constexpr const char* kPrefix = {_c_string(data['prefix'])};")
     lines.append(
         f"inline constexpr const char* kLlamaServerSuffix = {_c_string(data['llamaServer']['suffix'])};"
@@ -88,6 +92,7 @@ def render_header(data: dict) -> str:
     lines.append(f"inline constexpr const char* kActiveConfig = {_c_string(data['activeConfig'])};")
     lines.append(f"inline constexpr const char* kOwnedLlama = {_c_string(data['ownedLlama'])};")
     lines.append(f"inline constexpr const char* kOwnedMarker = {_c_string(data['ownedMarker'])};")
+    lines.append(f"inline constexpr const char* kOwnedEmbed = {_c_string(data['ownedEmbed'])};")
     lines.append("")
     lines.append("}  // namespace stack_defaults")
     lines.append("")
@@ -96,7 +101,7 @@ def render_header(data: dict) -> str:
 
 def render_shell(data: dict) -> str:
     lines = [
-        "# Generated from ccc_config/stack-defaults.json by ccc_scripts/gen_stack_defaults.py.",
+        "# Generated from DATA/config/stack-defaults.json by ccc_scripts/gen_stack_defaults.py.",
         "# Do not edit. Sourced by stack-ports.sh, llama-bin.sh, model-dir.sh, and mlx-env.sh.",
         "if [ -n \"${_STACK_DEFAULTS_LOADED:-}\" ]; then",
         "  return 0",
@@ -113,7 +118,8 @@ def render_shell(data: dict) -> str:
         alias = _alias(entry)
         if alias:
             lines.append(f"{entry['name']}_ALIAS={alias}")
-    lines.append(f"DYNAMIC_PORT_BASE={data['dynamicPortBase']}")
+    lines.append(f"DYNAMIC_PORT_FIRST={data['dynamicPorts']['first']}")
+    lines.append(f"DYNAMIC_PORT_LAST={data['dynamicPorts']['last']}")
     lines.append(f"PREFIX_DEFAULT={_sh_quote(data['prefix'])}")
     lines.append(f"LLAMA_SERVER_SUFFIX={_sh_quote(data['llamaServer']['suffix'])}")
     model = data["modelDir"]
@@ -138,7 +144,25 @@ def render_shell(data: dict) -> str:
     lines.append(f"ACTIVE_CONFIG_DEFAULT={_sh_quote(data['activeConfig'])}")
     lines.append(f"OWNED_LLAMA_PATTERN={_sh_quote(data['ownedLlama'])}")
     lines.append(f"OWNED_MARKER_PATTERN={_sh_quote(data['ownedMarker'])}")
+    lines.append(f"OWNED_EMBED_PATTERN={_sh_quote(data['ownedEmbed'])}")
     lines.append("")
+    return "\n".join(lines)
+
+
+def render_ui(data: dict) -> str:
+    """Only what the UI bundle uses: the port defaults."""
+    lines = [
+        "// Generated from DATA/config/stack-defaults.json by ccc_scripts/gen_stack_defaults.py.",
+        "// Do not edit. The UI reads these instead of importing DATA/config/.",
+        "",
+        "export const PORT_DEFAULTS = Object.freeze({",
+    ]
+    for entry in data["ports"]:
+        lines.append(f"  {entry['name']}: {int(entry['default'])},")
+    lines.append("});")
+    lines.append("")
+    # No dynamic port range: engine ports are the proxy's to choose, and the UI
+    # reads them from POST /api/configure/plan instead of predicting them.
     return "\n".join(lines)
 
 
@@ -153,9 +177,10 @@ def main(argv: list[str]) -> int:
     data = table()
     header = render_header(data)
     shell = render_shell(data)
+    ui_js = render_ui(data)
     if "--check" in argv:
         stale = []
-        for path, text in ((HEADER, header), (SHELL, shell)):
+        for path, text in ((HEADER, header), (SHELL, shell), (UI_JS, ui_js)):
             if not path.is_file() or path.read_text(encoding="utf-8") != text:
                 stale.append(str(path.relative_to(REPO)))
         if stale:
@@ -171,6 +196,8 @@ def main(argv: list[str]) -> int:
         changed.append(HEADER.name)
     if _write(SHELL, shell):
         changed.append(SHELL.name)
+    if _write(UI_JS, ui_js):
+        changed.append(UI_JS.name)
     if changed:
         print("wrote " + ", ".join(changed))
     return 0

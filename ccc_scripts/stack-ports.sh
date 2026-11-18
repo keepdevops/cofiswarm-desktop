@@ -1,5 +1,5 @@
 # Desktop stack ports. Numbers come from stack-defaults.sh, generated from
-# ccc_config/stack-defaults.json. A bad value is reported, not ignored.
+# DATA/config/stack-defaults.json. A bad value is reported, not ignored.
 # shellcheck shell=bash
 if [ -z "${_STACK_DEFAULTS_LOADED:-}" ]; then
   # shellcheck source=stack-defaults.sh

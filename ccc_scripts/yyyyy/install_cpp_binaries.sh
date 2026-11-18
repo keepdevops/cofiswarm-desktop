@@ -1,6 +1,6 @@
 #!/bin/bash
 # Install the freshly-built C++ binaries from the build tree
-# (ccc_code/cpp/yyyyy/) into the runtime binary dir.
+# (COMPUTE/cpp/yyyyy/) into the runtime binary dir.
 #
 # build_cpp_binaries.sh emits coordinator/proxy into its
 # own ROOT (the build tree). Both launchers run them from dist/bin/ — the shipped
@@ -22,7 +22,7 @@ if [ ! -f "$ROOT/package.json" ]; then
   exit 1
 fi
 
-SRC="$ROOT/ccc_code/cpp/yyyyy"
+SRC="$ROOT/COMPUTE/cpp/yyyyy"
 
 # Destination defaults to dist/bin (the shipped layout); MATRIX_BIN_DIR overrides
 # it. A relative MATRIX_BIN_DIR resolves against the repo root (matches launch.py).

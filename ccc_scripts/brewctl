@@ -42,10 +42,11 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-# Reorg: the `orchestration` package now lives under ccc_inf/, not at the repo
+# Reorg: the `orchestration` package now lives under COMPUTE/, not at the repo
 # root. Make it importable for this CLI regardless of cwd. (matrix-env.sh wires
 # the same path for the child coordinator/proxy processes via PYTHONPATH.)
-sys.path.insert(0, str(REPO / "ccc_inf"))
+sys.path.insert(0, str(REPO / "COMPUTE"))
+sys.path.insert(0, str(REPO / "DATA"))  # cari_store repositories
 sys.path.insert(0, str(REPO))
 # swarm_profiles / build_swarm_config sit beside this script. sys.path[0] already
 # covers a direct ./brewctl, but not `python3 -c "import brewctl"` or a symlink

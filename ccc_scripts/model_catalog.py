@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""model_catalog.py — read ccc_config/model-catalog.json for the download scripts.
+"""model_catalog.py — read DATA/config/model-catalog.json for the download scripts.
 
 The catalogue is what CAN be downloaded; what is on disk is the proxy's scan
 (GET /api/models). models_hf.sh and vllm-models.sh used to hardcode their own
@@ -30,7 +30,7 @@ BACKENDS = ("llama", "vllm")
 DIRS = {"llama": ("small", "medium", "large", "embed"), "vllm": ("vllm",)}
 BASES = ("resident", "added")
 
-DEFAULT_PATH = Path(__file__).resolve().parent.parent / "ccc_config" / "model-catalog.json"
+DEFAULT_PATH = Path(__file__).resolve().parent.parent / "DATA/config" / "model-catalog.json"
 
 # field -> (type, required). remote_file/file are required for llama only.
 FIELDS = {
@@ -173,7 +173,7 @@ def _print_list(models, backend):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("--catalog", help="catalogue path (default: $MATRIX_MODEL_CATALOG or ccc_config/model-catalog.json)")
+    p.add_argument("--catalog", help="catalogue path (default: $MATRIX_MODEL_CATALOG or DATA/config/model-catalog.json)")
     sub = p.add_subparsers(dest="cmd", required=True)
     pl = sub.add_parser("list")
     pl.add_argument("--backend", choices=BACKENDS)

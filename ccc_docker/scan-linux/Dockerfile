@@ -25,7 +25,7 @@ WORKDIR /src
 # as on a customer box.
 COPY ccc_scripts/install-linux*.sh ccc_scripts/llama-pin.sh ccc_scripts/
 COPY ccc_scripts/llama-patches/ ccc_scripts/llama-patches/
-COPY ccc_config/stack-defaults.json ccc_config/
+COPY DATA/config/stack-defaults.json DATA/config/
 RUN bash ccc_scripts/install-linux.sh --yes --no-build --no-python --no-cuda
 
 # Layer B - the application: npm install + the C++ coordinator and proxy.

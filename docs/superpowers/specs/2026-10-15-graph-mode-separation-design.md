@@ -112,7 +112,7 @@ back. Existing fields are unchanged, so older clients keep working.
 ### 2. UI: Launch, Save, Save As
 
 **2a. One decision function.** New file
-`ccc_ui/src/layouts/coordinator/coordinatorLaunchTarget.js`, a pure function:
+`UI/src/layouts/coordinator/coordinatorLaunchTarget.js`, a pure function:
 
 ```js
 launchTarget({ namedGraph, pattern, edgeCount })
@@ -171,7 +171,7 @@ migration. The two cases on this machine were already cleared by hand on
 
 ## Testing
 
-- **C++ (pytest, `ccc_code/cpp/yyyyy/tests/`, next to `test_modes.py`):**
+- **C++ (pytest, `COMPUTE/cpp/yyyyy/tests/`, next to `test_modes.py`):**
   - Edges on each built-in mode get a 400. `edges: null` gets a 200.
   - Edges on a graph mode get a 200.
   - A built-in mode with edges injected into its config streams as its base

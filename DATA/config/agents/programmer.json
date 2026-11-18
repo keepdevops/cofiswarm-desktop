@@ -1,0 +1,21 @@
+{
+  "agent_id": "programmer",
+  "context": 4096,
+  "ctx_cap": 16384,
+  "description": "Writes complete, production-ready implementation code",
+  "engine": "llama",
+  "extra_args": [],
+  "flash_attn": true,
+  "gpu_layers": 99,
+  "max_tokens": 2048,
+  "model": "${MATRIX_MODEL_DIR}/medium/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+  "name": "programmer",
+  "parallel": 4,
+  "port": 8086,
+  "read_timeout_secs": 930,
+  "server_group": "coder7b",
+  "system_prompt_file": "programmer.md",
+  "tags": [
+    "coding"
+  ]
+}
