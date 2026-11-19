@@ -2,7 +2,7 @@
   "schema_version": 1,
   "_doc": [
     "Models the download scripts can fetch. Read by ccc_scripts/model_catalog.py;",
-    "models_hf.sh fetches the llama entries, vllm-models.sh the vllm ones.",
+    "models_hf.sh fetches the llama entries, vllm-models.sh the vllm ones, mlx-models.sh the mlx ones.",
     "This is what CAN be downloaded. What is on disk is GET /api/models (the proxy scan).",
     "file is the local name: upstream names, never role names, so one file is never fetched twice.",
     "dir is the tier folder under $MATRIX_MODEL_DIR, a contract with DATA/config/agents/*.json.",
@@ -201,6 +201,34 @@
       "id": "coder14b", "backend": "vllm", "dir": "vllm", "quant": "AWQ", "size_gb": 9.99,
       "repo": "Qwen/Qwen2.5-Coder-14B-Instruct-AWQ",
       "default": false, "tags": ["coding"], "note": "Needs ~11 GB free at gmu 0.95.", "vram": []
+    },
+    {
+      "id": "mlx-coder7b", "backend": "mlx", "dir": "MLX/MLX", "quant": "4bit", "size_gb": 4.3,
+      "repo": "mlx-community/Qwen2.5-Coder-7B-Instruct-4bit",
+      "default": true, "tags": ["coding"],
+      "note": "MLX build of the stock coder model, for architect, debugger, optimizer and programmer on the mlx backend.",
+      "vram": []
+    },
+    {
+      "id": "mlx-llama1b", "backend": "mlx", "dir": "MLX/MLX", "quant": "4bit", "size_gb": 0.71,
+      "repo": "mlx-community/Llama-3.2-1B-Instruct-4bit",
+      "default": true, "tags": ["fast"],
+      "note": "MLX build of the stock foreman model.",
+      "vram": []
+    },
+    {
+      "id": "mlx-phi4-mini", "backend": "mlx", "dir": "MLX/MLX", "quant": "4bit", "size_gb": 2.18,
+      "repo": "mlx-community/Phi-4-mini-instruct-4bit",
+      "default": false, "tags": ["general"],
+      "note": "MLX build of the stock Phi-4-mini (database, frontend, reviewer, scout, security, synthesis, tester).",
+      "vram": []
+    },
+    {
+      "id": "mlx-r1-qwen14b", "backend": "mlx", "dir": "MLX/MLX", "quant": "4bit", "size_gb": 8.32,
+      "repo": "mlx-community/DeepSeek-R1-Distill-Qwen-14B-4bit",
+      "default": false, "tags": ["reasoning"],
+      "note": "MLX build of the stock reasoner model.",
+      "vram": []
     }
   ]
 }

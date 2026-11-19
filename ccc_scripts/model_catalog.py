@@ -3,18 +3,19 @@
 
 The catalogue is what CAN be downloaded; what is on disk is the proxy's scan
 (GET /api/models). models_hf.sh and vllm-models.sh used to hardcode their own
-tables. Both now ask this module, so one file is the single source.
+tables. They, and mlx-models.sh, now ask this module, so one file is the single
+source.
 
 Stdlib only: models_hf.sh runs before any conda env exists, so pydantic is not
 available. The schema is checked field by field below, and any violation is a
 hard error naming the entry, never a skipped row.
 
-    model_catalog.py list   [--backend llama|vllm]
+    model_catalog.py list   [--backend llama|vllm|mlx]
     model_catalog.py select --backend B [--model ID]... [--skip ID]... [--all] [--tag T]
 
 `select` prints one tab-separated line per entry for the shell to read:
-    llama: id  repo  remote_file  file  dir
-    vllm:  id  repo  dir
+    llama:      id  repo  remote_file  file  dir
+    vllm, mlx:  id  repo  dir
 With no --model it selects the entries marked "default": true (or every entry
 with --all, or every entry tagged T with --tag T), minus --skip. An unknown id
 in --model or --skip, or a tag no entry carries, exits 2.
@@ -26,8 +27,9 @@ import sys
 from pathlib import Path
 
 SCHEMA_VERSION = 1
-BACKENDS = ("llama", "vllm")
-DIRS = {"llama": ("small", "medium", "large", "embed"), "vllm": ("vllm",)}
+BACKENDS = ("llama", "vllm", "mlx")
+# mlx lives where the proxy scan finds MLX model directories (proxy_models_scan.cpp).
+DIRS = {"llama": ("small", "medium", "large", "embed"), "vllm": ("vllm",), "mlx": ("MLX/MLX",)}
 BASES = ("resident", "added")
 
 DEFAULT_PATH = Path(__file__).resolve().parent.parent / "DATA/config" / "model-catalog.json"
@@ -89,7 +91,7 @@ def _check_entry(m, i):
             if "/" in m[f] or not m[f].endswith(".gguf"):
                 raise CatalogError(f"{where}: '{f}' must be a bare .gguf filename")
     elif "remote_file" in m or "file" in m:
-        raise CatalogError(f"{where}: vllm entries are whole repos; drop remote_file/file")
+        raise CatalogError(f"{where}: {m['backend']} entries are whole repos; drop remote_file/file")
     if not all(isinstance(t, str) and t for t in m["tags"]):
         raise CatalogError(f"{where}: tags must be non-empty strings")
     for j, v in enumerate(m["vram"]):
