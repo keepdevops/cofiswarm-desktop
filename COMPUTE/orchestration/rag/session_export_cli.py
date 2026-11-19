@@ -1,7 +1,4 @@
-"""`brewctl rag export`: validate input, read one session, render, write.
-
-Spec: docs/superpowers/specs/2026-09-28-rag-session-export-design.md
-"""
+"""`brewctl rag export`: validate input, read one session, render, write."""
 from __future__ import annotations
 
 import asyncio

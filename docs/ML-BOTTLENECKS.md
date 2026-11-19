@@ -4,7 +4,7 @@ Reference for **serving-time** bottlenecks (cost, quality, speed, memory) and ho
 they map to Matrix Swarm components. Training bottlenecks are summarized only
 where they affect future fine-tune jobs.
 
-**Related:** [architecture-flow.md](./architecture-flow.md) · [sprints/SCALE-GATES.md](./sprints/SCALE-GATES.md)
+**Related:** [architecture-flow.md](./architecture-flow.md)
 
 ---
 
@@ -234,10 +234,9 @@ comm, collapse.
 
 ---
 
-## SCALE sprint linkage
+## Scale-up gate
 
-Agent scale-up sprints (**SCALE-1 … SCALE-7**) gate on KV stability before adding
-load. See [sprints/SCALE-GATES.md](./sprints/SCALE-GATES.md).
+Gate on KV stability before adding agents or load.
 
 | Gate metric | Source |
 |-------------|--------|
@@ -245,10 +244,10 @@ load. See [sprints/SCALE-GATES.md](./sprints/SCALE-GATES.md).
 | `kv_pressure` in run meta | Stream / history envelope |
 | OOM / MLX lane block | `agent_logs/`, coordinator stderr |
 | Cascade timeout rate | Agents exceeding `MATRIX_CASCADE_AGENT_DEADLINE_SECS` |
-| p95 time-to-first-token | Manual / observer plugin |
+| p95 time-to-first-token | Manual |
 
-**Do not advance SCALE-N** if any endpoint sustains `usage ≥ 0.75` under the
-sprint nominal workload (see SCALE-GATES §3).
+**Do not add load** if any endpoint sustains `usage ≥ 0.75` under the nominal
+workload.
 
 ---
 

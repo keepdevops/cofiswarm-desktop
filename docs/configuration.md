@@ -40,4 +40,3 @@ Optional per-agent keys (defaults preserve existing HTTP dispatch):
 - [SETUP.md](./xxxxx/SETUP.md) — full install and launch
 - [BACKEND_ROUTING.md](./BACKEND_ROUTING.md) — `inference_backend` / `MATRIX_BACKEND_ROUTING`
 - [model-management.md](./model-management.md) — MS-161 `dispatch: inproc`
-- [sprints/ms-68-sprint.md](./xxxxx/sprints/ms-68-sprint.md) — sprint tracker
