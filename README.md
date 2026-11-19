@@ -373,47 +373,69 @@ Lifecycle (`check` / `up` / `down` / `launch` / `shutdown` / `rag`) is `./ccc_sc
 
 ## Repository layout
 
-The repo is grouped into `ccc_*` buckets (UI / code / infra / config / docker /
-scripts / test):
+The code is split into three standalone layers: presentation (`UI/`), compute
+(`COMPUTE/`) and data (`DATA/`). A layer never imports another layer's internals.
+The UI reaches the backend only over HTTP, through `UI/src/api/client.js`. Compute
+code never opens a persisted file itself: it takes a data-layer repository as a
+parameter, and only the entry point builds the default. Each layer has its own
+local test suite. The rules live in `.claude/skills/{presentation,compute,data}-layer/SKILL.md`,
+and `npm run lint` enforces them (oxlint for `UI/`, `ccc_scripts/check_layers.py` for
+`COMPUTE/` and `DATA/`; `build-dist.sh` gates on both). The latest audit is in
+`docs/architecture-audit.md`.
 
 ```
-UI/             React UI + browser tooling
-  ├─ src/           App, components, hooks, api, layouts, editor
-  └─ public/        CRA static assets + index.html
-COMPUTE/cpp/       C++ sources
-  └─ yyyyy/cpp_core/src/   coordinator + proxy + modes (flat/pipeline/cascade/router)
-COMPUTE/            Python control plane (infra)
-  ├─ backends/      InferenceBackend ABC + per-engine adapters (llama_cpp, mlx, vllm)
+UI/                 PRESENTATION: React UI (Vite)
+  ├─ index.html       App entry
+  ├─ src/             App, components, hooks, layouts, themes, styles
+  │   └─ api/         The only backend access: client.js facade, httpClient.js
+  │                   (the one fetch), apiTypes.js response guards
+  └─ public/          Static assets (coficube.png)
+COMPUTE/            COMPUTE: swarm logic, no direct file persistence
+  ├─ cpp/yyyyy/cpp_core/src/  C++ coordinator + proxy + modes (flat/pipeline/cascade/router)
+  ├─ backends/        InferenceBackend ABC; mlx_lm.server wrapper with GET /kv
   └─ orchestration/
-      ├─ manager.py     SwarmFactory: loads DATA/config/agents/*.json (Pydantic)
-      ├─ orchestrate/   Orchestrate sidecar (:3003) — engine-agnostic, was mlx_coordinator/
+      ├─ manager.py     SwarmFactory: builds the swarm from the agents repository
+      ├─ orchestrate/   Orchestrate sidecar (:3003), engine-agnostic
       ├─ modes/         Plugin modes: flat/pipeline/cascade/router + …
-      ├─ lifecycle/     Process lifecycle helpers
+      ├─ lifecycle/     Process lifecycle (launch, shutdown, reap)
       ├─ telemetry/     structlog JSON logging + Prometheus /metrics
       └─ rag/           pgvector chunker / embedder / store / retrieve
-DATA/config/
-  ├─ coordinator.json      Coordinator, UI and RAG settings
-  └─ agents/*.json         One file per agent (13; built → swarm-config.json)
-ccc_docker/
-  ├─ pgvector/      docker-compose for Postgres+pgvector (RAG)
-  └─ production/    Production container assets
-ccc_scripts/
+DATA/               DATA: everything the stack persists, see DATA/README.md
+  ├─ cari_store/      Python repositories (sessions, swarm-config, presets, agents,
+  │                   agent logs, pidfiles, …): schema check + atomic write
+  ├─ cpp/cari_store/  C++ repositories (header-only); paired ones stay in step with Python
+  └─ config/
+      ├─ coordinator.json      Coordinator, UI and RAG settings
+      ├─ agents/*.json         One file per agent (13; built → swarm-config.json)
+      ├─ rosters/              Roster profiles (placement overrides)
+      ├─ stack-defaults.json   Ports, prefix, model dir (C++/shell copies are generated)
+      └─ model-catalog.json    What the download scripts can fetch
+TESTS/              Local-only tests, gitignored, never committed or shipped:
+                    one standalone suite per layer (data, compute, presentation)
+                    plus contract and tooling, run by TESTS/run.sh
+third_party/        Bundled single headers (json.hpp, httplib.h), outside every layer
+ccc_scripts/        Tooling, not a layer: build, launch, stop, dist
   ├─ brewctl              Unified Python CLI (check/launch/shutdown/up/down/rag)
   ├─ brewctl.py           Symlink to brewctl — do not resurrect a second copy
   ├─ bin/cofiswarm-desktop.mjs  npm CLI launcher (`cofiswarm-desktop`)
+  ├─ check_layers.py      Layer-boundary lint for COMPUTE/ and DATA/
   ├─ yyyyy/native-sources.list  One list for bash + CMake coordinator/proxy sources
   ├─ yyyyy/build_cpp_binaries.sh  C++ shipped build (`npm run build:bin`, build-dist.sh)
   ├─ yyyyy/build_cpp_cmake.sh     Same build via CMake (`npm run build:bin:cmake`)
   ├─ build_swarm_config.py  Merge DATA/config/agents/*.json → swarm-config.json
   └─ rag-docker-compose.sh  pgvector stack wrapper (up/down/psql/nuke/…)
-TESTS/           Local-only tests — gitignored, never committed or shipped
-licensing/ legal/ licensing-server/
+ccc_docker/         pgvector (RAG), production UI image, scanner images
+licensing/ legal/   Signing tooling; LICENSE-SERVER.md (Cofiswarm Server only)
+licensing-server/   Stripe licence backend, split the same way: store.mjs/artifacts.mjs
+                    (data), licenses.mjs (compute), app.mjs (presentation),
+                    server.mjs (the entry point that wires them)
 vite.config.mjs     UI build, dev server and Vitest config (app root is UI/)
-.oxlintrc.json      UI lint rules (`npm run lint`; build-dist.sh gates on it)
+.oxlintrc.json      UI lint rules, including the layer boundary
 swarm-config.json   Generated merged agent config (gitignored)
 docs/               Documentation
   ├─ HELP.md        Quick-reference: controls, modes, agents, issues
   ├─ CAPABILITIES.md  Full API, SSE events, env vars, internals reference
+  ├─ architecture-audit.md  Layer audit: checks, wiring, exemptions
   ├─ rag-history-only.md  brewctl rag export for OpenHands
   └─ xxxxx/         SETUP.md (prerequisites/build) + USER_MANUAL.md (usage guide)
 ```
