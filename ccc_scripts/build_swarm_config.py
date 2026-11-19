@@ -29,7 +29,6 @@ disturbing the one the stack runs.
 from __future__ import annotations
 
 import argparse
-import json
 import logging
 import os
 import sys
@@ -40,9 +39,11 @@ for _layer in ("COMPUTE", "DATA"):  # orchestration, cari_store
     if str(_REPO / _layer) not in sys.path:
         sys.path.insert(0, str(_REPO / _layer))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cari_store import SwarmConfigRepo  # noqa: E402
+from cari_store.coord_config_repo import CoordConfigRepo  # noqa: E402
 from orchestration.model_dir import default_model_dir as _default_model_dir  # noqa: E402
 from roster_load import (  # noqa: E402,F401  (re-exported: callers and tests use them here)
-    AGENT_INTERNAL_KEYS, agents_dir_for, clean_agent, load_agents, load_json, load_roster,
+    AGENT_INTERNAL_KEYS, agents_dir_for, clean_agent, load_agents, load_roster,
 )
 from swarm_profiles import (  # noqa: E402
     ENGINES, MIXED, ROSTERS_SUBDIR, list_profiles, profile_engine,
@@ -74,7 +75,7 @@ def safe_profile(name: str) -> str:
 def build(root: Path, profile: str | None = None) -> dict:
     """Assemble the monolith. The coordinator/ui/rag sections are shared across
     profiles — a profile varies the agent roster only, never the control plane."""
-    coord = load_json(root / "DATA/config" / "coordinator.json")
+    coord = CoordConfigRepo.in_project(root).load()  # logs and raises on a bad file
     out: dict = {
         "agents": load_roster(root, profile),
         "coordinator": coord.get("coordinator", {}),
@@ -83,13 +84,6 @@ def build(root: Path, profile: str | None = None) -> dict:
     if "rag" in coord:
         out["rag"] = coord["rag"]
     return out
-
-
-def emit(root: Path, payload: str, name: str) -> None:
-    """Write <root>/<name>. No copies: the UI reads the roster from the proxy."""
-    out_file = root / name
-    out_file.write_text(payload)
-    log.info("wrote %s", out_file.relative_to(root))
 
 
 # Sections a profile must NOT touch. The live swarm-config.json accumulates
@@ -103,12 +97,12 @@ CONTROL_PLANE_SECTIONS = ("coordinator", "ui", "rag")
 def activate(root: Path, config: dict) -> None:
     """Install `config`'s roster as the boot roster, preserving the live control
     plane. Every write of swarm-config.json goes through here — stock included."""
-    target = root / "swarm-config.json"
+    repo = SwarmConfigRepo.in_project(root)
     merged = dict(config)
-    if target.is_file():
+    if repo.exists():
         try:
-            live = load_json(target)
-        except Exception:
+            live = repo.load()  # schema-checked; logs the reason itself
+        except (OSError, ValueError):
             log.error("swarm-config.json exists but is unreadable — refusing to "
                       "overwrite it and lose saved modes/presets. Fix or move it, "
                       "then re-run.")
@@ -124,7 +118,8 @@ def activate(root: Path, config: dict) -> None:
     else:
         log.info("no existing swarm-config.json — writing control plane from "
                  "DATA/config/coordinator.json")
-    emit(root, json.dumps(merged, indent=2, sort_keys=True) + "\n", "swarm-config.json")
+    repo.save(merged)  # validated, atomic (temp + fsync + rename)
+    log.info("wrote %s", repo.path.relative_to(root))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -164,8 +159,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         profile = safe_profile(args.profile) if args.profile else None
         config = build(root, profile)
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(config, indent=2, sort_keys=True) + "\n")
+        SwarmConfigRepo(args.output).save(config)  # validated, atomic
         log.info("wrote %s: %d agents (%s)", args.output, len(config["agents"]),
                  f"profile {profile}" if profile else "stock")
         return 0
@@ -187,13 +181,13 @@ def main(argv: list[str] | None = None) -> int:
             log.info("no profiles defined (expected directories under %s)",
                      ROSTERS_SUBDIR)
             return 0
-        active = root / "swarm-config.json"
+        active = SwarmConfigRepo.in_project(root)
         active_agents = None
-        if active.is_file():
+        if active.exists():
             try:
-                active_agents = len(load_json(active).get("agents", []))
-            except Exception as exc:  # noqa: BLE001 — informational only, never fatal
-                log.warning("cannot count agents in %s: %s", active, exc)
+                active_agents = len(active.agents())
+            except (OSError, ValueError) as exc:  # informational only, never fatal
+                log.warning("cannot count agents in %s: %s", active.path, exc)
                 active_agents = None
         default = read_default_profile(root)
         log.info("roster profiles under %s:", ROSTERS_SUBDIR)
