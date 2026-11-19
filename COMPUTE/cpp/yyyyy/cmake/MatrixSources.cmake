@@ -3,9 +3,7 @@
 # The paths live in ccc_scripts/yyyyy/native-sources.list, which the bash
 # build reads as well. They are explicit rather than globbed on purpose:
 # cpp_core/src holds sources the coordinator and the proxy must not both
-# link, and mlx_embed.cpp must never be linked into either (it is the only
-# source that includes real MLX headers and it is Darwin-arm64 only). A glob
-# would silently pull it in and break the Linux build.
+# link, so a glob would pull the wrong ones into each.
 #
 # The modes/ directory IS globbed, matching the bash build, so a newly added
 # orchestration mode is picked up without editing the list.

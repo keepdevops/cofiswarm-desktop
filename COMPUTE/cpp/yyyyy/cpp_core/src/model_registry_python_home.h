@@ -3,8 +3,7 @@
 // (model_registry_embed.cpp). Header-only so the two build paths
 // (CMakeLists.txt, build_cpp_binaries.sh) need no new source entry.
 //
-// Distinct from mlx_env_prefix(): this one also honours an active
-// CONDA_PREFIX and falls back to a named path rather than "".
+// Honours an active CONDA_PREFIX and falls back to a named path rather than "".
 
 #include <cstdlib>
 #include <string>
