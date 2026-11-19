@@ -22,11 +22,6 @@ logger = logging.getLogger(__name__)
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 
 
-def _migration_files(directory: Path = MIGRATIONS_DIR) -> list[Path]:
-    """Return *.sql migrations sorted by filename (so 001 runs before 002)."""
-    return MigrationsRepo(directory).paths()
-
-
 async def apply_migrations(
     store: PgVectorStore, migrations: MigrationsRepo | None = None,
 ) -> list[str]:

@@ -5,7 +5,6 @@ required fields. See CLAUDE.md §2 (Fail Loudly).
 """
 from __future__ import annotations
 
-import glob
 import logging
 import os
 from pathlib import Path
@@ -23,7 +22,7 @@ from cari_store import AgentsRepo, SwarmConfigRepo
 logger = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_AGENTS_DIR = REPO_ROOT / "DATA/config" / "agents"
+DEFAULT_AGENTS_DIR = AgentsRepo.in_project(REPO_ROOT).dir  # the layout is DATA's
 
 
 class AgentConfig(BaseModel):
@@ -88,12 +87,7 @@ class SwarmFactory:
         self.active_swarm: dict[str, AgentConfig] = {}
 
     def load_swarm(self) -> dict[str, AgentConfig]:
-        if not self.agents_dir.is_dir():
-            logger.error("agents dir missing: %s", self.agents_dir)
-            raise FileNotFoundError(self.agents_dir)
-
-        pattern = str(self.agents_dir / "*.json")
-        paths = sorted(glob.glob(pattern))
+        paths = self.repo.paths()  # logs and raises FileNotFoundError if the dir is missing
         if not paths:
             logger.error("no agent JSON files under %s", self.agents_dir)
             raise RuntimeError(f"no agents found in {self.agents_dir}")
