@@ -1,9 +1,0 @@
-{
-  "agents": [
-    "architect",
-    "programmer",
-    "reviewer"
-  ],
-  "max_select": 2,
-  "mode": "router"
-}

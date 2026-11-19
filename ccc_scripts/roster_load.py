@@ -6,7 +6,6 @@ validates and cleans what it returns.
 """
 from __future__ import annotations
 
-import json
 import logging
 import os
 import sys
@@ -34,15 +33,6 @@ def agents_dir_for(root: Path, profile: str | None) -> Path:
                   ", ".join(available) if available else "(none defined)")
         sys.exit(2)
     return d
-
-
-def load_json(path: Path) -> dict:
-    try:
-        with path.open() as f:
-            return json.load(f)
-    except (OSError, json.JSONDecodeError) as exc:
-        log.error("failed to read %s: %s", path, exc)
-        raise
 
 
 def clean_agent(path: Path, data: dict) -> dict:
