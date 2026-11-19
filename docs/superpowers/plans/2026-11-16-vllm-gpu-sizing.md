@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status: saved, not scheduled.** Run it after `2026-11-16-mac-gpu-pool.md`, which adds the shared-pool and fit-verdict fields this plan reuses. Before executing, re-check the line numbers cited here against `main-1`.
+> **Status: implemented on `feat/vllm-gpu-sizing` (2026-11-18), built and unit-tested on macOS. Not merged: Task 3 Step 3, the hand check on the Linux 3080 Ti, is still to do.** Line numbers below are from when the plan was written; tests now live in `TESTS/compute/cpp/` and `TESTS/compute/python/`.
 
 **Goal:** On Linux/NVIDIA, each vLLM server's `--gpu-memory-utilization` and `--max-model-len` are calculated from the card and the model rather than fixed at 0.75 and the roster's context. All vLLM servers on a card fit together, and a card or a vLLM build that can't run the model is refused with a clear message. This covers cards from 8 GB (RTX 5060) to 32 GB (RTX 5090).
 

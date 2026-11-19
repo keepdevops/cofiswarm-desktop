@@ -105,6 +105,16 @@ bash ccc_scripts/vllm-models.sh --model coder7b # -> $MATRIX_MODEL_DIR/vllm/
   aborts with `EngineCore failed to start`, which looks like an OOM and is not. Unset it once the toolkit matches.
 - **Leave room for the RAG embedder.** It needs ~0.5 GB of VRAM under `gpu_mem_util`, or RAG stops working.
   vLLM cannot share a GPU with llama servers; see `docs/roster-profiles.md`.
+- **The GPU share is calculated.** On Linux the proxy sizes each vLLM server's `--gpu-memory-utilization` and
+  `--max-model-len` from the card and the model, within 0.90 of VRAM in total (`MATRIX_VLLM_MAX_UTIL`), and
+  refuses with a 422 what cannot fit (`COMPUTE/cpp/CLAUDE.md`, Memory budget). The 0.10 left over is where the
+  RAG embedder fits. An explicit `gpu_mem_util` on an agent is kept as-is.
+- **Compute capability is checked before configure** (`lifecycle/vllm_arch.py`). For a roster with vLLM agents,
+  `brewctl up`/`launch` ask the `matrix-vllm` python for `torch.cuda.get_device_capability()` and
+  `get_arch_list()`, and stop before the POST when the build cannot drive the card (an RTX 50-series, sm_120,
+  needs a CUDA 12.8+ wheel). No `matrix-vllm` env is refused too. `brewctl check` prints the same result as
+  `vLLM GPU check: …` on Linux when the env exists. Below 8.9 it warns that FP8 models run slowly; prefer AWQ/GPTQ.
+  The UI's own Launch skips this check (only the proxy's validation runs).
 
 ## Conda env failures
 

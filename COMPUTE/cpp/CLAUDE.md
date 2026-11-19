@@ -7,7 +7,7 @@ Each decision is logged as one `[Budget]` line per group in `logs/proxy.log`.
 
 - **KV size:** bytes per token come from each GGUF's header (layers × KV heads × K+V length × cache-type bytes).
 - **Pools:** `ram` is total × 0.78 (the UI's warn ratio). `vram` holds groups on the GPU. On Linux/NVIDIA it is
-  the card's total − 1 GiB. vLLM's `gpu_mem_util` slice is reserved out of it.
+  the card's total − 1 GiB. vLLM's `gpu_mem_util` slice is reserved out of it (see vLLM share below).
 - **Mac GPU pool:** on Apple Silicon, `vram` is the GPU memory limit macOS enforces (`gpu_memory_limit.cpp`):
   `MATRIX_GPU_LIMIT_MB`, else `iogpu.wired_limit_mb` when set, else Metal's `recommendedMaxWorkingSetSize`
   (loaded with `dlopen`, so the proxy links no frameworks). It is about ⅔ of RAM on small Macs and 28.1 of
@@ -21,6 +21,19 @@ Each decision is logged as one `[Budget]` line per group in `logs/proxy.log`.
 - **Fit check (Mac):** when the weights alone exceed the Mac's GPU limit, `/api/configure` answers 422 with
   `[Configure] REJECTED: GPU memory: …` before anything is spawned or killed. If the limit can't be read, the
   Mac falls back to `ram` at 0.78 and nothing is refused. Linux is not refused here.
+- **vLLM share (Linux, `vllm_budget.h`, `proxy_vllm_budget_apply.cpp`):** each vLLM server's
+  `--gpu-memory-utilization` and `--max-model-len` are calculated, not a flat 0.75 and the roster's context.
+  Need = safetensors on disk + 1.5 GiB overhead + KV for slots (`parallel`, else agents on the server) ×
+  length; KV/token = 2 × layers × KV heads × head_dim × 2 bytes (1 with `--kv-cache-dtype fp8*`), from the
+  model's `config.json` (`vllm_model_shape.cpp`, a `check_layers` EXEMPT read). All vLLM servers together
+  stay within 0.90 of the card (`MATRIX_VLLM_MAX_UTIL`, clamped 0.50–0.98); utilisation rounds up to 0.01.
+  When KV does not fit, every calculated length shrinks by one factor (step 256, floor min(2048, request)).
+  An agent's explicit `gpu_mem_util` is kept (`PortGroup::gpu_mem_util_explicit`), and so is 0.75 for a
+  model whose `config.json` can't be read; both count against the cap. Weights + overhead over the budget,
+  or KV that won't fit even at the floor, answers 422 (`[Configure] REJECTED: vLLM: <model> — …`) before
+  anything is spawned. One `[Budget] vLLM :<port> … util … (calculated|roster) len … -> …` line per server.
+  macOS never runs vLLM and keeps the roster's share as a reservation. `VRAM` is the pool's total, which sums
+  every NVIDIA card: a multi-GPU host is not sized per card.
 - **Context:** the roster's `-c` is shrunk, never grown, by one shared factor when KV would not fit (floor
   512/slot, step 256).
 - **Prompt cache:** RAM left after weights and KV becomes each server's `--cache-ram`, capped at 8192 MiB.
