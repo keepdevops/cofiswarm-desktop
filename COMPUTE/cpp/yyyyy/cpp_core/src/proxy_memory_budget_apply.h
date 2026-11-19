@@ -17,3 +17,7 @@
  * rejects with it before spawning anything; the diff ignores it.
  */
 std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log = true);
+
+/** The same, with vLLM sizing on or off (the public call passes Linux = on).
+ *  A seam so the Linux vLLM path can be exercised from a macOS test build. */
+std::string proxy_apply_memory_budget_for(std::map<int, PortGroup>& pgs, bool log, bool size_vllm);

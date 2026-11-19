@@ -94,6 +94,10 @@ std::string short_model(const std::string& p) {
 }  // namespace
 
 std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log) {
+    return proxy_apply_memory_budget_for(pgs, log, kSizeVllm);
+}
+
+std::string proxy_apply_memory_budget_for(std::map<int, PortGroup>& pgs, bool log, bool size_vllm) {
     const char* off = std::getenv("MATRIX_MEMORY_BUDGET");
     if (off && (std::string(off) == "off" || std::string(off) == "0")) {
         if (log) std::cout << "[Budget] MATRIX_MEMORY_BUDGET=off — roster context and cache used as-is\n";
@@ -189,21 +193,22 @@ std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log) {
     // vLLM claims its --gpu-memory-utilization slice up front. On Linux the slice
     // is sized from the card and the model (vllm_budget.h) and a roster that
     // cannot fit is refused here; elsewhere the roster's share is reserved as-is.
-    if (kSizeVllm) {
-        const std::string vllm_refusal = proxy_apply_vllm_budget(
-            pgs, pools["vram"].total_bytes, pools["vram"].reserved_bytes, log);
-        if (!vllm_refusal.empty()) return vllm_refusal;
+    // A refusal does not stop here: the llama groups are still budgeted, so the
+    // diff's re-plan of the running roster compares like with like.
+    std::string vllm_refusal;
+    if (size_vllm) {
+        vllm_refusal = proxy_apply_vllm_budget(pgs, pools["vram"].total_bytes, pools["vram"].reserved_bytes, log);
     } else if (pools.count("vram")) {
         for (const auto& [port, g] : pgs)
             if (g.backend == "vllm") pools["vram"].reserved_bytes += g.gpu_mem_util * pools["vram"].total_bytes;
     }
     const bool have_reserved = pools.count("vram") && pools["vram"].reserved_bytes > 0;
-    if (groups.empty() && !have_reserved) return "";
+    if (groups.empty() && !have_reserved) return vllm_refusal;
 
     const Plan plan = plan_memory_budget(groups, pools);
-    std::string refusal;
+    std::string refusal = vllm_refusal;
     const auto vp = plan.pools.find("vram");
-    if (vp != plan.pools.end() && vp->second.weights_exceed && pools["vram"].shares_host_ram) {
+    if (refusal.empty() && vp != plan.pools.end() && vp->second.weights_exceed && pools["vram"].shares_host_ram) {
         const Pool& v = pools["vram"];
         refusal = "GPU memory: model weights need " + gb1(vp->second.weights_bytes + v.reserved_bytes)
             + " GB but this Mac's GPU limit is " + gb1(v.usable_bytes) + " GB ("
