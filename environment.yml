@@ -33,4 +33,5 @@ dependencies:
       # MLX (Apple Silicon only — installed via pip since conda channel coverage is uneven)
       - mlx
       - mlx-lm
+      - gguf            # ccc_scripts/gguf-to-mlx.py: llama.cpp's reference dequantizer
       - mlx-embedding-models

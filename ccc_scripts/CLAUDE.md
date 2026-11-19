@@ -84,6 +84,20 @@ bash ccc_scripts/mlx-models.sh                        # the defaults: coder 7B +
 bash ccc_scripts/mlx-models.sh --model mlx-phi4-mini  # one more, by id
 ```
 
+When mlx-community has no build, `gguf-to-mlx.py` converts a local GGUF (llama and qwen2 only; phi3,
+gemma2 and deepseek2 are refused). It fetches only the original repo's `config.json` and tokenizer,
+checks them against the GGUF's shapes, and dequantizes the weights locally with the `gguf` package.
+Not with `mx.load`: mlx 0.32 dequantizes Q4_K wrongly and the model it yields produces garbage. For
+llama it also undoes llama.cpp's Q/K permutation (`gguf_mlx_map.py`). A Q4_K_M quantized again is
+close to the mlx-community build (Qwen2.5-Coder-7B: identical top-5 tokens, KL 0.03), so prefer
+`mlx-models.sh` when it has the model. It holds every tensor as float16, peaking at about 5x the GGUF
+size in RAM (7B: 20 GiB), and refuses a model that would not fit.
+
+```bash
+python ccc_scripts/gguf-to-mlx.py $MATRIX_MODEL_DIR/small/Llama-3.2-1B-Instruct-Q4_K_M.gguf
+python ccc_scripts/gguf-to-mlx.py MODEL.gguf --hf-repo OWNER/REPO --q-bits 8   # other repo, 8-bit
+```
+
 What is on disk comes from the proxy scan, `GET /api/models`. The UI uses only that; there is no static
 `models.json` fallback. `vram` holds measurements with their card and context only. An empty list means
 unmeasured, not zero.
