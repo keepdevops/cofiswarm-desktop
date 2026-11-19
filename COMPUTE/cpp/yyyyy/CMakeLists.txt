@@ -10,8 +10,8 @@
 # ccc_scripts/yyyyy/build_cpp_cmake.sh wraps this and stages the binaries where
 # install_cpp_binaries.sh expects them.
 #
-# MLX: no target here links MLX. The MLX probe project under cpp_core/ is Darwin
-# arm64 only and is opt-in via -DMATRIX_ENABLE_MLX=ON; see the guard at the end.
+# MLX: no target here links MLX. The Darwin-arm64 MLX probes are local-only
+# (TESTS/compute/cpp/probes/build.sh).
 
 cmake_minimum_required(VERSION 3.20)
 project(matrix_native LANGUAGES C CXX)
@@ -43,8 +43,6 @@ set(MATRIX_PROMETHEUS_TAG "v1.3.0" CACHE STRING
     "prometheus-cpp git tag used when it must be fetched and built in-tree")
 option(MATRIX_FETCH_PROMETHEUS
        "Build prometheus-cpp in-tree when no installed copy is found" ON)
-option(MATRIX_ENABLE_MLX
-       "Build the Darwin-arm64-only MLX probe project under cpp_core/" OFF)
 option(MATRIX_SANITIZE_ADDRESS "Build with AddressSanitizer" OFF)
 # ON matches the shipped build (build-dist.sh); turning it off makes a dev
 # coordinator that differs from what customers run.
@@ -129,21 +127,6 @@ endif()
 # Links no third-party libraries — only the standard library and pthreads.
 add_executable(proxy ${MATRIX_PROXY_SOURCES})
 target_link_libraries(proxy PRIVATE matrix_common)
-
-# ── MLX probe project (opt-in, Darwin arm64 only) ────────────────────────────
-# cpp_core/CMakeLists.txt is a standalone project() that hard-fails with
-# FATAL_ERROR on any non-Darwin-arm64 host, so it must stay out of the default
-# configure. It builds probe binaries only — nothing above depends on it.
-if(MATRIX_ENABLE_MLX)
-  if(APPLE AND CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
-    message(STATUS "MLX probes ENABLED (Darwin arm64)")
-    add_subdirectory(cpp_core)
-  else()
-    message(FATAL_ERROR
-      "-DMATRIX_ENABLE_MLX=ON requires Darwin arm64; found "
-      "${CMAKE_SYSTEM_NAME}/${CMAKE_SYSTEM_PROCESSOR}. MLX has no Linux build.")
-  endif()
-endif()
 
 message(STATUS
   "Configured matrix_native for ${CMAKE_SYSTEM_NAME}/${CMAKE_SYSTEM_PROCESSOR} "

@@ -111,9 +111,8 @@ pyvenv.cfg
 .pixi/*
 !.pixi/config.toml
 
-# CMake build probe artifacts (MS-151 mlx_embed)
+# CMake build probe artifacts
 __cmake_systeminformation/
-COMPUTE/cpp/yyyyy/cpp_core/build/
 
 # CMake build tree for the native binaries (ccc_scripts/yyyyy/build_cpp_cmake.sh).
 # Holds the object files and the FetchContent copy of prometheus-cpp under _deps/.
