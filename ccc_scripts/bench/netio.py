@@ -111,14 +111,6 @@ def get_json(host: str, port: int, path: str,
         ) from exc
 
 
-def post_json(host: str, port: int, path: str, body: Any,
-              timeout: float = 30.0) -> Any:
-    status, text = request(host, port, "POST", path, body, timeout=timeout)
-    if status != 200:
-        raise HttpError(f"POST {host}:{port}{path} -> HTTP {status}: {text[:200]}")
-    return json.loads(text)
-
-
 def get_text(host: str, port: int, path: str,
              timeout: float = 10.0) -> str:
     """Plain-text GET (Prometheus /metrics). Empty string on any failure.
