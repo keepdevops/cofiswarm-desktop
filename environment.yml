@@ -16,7 +16,6 @@ dependencies:
   - python=3.11
   # Orchestration control plane
   - pydantic>=2
-  - structlog>=24
   - prometheus_client>=0.20
   - asyncpg>=0.29
   - aiohttp>=3.9

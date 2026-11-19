@@ -1,4 +1,3 @@
-from .logging import configure_logging, get_logger
 from .metrics import (
     AGENT_LATENCY,
     AGENT_REQUESTS,
@@ -11,8 +10,6 @@ from .metrics import (
 )
 
 __all__ = [
-    "configure_logging",
-    "get_logger",
     "AGENT_REQUESTS",
     "AGENT_TOKENS",
     "AGENT_LATENCY",

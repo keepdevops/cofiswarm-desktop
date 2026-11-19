@@ -3,7 +3,7 @@
 Files kept as they are today:
 - ``<port>.log``: raw engine stdout/stderr, appended by the proxy's spawn code.
 - ``<name>.log``: service logs such as ``coordinator.log``.
-- ``<name>.jsonl``: structlog JSON lines from ``telemetry/logging.py``.
+- ``<name>.jsonl``: JSON-lines logs (accepted; the C++ repo mirrors it).
 This repository resolves those paths, opens them for appending and tails them.
 It never rewrites a log.
 

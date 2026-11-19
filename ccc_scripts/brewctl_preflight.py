@@ -17,7 +17,7 @@ import os
 import sys
 
 # pip name for each import name, for the message
-REQUIRED = {"structlog": "structlog", "prometheus_client": "prometheus-client",
+REQUIRED = {"pydantic": "pydantic", "prometheus_client": "prometheus-client",
             "asyncpg": "asyncpg"}
 
 

@@ -17,8 +17,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -119,27 +117,3 @@ class AgentsRepo:
     def load_all(self) -> list[tuple[Path, dict[str, Any]]]:
         """(file, agent) for every agent in the directory, prompts inlined."""
         return [(p, self.load(p)) for p in self.paths()]
-
-    # ── writes (used by the one-off migration and by tests) ───────────────
-    def write_prompt(self, md_path: Path, prompt: str) -> None:
-        """Write a prompt file atomically: the prompt plus one trailing newline."""
-        md_path = Path(md_path)
-        try:
-            mode = md_path.stat().st_mode & 0o777
-        except FileNotFoundError:
-            mode = 0o644
-        fd, tmp = tempfile.mkstemp(dir=md_path.parent, prefix=f".{md_path.name}.")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
-                handle.write(prompt + "\n")
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.chmod(tmp, mode)
-            os.replace(tmp, md_path)
-        except OSError as exc:
-            logger.error("atomic write of %s failed: %s", md_path, exc)
-            try:
-                os.unlink(tmp)
-            except OSError as cleanup:
-                logger.error("cannot remove temp file %s: %s", tmp, cleanup)
-            raise

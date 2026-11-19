@@ -50,7 +50,7 @@ Both were checked against deliberate violations in every layer: each rule fired,
   | `rebuild_if_stale(installer=)` | `BinaryInstallRepo` |
   | `run_export(files=)` | `ExportRepo` |
   | `apply_migrations(store, migrations=)` | `MigrationsRepo` |
-  | `SwarmFactory(repo=)`, `load_roster_file(store=)`, `vllm_ports_from_config(store=)`, `configure_logging(logs=)` | as named |
+  | `SwarmFactory(repo=)`, `load_roster_file(store=)`, `vllm_ports_from_config(store=)` | as named |
 
 - **Compute, C++.** The coordinator's `HistoryRepo` and `SessionsRepo` live on `CoordinatorState`, built
   once in `coordinator_set_state_paths`. The proxy's repositories (deployed and active config,

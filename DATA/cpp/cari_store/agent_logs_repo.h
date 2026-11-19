@@ -2,7 +2,7 @@
 // AgentLogsRepo — paths and tails for agent_logs/ (data layer, header-only).
 //
 // Files (unchanged): <port>.log (engine output, written by the spawned child),
-// <name>.log (e.g. coordinator.log), <name>.jsonl (structlog). This class
+// <name>.log (e.g. coordinator.log), <name>.jsonl (JSON lines). This class
 // resolves paths, makes the directory and reads tails; it never rewrites a log.
 // The same class serves the sibling logs/ directory. Imports nothing from
 // UI / COMPUTE.
