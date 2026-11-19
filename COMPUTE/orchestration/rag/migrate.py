@@ -1,6 +1,6 @@
 """Idempotent migration runner for the pgvector store.
 
-Applies every ``NNN_*.sql`` file in ``migrations/`` in filename order on each
+Applies every ``NNN_*.sql`` file in DATA's ``migrations/rag/`` in filename order on each
 startup. The docker-entrypoint-initdb.d mount only runs on a *fresh* data
 volume, so existing deployments would never pick up new migrations (e.g. the
 content-hash index in 002) without this. Every migration uses
@@ -12,14 +12,11 @@ start silently.
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 
 from cari_store.migrations_repo import MigrationsRepo
 from orchestration.rag.store import PgVectorStore
 
 logger = logging.getLogger(__name__)
-
-MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 
 
 async def apply_migrations(
@@ -27,12 +24,12 @@ async def apply_migrations(
 ) -> list[str]:
     """Run every migration against ``store``'s pool. Returns names applied.
 
-    ``migrations`` is injected (tests); the default is the shipped directory.
+    ``migrations`` is injected (tests); the default is DATA's shipped set.
     Each file is executed in its own transaction; the runner stops loudly on
     the first failure so a bad migration is obvious rather than partially
     swallowed.
     """
-    migrations = migrations or MigrationsRepo(MIGRATIONS_DIR)
+    migrations = migrations or MigrationsRepo.shipped()
     items = migrations.migrations()  # logs and raises on a missing dir or file
     if not items:
         logger.warning("rag-migrate: no .sql files in %s", migrations.directory)

@@ -42,6 +42,8 @@ cp -R "$ROOT/COMPUTE/orchestration"               "$DIST/python/orchestration"
 cp -R "$ROOT/COMPUTE/backends"                    "$DIST/python/backends"
 # Data-layer repositories, imported by orchestration as top-level cari_store.
 cp -R "$ROOT/DATA/cari_store"                 "$DIST/python/cari_store"
+# pgvector migrations: MigrationsRepo.shipped() reads them beside cari_store.
+cp -R "$ROOT/DATA/migrations"                 "$DIST/python/migrations"
 # config/agents/*.json + coordinator.json — SwarmFactory loads these relative to
 # the package root (dist/python/config) at sidecar startup.
 cp -R "$ROOT/DATA/config"                      "$DIST/python/config"
