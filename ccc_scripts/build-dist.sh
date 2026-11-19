@@ -48,6 +48,19 @@ done
 if [ -n "$BIN_BUILDER" ]; then command -v c++ >/dev/null 2>&1 || die "c++ not found"
 else command -v cmake >/dev/null 2>&1 || die "cmake not found (or pass --bash-build)"; fi
 [ -x "$ROOT/node_modules/.bin/vite" ] || die "node_modules missing — run 'npm ci' first"
+# The build's Python steps (gen_stack_defaults.py in the C++ build, build_swarm_config.py
+# in staging) import DATA/cari_store, which needs pydantic. In conda `base` that used to
+# die as a traceback in step 2/3, after dist/ was already wiped. Same advice as
+# brewctl_preflight.py: the control-plane env is vllm-env, not matrix-vllm.
+PY_MISSING="$(python3 -c 'import importlib.util as u; print(" ".join(m for m in ("pydantic",) if u.find_spec(m) is None))')" \
+  || die "python3 ($(command -v python3)) failed to run the package check"
+if [ -n "$PY_MISSING" ]; then
+  die "python3 is missing: ${PY_MISSING}
+  interpreter: $(command -v python3) (conda env: ${CONDA_DEFAULT_ENV:-none active})
+  build-dist runs in the control-plane env:   conda activate vllm-env
+  (create it with 'conda env create -f environment.yml', or environment-linux.yml on Linux;
+  matrix-vllm is the vLLM backend env, not the control plane)"
+fi
 
 VERSION="$(node -p "require('./package.json').version")" || die "cannot read version from package.json"
 [ -n "$VERSION" ] || die "package.json has no version"
