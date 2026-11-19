@@ -19,7 +19,10 @@ export default defineConfig({
     strictPort: true, // a taken port fails loudly instead of moving silently
     host: process.env.MATRIX_BIND_HOST || '127.0.0.1',
     open: process.env.BROWSER !== 'none',
-    fs: { allow: ['..'] }, // stackPorts.js imports DATA/config/stack-defaults.json
+    // The presentation layer is standalone: the dev server serves UI/ and the
+    // packages, nothing else in the repo. Port defaults come from the generated
+    // UI/src/api/stackDefaults.gen.js, not from DATA/config/.
+    fs: { allow: ['.', '../node_modules'] },
   },
   test: {
     // Tests live outside the app, in TESTS/presentation (gitignored, never
