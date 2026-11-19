@@ -68,8 +68,21 @@ npm run build:bin                              # C++ binaries
 
 ## Model catalog
 
-`DATA/config/model-catalog.json` is the one table of what can be fetched. `models_hf.sh` (llama) and
-`vllm-models.sh` (vllm) read it through `model_catalog.py` (`--list`, `--model ID`, `--skip ID`).
+`DATA/config/model-catalog.json` is the one table of what can be fetched. `models_hf.sh` (llama),
+`vllm-models.sh` (vllm) and `mlx-models.sh` (mlx) read it through `model_catalog.py` (`--list`,
+`--model ID`, `--skip ID`).
+
+MLX loads a model **directory**, never a `.gguf`: an agent on `backend: mlx` with a GGUF path fails the
+proxy pre-flight with "MLX model directory not found". `mlx-models.sh` fetches whole mlx-community repos
+into `$MATRIX_MODEL_DIR/MLX/MLX/`, where the proxy scan finds them, through a `.partial` dir renamed only
+when complete. It refuses off Apple Silicon and uses the first interpreter with `huggingface_hub`, in
+the proxy's order (`MATRIX_MLX_PYTHON`, the MLX envs, then `vllm-env`).
+
+```bash
+bash ccc_scripts/mlx-models.sh --list                 # known MLX models
+bash ccc_scripts/mlx-models.sh                        # the defaults: coder 7B + foreman 1B
+bash ccc_scripts/mlx-models.sh --model mlx-phi4-mini  # one more, by id
+```
 
 What is on disk comes from the proxy scan, `GET /api/models`. The UI uses only that; there is no static
 `models.json` fallback. `vram` holds measurements with their card and context only. An empty list means
