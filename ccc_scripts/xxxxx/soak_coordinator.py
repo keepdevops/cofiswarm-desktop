@@ -7,7 +7,7 @@ sampling the coordinator's RSS to detect leaks. Sequential modes
 MATRIX_BACKEND_ROUTING=1 was set at coordinator launch.
 
 Usage:
-  python3 scripts/soak_coordinator.py --url http://localhost:8000 \
+  python3 ccc_scripts/xxxxx/soak_coordinator.py --url http://localhost:8000 \
       --duration 3600 --mode pipeline
 
 Exit 0 = soak clean (no failures, RSS stable); 1 = failures or RSS growth.

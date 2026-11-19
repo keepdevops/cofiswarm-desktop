@@ -180,7 +180,7 @@ fi
 # MS-161 Phase D: opt-in AddressSanitizer build for the ship-gate sanitizer run.
 # Set MATRIX_SANITIZE=address. LeakSanitizer is unavailable on macOS arm64;
 # ASan still catches use-after-free / overflows. For the optional MATRIX_MLX_INPROC
-# build, pass LSAN_OPTIONS=suppressions=scripts/asan_python.supp to silence the
+# build, pass LSAN_OPTIONS=suppressions=ccc_scripts/xxxxx/asan_python.supp to silence the
 # embedded-CPython allocator false positives.
 SANITIZE_FLAGS=()
 if [ "${MATRIX_SANITIZE:-}" = "address" ]; then
