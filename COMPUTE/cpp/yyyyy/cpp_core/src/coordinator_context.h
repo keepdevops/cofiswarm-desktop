@@ -42,6 +42,10 @@ struct CoordinatorState {
 
     std::string config_path_global;
     std::string source_config_path_global;
+    // Built from the two paths above by coordinator_set_state_paths.
+    cari_store::SwarmConfigRepo active_config_repo{""};
+    cari_store::SwarmConfigRepo source_config_repo{""};  // empty path: no mirror
+    cari_store::PresetsRepo presets_repo{cari_store::PresetsRepo::kDirname};
 
     /// Root JSON loaded at startup (used for optional response-cache block).
     json startup_config;
@@ -66,8 +70,8 @@ struct CoordinatorState {
     std::mutex            kv_auto_clear_mutex;
     mlx_mem_guard::Config mlx_memory_guard_config;
 
-    SwarmPaths swarm_paths() const {
-        return SwarmPaths{config_path_global, source_config_path_global};
+    SwarmStores swarm_stores() const {
+        return SwarmStores{active_config_repo, source_config_repo, presets_repo};
     }
 };
 

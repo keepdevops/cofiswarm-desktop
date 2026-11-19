@@ -8,7 +8,7 @@ void register_coordinator_routes_agent_tokens(httplib::Server& svr, CoordinatorS
     svr.Put(R"(/api/agents/([A-Za-z0-9_\-]+)/tokens)",
             [&st](const httplib::Request& req, httplib::Response& res) {
         const std::string name = req.matches[1];
-        if (!agent_name_in_persisted_roster(st.swarm_paths(), name)) {
+        if (!agent_name_in_persisted_roster(st.swarm_stores(), name)) {
             res.status = 404;
             res.set_content(json({{"error","unknown agent"},{"name",name}}).dump(),
                             "application/json");
@@ -68,7 +68,7 @@ void register_coordinator_routes_agent_tokens(httplib::Server& svr, CoordinatorS
             tp.context = new_ctx;
             tp.apply_read_timeout = apply_to;
             tp.read_timeout_secs = new_to;
-            DualWriteOutcome dwtok = persist_agent_tokens(st.swarm_paths(), name, tp);
+            DualWriteOutcome dwtok = persist_agent_tokens(st.swarm_stores(), name, tp);
             bool active_ok = dwtok.active_ok;
             bool source_ok = dwtok.source_ok;
             std::cout << "🔢 [agents/" << name << "/tokens] ";

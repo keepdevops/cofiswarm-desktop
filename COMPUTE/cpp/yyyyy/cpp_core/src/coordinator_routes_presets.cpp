@@ -41,7 +41,7 @@ void register_coordinator_routes_presets(httplib::Server& svr, CoordinatorState&
             { std::lock_guard<std::mutex> lk(st.presets_mutex); st.presets[name] = bundle; }
             { std::lock_guard<std::mutex> lk(st.modes_config_mutex);
               persisted = coordinator_persist_modes_locked(st); }
-            const bool fileWritten = presets_dir::write_file(st.swarm_paths(), name, bundle);
+            const bool fileWritten = presets_dir::write_file(st.swarm_stores(), name, bundle);
             std::cout << "🎛️  [presets] saved '" << name << "' (mode="
                       << bundle["mode"].get<std::string>() << ")" << std::endl;
             res.set_content(json({{"name",name},{"preset",bundle},

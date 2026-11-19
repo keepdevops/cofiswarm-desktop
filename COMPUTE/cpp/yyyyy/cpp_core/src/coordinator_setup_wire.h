@@ -88,7 +88,7 @@ inline void apply_coordinator_section(CoordinatorState& state, const nlohmann::j
     // Per-file presets in <repo>/presets/ are the source of truth and override
     // the embedded section above (see coordinator_presets_dir.h).
     if (!state.presets.is_object()) state.presets = nlohmann::json::object();
-    presets_dir::load_into(state.swarm_paths(), state.presets);
+    presets_dir::load_into(state.swarm_stores(), state.presets);
     if (coord.contains("default_mode") && coord["default_mode"].is_string()) {
         const std::string desired = coord["default_mode"].get<std::string>();
         if (!modes::set_active(desired)) {

@@ -27,7 +27,7 @@ struct ProxyStores {
         s.coordinator_json = cari_store::SwarmConfigRepo(proj + "/config/coordinator.json");
         s.active = cari_store::SwarmConfigRepo(active_config);
         s.agent_logs = cari_store::AgentLogsRepo::in_project(proj);
-        s.launcher_logs = cari_store::AgentLogsRepo(proj + "/logs");
+        s.launcher_logs = cari_store::AgentLogsRepo::launcher_in_project(proj);
         return s;
     }
 };

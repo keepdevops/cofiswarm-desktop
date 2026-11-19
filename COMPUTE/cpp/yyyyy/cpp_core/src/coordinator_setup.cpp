@@ -45,6 +45,11 @@ void coordinator_set_state_paths(CoordinatorState& state, const std::string& con
     // built here are the only ones the coordinator uses.
     state.sessions_repo = cari_store::SessionsRepo::beside_config(config_path);
     state.history_repo = cari_store::HistoryRepo::beside_config(config_path);
+    state.active_config_repo = cari_store::SwarmConfigRepo(config_path);
+    state.source_config_repo = cari_store::SwarmConfigRepo(state.source_config_path_global);
+    // presets/ lives beside the source config (repo root), else beside the active one.
+    state.presets_repo = cari_store::PresetsRepo::beside_config(
+        !state.source_config_path_global.empty() ? state.source_config_path_global : config_path);
 }
 
 void coordinator_wire_agents(CoordinatorState& state, const nlohmann::json& config) {

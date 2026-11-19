@@ -19,11 +19,17 @@ namespace cari_store {
 class AgentLogsRepo {
 public:
     static constexpr const char* kDirname = "agent_logs";
+    /// Launcher/brewctl logs and pidfiles, beside agent_logs/.
+    static constexpr const char* kLauncherDirname = "logs";
 
     explicit AgentLogsRepo(std::string dir) : dir_(std::move(dir)) {}
 
     static AgentLogsRepo in_project(const std::string& proj) {
         return AgentLogsRepo(proj + "/" + kDirname);
+    }
+
+    static AgentLogsRepo launcher_in_project(const std::string& proj) {
+        return AgentLogsRepo(proj + "/" + kLauncherDirname);
     }
 
     /// [A-Za-z0-9][A-Za-z0-9._-]*, no "..": a name can only map inside dir().

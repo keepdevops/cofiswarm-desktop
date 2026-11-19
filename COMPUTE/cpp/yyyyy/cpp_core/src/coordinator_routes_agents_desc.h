@@ -20,7 +20,7 @@ inline void register_route(httplib::Server& svr, CoordinatorState& st) {
                                 "application/json");
                 return;
             }
-            if (!agent_name_in_persisted_roster(st.swarm_paths(), name)) {
+            if (!agent_name_in_persisted_roster(st.swarm_stores(), name)) {
                 res.status = 404;
                 res.set_content(json({{"error","unknown agent"},{"name",name}}).dump(),
                                 "application/json");
@@ -28,7 +28,7 @@ inline void register_route(httplib::Server& svr, CoordinatorState& st) {
             }
             const std::string new_desc = body["description"].get<std::string>();
 
-            DualWriteOutcome dwd = persist_agent_description(st.swarm_paths(), name, new_desc);
+            DualWriteOutcome dwd = persist_agent_description(st.swarm_stores(), name, new_desc);
             bool active_ok = dwd.active_ok;
             bool source_ok = dwd.source_ok;
 

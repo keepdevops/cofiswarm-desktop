@@ -12,11 +12,13 @@
 
 #include "json.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
 #include <string>
+#include <vector>
 
 namespace cari_store {
 
@@ -25,6 +27,40 @@ public:
     using json = nlohmann::json;
     static constexpr const char* kPromptKey = "system_prompt";
     static constexpr const char* kPromptFileKey = "system_prompt_file";
+    /// The agents directory inside a config directory (DATA/config/agents).
+    static constexpr const char* kDirname = "agents";
+
+    /// Every *.json agent in `dir`, sorted by filename, prompts inlined, as a
+    /// JSON array. False (logged) if the directory is missing, unreadable or
+    /// empty, or any one agent fails to load. Mirrors AgentsRepo.load_all().
+    static bool load_all(const std::filesystem::path& dir, json& agents) {
+        std::error_code ec;
+        if (!std::filesystem::is_directory(dir, ec)) {
+            std::cerr << "❌ agents directory missing: " << dir << std::endl;
+            return false;
+        }
+        std::vector<std::filesystem::path> files;
+        for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
+            if (entry.is_regular_file() && entry.path().extension() == ".json")
+                files.push_back(entry.path());
+        }
+        if (ec) {
+            std::cerr << "❌ scanning " << dir << ": " << ec.message() << std::endl;
+            return false;
+        }
+        if (files.empty()) {
+            std::cerr << "❌ no *.json under " << dir << std::endl;
+            return false;
+        }
+        std::sort(files.begin(), files.end());
+        agents = json::array();
+        for (const auto& p : files) {
+            json one;
+            if (!load(p, one)) return false;  // logs the reason
+            agents.push_back(std::move(one));
+        }
+        return true;
+    }
 
     /// One agent file, prompt inlined. False (logged) on any problem.
     static bool load(const std::filesystem::path& path, json& out) {

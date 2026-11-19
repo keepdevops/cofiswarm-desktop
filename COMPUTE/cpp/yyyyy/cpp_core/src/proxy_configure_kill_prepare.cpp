@@ -18,13 +18,14 @@ void proxy_configure_prepare_and_kill_ports(const std::vector<int>& ports,
                                             const std::string& proj) {
     // Recursive: a missing ~/.matrix made a plain mkdir fail silently, and every
     // llama-server then exited on "--slot-save-path: not a directory".
-    for (const std::string& dir : {g_env.matrix_slots_dir, proj + "/logs"}) {
-        std::error_code ec;
-        std::filesystem::create_directories(dir, ec);
-        if (ec)
-            std::cerr << "[Configure] cannot create " << dir << ": " << ec.message() << "\n";
-    }
-    g_stores.agent_logs.ensure_dir();  // logs its own failure
+    // The slots dir is engine scratch, not stored data; the log dirs belong to
+    // their repositories.
+    std::error_code ec;
+    std::filesystem::create_directories(g_env.matrix_slots_dir, ec);
+    if (ec)
+        std::cerr << "[Configure] cannot create " << g_env.matrix_slots_dir << ": " << ec.message() << "\n";
+    g_stores.launcher_logs.ensure_dir();  // each logs its own failure
+    g_stores.agent_logs.ensure_dir();
     if (ports.empty()) return;
 
     // Kill by PORT only — leaves servers on every other port running. This is

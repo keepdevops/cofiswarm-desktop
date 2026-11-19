@@ -51,7 +51,7 @@ inline void register_get_delete_routes(httplib::Server& svr, CoordinatorState& s
         if (removed) {
             { std::lock_guard<std::mutex> lk(st.modes_config_mutex);
               coordinator_persist_modes_locked(st); }
-            presets_dir::remove_file(st.swarm_paths(), name);
+            presets_dir::remove_file(st.swarm_stores(), name);
             std::cout << "🗑️  [presets] removed '" << name << "'" << std::endl;
         }
         res.set_content(json({{"name",name},{"removed",removed}}).dump(), "application/json");
