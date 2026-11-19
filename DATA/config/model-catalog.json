@@ -20,7 +20,7 @@
       "note": "Speculative draft for the Coder-7B, for a roster that enables llama.cpp speculative decoding. Not a default download.",
       "vram": [
         { "mib": 726, "basis": "added", "card": "RTX 3080 Ti", "ctx": 16384,
-          "source": "coder7b group 5742 -> 6468 MiB with --spec-draft-n-max 8" }
+          "source": "coder7b Q5_K_M group 5742 -> 6468 MiB with --spec-draft-n-max 8" }
       ]
     },
     {
@@ -65,7 +65,8 @@
       "repo": "bartowski/Qwen2.5-Coder-7B-Instruct-GGUF",
       "remote_file": "Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
       "file": "Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
-      "default": true, "tags": ["coding"],
+      "default": false, "tags": ["coding"],
+      "note": "Higher-quality Q5 of the stock Coder-7B. Not a default download; the proxy binds the stock Q4 roster to it when only this is on disk.",
       "vram": [
         { "mib": 5742, "basis": "resident", "card": "RTX 3080 Ti", "ctx": 16384,
           "source": "coder7b group, context 4096 x parallel 4, KV included" }
@@ -148,8 +149,8 @@
       "repo": "Qwen/Qwen2.5-Coder-7B-Instruct-GGUF",
       "remote_file": "qwen2.5-coder-7b-instruct-q4_k_m.gguf",
       "file": "qwen2.5-coder-7b-instruct-q4_k_m.gguf",
-      "default": false, "tags": ["coding", "m3-36gb"],
-      "note": "Qwen's own Q4 build. The proxy binds rosters asking for the Q5 Coder-7B to it when only this is on disk.",
+      "default": true, "tags": ["coding", "m3-36gb"],
+      "note": "Qwen's own Q4 build; the stock architect, debugger, optimizer and programmer agents run it. Rosters asking for the Q5 Coder-7B bind to it when only this is on disk.",
       "vram": []
     },
     {
