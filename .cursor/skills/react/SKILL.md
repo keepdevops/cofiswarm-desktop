@@ -17,7 +17,7 @@ Brewlate/SwarmForge layout.
 
 | Screen | File |
 |---|---|
-| Shell | `UI/src/layouts/coordinator/CoordinatorLayout.js` |
+| Shell | `UI/src/layouts/coordinator/CoordinatorLayout.jsx` |
 | Configure Agents | `ConfigureAgents.js`, `StackEngineSelect.js`, `AgentGraph.js` |
 | Workspace Prompt | `Workspace.js`, `LivePathways.js`, `ResizableGraph.js` |
 | Screen CSS | `coordinator-screens.css` (imported by `coordinator.css`) |

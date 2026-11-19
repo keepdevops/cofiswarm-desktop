@@ -114,7 +114,7 @@ A graph you save on Configure Agents also appears in the mode selector (for exam
 | **llama.cpp (llama-server)** | Loads `.gguf` files. `--parallel N` shares one process across same-model agents. |
 | **MLX** | `mlx_lm.server` on Apple Silicon (Metal). Loads model directories. Requests serialise per server. |
 | **vLLM** | Linux/CUDA, from the `matrix-vllm` conda env. Loads directories of safetensors, not `.gguf`. Cannot share a GPU with llama.cpp. |
-| **Mixed** | Set **Inference Backend** per agent under **✎ Edit**. llama.cpp and MLX agents can coexist in one swarm. MLX traffic routes to port 3003 (Python coordinator). |
+| **Mixed** | Set **Inference Backend** per agent under **✎ Edit**. llama.cpp and MLX agents can coexist in one swarm. MLX agents are served by the coordinator's native MLX routes. |
 
 ---
 

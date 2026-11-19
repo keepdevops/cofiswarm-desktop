@@ -54,7 +54,7 @@ modelled at the profile layer (`ccc_scripts/swarm_profiles.py`).
 - `--engine X` resolves to the profile in `.default-X`, else the sole profile using X. Ambiguity is an error,
   because picking one of several llama rosters would silently change which models load.
 - `--engine` is sticky: it rewrites `.default` and `.default-<engine>`, so the next bare launch keeps the choice.
-- Mixed-engine rosters are still supported and tested (`UI/src/components/mixedEngines.test.js` covers
+- Mixed-engine rosters are still supported and tested (`TESTS/presentation/components/mixedEngines.test.js`, local-only, covers
   engine-segregated port groups, per-engine KV accounting and 200-case stress runs). They need more VRAM than
   one card has unless the card is large.
 
