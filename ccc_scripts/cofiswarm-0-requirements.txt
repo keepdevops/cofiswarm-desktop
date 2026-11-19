@@ -13,7 +13,7 @@ Manual, in order, from the repo root:
 (1) Platform    Apple Silicon Mac (Intel is refused). Tested on macOS 26-27.
 (2) Compiler    xcode-select --install
 (3) Libraries   brew install cmake libpq prometheus-cpp     (ninja optional)
-(4) Node        Node >= 22, npm >= 10                        brew install node
+(4) Node        Node >= 22.12, npm >= 10                     brew install node
 (5) Python      brew install --cask miniforge
                 conda env create -n vllm-env -f environment.yml
                 conda activate vllm-env       (the launcher requires this exact name)
