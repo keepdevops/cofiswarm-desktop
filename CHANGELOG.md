@@ -2,6 +2,49 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+This section records the move to three standalone layers. Other changes since
+2.1.0 are in the git history and have not been written up here yet.
+
+### Changed
+- **Three standalone layers: presentation, compute and data.** The `ccc_*`
+  buckets are replaced: `ccc_ui` → `UI/` (presentation), `ccc_code` + `ccc_inf`
+  → `COMPUTE/`, `ccc_data` → `DATA/`, `ccc_config` → `DATA/config/`, and the
+  bundled headers → `third_party/` (#160).
+  - **Presentation** reaches the backend only through `UI/src/api/client.js`;
+    `api/httpClient.js` is the only `fetch`, and responses are checked by the
+    guards in `api/apiTypes.js`. `GET /api/swarm-config` is now guarded too: a
+    config with no `agents` array shows "Roster load failed" instead of an empty
+    roster (#177).
+  - **Compute** never opens a persisted file. Functions and classes take a data
+    repository as a parameter, and only the entry point builds the default.
+  - **Data** owns every persisted file, through repositories in
+    `DATA/cari_store/` (Python) and `DATA/cpp/cari_store/` (C++), each with its
+    own schema check and atomic write. Paired Python/C++ repositories stay in step (#176).
+  - The boundaries are enforced by `npm run lint` (oxlint for `UI/`,
+    `ccc_scripts/check_layers.py` for `COMPUTE/` and `DATA/`), and `build-dist.sh`
+    gates on both.
+- **`licensing-server/` follows the same split**: `store.mjs` and
+  `artifacts.mjs` (data), `licenses.mjs` (compute), `app.mjs` (presentation),
+  with `server.mjs` the only file that reads the environment, key or paths.
+  New optional `LICENSE_STORE_PATH` (#180).
+- **Tests are local-only**, in the gitignored `TESTS/`: one standalone suite per
+  layer (data, compute, presentation) plus contract and tooling, run by
+  `TESTS/run.sh`. Tracked tests are refused by lint and a pre-commit hook. The
+  MLX build probes moved to `TESTS/compute/cpp/probes/` (#175).
+
+### Fixed
+- `/download` on the licensing server built its file path from the `platform`
+  query parameter, so a licensed buyer could fetch any `.tar.gz` on the host. It
+  now accepts only `<os>-<arch>` (#180).
+
+### Removed
+- Unused scripts, Dockerfiles, test fixtures in `UI/src`, `.gitattributes`, and
+  historical sprint notes and finished plans under `docs/` (#166–#179, #181).
+
+---
+
 ## [2.1.0] — 2026-05-31
 
 ### Added
