@@ -42,6 +42,17 @@ done
 
 # ── preflight: fail before touching dist/, not halfway through ───────────────
 die() { echo "[build-dist] ERROR: $*" >&2; exit 1; }
+# A running stack executes from dist/ (brewctl and cofiswarm-desktop both use
+# dist/bin; dist mode also runs dist/python/.venv). Wiping it under them kills
+# the engines while the coordinator keeps answering, so every agent turns into
+# "not responding". Refuse instead, and name what is running.
+DIST_PIDS="$(pgrep -f "$ROOT/dist/(bin|python)/" 2>/dev/null | tr '\n' ',' | sed 's/,$//')" || true
+if [ -n "$DIST_PIDS" ]; then
+  die "a stack is running from $ROOT/dist — stop it before rebuilding:
+$(ps -o pid=,command= -p "$DIST_PIDS" | cut -c1-160 | sed 's/^/    /')
+  brewctl stack:        ./ccc_scripts/brewctl down
+  cofiswarm-desktop:    Ctrl-C it, or kill -TERM the 'node cofiswarm-desktop.mjs' process"
+fi
 for tool in node npx python3 git; do
   command -v "$tool" >/dev/null 2>&1 || die "$tool not found"
 done
