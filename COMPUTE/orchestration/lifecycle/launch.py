@@ -114,7 +114,7 @@ def run_launch(pids: PidfileRepo | None = None, logs: AgentLogsRepo | None = Non
         bin_dir = REPO / "dist" / "bin"
     print(f"Binary dir: {bin_dir}")
 
-    logs = logs or AgentLogsRepo(REPO / "logs")
+    logs = logs or AgentLogsRepo.launcher_in_project(REPO)
     logs.ensure_dir()
     pids = pids or PidfileRepo.in_logs(logs.dir)
 

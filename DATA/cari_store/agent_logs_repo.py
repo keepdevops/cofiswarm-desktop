@@ -20,6 +20,7 @@ from typing import BinaryIO
 logger = logging.getLogger(__name__)
 
 DIRNAME = "agent_logs"
+LAUNCHER_DIRNAME = "logs"  # launcher/brewctl logs and pidfiles
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 _SUFFIXES = (".log", ".jsonl")
 
@@ -33,6 +34,11 @@ class AgentLogsRepo:
     @classmethod
     def in_project(cls, project_root: Path) -> "AgentLogsRepo":
         return cls(Path(project_root) / DIRNAME)
+
+    @classmethod
+    def launcher_in_project(cls, project_root: Path) -> "AgentLogsRepo":
+        """The launcher's log directory (``logs/``), beside ``agent_logs/``."""
+        return cls(Path(project_root) / LAUNCHER_DIRNAME)
 
     def path_for(self, name: str, suffix: str = ".log") -> Path:
         """``agent_logs/<name><suffix>``; ``suffix`` is ``.log`` or ``.jsonl``."""

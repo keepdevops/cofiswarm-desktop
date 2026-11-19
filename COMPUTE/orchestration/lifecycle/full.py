@@ -35,8 +35,8 @@ SIDECAR_SCRIPT = REPO / "ccc_scripts" / "rag-ingest-server.py"
 
 
 def _logs(logs: AgentLogsRepo | None) -> AgentLogsRepo:
-    """The injected logs repository, or REPO/logs (the CLI edge's default)."""
-    return logs or AgentLogsRepo(REPO / "logs")
+    """The injected logs repository, or the project's launcher logs (the CLI edge's default)."""
+    return logs or AgentLogsRepo.launcher_in_project(REPO)
 
 
 def _run(cmd: list[str], **kw) -> int:

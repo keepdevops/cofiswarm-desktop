@@ -26,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 logger = logging.getLogger(__name__)
 
+RELATIVE = Path("DATA/config") / "agents"
 PROMPT_KEY = "system_prompt"
 PROMPT_FILE_KEY = "system_prompt_file"
 
@@ -43,6 +44,11 @@ class AgentsRepo:
 
     def __init__(self, directory: Path) -> None:
         self.dir = Path(directory)
+
+    @classmethod
+    def in_project(cls, project_root: Path) -> "AgentsRepo":
+        """The agents directory of a project (``DATA/config/agents``)."""
+        return cls(Path(project_root) / RELATIVE)
 
     def paths(self) -> list[Path]:
         """Every ``*.json`` agent file, sorted by filename."""
