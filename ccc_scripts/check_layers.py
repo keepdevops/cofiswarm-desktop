@@ -39,6 +39,7 @@ EXEMPT = {
     "COMPUTE/cpp/yyyyy/cpp_core/src/proxy_validate_gguf_impl.h": "read-only GGUF model header",
     "COMPUTE/cpp/yyyyy/cpp_core/src/proxy_validate.cpp": "read-only model config.json",
     "COMPUTE/cpp/yyyyy/cpp_core/src/proxy_validate_vllm.cpp": "read-only model config.json",
+    "COMPUTE/cpp/yyyyy/cpp_core/src/vllm_model_shape.cpp": "read-only model config.json (vLLM sizing)",
     "COMPUTE/cpp/yyyyy/cpp_core/src/proxy_configure_spawn_detach.h": "/dev/null for a detached child",
 }
 

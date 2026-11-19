@@ -72,6 +72,10 @@ inline bool merge_group(PortGroup& g, const nlohmann::json& a,
             g.n_batch = (g.n_batch == 0) ? agent_n_batch : std::min(g.n_batch, agent_n_batch);
     }
     g.names.push_back(a["name"].get<std::string>());
+    if (a.contains("gpu_mem_util")) {  // explicit: vLLM sizing keeps it (vllm_budget.h)
+        if (!g.gpu_mem_util_explicit) g.gpu_mem_util = a.value("gpu_mem_util", g.gpu_mem_util);
+        g.gpu_mem_util_explicit = true;
+    }
     if (a.value("flash_attn", false)) g.flash_attn = true;
     if (a.contains("extra_args") && a["extra_args"].is_array()) {
         for (const auto& arg : a["extra_args"]) {
