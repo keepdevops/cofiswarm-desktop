@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { PATTERN_TO_MODE } from './coordinatorData';
 import { buildDeployRoster } from './coordinatorRoster';
+import { rosterBackendProblems, groupBackendProblems, backendFixHint } from './backendModelCheck';
 import { fetchSwarmStatus } from '../../api/client';
 
 /**
@@ -57,6 +58,17 @@ export function useCoordinatorWiring({ brewConfig, deploy, onModeChange }) {
           `Assign a local scanned model to new node(s): ${unresolved.join(', ')}. ` +
           'New agents need a real model path (bare names fail MLX/llama validation).');
         console.error('Coordinator: unresolved node models:', unresolved);
+        return { deployed: false, error: err };
+      }
+      // A backend that cannot load its model (MLX given a .gguf after a Stack
+      // engine switch, say) would only fail the proxy pre-flight. Refuse here,
+      // naming the agents, before anything is stopped or respawned.
+      const mismatched = rosterBackendProblems(wizardAgents);
+      if (mismatched.length > 0) {
+        const err = new Error(groupBackendProblems(mismatched)
+          .map((g) => `${g.names.join(', ')}: ${g.message} ${backendFixHint(g.backend, models)}`)
+          .join(' '));
+        console.error('Coordinator: backend/model mismatch:', mismatched);
         return { deployed: false, error: err };
       }
       if (selected.size > 0) {
