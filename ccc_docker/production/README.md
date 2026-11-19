@@ -1,71 +1,45 @@
-# Production deployment (UI)
+# Production UI image
 
-Cofiswarm keeps **inference on the host** (Metal / GPU): `llama-server`, `coordinator`, and the **C++ `proxy`** on port **3002**. Only the **React UI** is a good fit for a container.
+Inference stays on the host (Metal / GPU): `llama-server`, the coordinator and
+the C++ proxy on port **3002**. Only the React UI goes in a container: a static
+Vite build served by nginx, which forwards `/api/*` to the host proxy.
 
-## Quick install (production)
+| File | Role |
+|---|---|
+| `Dockerfile` | Builds `UI/` with `VITE_API_BASE=/api`, then serves `build/` from `nginx:1.27-alpine` |
+| `nginx.conf` | Static files on port 80; `/api/` → `http://host.docker.internal:3002/api/` |
+| `docker-compose.prod.yml` | One service, `swarm-ui`, on port 80, with `host.docker.internal:host-gateway` |
 
-From the **repository root** (or `bash ccc_docker/production/install.sh` from anywhere):
-
-```bash
-bash ccc_docker/production/install.sh
-```
-
-This runs **`ccc_scripts/build_coordinator.sh`** (builds `coordinator` and `proxy`), then **`npm ci`**. It **sources** `ccc_scripts/matrix-env.sh` when present so `MATRIX_*` is set for later commands.
-
-- **Also build the nginx UI image:**  
-  `bash ccc_docker/production/install.sh --with-docker`  
-  or `MATRIX_PROD_DOCKER=1 bash ccc_docker/production/install.sh`
-
-For a **full macOS** setup (Homebrew, pixi, optional `llama-server` build, model downloads), use **`ccc_scripts/install.sh`** instead.
-
-## 1. Host: proxy + API
-
-Set paths once (prints suggested defaults for your OS):
+## 1. Host: start the stack
 
 ```bash
-source ccc_scripts/matrix-env.sh          # or: eval "$(bash ccc_scripts/matrix-env.sh)"
-bash ccc_scripts/matrix-validate-env.sh   # optional checks
+MATRIX_ALLOWED_ORIGINS=http://localhost ./ccc_scripts/brewctl up --no-index
 ```
 
-From the repo root (after `bash ccc_docker/production/install.sh` or `bash ccc_scripts/install.sh` and builds as needed):
+The UI is served from `http://localhost` (port 80), so the browser sends that
+as its `Origin`. The proxy's origin rule (`origin_gate.h`) allows only the dev
+UI's `http://localhost:<ui port>` unless `MATRIX_ALLOWED_ORIGINS` lists the
+extra origin, so without it every write (Launch, roster saves) gets a 403.
+
+## 2. Container: build and run
+
+From the repository root:
 
 ```bash
-./proxy >> logs/proxy.log 2>&1 &
-# Configure models from the UI as usual (CONFIGURE → LAUNCH SWARM starts coordinator + servers).
+docker compose -f ccc_docker/production/docker-compose.prod.yml build
+docker compose -f ccc_docker/production/docker-compose.prod.yml up -d
 ```
 
-`ccc_scripts/launch_matrix.sh` **sources** `ccc_scripts/matrix-env.sh` automatically so child processes inherit `MATRIX_*`.
+Open **http://localhost**.
 
-## 2. Container: static UI + `/api` → host
+## Notes
 
-Build the UI with the API base set to **`/api`** (nginx forwards `/api` to `host.docker.internal:3002`). Run these from the **repository root**:
-
-```bash
-docker compose -f production/docker-compose.prod.yml build --no-cache
-docker compose -f production/docker-compose.prod.yml up -d
-```
-
-Open **http://localhost** (port 80). The browser calls **`/api/*`**, nginx proxies to the host proxy.
-
-**Linux:** ensure `extra_hosts: host.docker.internal:host-gateway` (already in `production/docker-compose.prod.yml` for Docker 20.10+).
-
-## 3. Environment
-
-| Variable | Where | Purpose |
-|----------|--------|---------|
-| `VITE_API_BASE` | **Build time** (Vite) | e.g. `/api` for same-origin, or `http://localhost:3002/api` for dev |
-| `MATRIX_LAUNCH_MODE` | **Runtime** (shell) | `1` = Docker UI, `2` = bare metal (`ccc_scripts/launch_matrix.sh`) |
-| `MATRIX_MODEL_DIR` | **Runtime** (proxy) | Directory containing `.gguf` files and MLX model folders |
-| `MATRIX_LLAMA_SERVER` | **Runtime** | Path to `llama-server` binary |
-| `MATRIX_ACTIVE_CONFIG` | **Runtime** | Active config (default `/tmp/matrix-active-config.json`) |
-| `MATRIX_SLOTS_DIR` | **Runtime** | llama-server `--slot-save-path` (default `/tmp/matrix-slots`) |
-| `MATRIX_MLX_PYTHON` | **Runtime** | Python for `mlx_lm.server` (defaults to pixi mlx env or `python3`) |
-| `MATRIX_PROXY_PORT` | **Runtime** | Proxy listen port (default **3002**). If changed, update **`production/nginx.conf`** `proxy_pass` and **`VITE_API_BASE`**. |
-| `MATRIX_COORDINATOR_PORT` | **Runtime** | Coordinator HTTP port (default **8000**) |
-| `MATRIX_COORDINATOR_URL` | **Runtime** | (`proxy.mjs` only) Full coordinator base URL |
-
-Defaults are chosen in **`matrix_env.cpp`** / **`proxy.mjs`** and **`ccc_scripts/matrix-env.sh`** (macOS vs Linux-style paths). No rebuild required when only env vars change.
-
-## 4. Coordinator
-
-`coordinator` reads **`swarm-config.json`** paths from the UI; no model root env in the coordinator binary.
+- **Proxy port.** If `MATRIX_PROXY_PORT` is not 3002, change `proxy_pass` in
+  `nginx.conf` to match and rebuild.
+- **Bind host.** The stack binds `127.0.0.1`. Docker Desktop (macOS) forwards
+  `host.docker.internal` to the host. On Linux, `host-gateway` is the bridge
+  address, which a loopback-only proxy does not answer; there the proxy needs a
+  bind the bridge can reach (`MATRIX_BIND_HOST`), which also exposes it, with
+  no auth, to anything else that can reach that address.
+- **`VITE_API_BASE`** is inlined at build time (`/api` here). The dev server
+  (`npm start`) talks to `http://localhost:3002` directly instead.
