@@ -114,7 +114,9 @@ bash ccc_scripts/vllm-models.sh --model coder7b # -> $MATRIX_MODEL_DIR/vllm/
   `get_arch_list()`, and stop before the POST when the build cannot drive the card (an RTX 50-series, sm_120,
   needs a CUDA 12.8+ wheel). No `matrix-vllm` env is refused too. `brewctl check` prints the same result as
   `vLLM GPU check: …` on Linux when the env exists. Below 8.9 it warns that FP8 models run slowly; prefer AWQ/GPTQ.
-  The UI's own Launch skips this check (only the proxy's validation runs).
+  The proxy runs the same check in its configure pre-flight (`vllm_arch.cpp`, Linux only), so a UI Launch is
+  refused with a 400 too. It remembers a pass per interpreter and re-probes after a failure, so a reinstalled
+  env needs no proxy restart. Keep the C++ and Python checks in step.
 
 ## Conda env failures
 

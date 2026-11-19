@@ -1,4 +1,5 @@
 #include "proxy_configure.h"
+#include "vllm_arch.h"
 #include "proxy_configure_agent_check.h"
 #include "proxy_configure_internal.h"
 #include "proxy_configure_ports.h"
@@ -98,7 +99,12 @@ ConfigureResult handle_configure(const json& request_body, const std::string& pr
         std::string err;
         if (g.backend == "llama")       err = validate_llama_model(g.model);
         else if (g.backend == "mlx")    err = validate_mlx_model(g.model, g_env.mlx_python);
-        else if (g.backend == "vllm")   err = validate_vllm_model(g.model, g_env.vllm_python, g.context);
+        else if (g.backend == "vllm") {
+            err = validate_vllm_model(g.model, g_env.vllm_python, g.context);
+            // Same check as `brewctl up` (vllm_arch.py), so a UI Launch is refused
+            // here instead of failing minutes later inside the engine.
+            if (err.empty()) err = vllm_arch::preflight(g_env.vllm_python, vllm_arch::popen_runner, vllm_arch::kIsApple);
+        }
         else if (g.backend == "docker-vllm") err = validate_docker_vllm_model(g.model);
         else if (g.backend == "docker") err = proxy_configure_check_docker_model_runner(g.model);
         if (!err.empty()) {
