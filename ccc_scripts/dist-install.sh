@@ -93,6 +93,12 @@ if [ "$WITH_PYTHON" -eq 1 ]; then
       && .venv/bin/pip install -q --upgrade pip setuptools \
       && .venv/bin/pip install -r requirements.txt ) \
       || fail "venv setup failed — re-run with --no-python to skip, or fix the error above."
+    # gguf: llama.cpp's reference dequantizer, for gguf-to-mlx.py (mlx's own GGUF
+    # reader decodes Q4_K wrongly). MLX runs only on Apple Silicon, so only there.
+    if [ "$OS/$ARCH" = Darwin/arm64 ]; then
+      "$DIST/python/.venv/bin/pip" install -q gguf==0.19.0 \
+        || fail "pip install gguf failed — needed by gguf-to-mlx.py; see the error above."
+    fi
     # Precompile the sidecar sources to bytecode with the venv's own interpreter
     # (.pyc is version-specific). stage-dist.sh ships no __pycache__, and an install
     # dir the user cannot write to would otherwise recompile on every start.
