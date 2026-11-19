@@ -21,10 +21,14 @@ place differently**, named like the stock file (`architect.json`, …). It holds
   "model": "${MATRIX_MODEL_DIR}/vllm/Qwen2.5-Coder-7B-Instruct-AWQ",
   "port": 8100,
   "server_group": "vllm7b",
-  "context": 16384,
-  "gpu_mem_util": 0.86
+  "context": 16384
 }
 ```
+
+Leave `gpu_mem_util` out of vLLM agents. The proxy then sizes each vLLM server's
+GPU share and `--max-model-len` from the card and the model (Linux; see
+`COMPUTE/cpp/CLAUDE.md`, Memory budget). An explicit `gpu_mem_util` pins the
+share and turns that sizing off for the server.
 
 Identity fields (`name`, `system_prompt`, `system_prompt_file`, `description`, `tags`, `max_tokens`, …)
 live only in `DATA/config/agents/`; restating one, or naming an agent that is not
