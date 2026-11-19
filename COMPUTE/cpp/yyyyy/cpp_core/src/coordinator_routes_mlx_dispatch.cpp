@@ -8,6 +8,7 @@
 #include "model_registry.h"
 #include "synthesis_budget.h"
 
+#include <iostream>
 #include <future>
 #include <mutex>
 
@@ -56,6 +57,7 @@ bool stream_dispatch(httplib::DataSink& sink, const std::vector<Agent>& mlx_agen
                     agent, agent.system_prompt, prompt, on_tok, nullptr, session_id);
             }
         } catch (const std::exception& e) {
+            std::cerr << "❌ [mlx/dispatch] " << agent.name << " failed: " << e.what() << std::endl;
             emit("error", {{"error", e.what()}, {"agent_id", agent.name}});
         }
         { std::lock_guard<std::mutex> lk(out_mu); outputs[agent.name] = agent_out; }
@@ -127,6 +129,7 @@ bool stream_dispatch(httplib::DataSink& sink, const std::vector<Agent>& mlx_agen
                     synth_on_tok, nullptr, session_id);
             }
         } catch (const std::exception& e) {
+            std::cerr << "❌ [mlx/dispatch] synthesis " << synth_name << " failed: " << e.what() << std::endl;
             emit("error", {{"error", e.what()}, {"agent_id", synth_name}});
         }
         { std::lock_guard<std::mutex> lk(out_mu); outputs[synth_name] = synth_out; }

@@ -6,8 +6,25 @@ import path from 'node:path';
 export class Store {
   constructor(file) {
     this.file = file;
-    try { this.data = JSON.parse(fs.readFileSync(file, 'utf8')); }
-    catch { this.data = { licenses: {} }; }
+    let text;
+    try {
+      text = fs.readFileSync(file, 'utf8');
+    } catch (err) {
+      if (err.code !== 'ENOENT') {
+        console.error(`[store] cannot read ${file}:`, err.message);
+        throw err;
+      }
+      this.data = { licenses: {} };  // first run: no store yet
+      return;
+    }
+    try {
+      this.data = JSON.parse(text);
+    } catch (err) {
+      // Never fall back to an empty store here: the next put() would write it
+      // over every license in the file.
+      console.error(`[store] ${file} is not valid JSON; refusing to start:`, err.message);
+      throw new Error(`license store ${file} is corrupt: ${err.message}`);
+    }
   }
   _save() {
     fs.mkdirSync(path.dirname(this.file), { recursive: true });

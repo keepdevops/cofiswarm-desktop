@@ -3,6 +3,7 @@
 #include "matrix_env.h"
 #include "cari_store/swarm_config_repo.h"
 
+#include <iostream>
 #include <map>
 #include <stdexcept>
 
@@ -51,6 +52,7 @@ bool proxy_configure_write_active_config(const nlohmann::json& agents,
             throw std::runtime_error("Cannot write " + g_stores.active.path());
         return true;
     } catch (const std::exception& e) {
+        std::cerr << "❌ [Configure] cannot write the active config: " << e.what() << std::endl;
         error_out = e.what();
         return false;
     }

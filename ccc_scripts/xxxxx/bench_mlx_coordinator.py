@@ -54,7 +54,8 @@ def _http_get(base: str, path: str) -> tuple[int, dict, float]:
         with urlopen(f"{base}{path}", timeout=5) as r:
             status = r.status
             body   = json.loads(r.read().decode())
-    except Exception:
+    except Exception as exc:  # noqa: BLE001 — a failed request is a data point, status 0
+        print(f"request failed: {exc}", file=sys.stderr)
         return 0, {}, (time.perf_counter() - t0) * 1000
     return status, body, (time.perf_counter() - t0) * 1000
 
@@ -68,7 +69,8 @@ def _http_post(base: str, path: str, payload: dict) -> tuple[int, dict, float]:
         with urlopen(req, timeout=30) as r:
             status = r.status
             body   = json.loads(r.read().decode())
-    except Exception:
+    except Exception as exc:  # noqa: BLE001 — a failed request is a data point, status 0
+        print(f"request failed: {exc}", file=sys.stderr)
         return 0, {}, (time.perf_counter() - t0) * 1000
     return status, body, (time.perf_counter() - t0) * 1000
 

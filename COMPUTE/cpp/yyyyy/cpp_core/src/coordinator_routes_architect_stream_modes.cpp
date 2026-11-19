@@ -70,9 +70,11 @@ void run_agent_turn(const Agent* a, const std::string& prompt,
     } catch (const agent_stream::EngineError& e) {
         // Shown to the user; `assembled` stays clear of it, so nothing downstream
         // reads the refusal as this agent's work.
+        std::cerr << "⚠️ [stream] " << a->name << " engine refused: " << e.what() << std::endl;
         engine_refused.store(true);
         batch += agent_stream::engine_notice(!assembled.empty(), e.what());
     } catch (const std::exception& e) {
+        std::cerr << "❌ [stream] " << a->name << " failed: " << e.what() << std::endl;
         flush_batch();
         write_event("error",
             nlohmann::json({{"agent", a->name}, {"error", e.what()}}).dump());
