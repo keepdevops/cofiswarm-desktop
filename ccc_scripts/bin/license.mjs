@@ -1,8 +1,8 @@
 // VERIFY-ONLY license helpers (no signing — the private key never ships).
 // Not shipped: package.json `files` and stage-dist.sh both leave it out, and the
 // runtime enforces no licence. It is the single verify implementation for the
-// signing tooling: licensing/license.mjs, licensing/issue.mjs and
-// licensing-server/smoke.mjs import it. The signing side lives in licensing/.
+// signing tooling: licensing/license.mjs and licensing/issue.mjs import it.
+// The signing side lives in licensing/.
 import crypto from 'node:crypto';
 import os from 'node:os';
 import fs from 'node:fs';

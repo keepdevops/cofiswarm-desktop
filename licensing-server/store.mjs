@@ -25,6 +25,11 @@ export class Store {
       console.error(`[store] ${file} is not valid JSON; refusing to start:`, err.message);
       throw new Error(`license store ${file} is corrupt: ${err.message}`);
     }
+    const licenses = this.data?.licenses;
+    if (!licenses || typeof licenses !== 'object' || Array.isArray(licenses)) {
+      console.error(`[store] ${file} has no "licenses" object; refusing to start`);
+      throw new Error(`license store ${file} is corrupt: expected { "licenses": { … } }`);
+    }
   }
   _save() {
     fs.mkdirSync(path.dirname(this.file), { recursive: true });

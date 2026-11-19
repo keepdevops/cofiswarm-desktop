@@ -14,6 +14,20 @@ Stripe-driven backend that sells the executable and issues signed license keys.
 | POST | `/activate` `{id, fingerprint}` | Desktop device binding (one device/license) → re-signed key |
 | POST | `/validate` `{id}` | Server-license heartbeat → `active`/`expired`/`revoked`/`unknown` |
 
+## Layout
+Each layer is standalone; only `server.mjs` reads the environment, the key or a path.
+
+| Layer | File | Role |
+|---|---|---|
+| data | `store.mjs` | the licence store, `LICENSE_STORE_PATH` (default `data/licenses.json`) |
+| data | `artifacts.mjs` | the release tarballs in `DIST_DIR`; refuses a platform name that is not `<os>-<arch>` |
+| compute | `licenses.mjs` | issue, renew, revoke, activate, validate; takes its store and signing key |
+| presentation | `app.mjs`, `success_page.mjs` | the routes; take licensing, artifacts and a Stripe client |
+| entry | `server.mjs` | reads `.env`, builds each layer, listens |
+
+Tests are local-only (`TESTS/tooling/node/licensing/`): `node --test TESTS/tooling/node/licensing/`.
+They use a temporary store and a generated key, so they never touch `data/licenses.json`.
+
 ## Setup
 ```bash
 cd licensing-server
@@ -41,8 +55,10 @@ curl -s localhost:8787/checkout -H 'content-type: application/json' \
 ```
 
 ## Build the download artifact
-`bash scripts/build-dist.sh --release-tarball` (repo root) produces
-`dist/cofiswarm-desktop-<platform>.tar.gz` that `/download` serves.
+`/download` serves `$DIST_DIR/cofiswarm-desktop-<platform>.tar.gz` (e.g. `darwin-arm64`).
+`bash ccc_scripts/build-dist.sh --dist-tarball` (repo root) writes
+`cofiswarm-desktop-<platform>-dist-<stamp>.tar.gz` to the repo root, so copy or link it to that
+name in `DIST_DIR` before serving.
 
 ## Deploy
 Deploy this directory **together with the repo's `licensing/` and `ccc_scripts/bin/license.mjs`**
