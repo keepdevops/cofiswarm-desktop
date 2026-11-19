@@ -4,6 +4,7 @@
 
 #include "json.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <system_error>
@@ -38,16 +39,24 @@ VllmShape read_vllm_shape(const std::string& model_dir, bool fp8_kv) {
         cfg = cfg["text_config"];
 
     const long long layers = int_field(cfg, "num_hidden_layers");
+    const int dtype_bytes = fp8_kv ? 1 : 2;
+    // MLA (DeepSeek V2/V3, Kimi): vLLM caches one compressed latent plus the
+    // rope key per token per layer, shared by every head.
+    const long long lora_rank = int_field(cfg, "kv_lora_rank");
+    const long long rope_dim = int_field(cfg, "qk_rope_head_dim");
     const long long heads = int_field(cfg, "num_attention_heads");
     long long kv_heads = int_field(cfg, "num_key_value_heads");
     long long head_dim = int_field(cfg, "head_dim");
     if (kv_heads <= 0) kv_heads = heads;
     if (head_dim <= 0 && heads > 0) head_dim = int_field(cfg, "hidden_size") / heads;
-    if (layers <= 0 || kv_heads <= 0 || head_dim <= 0) {
+    if (layers > 0 && lora_rank > 0) {
+        s.kv_bytes_per_token = static_cast<double>(layers) * (lora_rank + std::max(0LL, rope_dim)) * dtype_bytes;
+    } else if (layers <= 0 || kv_heads <= 0 || head_dim <= 0) {
         s.error = "config.json lacks num_hidden_layers / num_attention_heads / hidden_size: " + cfg_path;
         return s;
+    } else {
+        s.kv_bytes_per_token = 2.0 * layers * kv_heads * head_dim * dtype_bytes;
     }
-    s.kv_bytes_per_token = 2.0 * layers * kv_heads * head_dim * (fp8_kv ? 1 : 2);
 
     std::error_code ec;
     for (fs::directory_iterator it(model_dir, ec), end; !ec && it != end; it.increment(ec)) {
