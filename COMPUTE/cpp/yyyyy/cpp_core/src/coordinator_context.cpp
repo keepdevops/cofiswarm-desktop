@@ -36,6 +36,6 @@ void coordinator_save_sessions(CoordinatorState& st) {
 }
 
 bool coordinator_persist_modes_locked(CoordinatorState& st) {
-    return swarm_mirror_modes_presets(st.swarm_paths(), st.modes_config,
+    return swarm_mirror_modes_presets(st.swarm_stores(), st.modes_config,
         st.presets_mutex, st.presets);
 }

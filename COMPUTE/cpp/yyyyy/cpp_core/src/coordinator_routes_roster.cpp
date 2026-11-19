@@ -58,7 +58,8 @@ void register_coordinator_routes_roster(httplib::Server& svr, CoordinatorState& 
             reply_error(res, 400, problem);
             return;
         }
-        const std::string source = st.swarm_paths().source_config_path;
+        const cari_store::SwarmConfigRepo& repo = st.source_config_repo;
+        const std::string& source = repo.path();
         if (source.empty()) {
             reply_error(res, 500, "no source config is set, so the roster cannot be saved");
             return;
@@ -66,7 +67,7 @@ void register_coordinator_routes_roster(httplib::Server& svr, CoordinatorState& 
         std::lock_guard<std::mutex> lock(write_mutex);
         // Read-modify-write of "agents" only, atomic (temp + rename) in the repo:
         // a crash mid-write must not leave a truncated roster.
-        if (!cari_store::SwarmConfigRepo(source).replace_agents(body["agents"])) {
+        if (!repo.replace_agents(body["agents"])) {
             reply_error(res, 500, "cannot save the roster to the source config " + source);
             return;
         }

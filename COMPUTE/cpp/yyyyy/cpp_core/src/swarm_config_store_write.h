@@ -12,31 +12,28 @@ namespace store_write {
 
 using json = nlohmann::json;
 
-inline bool write_modes_presets_to_file(const std::string& path,
+inline bool write_modes_presets(const cari_store::SwarmConfigRepo& repo,
         const json& modes_config,
         std::mutex& presets_mutex,
         json& presets) {
-    if (path.empty()) return false;
+    if (repo.path().empty()) return false;
     std::lock_guard<std::mutex> lk(presets_mutex);
-    return cari_store::SwarmConfigRepo(path).set_modes_presets(modes_config, presets);
+    return repo.set_modes_presets(modes_config, presets);
 }
 
-inline bool mirror_modes_presets(const SwarmPaths& paths,
+inline bool mirror_modes_presets(const SwarmStores& stores,
         const json& modes_config,
         std::mutex& presets_mutex,
         json& presets) {
-    bool ok = write_modes_presets_to_file(paths.active_config_path,
-        modes_config, presets_mutex, presets);
-    if (!paths.source_config_path.empty()
-        && paths.source_config_path != paths.active_config_path) {
-        bool src_ok = write_modes_presets_to_file(paths.source_config_path,
-            modes_config, presets_mutex, presets);
+    bool ok = write_modes_presets(stores.active, modes_config, presets_mutex, presets);
+    if (stores.has_source() && stores.source.path() != stores.active.path()) {
+        bool src_ok = write_modes_presets(stores.source, modes_config, presets_mutex, presets);
         if (src_ok) {
             std::cout << "💾 [persist] mirrored modes to source "
-                      << paths.source_config_path << std::endl;
+                      << stores.source.path() << std::endl;
         } else {
             std::cerr << "⚠️  [persist] active config saved but source "
-                      << paths.source_config_path
+                      << stores.source.path()
                       << " could not be updated (edits will not survive redeploy)"
                       << std::endl;
         }

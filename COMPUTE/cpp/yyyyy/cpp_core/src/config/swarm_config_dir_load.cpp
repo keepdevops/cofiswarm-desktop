@@ -4,10 +4,8 @@
 #include "cari_store/agents_repo.h"
 #include "cari_store/swarm_config_repo.h"
 
-#include <algorithm>
 #include <filesystem>
 #include <iostream>
-#include <vector>
 
 namespace coordinator_config {
 
@@ -26,40 +24,19 @@ static bool read_json_file(const fs::path& p, json& out) {
 
 bool load_swarm_config_from_dir(const std::string& path, json& out) {
     fs::path root(path);
-    fs::path agents_dir = root / "agents";
+    fs::path agents_dir = root / cari_store::AgentsRepo::kDirname;
     fs::path coord_file = root / "coordinator.json";
 
-    if (!fs::is_directory(agents_dir)) {
-        std::cerr << "❌ agents directory missing: " << agents_dir << std::endl;
-        return false;
-    }
+    // The repository lists, sorts and loads (prompts inlined), logging any failure.
+    json agents;
+    if (!cari_store::AgentsRepo::load_all(agents_dir, agents)) return false;
 
-    std::vector<fs::path> agent_files;
-    std::error_code ec;
-    for (const auto& entry : fs::directory_iterator(agents_dir, ec)) {
-        if (!entry.is_regular_file()) continue;
-        if (entry.path().extension() != ".json") continue;
-        agent_files.push_back(entry.path());
-    }
-    if (ec) {
-        std::cerr << "❌ scanning " << agents_dir << ": " << ec.message() << std::endl;
-        return false;
-    }
-    if (agent_files.empty()) {
-        std::cerr << "❌ no *.json under " << agents_dir << std::endl;
-        return false;
-    }
-    std::sort(agent_files.begin(), agent_files.end());
-
-    json agents = json::array();
-    for (const auto& p : agent_files) {
-        json one;
-        if (!cari_store::AgentsRepo::load(p, one)) return false;  // inlines system_prompt_file
+    for (auto& one : agents) {
         // The split files carry an `agent_id` slug; the legacy C++ schema
         // keys on `name`. We preserve agent_id as metadata but ensure name
         // exists (every file under DATA/config/agents/ carries one).
         if (!one.contains("name") || !one["name"].is_string()) {
-            std::cerr << "❌ " << p << " missing 'name' field" << std::endl;
+            std::cerr << "❌ an agent under " << agents_dir << " is missing the 'name' field" << std::endl;
             return false;
         }
         // Expand ${MATRIX_MODEL_DIR} and rewrite the legacy /Users/Shared
@@ -70,7 +47,6 @@ bool load_swarm_config_from_dir(const std::string& path, json& out) {
         if (one.contains("draft_model") && one["draft_model"].is_string()) {
             one["draft_model"] = expand_model_path(one["draft_model"].get<std::string>());
         }
-        agents.push_back(std::move(one));
     }
 
     out = json::object();

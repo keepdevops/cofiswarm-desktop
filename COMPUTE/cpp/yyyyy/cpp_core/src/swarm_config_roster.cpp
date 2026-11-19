@@ -24,19 +24,13 @@ void swarm_config_roster_cache_invalidate(const std::string& path) {
     g_roster_cache.erase(path);
 }
 
-bool read_swarm_config_doc(const std::string& path, json& doc) {
-    return cari_store::SwarmConfigRepo(path).read(doc);
-}
-
-bool agent_name_in_persisted_roster(const SwarmPaths& paths, const std::string& name) {
-    const std::string& roster_path = !paths.source_config_path.empty()
-        ? paths.source_config_path
-        : paths.active_config_path;
+bool agent_name_in_persisted_roster(const SwarmStores& stores, const std::string& name) {
+    const cari_store::SwarmConfigRepo& repo = stores.has_source() ? stores.source : stores.active;
+    const std::string& roster_path = repo.path();
     if (roster_path.empty()) return false;
 
     std::uintmax_t sz = 0;
     std::filesystem::file_time_type mt{};
-    const cari_store::SwarmConfigRepo repo(roster_path);
     if (!repo.identity(sz, mt)) return false;
 
     {
@@ -74,10 +68,10 @@ bool agent_name_in_persisted_roster(const SwarmPaths& paths, const std::string& 
     return hit;
 }
 
-bool swarm_config_upsert_agent_json_field(const std::string& path, const std::string& name,
-    const std::function<void(json&)>& apply_or_build_minimal) {
-    if (path.empty()) return false;
-    const bool ok = cari_store::SwarmConfigRepo(path).upsert_agent(name, apply_or_build_minimal);
-    if (ok) swarm_config_roster_cache_invalidate(path);
+bool swarm_config_upsert_agent_json_field(const cari_store::SwarmConfigRepo& repo,
+    const std::string& name, const std::function<void(json&)>& apply_or_build_minimal) {
+    if (repo.path().empty()) return false;
+    const bool ok = repo.upsert_agent(name, apply_or_build_minimal);
+    if (ok) swarm_config_roster_cache_invalidate(repo.path());
     return ok;
 }

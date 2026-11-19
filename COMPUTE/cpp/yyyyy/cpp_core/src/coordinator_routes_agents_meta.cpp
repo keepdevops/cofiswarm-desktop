@@ -26,7 +26,7 @@ void register_coordinator_routes_agents_meta(httplib::Server& svr, CoordinatorSt
                                 "application/json");
                 return;
             }
-            if (!agent_name_in_persisted_roster(st.swarm_paths(), name)) {
+            if (!agent_name_in_persisted_roster(st.swarm_stores(), name)) {
                 res.status = 404;
                 res.set_content(json({{"error","unknown agent"},{"name",name}}).dump(),
                                 "application/json");
@@ -34,7 +34,7 @@ void register_coordinator_routes_agents_meta(httplib::Server& svr, CoordinatorSt
             }
             const std::string new_prompt = body["system_prompt"].get<std::string>();
 
-            DualWriteOutcome dw = persist_agent_system_prompt(st.swarm_paths(), name, new_prompt);
+            DualWriteOutcome dw = persist_agent_system_prompt(st.swarm_stores(), name, new_prompt);
             bool active_ok = dw.active_ok;
             bool source_ok = dw.source_ok;
 
