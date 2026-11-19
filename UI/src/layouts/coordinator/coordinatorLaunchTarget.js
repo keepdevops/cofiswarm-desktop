@@ -8,7 +8,6 @@ import { PYTHON_ORCHESTRATE_MODES } from '../../utils/modeManifest';
  * Built-in modes never carry edges (the coordinator refuses them). A canvas
  * with edges therefore runs as a GRAPH MODE: the loaded named graph, or the
  * scratch `graph-<pattern>` mode an unsaved canvas is saved as on Launch.
- * See docs/superpowers/specs/2026-10-15-graph-mode-separation-design.md.
  */
 export const BUILTIN_MODES = new Set(['flat', 'pipeline', 'cascade', 'router']);
 const PATTERN_PREFIX = 'pattern:';

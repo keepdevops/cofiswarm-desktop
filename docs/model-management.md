@@ -78,9 +78,3 @@ Idle models are LRU-evicted after 10 min (`MlxModelRegistry::DEFAULT_IDLE_SECS`)
   generate soak showed zero OOM and flat RSS (MS-161 Phase A).
 - **Disabling:** drop `MATRIX_MLX_INPROC` from the build, or set the agent back to
   `"dispatch": "http"` and run `mlx_lm.server` as before.
-
-## References
-
-- Design: [docs/sprints/MS-161-design.md](xxxxx/sprints/MS-161-design.md)
-- Concurrency finding: [docs/sprints/MS-160-concurrency-scope.md](xxxxx/sprints/MS-160-concurrency-scope.md)
-- Single-stream benchmark: [docs/sprints/MS-153.md](xxxxx/sprints/MS-153.md)

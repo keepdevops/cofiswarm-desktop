@@ -1,7 +1,6 @@
 """Rebuild a swarm session's agent notes from RAG chunks and render Markdown.
 
-Pure functions, no I/O (the command is session_export_cli.py). Spec:
-docs/superpowers/specs/2026-09-28-rag-session-export-design.md
+Pure functions, no I/O (the command is session_export_cli.py).
 """
 from __future__ import annotations
 
