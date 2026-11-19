@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { BACKENDS, shortModel } from './coordinatorData';
 import useDialogDismiss from '../../hooks/useDialogDismiss';
 import PromptField from './PromptField';
+import { modelBackendProblem, backendFixHint } from './backendModelCheck';
 
 // The range POST /api/configure accepts (proxy_configure_agent_check.h), so an
 // edit the dialog allows never fails at Launch.
@@ -51,6 +52,10 @@ export default function EditAgentModal({ agent, models, takenNames = [], onSave,
   }
 
   const set = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }));
+  // A backend that cannot load the chosen model fails the proxy pre-flight at
+  // Launch; say so here, while the model can still be changed.
+  const mismatch = modelBackendProblem(draft.backend, draft.model);
+  const mismatchText = mismatch && `${mismatch} ${backendFixHint(draft.backend, catalog)}`;
 
   // Selecting a model also adopts its backend (an MLX dir vs a .gguf imply
   // different engines) so the two stay consistent; the radios still override.
@@ -89,6 +94,8 @@ export default function EditAgentModal({ agent, models, takenNames = [], onSave,
       setError('Another agent already has that name.'); return;
     }
     if (!String(draft.role ?? '').trim()) { setError('Role / Prompt is required.'); return; }
+    // The reason is already shown under Inference Backend; don't repeat it.
+    if (mismatchText) { setError('Fix the model or backend above before saving.'); return; }
     const context = parseNum(draft.context);
     const ctxCap  = parseNum(draft.ctx_cap);
     const temperature = parseTemp(draft.temperature);
@@ -185,6 +192,7 @@ export default function EditAgentModal({ agent, models, takenNames = [], onSave,
               </label>
             ))}
           </div>
+          {mismatchText && <p className="cf-field__hint cf-modal__error" role="alert">{mismatchText}</p>}
         </fieldset>
 
         {error && <p className="cf-modal__error">{error}</p>}

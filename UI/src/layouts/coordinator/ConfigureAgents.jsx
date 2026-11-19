@@ -15,6 +15,8 @@ import ConfigureRoster from './ConfigureRoster';
 import GraphToolbar from './GraphToolbar';
 import StackEngineSelect from './StackEngineSelect';
 import { unknownModels } from './coordinatorAutotuneKeys';
+import { rosterBackendProblems } from './backendModelCheck';
+import BackendMismatchNotice from './BackendMismatchNotice';
 
 let seq = 100;
 const nextId = () => `n${seq++}`;
@@ -186,6 +188,7 @@ export default function ConfigureAgents({
     console.warn('ConfigureAgents: agents on models missing from the catalogue:',
       agents.filter((a) => missingModels.has(a.id)).map((a) => `${a.name} → ${a.model}`));
   }, [missingModels, agents]);
+  const backendProblems = useMemo(() => rosterBackendProblems(agents), [agents]);
 
   return (
     <div className="cf-screen cf-configure">
@@ -203,6 +206,7 @@ export default function ConfigureAgents({
         </div>
       </div>
       <StackEngineSelect agents={agents} onSelect={selectEngine} disabled={launching} />
+      <BackendMismatchNotice problems={backendProblems} models={models} />
       <p className="cf-configure__sub">
         {caption
           ? `${caption} Add, edit, and draw relationships to customize.`
