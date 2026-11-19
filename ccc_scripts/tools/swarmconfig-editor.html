@@ -600,6 +600,10 @@
     const SAFE_AGENT_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
     const SAFE_PATH = /^(\/|[A-Za-z0-9_.-])[A-Za-z0-9_./-]*$/;
     const BANNED_PATH_SEQ = /(\.\.|[\0;&|`$<>])/;
+    // The proxy expands this root to the host's model dir (path_expand.cpp), and
+    // tracked configs name models this way. Accepted as a leading prefix only;
+    // any other `$` is still banned.
+    const MODEL_DIR_PREFIX = /^\$(\{MATRIX_MODEL_DIR\}|MATRIX_MODEL_DIR)(?=\/)/;
     const REQUIRED_AGENT_FIELDS = ["name", "model", "context", "read_timeout_secs", "max_tokens", "system_prompt"];
 
     let latestValidation = { errors: [], warnings: [], normalized: null };
@@ -1203,7 +1207,9 @@
         addIssue(errors, `${ptr} must be a non-empty string path.`, "error", null, null, ptr);
         return;
       }
-      const v = pathValue.trim();
+      // Check the rest of the path as if the prefix were already expanded: an
+      // absolute directory, so no "not absolute" warning for it either.
+      const v = pathValue.trim().replace(MODEL_DIR_PREFIX, "");
       if (BANNED_PATH_SEQ.test(v)) {
         addIssue(errors, `${ptr} contains unsafe characters or sequences.`, "error", null, null, ptr);
       }
