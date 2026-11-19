@@ -14,7 +14,10 @@ size_t effective_max_prompt_chars(const Agent* synthesizer) {
         try {
             unsigned v = static_cast<unsigned>(std::stoul(e));
             if (v >= 256 && v <= 262144) return static_cast<size_t>(v) * 4;
-        } catch (const std::exception&) {}
+        } catch (const std::exception& ex) {
+            // Not a number at all; the out-of-range warning below covers it too.
+            std::cerr << "⚠️ [synthesis] MATRIX_SYNTHESIS_MAX_PROMPT_TOKENS: " << ex.what() << std::endl;
+        }
         static bool warned = false;  // read on every synthesis; say it once
         if (!warned) {
             warned = true;

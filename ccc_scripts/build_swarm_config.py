@@ -192,7 +192,8 @@ def main(argv: list[str] | None = None) -> int:
         if active.is_file():
             try:
                 active_agents = len(load_json(active).get("agents", []))
-            except Exception:  # noqa: BLE001 — informational only, never fatal
+            except Exception as exc:  # noqa: BLE001 — informational only, never fatal
+                log.warning("cannot count agents in %s: %s", active, exc)
                 active_agents = None
         default = read_default_profile(root)
         log.info("roster profiles under %s:", ROSTERS_SUBDIR)
