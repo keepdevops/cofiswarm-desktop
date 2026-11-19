@@ -1,4 +1,5 @@
 #include "coordinator_routes_includes.h"
+#include "served_context.h"
 #include "http_body.h"
 #include "coordinator_routes_internal.h"
 #include "cari_store/swarm_config_repo.h"
@@ -63,6 +64,9 @@ void register_coordinator_routes_roster(httplib::Server& svr, CoordinatorState& 
             reply_error(res, 500, "no source config is set, so the roster cannot be saved");
             return;
         }
+        // The UI sends back agents it read from the active config; the budget's
+        // served_context belongs to that deployment, not to the saved roster.
+        served_context::strip(body["agents"]);
         std::lock_guard<std::mutex> lock(write_mutex);
         // Read-modify-write of "agents" only, atomic (temp + rename) in the repo:
         // a crash mid-write must not leave a truncated roster.

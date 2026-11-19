@@ -2,6 +2,7 @@
 #include "proxy_configure_ports.h"
 #include "matrix_env.h"
 #include "cari_store/swarm_config_repo.h"
+#include "served_context.h"
 
 #include <map>
 #include <stdexcept>
@@ -44,6 +45,12 @@ bool proxy_configure_write_active_config(const nlohmann::json& agents,
                       ? a["max_concurrency"].get<int>() : 0;
             if (cur == 0) a["max_concurrency"] = it->second;
         }
+        // What each server really serves after the memory budget, for the
+        // coordinator's prompt and synthesis sizing (served_context.h).
+        std::map<int, int> served;
+        for (const auto& [port, g] : pgs)
+            served[port] = served_context::for_server(g.backend, g.context, g.ctx_cap);
+        served_context::annotate(agents_out, served);
         nlohmann::json active = {{"agents", agents_out}, {"coordinator", sc["coordinator"]}, {"ui", sc["ui"]}};
         if (sc.contains("rag")) active["rag"] = sc["rag"];
         // Atomic (temp + rename): a crash mid-write cannot truncate the active config.

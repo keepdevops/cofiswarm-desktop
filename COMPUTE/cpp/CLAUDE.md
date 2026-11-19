@@ -32,8 +32,14 @@ Each decision is logged as one `[Budget]` line per group in `logs/proxy.log`.
   model whose `config.json` can't be read; both count against the cap. Weights + overhead over the budget,
   or KV that won't fit even at the floor, answers 422 (`[Configure] REJECTED: vLLM: <model> — …`) before
   anything is spawned. One `[Budget] vLLM :<port> … util … (calculated|roster) len … -> …` line per server.
+  A refusal still lets the llama groups be budgeted, so the diff's re-plan stays stable. MLA models
+  (`kv_lora_rank` in `config.json`) are sized from the latent: layers × (kv_lora_rank + qk_rope_head_dim).
   macOS never runs vLLM and keeps the roster's share as a reservation. `VRAM` is the pool's total, which sums
   every NVIDIA card: a multi-GPU host is not sized per card.
+- **Served context (`served_context.h`):** when the budget shrinks what a server serves (vLLM's
+  `--max-model-len`, llama's `ctx_cap`), the active config gets `served_context` on those agents and the
+  coordinator's `context_window` (synthesis budget) takes the lower value. The roster's `context` is never
+  rewritten (the diff rebuilds from it), and `PUT /api/roster` strips the field before saving.
 - **Context:** the roster's `-c` is shrunk, never grown, by one shared factor when KV would not fit (floor
   512/slot, step 256).
 - **Prompt cache:** RAM left after weights and KV becomes each server's `--cache-ram`, capped at 8192 MiB.

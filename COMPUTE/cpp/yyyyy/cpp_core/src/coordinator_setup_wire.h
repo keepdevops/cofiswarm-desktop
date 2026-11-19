@@ -7,6 +7,7 @@
 #include "coordinator_custom_modes.h"
 #include "modes/mode.h"
 #include "stack_ports.h"
+#include "served_context.h"
 #include <iostream>
 #include <string>
 
@@ -62,7 +63,7 @@ inline void wire_agents(CoordinatorState& state, const nlohmann::json& config) {
         ag.draft_max         = a.value("draft_max", 0);
         ag.max_input_tokens  = a.value("max_input_tokens", 0);
         ag.max_output_tokens = a.value("max_output_tokens", 0);
-        ag.context_window    = a.value("context", 8192);
+        ag.context_window    = served_context::effective(a);  // lower of context and what the server serves
         ag.max_concurrency   = max_conc;
         ag.kv_token_budget   = a.value("kv_token_budget", 0);
         ag.inference_backend = a.value("inference_backend", std::string(""));
