@@ -28,6 +28,7 @@ import sys
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
+from pathlib import Path
 
 logging.basicConfig(
     level=os.environ.get("RAG_BACKFILL_LOG", "INFO"),
@@ -42,6 +43,7 @@ for _layer in ("COMPUTE", "DATA"):  # orchestration, cari_store
     if _dir not in sys.path:
         sys.path.insert(0, _dir)
 from orchestration.stack_ports import stack_port  # noqa: E402
+from cari_store import SessionsRepo  # noqa: E402
 
 
 def default_ingest_url() -> str:
@@ -117,12 +119,15 @@ def main() -> int:
     p.add_argument("--timeout", type=float, default=60.0)
     args = p.parse_args()
 
+    # The data layer owns sessions.json: SessionsRepo parses and schema-checks
+    # it. It reads a missing file as an empty store; for a backfill that is a
+    # wrong path, not "nothing to do", so it stays an error here.
+    if not os.path.isfile(args.sessions):
+        logger.error("cannot read sessions file %s: no such file", args.sessions)
+        return 2
     try:
-        with open(args.sessions, encoding="utf-8") as f:
-            sessions = json.load(f)
-        if not isinstance(sessions, dict):
-            raise ValueError(f"expected a JSON object, got {type(sessions).__name__}")
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        sessions = SessionsRepo(Path(args.sessions)).load()
+    except (OSError, ValueError) as exc:
         logger.error("cannot read sessions file %s: %s", args.sessions, exc)
         return 2
 
