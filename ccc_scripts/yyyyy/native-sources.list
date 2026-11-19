@@ -101,5 +101,6 @@ proxy proxy_validate_gguf.cpp
 proxy gguf_kv_shape.cpp
 proxy proxy_memory_budget.cpp
 proxy proxy_memory_budget_apply.cpp
+proxy vllm_budget.cpp
 proxy matrix_env.cpp
 mlx-native model_registry.cpp
