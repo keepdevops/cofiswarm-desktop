@@ -14,8 +14,11 @@ import logging
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Callable
 
 from cari_store import SwarmConfigRepo
+
+from . import vllm_arch
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +86,8 @@ def _already_healthy(base: str) -> bool:
     return all(state == "ready" for state in ports.values())
 
 
-def configure_engines(store: SwarmConfigRepo, proxy_port: int) -> bool:
+def configure_engines(store: SwarmConfigRepo, proxy_port: int,
+                      vllm_check: Callable[[list], str | None] | None = None) -> bool:
     """Bring up the model engines via /api/configure. Returns True on success.
 
     Failures are logged loudly and surfaced to the operator but are non-fatal to
@@ -118,6 +122,14 @@ def configure_engines(store: SwarmConfigRepo, proxy_port: int) -> bool:
     if not isinstance(parsed.get("agents"), list) or not parsed["agents"]:
         logger.error("swarm-config.json has no non-empty 'agents' array — cannot configure")
         print("WARNING: swarm-config.json missing 'agents' — engines NOT started.")
+        return False
+
+    # A vLLM roster on a card the matrix-vllm build cannot drive fails only after
+    # minutes of loading, as an opaque CUDA error. Ask the env once, up front.
+    problem = (vllm_check or vllm_arch.roster_vllm_problem)(parsed["agents"])
+    if problem:
+        logger.error("vLLM roster refused before configure: %s", problem)
+        print(f"ERROR: vLLM cannot run here: {problem}\nWARNING: engines NOT started.")
         return False
 
     print("Configuring model engines (spawning + health-checking, may take a minute) ...")
