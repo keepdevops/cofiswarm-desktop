@@ -20,7 +20,7 @@ bad() { echo "[verify-dist] FAIL: $*" >&2; fail=1; }
 
 # ── required ─────────────────────────────────────────────────────────────────
 for f in bin/coordinator bin/proxy \
-         web/index.html config/default.json config/coordinator.json \
+         web/index.html config/default.json \
          config/stack-defaults.json python/requirements.txt \
          python/scripts/rag-ingest-server.py python/cari_store/__init__.py \
          cofiswarm-desktop.mjs stack-ports.mjs cofiswarm-desktop-uninstall.mjs \

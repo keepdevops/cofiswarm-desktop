@@ -92,14 +92,13 @@ console.log(`[cofiswarm-desktop] config:      ${roster.path}`);
 
 // Stage a writable runtime working dir; the C++ proxy treats it as the project
 // root (via MATRIX_PROJECT_ROOT, set below) and reads/writes swarm-config.json,
-// config/coordinator.json, agent_logs/ and logs/ there — keeping runtime state
+// agent_logs/ and logs/ there — keeping runtime state
 // out of the (possibly read-only) install tree.
 const runDir = join(homedir(), '.matrix', 'run');
 const slotsDir = defaultSlotsDir();
 mkdirSync(runDir, { recursive: true });
 mkdirSync(join(runDir, 'logs'), { recursive: true });
 mkdirSync(join(runDir, 'agent_logs'), { recursive: true });
-mkdirSync(join(runDir, 'config'), { recursive: true });
 mkdirSync(slotsDir, { recursive: true });
 // The run-dir copy holds roster edits saved by Launch, so a later start must not
 // overwrite it. Naming a config or profile is the explicit way to replace it.
@@ -114,10 +113,6 @@ if (roster.fresh) {
 const modelLine = startupModelLine(runConfig,
   process.env.MATRIX_MODEL_CATALOG || join(pythonDir, 'config', 'model-catalog.json'));
 if (modelLine) console.warn(modelLine);
-// coordinator.json ships in dist/config/; stage it so the proxy's configure +
-// port-write paths resolve it under the run dir.
-const coordJson = join(dist, 'config', 'coordinator.json');
-if (existsSync(coordJson)) copyFileSync(coordJson, join(runDir, 'config', 'coordinator.json'));
 
 const env = {
   ...process.env,
