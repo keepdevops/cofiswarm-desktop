@@ -61,9 +61,11 @@ void run_stream_synthesis(
             // Not on a failure: an engine notice is not the run's answer.
             if (!merged.empty()) outputs[synth_agent->name] = merged;
         } catch (const agent_stream::EngineError& e) {
+            std::cerr << "⚠️ [synthesis] " << synth_agent->name << " engine refused: " << e.what() << std::endl;
             write_event("token", json({{"agent", synth_agent->name},
                 {"delta", agent_stream::engine_notice(streamed, e.what())}}).dump());
         } catch (const std::exception& e) {
+            std::cerr << "❌ [synthesis] " << synth_agent->name << " failed: " << e.what() << std::endl;
             write_event("error",
                 json({{"agent", synth_agent->name}, {"error", e.what()}}).dump());
         }

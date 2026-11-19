@@ -41,7 +41,10 @@ export function deviceFingerprint() {
     } else if (process.platform === 'linux') {
       machineId = fs.readFileSync('/etc/machine-id', 'utf8').trim();
     }
-  } catch { /* fall back to hostname-only */ }
+  } catch (err) {
+    // A container or minimal host may have neither; the hostname basis still works.
+    console.warn(`[license] no machine id (${err.message}); using hostname only`);
+  }
   const basis = `${machineId}|${os.hostname()}|${os.platform()}|${os.arch()}`;
   return crypto.createHash('sha256').update(basis).digest('base64url').slice(0, 32);
 }

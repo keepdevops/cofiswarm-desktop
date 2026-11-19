@@ -50,7 +50,8 @@ def _rss_mb(pid) -> float:
         return float("nan")
     try:
         return psutil.Process(pid).memory_info().rss / (1024 * 1024)
-    except Exception:
+    except Exception as exc:  # noqa: BLE001 — the soak keeps going without RSS
+        print(f"cannot read RSS of pid {pid}: {exc}", file=sys.stderr)
         return float("nan")
 
 
