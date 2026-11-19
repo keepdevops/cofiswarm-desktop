@@ -45,6 +45,16 @@ check Launch applies: on a Mac an over-limit roster isn't downloaded (`--anyway`
 overrides); on Linux it only warns. The downloader is `scripts/models_hf.sh` and
 needs `bash`, `curl` and `python3`.
 
+The MLX backend loads a model directory, not a `.gguf`. On Apple Silicon,
+`scripts/gguf-to-mlx.py` converts a local Llama or Qwen2 GGUF into one under
+`MATRIX_MODEL_DIR/MLX/MLX/`, fetching only the original config and tokenizer:
+
+```bash
+python/.venv/bin/python scripts/gguf-to-mlx.py "$MATRIX_MODEL_DIR/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf"
+```
+
+It holds the model as float16 while converting, about 5x the GGUF size in RAM.
+
 `node cofiswarm-desktop-uninstall.mjs` stops this tree's processes and removes its
 runtime data; a tarball is not an npm install, so delete the `dist/` directory
 yourself afterwards.

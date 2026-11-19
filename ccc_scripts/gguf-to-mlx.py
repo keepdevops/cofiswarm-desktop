@@ -16,7 +16,9 @@ Usage:
          [--q-bits 4|8|16] [--q-group-size 64] [--dest DIR] [--name NAME]
 
 Writes $MATRIX_MODEL_DIR/MLX/MLX/<name>/, where the proxy scan finds MLX models.
-Run it from the vllm-env (mlx, mlx_lm, huggingface_hub, gguf). Apple Silicon only.
+Run it from the vllm-env (mlx, mlx_lm, huggingface_hub, gguf), or in dist/ as
+  python/.venv/bin/python scripts/gguf-to-mlx.py MODEL.gguf
+(install.sh puts gguf in that venv). Apple Silicon only.
 
 Not mx.load(): mlx 0.32's GGUF reader dequantizes Q4_K wrongly (0.90
 correlation with llama.cpp's own output; Q6_K is exact), and Q4_K_M is mostly
@@ -50,8 +52,12 @@ def default_dest() -> Path:
     env = os.environ.get("MATRIX_MODEL_DIR")
     if env:
         return Path(env) / "MLX" / "MLX"
-    defaults = json.loads((ROOT / "DATA/config/stack-defaults.json").read_text())
-    return Path(defaults["modelDir"]["default"]) / "MLX" / "MLX"
+    # A source checkout keeps it in DATA/config; dist/ ships it as config/.
+    for path in (ROOT / "DATA/config/stack-defaults.json", ROOT / "config/stack-defaults.json"):
+        if path.is_file():
+            defaults = json.loads(path.read_text())
+            return Path(defaults["modelDir"]["default"]) / "MLX" / "MLX"
+    raise ConvertError(f"no stack-defaults.json under {ROOT}; set MATRIX_MODEL_DIR or pass --dest")
 
 
 def parse_args(argv):
