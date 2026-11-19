@@ -2,7 +2,7 @@
 
 **Epic:** MS-130 · **Issue:** MS-150 (post-ship)
 **Date:** 2026-06-03
-**Reproduce:** `python3 ccc_scripts/xxxxx/benchmark_mlx.py --n 200`
+**Reproduce:** no longer possible. The script, `ccc_scripts/xxxxx/benchmark_mlx.py`, was removed in Nov 2026 with its Python side; it remains in git history.
 
 This report compares the **coordinator overhead** of the native C++ `/api/mlx/*`
 routes (MS-130, port 3002) against the decommissioned Python aiohttp coordinator
@@ -25,7 +25,7 @@ numbers reflect the framework cost, not the model.
 
 **Python baseline** is the aiohttp `orchestration/mlx_coordinator/service.py` (since removed)
 measured with mock backends before MS-130. It is included as documented
-estimates in `ccc_scripts/xxxxx/benchmark_mlx.py` (`PYTHON_BASELINE`), not re-measured here
+estimates (`PYTHON_BASELINE` in the since-removed `benchmark_mlx.py`), not re-measured here
 since the service is decommissioned (MS-144).
 
 ---
