@@ -54,7 +54,7 @@ Both were checked against deliberate violations in every layer: each rule fired,
 
 - **Compute, C++.** The coordinator's `HistoryRepo` and `SessionsRepo` live on `CoordinatorState`, built
   once in `coordinator_set_state_paths`. The proxy's repositories (deployed and active config,
-  `config/coordinator.json`, `agent_logs/`, `logs/`) live in `g_stores` (`proxy_stores.h`), built once in
+  `agent_logs/`, `logs/`) live in `g_stores` (`proxy_stores.h`), built once in
   `matrix_env_init`. Handlers use those instances and never build one.
 - **Data.** New this run:
   - Python (`DATA/cari_store/`): `stack_defaults_repo`, `coord_config_repo`, `pidfile_repo`,

@@ -13,11 +13,13 @@ bool proxy_configure_write_active_config(const nlohmann::json& agents,
                                          std::string& error_out) {
     try {
         nlohmann::json sc;
-        const cari_store::SwarmConfigRepo& preferred = g_stores.coordinator_json;
-        const cari_store::SwarmConfigRepo& legacy = g_stores.deployed;
-        const cari_store::SwarmConfigRepo& source = preferred.exists() ? preferred : legacy;
+        // The coordinator/ui/rag sections come from the project's swarm-config.json:
+        // it holds the modes and presets the coordinator saved, so a launch keeps
+        // them. (A stock config/coordinator.json used to win here when present,
+        // which reset saved modes on every launch from the dist run dir.)
+        const cari_store::SwarmConfigRepo& source = g_stores.deployed;
         if (!source.exists())
-            throw std::runtime_error("Cannot open " + preferred.path() + " or " + legacy.path());
+            throw std::runtime_error("Cannot open " + source.path());
         if (!source.read(sc))
             throw std::runtime_error("Cannot parse " + source.path());
 

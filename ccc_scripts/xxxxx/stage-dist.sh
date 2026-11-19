@@ -29,9 +29,6 @@ python3 "$ROOT/ccc_scripts/build_swarm_config.py" --stock --output "$DIST/config
 # Remove source maps — they expose original source code in the published package.
 find "$DIST/web" -name '*.map' -delete
 
-# coordinator.json — the launcher stages this into the run dir so the proxy's
-# configure + port-write paths (config/coordinator.json) resolve.
-cp "$ROOT/DATA/config/coordinator.json"              "$DIST/config/coordinator.json"
 cp "$ROOT/DATA/config/stack-defaults.json"           "$DIST/config/stack-defaults.json"
 
 # ── Python sidecars: orchestrate (:3003) + rag-ingest (:8001) ─────────────────

@@ -50,7 +50,7 @@ int main(int argc, char* argv[]) {
         std::cout << gpu_budget_json() << "\n";
         return 0;
     }
-    // Project root = where swarm-config.json / config/coordinator.json / agent_logs
+    // Project root = where swarm-config.json / agent_logs
     // live and runtime state is written. The launcher stages a writable run dir and
     // passes it via MATRIX_PROJECT_ROOT; fall back to the executable's own directory
     // (source/dev checkout, where the binary sits at the repo root).
