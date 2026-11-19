@@ -23,6 +23,7 @@ for f in bin/coordinator bin/proxy \
          web/index.html config/default.json \
          config/stack-defaults.json python/requirements.txt \
          python/scripts/rag-ingest-server.py python/cari_store/__init__.py \
+         python/migrations/rag/001_init.sql \
          cofiswarm-desktop.mjs stack-ports.mjs cofiswarm-desktop-uninstall.mjs \
          cli-args.mjs models.mjs models-cmd.mjs models-fit.mjs \
          python/config/model-catalog.json \

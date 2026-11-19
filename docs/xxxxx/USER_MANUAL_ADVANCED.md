@@ -1,6 +1,6 @@
 # CofiSwarm User Manual: Advanced
 
-RAG, per-run metrics, resilience and the standalone config editor. Daily use is in the [User Manual](USER_MANUAL.md).
+RAG, per-run metrics and resilience. Daily use is in the [User Manual](USER_MANUAL.md).
 
 ---
 
@@ -92,27 +92,3 @@ A failed pipeline stage is recorded in `meta.errors[]` and the chain continues f
 ### Cascade safety
 
 Failed cascade agents are excluded from the synthesizer's input and recorded in `meta.errors[]`. The synthesizer always receives only successful outputs.
-
----
-
-## 4. Swarm config editor (standalone)
-
-A guardrailed editor for `swarm-config.json` outside the main UI:
-
-```bash
-bash ccc_scripts/open-swarmconfig-editor.sh
-```
-
-**Validation enforced before export:** strict JSON + schema checks, unique/safe agent names, duplicate backend+port collision detection, model/path guardrails (blocks `..`, shell metacharacters). Export is disabled until all blocking errors are resolved. Downloaded file is saved as `swarm-config.validated.json`.
-
-**Editing features:** format/minify, copy all / copy validated, drag-and-drop JSON, find/replace, word wrap, font size, light/dark theme, session restore via `localStorage`, undo/redo, JSON merge (agents by name; coordinator/ui deep-merge), agent rename across all roster lists, browser-side presets, path check via File System Access API, agent sidebar jump links, collapsible schema cheat sheet.
-
-**Keyboard shortcuts:**
-
-| Shortcut | Action |
-|---|---|
-| **⌘/Ctrl+Enter** | Validate |
-| **⌘/Ctrl+S** | Download when valid; re-validate otherwise |
-| **⌘/Ctrl+G** | Go to line |
-| **⌘/Ctrl+F** | Find |
-| **⌘/Ctrl+Z** / **⌘/Ctrl+Shift+Z** | Undo / redo |

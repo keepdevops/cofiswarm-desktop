@@ -265,48 +265,6 @@ the same way llama.cpp and vLLM agents are. Builds with
 coordinator. Backend ids are `llama` · `mlx` · `vllm`; an agent with no
 backend defaults to `llama`. Unknown ids are rejected at `/api/configure`.
 
-## Standalone swarm-config editor
-
-A self-contained guardrailed editor for `swarm-config.json` — useful when you
-want to validate or restructure a config file outside the main React UI, or
-before deploying to a new machine.
-
-```bash
-bash ccc_scripts/open-swarmconfig-editor.sh
-# or open directly
-open ccc_scripts/tools/swarmconfig-editor.html
-```
-
-**Validation enforced before export:**
-- Strict JSON + schema checks (`root.agents[]`, required agent fields, numeric ranges)
-- Unique/safe agent names; duplicate backend+port collision detection
-- Model/path guardrails (blocks `..`, shell metacharacters, and other unsafe sequences)
-
-Export is disabled until all blocking errors are resolved. The downloaded file is
-normalised and saved as `swarm-config.validated.json`.
-
-**Editing features:**
-- Format / minify, copy all / copy validated, drag-and-drop JSON load
-- Find/replace, go-to-line, word wrap, font size, light/dark theme
-- Session restore via `localStorage` (survives page reload)
-- Undo/redo for programmatic edits (toolbar + **⌘/Ctrl+Z** / **⌘/Ctrl+Shift+Z**)
-- Merge JSON — agents merge by name; `coordinator`/`ui` blocks deep-merge
-- Rename agent — updates name across roster, router, and pipeline lists
-- Browser-side presets for frequently used config snippets
-- Path check — basename match via File System Access API after picking a models folder
-- Agent sidebar with jump links to each agent block
-- Collapsible schema cheat sheet
-
-**Keyboard shortcuts:**
-
-| Shortcut | Action |
-|---|---|
-| **⌘/Ctrl+Enter** | Validate |
-| **⌘/Ctrl+S** | Download when valid; re-validate otherwise |
-| **⌘/Ctrl+G** | Go to line |
-| **⌘/Ctrl+F** | Find |
-| **⌘/Ctrl+Z** / **⌘/Ctrl+Shift+Z** | Undo / redo (when stack has entries) |
-
 ## NPM scripts
 
 | Script | What it does |

@@ -74,7 +74,7 @@ cmd_up() {
         die "the RAG store is still on the old volume ${PROJECT}_pgvector_data — migrate it first: bash $REPO/ccc_scripts/pgvector-migrate.sh (stack down)" 2
     fi
     # First run builds the image from ccc_docker/pgvector/Dockerfile (a minute
-    # or two) and seeds the DB from COMPUTE/orchestration/rag/migrations via
+    # or two) and seeds the DB from DATA/migrations/rag via
     # /docker-entrypoint-initdb.d, so the port can take a while. Not a hang.
     echo "  compose up -d (project=$PROJECT)"
     "${COMPOSE[@]}" up -d || die "compose up failed — see the output above"

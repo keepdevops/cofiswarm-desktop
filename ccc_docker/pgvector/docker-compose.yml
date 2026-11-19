@@ -18,7 +18,7 @@ services:
       - "5433:5432"   # host:container — 5433 avoids clashes with a local Postgres
     volumes:
       - pgvector_data_alpine:/var/lib/postgresql/data
-      - ../../COMPUTE/orchestration/rag/migrations:/docker-entrypoint-initdb.d:ro
+      - ../../DATA/migrations/rag:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U matrix -d matrix_rag"]
       interval: 5s

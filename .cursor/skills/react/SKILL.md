@@ -24,7 +24,7 @@ Brewlate/SwarmForge layout.
 | Tokens | `UI/src/styles/tokens.css` |
 
 Do not reintroduce a visual layout editor. Code replies use `SwarmEditor`
-(CodeMirror). JSON tool is `ccc_scripts/tools/swarmconfig-editor.html`.
+(CodeMirror). The roster is edited only in the Configure screen (`PUT /api/roster`).
 
 ## Header contract (do not undo)
 
