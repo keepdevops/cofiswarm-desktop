@@ -1,5 +1,6 @@
 import { API_BASE, coalesce, modelsCacheValue, modelsCacheAt, setModelsCache, invalidateModelsCache } from './base';
 import { send } from './httpClient';
+import { isSwarmConfig } from './apiTypes';
 
 const MODELS_CACHE_TTL_MS = 20000;
 
@@ -68,7 +69,12 @@ export async function fetchSwarmConfig() {
       console.error(`[configApi] GET ${API_BASE}/swarm-config failed: HTTP ${response.status}`);
       throw new Error(`Failed to fetch swarm config: HTTP ${response.status}`);
     }
-    return response.json();
+    const data = await response.json();
+    if (!isSwarmConfig(data)) {
+      console.error(`[configApi] GET ${API_BASE}/swarm-config: expected a config with an agents array`, data);
+      throw new Error('Failed to fetch swarm config: expected a config with an agents array');
+    }
+    return data;
   });
 }
 
