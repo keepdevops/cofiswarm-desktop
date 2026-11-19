@@ -10,8 +10,8 @@
 # (use-after-free / overflow detection) works without it.
 #
 # Usage:
-#   MATRIX_SANITIZE=address MATRIX_MLX_INPROC=1 bash scripts/build_cpp_binaries.sh
-#   LSAN_OPTIONS=suppressions=scripts/asan_python.supp ./coordinator
+#   MATRIX_SANITIZE=address MATRIX_MLX_INPROC=1 bash ccc_scripts/yyyyy/build_cpp_binaries.sh
+#   LSAN_OPTIONS=suppressions=ccc_scripts/xxxxx/asan_python.supp dist/bin/coordinator
 #
 # CPython's small-object allocator (pymalloc) and one-time interpreter state
 # are intentionally not freed before process exit — these are not real leaks.
