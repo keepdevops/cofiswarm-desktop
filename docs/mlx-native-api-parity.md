@@ -6,7 +6,6 @@
 **Deferred:** Metal/CUDA/CPU native columns → epic **MS-170** (see §2 note)  
 **Baseline (Python):** `service.py` (since removed), `COMPUTE/orchestration/orchestrate/service_orchestrate.py`  
 **Target (C++):** `COMPUTE/cpp/yyyyy/cpp_core/src/coordinator_routes_mlx.*` (MS-132+)  
-**Validation:** `ccc_scripts/xxxxx/validate_mlx_parity_schema.sh`
 
 ---
 
@@ -358,7 +357,6 @@ covered by `TESTS/compute/python`, and the proxy relay by `TESTS/contract`
 - [ ] §5 sample payloads match golden fixtures in `tests/fixtures/mlx_parity/`
 - [ ] §6 mode map accurate after MS-142 routing decision
 - [ ] §7 serialization rules reflected in `agent_client_http.cpp` / native path
-- [ ] `ccc_scripts/xxxxx/validate_mlx_parity_schema.sh` passes locally
 
 ---
 
