@@ -73,8 +73,11 @@ export function useBrewConfig({ activeAgents, hostMemory, activeMode }) {
       return [];
     });
     // Stack down: no roster to show, which is not a load error worth retrying
-    // (fetchSwarmConfig has logged it). A proxy that answered with an error
-    // still rejects into the retry/error path below.
+    // (fetchSwarmConfig has logged it). A proxy that answered with an error,
+    // or with a config that has no `agents` array (a stub swarm-config.json:
+    // model_dir/llama_server only), still rejects into the retry/error path
+    // below: fetchSwarmConfig's isSwarmConfig guard refuses it, so the user
+    // sees the load error instead of an empty roster.
     const configPromise = fetchSwarmConfig().catch(e => {
       if (e?.code === 'PROXY_UNREACHABLE') return { agents: [] };
       throw e;
@@ -82,16 +85,7 @@ export function useBrewConfig({ activeAgents, hostMemory, activeMode }) {
     Promise.all([configPromise, modelsPromise, activeAgentsPromise])
       .then(([config, modelList, liveAgents]) => {
         if (cancelled) return;
-        // A config without an `agents` array is a real failure mode, not a
-        // shape quirk: /api/swarm-config serves whatever swarm-config.json
-        // holds, and a stub (model_dir/llama_server only) has no roster. Log
-        // it loudly and keep roles an array so the panel degrades to "no
-        // agents" instead of crashing every consumer downstream.
-        if (!Array.isArray(config.agents)) {
-          console.error('useBrewConfig: swarm-config has no agents[] roster; got keys:',
-            Object.keys(config || {}));
-        }
-        setRoles(Array.isArray(config.agents) ? config.agents : []);
+        setRoles(config.agents);
         setModels(prev => (sameModelSet(prev, modelList) ? prev : modelList));
         setSelected(new Set(liveAgents.map(a => a.name)));
         const running = liveAgents[0];
