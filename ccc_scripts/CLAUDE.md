@@ -108,11 +108,11 @@ bash ccc_scripts/vllm-models.sh --model coder7b # -> $MATRIX_MODEL_DIR/vllm/
 
 ## Conda env failures
 
-- Activating `matrix-vllm` and running `./brewctl up` resolves `#!/usr/bin/env python3` into an env with no
-  `structlog`. `cofiswarm-2-launch.sh` catches this through `cofiswarm-check-conda.sh` (exact
+- Activating `matrix-vllm` and running `./brewctl up` resolves `#!/usr/bin/env python3` into an env without
+  the control-plane packages. `cofiswarm-2-launch.sh` catches this through `cofiswarm-check-conda.sh` (exact
   `CONDA_DEFAULT_ENV` match). `brewctl_preflight.py` checks packages before any import, names what is missing,
   the interpreter and `conda activate vllm-env`, and exits 2.
-- Do not patch a single import. It only moves the crash to the next one (`structlog`, then
+- Do not patch a single import. It only moves the crash to the next one (`pydantic`, then
   `prometheus_client`, then `asyncpg`).
 - The env was `mlx-env` until Aug 2026. For the MLX interpreter, `matrix_env.cpp` still probes `matrix-mlx` →
   `mlx-env` → `mlx` → `vllm-env`, so a pre-rename install keeps working.

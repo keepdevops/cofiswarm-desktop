@@ -127,7 +127,7 @@ conda env update -n vllm-env -f environment.yml
 conda activate vllm-env
 ```
 
-The `environment.yml` pins `mlx-lm`, `pydantic`, `structlog`, `psycopg2`, and other Python dependencies used by the orchestration layer and RAG pipeline.
+The `environment.yml` pins `mlx-lm`, `pydantic`, `asyncpg`, `prometheus_client`, and other Python dependencies used by the orchestration layer and RAG pipeline.
 
 ---
 

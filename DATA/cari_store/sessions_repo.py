@@ -10,12 +10,10 @@ filesystem failure → OSError. Each is logged where it is raised.
 """
 from __future__ import annotations
 
-import copy
 import json
 import logging
 import os
 import tempfile
-import time
 from pathlib import Path
 from typing import Any
 
@@ -41,10 +39,6 @@ class Session(BaseModel):
     created_at: int
     updated_at: int
     runs: list[SessionRun]
-
-
-def _epoch_ms() -> int:
-    return time.time_ns() // 1_000_000
 
 
 class SessionsRepo:
@@ -129,39 +123,6 @@ class SessionsRepo:
         if session_id not in sessions:
             raise KeyError(f"session {session_id} not in {self.path}")
         return sessions[session_id]
-
-    def latest_run(self, session_id: str) -> dict[str, Any] | None:
-        """The last run of a session, or None (mirrors ``latest_run_for_session``)."""
-        sess = self.load().get(session_id)
-        runs = sess.get("runs") if isinstance(sess, dict) else None
-        return runs[-1] if isinstance(runs, list) and runs else None
-
-    def append_run(self, session_id: str, run: dict[str, Any],
-                   now_ms: int | None = None) -> dict[str, Any]:
-        """Append ``run`` and persist; same rules as ``session_append_run``.
-
-        Creates the session if new, keeps ``created_at``, bumps ``updated_at``.
-        Returns the updated session.
-        """
-        try:
-            SessionRun.model_validate(run)
-        except ValidationError as exc:
-            logger.error("run for %s fails schema: %s", session_id, exc)
-            raise ValueError(f"run for {session_id} fails schema") from exc
-        now = _epoch_ms() if now_ms is None else now_ms
-        sessions = copy.deepcopy(self.load())
-        sess = sessions.get(session_id)
-        if not isinstance(sess, dict):
-            sess = {}
-        sess["id"] = session_id
-        sess.setdefault("created_at", now)
-        sess["updated_at"] = now
-        if not isinstance(sess.get("runs"), list):
-            sess["runs"] = []
-        sess["runs"].append(run)
-        sessions[session_id] = sess
-        self.save(sessions)
-        return sess
 
     def delete(self, session_id: str) -> bool:
         """Remove a session; returns False if it was not there."""

@@ -13,11 +13,10 @@ embed inside an existing HTTP server (e.g. the coordinator).
 """
 from __future__ import annotations
 
-import functools
 import logging
 import time
 from contextlib import asynccontextmanager
-from typing import AsyncIterator, Callable
+from typing import AsyncIterator
 
 from prometheus_client import (
     CONTENT_TYPE_LATEST,
@@ -114,25 +113,3 @@ async def instrument_mode(mode_id: str, agent_ids: list[str]) -> AsyncIterator[N
             AGENT_LATENCY.labels(agent_id=aid, phase="total").observe(dur)
 
 
-def instrument_generate(agent_id: str) -> Callable:
-    """Decorator: measures a single generate_stream span + counts completion tokens."""
-
-    def deco(fn: Callable) -> Callable:
-        @functools.wraps(fn)
-        async def wrapper(*args, **kwargs):
-            start = time.perf_counter()
-            tokens = 0
-            try:
-                async for chunk in fn(*args, **kwargs):
-                    if getattr(chunk, "text", ""):
-                        tokens += 1
-                    yield chunk
-            finally:
-                AGENT_LATENCY.labels(agent_id=agent_id, phase="generate").observe(
-                    time.perf_counter() - start
-                )
-                AGENT_TOKENS.labels(agent_id=agent_id, direction="completion").inc(tokens)
-
-        return wrapper
-
-    return deco

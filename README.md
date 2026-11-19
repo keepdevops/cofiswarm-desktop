@@ -356,7 +356,7 @@ COMPUTE/            COMPUTE: swarm logic, no direct file persistence
       ├─ orchestrate/   Orchestrate sidecar (:3003), engine-agnostic
       ├─ modes/         Plugin modes: flat/pipeline/cascade/router + …
       ├─ lifecycle/     Process lifecycle (launch, shutdown, reap)
-      ├─ telemetry/     structlog JSON logging + Prometheus /metrics
+      ├─ telemetry/     Prometheus metrics (RAG timings and errors)
       └─ rag/           pgvector chunker / embedder / store / retrieve
 DATA/               DATA: everything the stack persists, see DATA/README.md
   ├─ cari_store/      Python repositories (sessions, swarm-config, presets, agents,
