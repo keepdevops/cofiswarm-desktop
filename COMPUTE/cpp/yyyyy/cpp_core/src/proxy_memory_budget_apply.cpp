@@ -197,7 +197,10 @@ std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log) {
     for (const auto& b : groups) {
         PortGroup& g = pgs[b.port];
         const Decision& d = plan.groups.at(b.port);
-        if (d.shrunk) g.ctx_cap = d.ctx;  // spawn clamps -c to ctx_cap; the diff sees it
+        if (d.shrunk) {
+            g.ctx_cap = d.ctx;  // spawn clamps -c to ctx_cap; the diff sees it
+            g.ctx_cap_budget = true;
+        }
         g.cache_ram_mib = d.cache_ram_mib;
     }
     if (!log) return refusal;

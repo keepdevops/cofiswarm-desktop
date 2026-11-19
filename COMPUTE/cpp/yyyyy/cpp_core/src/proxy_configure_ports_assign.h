@@ -84,7 +84,10 @@ inline bool merge_group(PortGroup& g, const nlohmann::json& a,
     }
     if (a.contains("ctx_cap") && a["ctx_cap"].is_number_integer()) {
         int agent_cap = a["ctx_cap"].get<int>();
-        if (agent_cap > 0) g.ctx_cap = std::min(g.ctx_cap, agent_cap);
+        if (agent_cap > 0 && agent_cap < g.ctx_cap) {
+            g.ctx_cap = agent_cap;
+            g.ctx_cap_from = a["name"].get<std::string>();  // named in the truncation warning
+        }
     }
     // Per-server --parallel override (0/absent = auto = agent count). Agents
     // sharing a model should carry the same value; take the max if they differ.

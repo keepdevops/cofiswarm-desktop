@@ -4,6 +4,7 @@
 
 #include "proxy_configure_internal.h"
 #include "matrix_env.h"
+#include "proxy_ctx_cap_cause.h"
 #include <iostream>
 #include <string>
 #include <vector>
@@ -22,9 +23,8 @@ inline std::vector<std::string> build_llama_args(const PortGroup& g,
     if (ctx > g.ctx_cap) {
         std::cerr << "[Configure] WARNING: effective ctx "
                   << ctx << " exceeds cap " << g.ctx_cap
-                  << " on port " << ps << "; truncating. The cap is the "
-                  << "agent's 'ctx_cap' or the [Budget] plan for machine "
-                  << "memory (see the [Budget] lines above)." << std::endl;
+                  << " on port " << ps << "; truncating: "
+                  << ctx_cap_cause(g, ctx) << "." << std::endl;
         ctx = g.ctx_cap;
     }
     ctx_out = ctx;

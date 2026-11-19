@@ -15,6 +15,8 @@ struct PortGroup {
     std::vector<std::string> extra_args; // appended verbatim to llama-server command line
     int parallel = 0;        // per-server --parallel override (0 = auto = agent count)
     int cache_ram_mib = -1;  // --cache-ram from the memory budget (-1 = not set)
+    std::string ctx_cap_from;     // agent whose ctx_cap is the group's (lowest); "" = default
+    bool ctx_cap_budget = false;  // the memory budget lowered ctx_cap below that
 };
 
 inline constexpr int PROXY_CONFIGURE_DOCKER_PORT = 12434;
