@@ -392,7 +392,7 @@ COMPUTE/            Python control plane (infra)
       ├─ telemetry/     structlog JSON logging + Prometheus /metrics
       └─ rag/           pgvector chunker / embedder / store / retrieve
 DATA/config/
-  ├─ system_cluster.yaml   Global infra (ports, modes, presets)
+  ├─ coordinator.json      Coordinator, UI and RAG settings
   └─ agents/*.json         One file per agent (13; built → swarm-config.json)
 ccc_docker/
   ├─ pgvector/      docker-compose for Postgres+pgvector (RAG)
