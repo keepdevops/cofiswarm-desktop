@@ -11,6 +11,7 @@
 #include "proxy_cpu_pin.h"
 #include "host_memory.h"
 #include "proxy_models_scan_impl.h"
+#include "proxy_vllm_budget_apply.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -28,6 +29,13 @@ namespace {
 
 using namespace memory_budget;
 constexpr double kGiB = 1024.0 * 1024.0 * 1024.0;
+// vLLM runs on Linux/NVIDIA only. A plain constant, not #if, so the Linux path
+// still compiles (and is type-checked) on a Mac build.
+#if defined(__APPLE__)
+constexpr bool kSizeVllm = false;
+#else
+constexpr bool kSizeVllm = true;
+#endif
 
 double file_bytes(const std::string& p) {
     struct stat st {};
@@ -144,10 +152,7 @@ std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log) {
                 .reserved_bytes += w;
             continue;
         }
-        if (g.backend == "vllm") {  // claims its gpu-memory-utilization slice up front
-            if (pools.count("vram")) pools["vram"].reserved_bytes += g.gpu_mem_util * pools["vram"].total_bytes;
-            continue;
-        }
+        if (g.backend == "vllm") continue;  // its slice is planned/reserved below
         if (g.backend != "llama") continue;  // docker engines live outside this host's budget
         Group b;
         b.port = port;
@@ -180,6 +185,17 @@ std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log) {
         const std::string fixed = arg_value(g.extra_args, "--cache-ram", "-cram");
         if (!fixed.empty()) b.fixed_cache_ram_mib = std::max(0, std::atoi(fixed.c_str()));
         groups.push_back(b);
+    }
+    // vLLM claims its --gpu-memory-utilization slice up front. On Linux the slice
+    // is sized from the card and the model (vllm_budget.h) and a roster that
+    // cannot fit is refused here; elsewhere the roster's share is reserved as-is.
+    if (kSizeVllm) {
+        const std::string vllm_refusal = proxy_apply_vllm_budget(
+            pgs, pools["vram"].total_bytes, pools["vram"].reserved_bytes, log);
+        if (!vllm_refusal.empty()) return vllm_refusal;
+    } else if (pools.count("vram")) {
+        for (const auto& [port, g] : pgs)
+            if (g.backend == "vllm") pools["vram"].reserved_bytes += g.gpu_mem_util * pools["vram"].total_bytes;
     }
     const bool have_reserved = pools.count("vram") && pools["vram"].reserved_bytes > 0;
     if (groups.empty() && !have_reserved) return "";
