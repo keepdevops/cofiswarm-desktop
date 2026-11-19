@@ -98,9 +98,10 @@ target_link_libraries(matrix_mlx_embed_lib PUBLIC
   "${FOUNDATION_FW}")
 
 # ── Probe binaries (MS-151) ──────────────────────────────────────────────────
-# Probe sources are local-only test tooling (gitignored TESTS/cpp/), so a
+# Probe sources are local-only compute-layer tooling (gitignored
+# TESTS/compute/cpp/probes/, outside that suite's test_*.cpp glob), so a
 # checkout without them builds the libraries and skips the probes.
-set(MATRIX_PROBE_SRC "${CMAKE_CURRENT_SOURCE_DIR}/../../../../TESTS/cpp")
+set(MATRIX_PROBE_SRC "${CMAKE_CURRENT_SOURCE_DIR}/../../../../TESTS/compute/cpp/probes")
 if(EXISTS "${MATRIX_PROBE_SRC}/mlx_embed_probe.cpp")
   set(MATRIX_HAVE_PROBES ON)
 else()

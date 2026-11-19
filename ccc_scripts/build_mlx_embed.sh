@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # MS-151: CMake build for the MLX embed spike (Darwin arm64 only).
-# Produces mlx_embed_probe in build/mlx_embed/.
+# Builds the compute-layer MLX probe project (COMPUTE/cpp/yyyyy/cpp_core) and
+# the local-only probes in TESTS/compute/cpp/probes/ into build/mlx_embed/.
 #
 # Usage:
-#   bash scripts/build_mlx_embed.sh [--clean] [--n 1024]
-#   MLX_PREFIX=/custom/path bash scripts/build_mlx_embed.sh
+#   bash ccc_scripts/build_mlx_embed.sh [--clean] [--n 1024]
+#   MLX_PREFIX=/custom/path bash ccc_scripts/build_mlx_embed.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+CPP_CORE="$ROOT/COMPUTE/cpp/yyyyy/cpp_core"
 BUILD_DIR="$ROOT/build/mlx_embed"
 PROBE="$BUILD_DIR/mlx_embed_probe"
 
@@ -65,7 +67,8 @@ if [[ "$CLEAN" -eq 1 && -d "$BUILD_DIR" ]]; then
 fi
 mkdir -p "$BUILD_DIR"
 
-cmake -S "$ROOT/cpp_core" -B "$BUILD_DIR" \
+[[ -f "$CPP_CORE/CMakeLists.txt" ]] || { echo "❌  MLX probe project not found at $CPP_CORE" >&2; exit 1; }
+cmake -S "$CPP_CORE" -B "$BUILD_DIR" \
   -DCMAKE_BUILD_TYPE=Release \
   -DMLX_PREFIX="$MLX_PREFIX" \
   -DCMAKE_OSX_ARCHITECTURES=arm64
@@ -79,8 +82,11 @@ cmake --build "$BUILD_DIR" -j"$(sysctl -n hw.logicalcpu)"
 SITEPKG_LIB="$MLX_PREFIX/lib/python3.12/site-packages/mlx/lib/libmlx.dylib"
 for BIN in "$BUILD_DIR/mlx_embed_probe" "$BUILD_DIR/mlx_generate_probe" "$BUILD_DIR/mlx_bench_probe" "$BUILD_DIR/mlx_registry_probe" "$BUILD_DIR/mlx_concurrency_probe"; do
   if [[ -f "$BIN" ]]; then
-    install_name_tool -change @rpath/libmlx.dylib "$SITEPKG_LIB" "$BIN" 2>/dev/null || true
-    echo "patched rpath in $(basename $BIN)"
+    if ! install_name_tool -change @rpath/libmlx.dylib "$SITEPKG_LIB" "$BIN"; then
+      echo "❌  install_name_tool could not repoint libmlx in $(basename "$BIN") to $SITEPKG_LIB" >&2
+      exit 1
+    fi
+    echo "patched rpath in $(basename "$BIN")"
   fi
 done
 
