@@ -32,14 +32,10 @@ body[data-theme="light"] h1 {
 
 /* Surfaces */
 body[data-theme="light"] header { border-bottom-color: #d8d6cc; }
-body[data-theme="light"] .agent-card,
-body[data-theme="light"] .help-modal,
-body[data-theme="light"] .agent-editor-modal { background: #ffffff; }
+body[data-theme="light"] .help-modal { background: #ffffff; }
 
 /* Mode dropdown — popover and options need explicit light surfaces */
 
-body[data-theme="light"] .agent-response,
-body[data-theme="light"] .agent-editor-modal-content,
 body[data-theme="light"] textarea,
 body[data-theme="light"] input[type="text"],
 body[data-theme="light"] input[type="number"],
@@ -47,41 +43,11 @@ body[data-theme="light"] select,
 body[data-theme="light"] pre,
 body[data-theme="light"] code { background: #ecebe4; color: #0f3d24; }
 
-
-/* Status / accents: keep blue/red/purple but soften backgrounds */
-body[data-theme="light"] .engine-badge {
-  color: #6d28d9;
-  background: rgba(109, 40, 217, 0.08);
-  border-color: rgba(109, 40, 217, 0.4);
-}
-
-/* Agent grid cards keep their per-agent accent (--agent-color) but get a
-   light surface and dark text. */
-body[data-theme="light"] .agent-card {
-  border: 1px solid #d8d6cc;
-  border-top-color: var(--agent-color, #00631f);
-}
+/* Agent names keep their per-agent accent (--agent-color). */
 body[data-theme="light"] .agent-name { color: var(--agent-color, #00631f); }
 
-/* History rows */
-
-/* Error banner */
-
-/* Agent expand modal (pop-out) */
+/* Help overlay */
 body[data-theme="light"] .help-overlay { background: rgba(40, 40, 50, 0.45); }
-body[data-theme="light"] .agent-editor-modal {
-  background: #ffffff;
-  border: 1px solid #d8d6cc;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.18);
-}
-body[data-theme="light"] .agent-editor-modal-header {
-  background: #ecebe4;
-  border-bottom: 1px solid #d8d6cc;
-}
-body[data-theme="light"] .agent-editor-modal-name { color: var(--agent-color, #00631f); }
-body[data-theme="light"] .agent-editor-modal-content { background: #ffffff; }
-body[data-theme="light"] .agent-editor-close { color: #6a6a75; }
-body[data-theme="light"] .agent-editor-close:hover { color: #C04A00; }
 
 /* CodeMirror inside the pop-out */
 body[data-theme="light"] .cm-editor { background-color: #ffffff !important; color: #1a1a1f; }
@@ -97,8 +63,6 @@ body[data-theme="light"] .cm-selectionBackground,
 body[data-theme="light"] .cm-content ::selection { background-color: rgba(0, 99, 31, 0.20) !important; }
 
 /* Muted text */
-body[data-theme="light"] .agent-meta,
-body[data-theme="light"] .agent-token-stats,
 body[data-theme="light"] .help-modal p { color: #4a4a55; }
 
 /* ========== Configure (SwarmConfig) panel ========== */
@@ -106,20 +70,3 @@ body[data-theme="light"] .swarm-config {
   background: #ffffff;
   border-color: #d8d6cc;
 }
-
-/* Layout preview */
-
-/* Risk card */
-
-/* Offline / errors / logs */
-
-/* Deploy button */
-
-/* Engine selector */
-
-/* KV pressure gauge — keep label blue, keep LCD readout dark for that
-   classic backlit-LCD look even in light mode. */
-
-/* MetricsStrip — light theme. Mirrors the surface used by FinalAnswerPanel. */
-
-/* PresetsPanel — light theme. White-on-cream rows with subtle borders. */
