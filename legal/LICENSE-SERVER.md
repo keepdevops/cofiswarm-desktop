@@ -28,7 +28,7 @@ organization, **limited to the number of Instances and Seats purchased**
 (**[N] Instances / [M] Seats]**).
 
 ## 3. Networked Use
-Unlike the Desktop license, this Agreement **permits networked, multi-user, server,
+This Agreement **permits networked, multi-user, server,
 and hosted-internal operation** within the licensed scope. You may **not** provide
 the Software to third parties as a commercial hosted service ("SaaS") to outside
 customers without a separate written agreement with the Licensor.
