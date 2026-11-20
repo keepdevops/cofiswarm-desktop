@@ -6,27 +6,18 @@
 
 // ── MlxSessionStore methods ───────────────────────────────────────────────────
 
-MlxSession& MlxSessionStore::get_or_create(const std::string& session_id) {
-    std::lock_guard<std::mutex> lk(mu_);
-    auto it = sessions_.find(session_id);
-    if (it != sessions_.end()) {
-        it->second.touch();
-        return it->second;
-    }
-    if (static_cast<int>(sessions_.size()) >= max_sessions_) {
-        evict_lru_locked();
-    }
-    sessions_.emplace(session_id, MlxSession(session_id));
-    std::cout << "🧩 [mlx-session] created " << session_id << std::endl;
-    return sessions_.at(session_id);
-}
-
 void MlxSessionStore::append_message(const std::string& session_id,
                                      const std::string& role,
                                      const std::string& content) {
     std::lock_guard<std::mutex> lk(mu_);
-    auto& sess = sessions_[session_id];
-    if (sess.session_id.empty()) sess.session_id = session_id;
+    auto it = sessions_.find(session_id);
+    if (it == sessions_.end()) {
+        // A new session at the cap pushes out the least recently used one.
+        if (static_cast<int>(sessions_.size()) >= max_sessions_) evict_lru_locked();
+        it = sessions_.emplace(session_id, MlxSession(session_id)).first;
+        std::cout << "🧩 [mlx-session] created " << session_id << std::endl;
+    }
+    MlxSession& sess = it->second;
     sess.messages.push_back({{"role", role}, {"content", content}});
     sess.touch();
 }
@@ -69,11 +60,6 @@ int MlxSessionStore::cleanup_idle() {
         }
     }
     return evicted;
-}
-
-int MlxSessionStore::active_count() const {
-    std::lock_guard<std::mutex> lk(mu_);
-    return static_cast<int>(sessions_.size());
 }
 
 json MlxSessionStore::snapshot() const {
