@@ -46,7 +46,6 @@ Both were checked against deliberate violations in every layer: each rule fired,
   | `run_launch(pids=, logs=)`, `_already_running(pids)` | `PidfileRepo`, `AgentLogsRepo` |
   | `run_up(logs=)`, `_embed_server_up` / `_sidecar_up` / `_auto_index(logs=)` | `AgentLogsRepo` |
   | `configure_engines(store, port)` | `SwarmConfigRepo` |
-  | `_disable_launchd(plist=)` | `LaunchdRepo` |
   | `rebuild_if_stale(installer=)` | `BinaryInstallRepo` |
   | `run_export(files=)` | `ExportRepo` |
   | `apply_migrations(store, migrations=)` | `MigrationsRepo` |

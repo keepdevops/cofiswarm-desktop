@@ -70,8 +70,6 @@ OWNED_EMBED_PATTERN = _apply_slots(owned_embed())
 # command line, so they are recognised by module/script name instead.
 _OWNED_MODULES = (
     "orchestration.orchestrate.sidecar",
-    "orchestration.mlx_coordinator.sidecar",
-    "orchestration.files.service",  # removed sidecar; a pre-removal stack may still run it
     "rag-ingest-server.py",
 )
 

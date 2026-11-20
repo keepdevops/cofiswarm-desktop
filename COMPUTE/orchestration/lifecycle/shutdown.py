@@ -2,10 +2,7 @@
 from __future__ import annotations
 
 import logging
-import platform
 import re
-import subprocess
-from pathlib import Path
 
 from ._owned import (
     BIN_DIR, OWNED_LLAMA_PATTERN, OWNER_MARKER_PATTERN, SLOTS_DIR,
@@ -13,8 +10,6 @@ from ._owned import (
 )
 from ._proc import kill_pids, pgrep_pids
 from .reap import SERVER_PATTERNS
-
-from cari_store.launchd_repo import LaunchdRepo
 
 logger = logging.getLogger(__name__)
 
@@ -50,18 +45,7 @@ PATTERNS = [
     # holding the GPU. Named from reap.SERVER_PATTERNS; owned_matches lets this
     # one label through because the title itself is the marker.
     ("VLLM::", "vllm engine worker"),
-    # MS-142: orchestrate sidecar replaces Python MLX coordinator on :3003
     ("orchestration.orchestrate.sidecar", "orchestrate sidecar"),
-    # Pre-rename spelling. The package was orchestration.mlx_coordinator until it
-    # was renamed to match what it actually is (the sidecar has no mlx
-    # dependency). A stack started before the rename still carries the old
-    # module string in its argv, and pgrep matches argv, not the file on disk —
-    # so without this entry `brewctl down` would silently leave it running on
-    # :3003 and the next launch would fail to bind.
-    ("orchestration.mlx_coordinator.sidecar", "orchestrate sidecar (pre-rename)"),
-    # The files sidecar (:8002) was removed (unused since 6cd2c6f); a stack
-    # started before that still runs it, so `brewctl down` must still stop it.
-    ("orchestration.files.service", "files sidecar"),
 ]
 
 # `npm start` names no path on its command line; it is ours if it runs in REPO.
@@ -69,43 +53,6 @@ _OWNED_BY_CWD = {"npm start (UI)"}
 # Retitled vLLM worker: no repo path and no owner marker left on argv.
 _UNMARKED_OWNED = {"vllm engine worker"}
 
-
-LAUNCHD_LABEL = "com.xxxxx.swarm-dashboard"
-DISABLED_PLIST = """<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>Label</key>
-    <string>com.xxxxx.swarm-dashboard</string>
-    <key>Disabled</key>
-    <true/>
-</dict>
-</plist>
-"""
-
-
-def _disable_launchd(plist: LaunchdRepo | None = None) -> None:
-    """Park the dashboard launchd job disabled — macOS only.
-
-    Linux has no launchctl: running this unconditionally created a bogus
-    ~/Library/LaunchAgents tree and then raised FileNotFoundError out of
-    subprocess.run (check=False does not cover a missing executable), so
-    `brewctl down` traced back after killing the processes. There is no
-    systemd unit to stop on Linux, so the whole step is skipped there.
-    """
-    if platform.system() != "Darwin":
-        print("  launchd: skipped (not macOS)")
-        return
-    plist = plist or LaunchdRepo.user_agent(LAUNCHD_LABEL)
-    try:
-        plist.write(DISABLED_PLIST)
-    except OSError as exc:  # the repo logged it; still try to unload the job
-        logger.error("launchd: could not park %s disabled: %s", plist.path, exc)
-    try:
-        subprocess.run(["launchctl", "unload", str(plist.path)],
-                       capture_output=True, check=False)
-    except FileNotFoundError as exc:
-        logger.error("launchctl not available: %s", exc)
 
 
 def owned_matches(pattern: str, label: str) -> list[int]:
@@ -144,8 +91,6 @@ def run_shutdown() -> int:
         survivors = kill_pids(pids)
         if survivors:
             logger.error("port %d: pids still alive after kill: %s", port, survivors)
-
-    _disable_launchd()
 
     print("-" * 60)
     ui_port = stack_port("MATRIX_UI_PORT")

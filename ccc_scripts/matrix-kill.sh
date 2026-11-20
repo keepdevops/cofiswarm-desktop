@@ -43,8 +43,7 @@ pkill -f -- "$EMBED_RE" 2>/dev/null || true
 # The vLLM engine worker retitles itself VLLM::EngineCore and drops the marker
 # while holding the GPU. The title is unique to that worker.
 pkill -f 'VLLM::' 2>/dev/null || true
-# Both sidecar spellings: the package was mlx_coordinator until the rename.
-pkill -f "orchestration\.(orchestrate|mlx_coordinator)\.sidecar|orchestration\.files\.service" 2>/dev/null || true
+pkill -f "orchestration\.orchestrate\.sidecar" 2>/dev/null || true
 
 # `npm start` names no path on its command line: it is ours if it runs in REPO.
 _cwd() {
@@ -72,7 +71,7 @@ _owned() {
     cmd="$(ps -o command= -p "$1" 2>/dev/null)" || return 1
     case "$cmd" in
         *"$REPO/"*|*"${BIN_DIR%/}/"*) return 0 ;;
-        *orchestration.orchestrate.sidecar*|*orchestration.mlx_coordinator.sidecar*|*orchestration.files.service*|*rag-ingest-server.py*|*VLLM::*) return 0 ;;
+        *orchestration.orchestrate.sidecar*|*rag-ingest-server.py*|*VLLM::*) return 0 ;;
     esac
     printf '%s\n' "$cmd" | grep -Eq -- "${LLAMA_RE}|${MARKER_RE}|${EMBED_RE}"
 }
