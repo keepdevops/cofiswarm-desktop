@@ -1,7 +1,8 @@
 // Generate the Ed25519 license-signing keypair. Run ONCE.
 //   node licensing/keypair.mjs
 // Writes:
-//   licensing/pubkey.pem        — PUBLIC; commit + bundle into the app for verification
+//   licensing/pubkey.pem        — PUBLIC; committed. Verifies keys with ccc_scripts/bin/license.mjs
+//                                 (the app itself no longer checks a key and does not ship it)
 //   licensing/keys/privkey.pem  — SECRET; gitignored; lives ONLY on the signing backend
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -22,4 +23,4 @@ fs.writeFileSync(pubPath, publicKey.export({ type: 'spki', format: 'pem' }));
 fs.mkdirSync(path.join(here, 'keys'), { recursive: true });
 fs.writeFileSync(privPath, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
 
-console.log(`[keypair] wrote ${pubPath} (commit + ship) and ${privPath} (SECRET — backend only)`);
+console.log(`[keypair] wrote ${pubPath} (public, commit) and ${privPath} (SECRET — backend only)`);

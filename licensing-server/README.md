@@ -51,7 +51,7 @@ stripe listen --forward-to localhost:8787/webhook     # prints a whsec_… → p
 # in another shell:
 curl -s localhost:8787/checkout -H 'content-type: application/json' \
   -d '{"product":"desktop","email":"buyer@example.com"}'   # → {url}; open it, pay with 4242 4242 4242 4242
-# the success page shows the key; then in the app:  matrix activate <key>
+# the success page shows the key (the app checks no key: `cofiswarm-desktop activate` is a no-op)
 ```
 
 ## Build the download artifact
