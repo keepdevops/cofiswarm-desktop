@@ -183,7 +183,7 @@ Tests are local-only, so this needs a checkout that has `TESTS/`. Runs every lay
 | UI shows OFFLINE | **🚀 Launch Agent Swarm** not clicked, or coordinator failed to start — check `logs/coordinator.log`. |
 | Port already in use | Another process holds the port; `lsof -i :<port>` to find it. |
 | `${MATRIX_MODEL_DIR}` unresolved | Export the variable before launching; check `matrix-env.sh`. |
-| MLX server not responding | Check `logs/mlx_coordinator.log`; ensure `mlx_lm` is installed in the active Python env. |
+| MLX server not responding | Check `agent_logs/<port>.log` for that agent's engine; ensure `mlx_lm` is installed in the MLX env. |
 | vLLM containers not starting | Open Docker Desktop → Model Runner; verify GPU is available. |
 | Build fails: missing headers | Run `xcode-select --install`; ensure `clang++` supports C++17. |
 | Tests fail on port reuse | Run `./ccc_scripts/brewctl shutdown` first, then re-run `TESTS/run.sh`. |
