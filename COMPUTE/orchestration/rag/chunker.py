@@ -7,7 +7,7 @@ any language: picking a splitter by extension, and making sure whatever comes
 back actually fits the embedding server's window.
 
 The names re-exported below (Chunk, DEFAULT_WINDOW, DEFAULT_OVERLAP,
-CHARS_PER_TOKEN, EMBED_TOKEN_LIMIT, MAX_CHUNK_CHARS, _chunk_window) are part of
+CHARS_PER_TOKEN, EMBED_TOKEN_LIMIT, MAX_CHUNK_CHARS) are part of
 this module's existing import surface — rag/__init__.py, rag/embed.py and the
 rag tests reach for them here — so they stay importable from this path.
 """
@@ -23,13 +23,6 @@ from ._chunkers import (
 )
 
 logger = logging.getLogger(__name__)
-
-# Pre-split names kept importable from this module (see the docstring).
-_chunk_window = chunk_window
-_chunk_python = chunk_python
-_chunk_cpp = chunk_cpp
-_chunk_braces = chunk_braces
-_split_on_lines = split_on_lines
 
 __all__ = [
     "CHARS_PER_TOKEN",

@@ -27,11 +27,6 @@ void set_enabled(bool on) {
     g_state.enabled = on;
 }
 
-bool is_enabled() {
-    std::lock_guard<std::mutex> lock(g_mu);
-    return g_state.enabled;
-}
-
 void configure(int ttl_secs, size_t max_entries) {
     std::lock_guard<std::mutex> lock(g_mu);
     if (ttl_secs > 0)    g_state.ttl_secs    = ttl_secs;

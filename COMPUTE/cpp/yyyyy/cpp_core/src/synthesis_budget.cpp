@@ -37,6 +37,24 @@ size_t effective_max_prompt_chars(const Agent* synthesizer) {
     return static_cast<size_t>(1400u) * 4u;
 }
 
+// "--- <label> N (<agent>) ---" before each contribution, then fit the whole
+// prompt to the synthesizer's window.
+static std::string fit_numbered(const std::string& prefix,
+                                const std::vector<std::pair<std::string, std::string>>& parts,
+                                const char* label, const std::string& footer,
+                                const Agent* synthesizer) {
+    std::vector<std::string> headers;
+    std::vector<std::string> bodies;
+    int n = 0;
+    for (const auto& pr : parts) {
+        headers.push_back("\n--- " + std::string(label) + " " + std::to_string(++n) + " ("
+                          + pr.first + ") ---\n");
+        bodies.push_back(pr.second);
+    }
+    return assemble_fit(prefix, headers, bodies, footer,
+                        effective_max_prompt_chars(synthesizer));
+}
+
 std::string build_pipeline_synthesis_prompt(
     const std::string& user_prompt,
     const std::vector<std::pair<std::string, std::string>>& stages_in_order,
@@ -50,21 +68,7 @@ std::string build_pipeline_synthesis_prompt(
     prefix += user_prompt;
     prefix += "\n>>>\n\nThe following agents produced staged outputs:\n";
 
-    std::vector<std::string> headers;
-    std::vector<std::string> bodies;
-    int n = 0;
-    for (const auto& pr : stages_in_order) {
-        ++n;
-        std::string hdr = "\n--- Stage ";
-        hdr += std::to_string(n);
-        hdr += " (";
-        hdr += pr.first;
-        hdr += ") ---\n";
-        headers.push_back(hdr);
-        bodies.push_back(pr.second);
-    }
-    return assemble_fit(prefix, headers, bodies, footer,
-                        effective_max_prompt_chars(synthesizer));
+    return fit_numbered(prefix, stages_in_order, "Stage", footer, synthesizer);
 }
 
 std::string build_cascade_synthesis_prompt(
@@ -80,21 +84,7 @@ std::string build_cascade_synthesis_prompt(
     prefix += user_prompt;
     prefix += "\n>>>\n\nThe following agents responded in parallel:\n";
 
-    std::vector<std::string> headers;
-    std::vector<std::string> bodies;
-    int n = 0;
-    for (const auto& pr : responses_in_order) {
-        ++n;
-        std::string hdr = "\n--- Response ";
-        hdr += std::to_string(n);
-        hdr += " (";
-        hdr += pr.first;
-        hdr += ") ---\n";
-        headers.push_back(hdr);
-        bodies.push_back(pr.second);
-    }
-    return assemble_fit(prefix, headers, bodies, footer,
-                        effective_max_prompt_chars(synthesizer));
+    return fit_numbered(prefix, responses_in_order, "Response", footer, synthesizer);
 }
 
 std::string build_stream_synthesis_prompt(
