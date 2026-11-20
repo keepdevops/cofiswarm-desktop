@@ -44,7 +44,7 @@ inline void wire_agents(CoordinatorState& state, const nlohmann::json& config) {
         Agent ag;
         ag.name              = a["name"].get<std::string>();
         ag.port              = a.value("port", stack_ports::kDynamicPortBase);
-        ag.read_timeout_secs = a.value("read_timeout_secs", 120);
+        ag.read_timeout_secs = a.value("read_timeout_secs", kDefaultReadTimeoutSecs);
         ag.max_tokens        = a.value("max_tokens", 1024);
         ag.system_prompt     = a.value("system_prompt", std::string(""));
         ag.description       = a.value("description", "");

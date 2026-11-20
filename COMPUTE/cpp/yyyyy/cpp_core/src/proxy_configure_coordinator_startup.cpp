@@ -19,10 +19,11 @@ void proxy_configure_spawn_coordinator(const std::string& proj) {
 
     // Free the coordinator port before spawning the new instance. launch.py starts
     // a BARE `coordinator` (no --config, reads swarm-config.json); the configure-time
-    // cleanup only `pkill`s `coordinator --config`, so the bare one survives and
-    // double-binds the port via SO_REUSEPORT — the kernel then routes some requests
-    // to it, and it probes the default (now-dead) ports ("agent X port N not
-    // responding", 0 agents answer). Killing by port catches it regardless of argv.
+    // cleanup only `pkill`s `coordinator --config`, so the bare one survives. It
+    // used to double-bind the port via httplib's SO_REUSEPORT and take some of the
+    // requests ("agent X port N not responding", 0 agents answer); http_listen.h
+    // now binds exclusively, so the new coordinator would instead wait ~3 s and
+    // exit 1. Killing by port frees it for the new one regardless of argv.
     // LISTEN-only: a bare `lsof -ti:PORT` also returns CLIENTS connected to the
     // port — including the proxy's own forwarded connection to the coordinator —
     // so an unfiltered kill -9 can take the proxy down mid-reconfigure. Filtering

@@ -1,3 +1,4 @@
+#include "http_listen.h"
 #include "coordinator_context.h"
 #include "coordinator_routes.h"
 #include "coordinator_setup.h"
@@ -92,8 +93,7 @@ int main(int argc, char* argv[]) {
     // (127.0.0.1) for non-networked use; default 0.0.0.0 (server/dev).
     const char* bh = std::getenv("MATRIX_BIND_HOST");
     const std::string bind_host = (bh && bh[0]) ? bh : "0.0.0.0";
-    std::cout << "🌐 Cofiswarm coordinator ONLINE — listening on " << bind_host
-              << ":" << listen_port << std::endl;
-    svr.listen(bind_host.c_str(), listen_port);
-    return 0;
+    return http_listen::serve(svr, bind_host, listen_port, "Coordinator",
+        "🌐 Cofiswarm coordinator ONLINE — listening on " + bind_host + ":"
+        + std::to_string(listen_port));
 }

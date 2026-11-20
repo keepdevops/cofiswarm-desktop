@@ -130,7 +130,7 @@ A graph you save on Configure Agents also appears in the mode selector (for exam
 | MLX server not starting | Ensure `mlx_lm` is installed (`pip install mlx-lm`) and `MATRIX_MLX_PYTHON` points to the right interpreter. |
 | RAG returns no results | Check `bash ccc_scripts/rag-docker-compose.sh status`; index what you need with `RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index DIR --embedder hash`. |
 | Out of VRAM / KV overflow | Reduce active agents to 5–7, or use **⚡ Auto-tune to fit budget**. Click **🧹 Clear KV cache** (Live Statistics) between prompts. |
-| Cascade taking too long | A slow/runaway proposer is holding the synthesis barrier. Lower `MATRIX_CASCADE_AGENT_DEADLINE_SECS` (default 90s) in `ccc_scripts/matrix-env.sh` and relaunch. |
+| Cascade taking too long | A slow/runaway proposer is holding the synthesis barrier. Lower `MATRIX_CASCADE_AGENT_DEADLINE_SECS` (default 90s) in `ccc_scripts/matrix-env.sh` and relaunch. An agent with `read_timeout_secs` above 120 (the reasoner: 900) waits that long instead; lower it in its agent file to cap it. |
 
 ---
 
