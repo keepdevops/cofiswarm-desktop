@@ -64,7 +64,7 @@ export const NODE_W = 190;
 export const NODE_H = 74;
 
 // Maps each wizard pattern onto a coordinator-registered mode (flat, pipeline,
-// cascade, router — see config/coordinatorSchema.js). The wizard offers a
+// cascade, router — the coordinator's modes/ directory). The wizard offers a
 // richer taxonomy than the backend implements, so several patterns share a
 // mode; onModeChange is called with the mapped value at launch.
 export const PATTERN_TO_MODE = {

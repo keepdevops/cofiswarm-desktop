@@ -83,10 +83,9 @@ The namespace `mode_module` in C++ (`COMPUTE/cpp/yyyyy/cpp_core/src/mode_module.
 
 ### Startup validation (`coordinator.modes` / `presets`)
 
-On boot the coordinator logs **`[config] …`** for malformed types (for example `agents` not an array of strings, invalid `max_select`). An unknown **key** under `coordinator.modes` (a name that does not match a registered mode) produces a warning but the file still loads.
+On boot the coordinator checks the config and logs each problem as **`[config] …`**. A malformed type (for example `agents` not an array of strings, an invalid `max_select`) stops startup with `swarm config validation failed`. An unknown **key** under `coordinator.modes` (a name that does not match a registered mode) is only a warning; the file still loads.
 
 - C++: `COMPUTE/cpp/yyyyy/cpp_core/src/config/coordinator_config_validate.cpp`
-- UI reference (doc only): `src/config/coordinatorSchema.js`
 
 ### Pipeline staging prompt
 
@@ -355,16 +354,16 @@ Coordinator files below are in `TESTS/contract/python/coordinator/`.
 
 ---
 
-## 11. MLX native C++ coordinator (MS-130, port 3002)
+## 11. MLX native C++ coordinator (MS-130)
 
-As of MS-130 (ship gate MS-146) the MLX inference path is served by the **native C++ coordinator** running at `:3002` alongside llama/vLLM agents.
+As of MS-130 (ship gate MS-146) the MLX inference path is served by the **native C++ coordinator** (`:8000`) alongside llama/vLLM agents. Clients reach it through the proxy on `:3002`, which forwards `/api/mlx/*`.
 
 > **MVP scope:** macOS Apple Silicon only. Linux production inference uses the llama.cpp / vLLM path unchanged. CUDA/CPU native support is deferred to epic MS-170.
 
 Key behaviours:
 - All `/api/mlx/*` routes handled by `coordinator_routes_mlx.cpp` (enabled by `-DMATRIX_MLX_NATIVE_COORD=1` at build time).
 - Per-port `std::mutex` serialises HTTP calls to `mlx_lm.server` (single-threaded per instance).
-- `MlxSessionStore` provides LRU session tracking with 300 s idle eviction, matching the Python `SessionStore` interface.
+- `MlxSessionStore` keeps each session's history, evicting sessions idle for 300 s and, past 50 sessions, the least recently used one.
 - Python orchestrate modes (`map_reduce`, `speculative`, `critic_debate`, `tree_of_thought`) continue via an in-process sidecar — they never use the native `/api/mlx/*` path.
 
 **Routes (C++ native):**

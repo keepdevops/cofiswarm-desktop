@@ -7,7 +7,6 @@
 | `DATA/config/coordinator.json` | yes | Coordinator modes, presets, RAG defaults |
 | `DATA/config/agents/*.json` | yes | Per-agent source of truth |
 | `swarm-config.json` | no (gitignored) | Runtime monolith read by C++ coordinator |
-| `public/swarm-config.json` | no | UI static copy from build script |
 
 ## MS-68 migration (local setup)
 

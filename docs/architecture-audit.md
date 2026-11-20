@@ -76,7 +76,7 @@ Listed with reasons in `EXEMPT` in `ccc_scripts/check_layers.py` and in `compute
 ## Resolved after this audit
 
 - **D1.** `json.hpp` and `httplib.h` moved from `COMPUTE/cpp/yyyyy/cpp_core/src/` to `third_party/` at the
-  repo root. CMake, `build_cpp_binaries.sh` and `build_cpp_tests.sh` add it to the include path, and
+  repo root. CMake, `build_cpp_binaries.sh` and `TESTS/compute/cpp/run.sh` add it to the include path, and
   `DATA/cpp` now compiles with only `DATA/cpp` and `third_party/` on that path.
 
 ## Still worth doing (not violations)
