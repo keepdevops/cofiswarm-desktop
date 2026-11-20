@@ -42,9 +42,8 @@ public:
         : max_idle_secs_(max_idle_secs)
         , max_sessions_(max_sessions) {}
 
-    // Returns (or creates) a session. If at capacity, LRU-evicts the oldest.
-    MlxSession& get_or_create(const std::string& session_id);
-
+    // Creates the session on its first message; a new session at the
+    // max_sessions cap LRU-evicts the oldest first.
     void append_message(const std::string& session_id,
                         const std::string& role,
                         const std::string& content);
@@ -61,8 +60,7 @@ public:
     // Evicts sessions idle longer than max_idle_secs; returns evicted count.
     int cleanup_idle();
 
-    int  active_count() const;
-    json snapshot()     const;   // [{session_id, messages, idle_secs}]
+    json snapshot() const;   // [{session_id, messages, idle_secs}]
 
 private:
     mutable std::mutex mu_;
