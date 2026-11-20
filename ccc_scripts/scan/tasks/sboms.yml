@@ -8,7 +8,7 @@
     --output cyclonedx-json={{ reports_dir }}/dist.cdx.json
   changed_when: true
 
-# React and the rest of the UI are devDependencies that webpack bundles into
+# React and the rest of the UI are devDependencies that Vite bundles into
 # dist/web, so the shipped JS is the FULL lockfile, not just `dependencies`.
 - name: SBOM of npm dependencies installed with the package
   ansible.builtin.command: >
