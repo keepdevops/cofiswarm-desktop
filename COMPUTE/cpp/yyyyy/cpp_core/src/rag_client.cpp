@@ -99,32 +99,4 @@ std::string render_context_block(const std::vector<Hit>& hits) {
     return os.str();
 }
 
-bool health_check(const Settings& s, std::string* error_out) {
-    if (!s.enabled) {
-        if (error_out) *error_out = "rag.enabled is false";
-        return false;
-    }
-    rag_conn::Conn& c = rag_conn::singleton();
-    std::lock_guard<std::mutex> lock(c.mu);
-    if (!rag_conn::ensure_open_locked(c, s.dsn)) {
-        if (error_out) *error_out = "pgvector connect failed";
-        return false;
-    }
-    PGresult* res = PQexec(c.pg, "SELECT 1");
-    bool ok = res && PQresultStatus(res) == PGRES_TUPLES_OK;
-    if (!ok) {
-        std::string msg = res ? PQresultErrorMessage(res) : "no result";
-        std::cerr << "❌ [rag] health probe failed: " << msg << std::endl;
-        if (error_out) *error_out = msg;
-    }
-    if (res) PQclear(res);
-    return ok;
-}
-
-void shutdown_for_test() {
-    rag_conn::Conn& c = rag_conn::singleton();
-    std::lock_guard<std::mutex> lock(c.mu);
-    if (c.pg) { PQfinish(c.pg); c.pg = nullptr; c.current_dsn.clear(); }
-}
-
 } // namespace rag

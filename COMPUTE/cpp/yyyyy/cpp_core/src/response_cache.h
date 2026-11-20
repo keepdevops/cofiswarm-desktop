@@ -31,7 +31,6 @@ struct Stats {
 };
 
 void set_enabled(bool on);
-bool is_enabled();
 void configure(int ttl_secs, size_t max_entries);
 
 // Returns cached response if present and not expired; nullopt otherwise.

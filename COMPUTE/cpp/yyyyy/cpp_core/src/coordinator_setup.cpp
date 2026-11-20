@@ -4,7 +4,6 @@
 #ifdef MATRIX_MLX_INPROC
 #include "model_registry.h"   // MS-68 2c′: configure_prompt_cache
 #endif
-#include "config/coordinator_config_validate.h"
 #include "config/swarm_config_dir_load.h"
 #include "cari_store/sessions_repo.h"
 #include "cari_store/swarm_config_repo.h"

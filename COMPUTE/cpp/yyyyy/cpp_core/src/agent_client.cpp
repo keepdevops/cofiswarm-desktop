@@ -92,12 +92,6 @@ std::string call_agent(const Agent& agent, const std::string& prompt) {
     return call_agent_impl(agent, agent.system_prompt, prompt);
 }
 
-std::string call_agent_in_session(const Agent& agent,
-                                  const std::string& prompt,
-                                  const std::string& session_id) {
-    return call_agent_impl(agent, agent.system_prompt, prompt, session_id);
-}
-
 std::string call_agent_with_system(const Agent& agent,
                                    const std::string& system_prompt_override,
                                    const std::string& prompt) {

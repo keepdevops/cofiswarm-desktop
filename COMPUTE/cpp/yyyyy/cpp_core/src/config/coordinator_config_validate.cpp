@@ -7,18 +7,6 @@ using impl::warn;
 using impl::validate_mode_entry;
 using impl::validate_preset_entry;
 
-ValidationResult validate_modes_object(const json& modes) {
-    ValidationResult r;
-    if (!modes.is_object()) {
-        warn("coordinator.modes must be a JSON object");
-        r.ok = false;
-        return r;
-    }
-    for (auto it = modes.begin(); it != modes.end(); ++it)
-        validate_mode_entry(it.key(), it.value(), r, true);
-    return r;
-}
-
 ValidationResult validate_presets_object(const json& presets) {
     ValidationResult r;
     if (!presets.is_object()) {
@@ -29,19 +17,6 @@ ValidationResult validate_presets_object(const json& presets) {
     for (auto it = presets.begin(); it != presets.end(); ++it)
         validate_preset_entry(it.key(), it.value(), r);
     return r;
-}
-
-void validate_and_log_coordinator_block(const json& coordinator) {
-    if (!coordinator.is_object()) {
-        warn("coordinator block must be a JSON object");
-        return;
-    }
-    if (coordinator.contains("modes"))
-        validate_modes_object(coordinator["modes"]);
-    if (coordinator.contains("presets"))
-        validate_presets_object(coordinator["presets"]);
-    if (coordinator.contains("default_mode") && !coordinator["default_mode"].is_string())
-        warn("coordinator.default_mode must be a string");
 }
 
 ValidationResult validate_swarm_config_document(const json& doc, bool strict_modes) {

@@ -80,7 +80,6 @@ proxy proxy_routes_system.cpp
 proxy proxy_routes_orchestrate.cpp
 proxy proxy_models_scan.cpp
 proxy proxy_configure.cpp
-proxy proxy_configure_idempotent.cpp
 proxy proxy_configure_diff.cpp
 proxy proxy_configure_plan.cpp
 proxy proxy_configure_ports_build.cpp
