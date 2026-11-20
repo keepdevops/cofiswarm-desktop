@@ -19,7 +19,9 @@ static constexpr size_t TOKEN_BATCH_BYTES = 128;
 // degenerate proposer (e.g. a model stuck emitting filler to its max_tokens)
 // would otherwise stall the whole run. When the budget elapses we cancel that
 // agent's stream, keep whatever it produced, and let the barrier release.
-// Override with MATRIX_CASCADE_AGENT_DEADLINE_SECS (0 disables the cap).
+// Override with MATRIX_CASCADE_AGENT_DEADLINE_SECS (0 disables the cap). An agent
+// whose read_timeout_secs is raised above the default gets that instead
+// (agent_deadline::budget_secs): the reasoner's 900 s used to be cut at this cap.
 static int cascade_agent_deadline_secs() {
     if (const char* e = std::getenv("MATRIX_CASCADE_AGENT_DEADLINE_SECS")) {
         char* end = nullptr;
@@ -42,9 +44,13 @@ void run_agent_turn(const Agent* a, const std::string& prompt,
                     const WriteEventFn& write_event,
                     std::map<std::string, std::string>& outputs,
                     std::mutex& out_mu,
-                    std::chrono::steady_clock::time_point deadline,
-                    bool deadline_on,
+                    std::chrono::steady_clock::time_point start,
+                    int cap_secs,
                     std::atomic<bool>& engine_refused) {
+    const int budget = agent_deadline::budget_secs(cap_secs, a->read_timeout_secs,
+                                                   kDefaultReadTimeoutSecs);
+    const bool deadline_on = budget > 0;
+    const auto deadline = start + std::chrono::seconds(deadline_on ? budget : 3600);
     std::string assembled;
     std::string batch;
     std::atomic<bool> agent_cancel{cancel && cancel->load()};
@@ -83,7 +89,7 @@ void run_agent_turn(const Agent* a, const std::string& prompt,
     if (timed_out) {
         // Mode-neutral: this per-agent wall-clock cap applies to every parallel
         // fan-out path (router + cascade + pipeline-staged), not just cascade.
-        const std::string secs = std::to_string(cascade_agent_deadline_secs());
+        const std::string secs = std::to_string(budget);
         std::cerr << "[stream] " << a->name << " stopped at the " << secs << " s agent time budget"
                   << (assembled.empty() ? " before replying" : "") << std::endl;
         write_event("token", nlohmann::json({{"agent", a->name},
@@ -108,10 +114,8 @@ bool stream_parallel_staged(
     const std::string& session_id) {
     std::mutex out_mu;
     std::atomic<bool> engine_refused{false};
-    const int deadline_secs = cascade_agent_deadline_secs();
-    const auto deadline = std::chrono::steady_clock::now()
-        + std::chrono::seconds(deadline_secs > 0 ? deadline_secs : 3600);
-    const bool deadline_on = deadline_secs > 0;
+    const int cap_secs = cascade_agent_deadline_secs();
+    const auto start = std::chrono::steady_clock::now();
 
     std::vector<std::thread> threads;
     threads.reserve(work.size());
@@ -119,9 +123,9 @@ bool stream_parallel_staged(
         const Agent* a = item.first;
         const std::string p = item.second;  // copy: outlives the loop iteration
         threads.emplace_back([a, p, &session_id, cancel, &write_event,
-                              &outputs, &out_mu, deadline, deadline_on, &engine_refused]() {
+                              &outputs, &out_mu, start, cap_secs, &engine_refused]() {
             run_agent_turn(a, p, session_id, cancel, write_event,
-                           outputs, out_mu, deadline, deadline_on, engine_refused);
+                           outputs, out_mu, start, cap_secs, engine_refused);
         });
     }
     for (auto& t : threads) t.join();
@@ -136,18 +140,16 @@ void stream_parallel_agents(const std::vector<const Agent*>& parallel_agents,
                             const std::string& session_id) {
     std::mutex out_mu;
     std::atomic<bool> engine_refused{false};
-    const int deadline_secs = cascade_agent_deadline_secs();
-    const auto deadline = std::chrono::steady_clock::now()
-        + std::chrono::seconds(deadline_secs > 0 ? deadline_secs : 3600);
-    const bool deadline_on = deadline_secs > 0;
+    const int cap_secs = cascade_agent_deadline_secs();
+    const auto start = std::chrono::steady_clock::now();
 
     std::vector<std::thread> threads;
     threads.reserve(parallel_agents.size());
     for (const Agent* a : parallel_agents) {
         threads.emplace_back([a, &prompt, &session_id, cancel, &write_event,
-                              &outputs, &out_mu, deadline, deadline_on, &engine_refused]() {
+                              &outputs, &out_mu, start, cap_secs, &engine_refused]() {
             run_agent_turn(a, prompt, session_id, cancel, write_event,
-                           outputs, out_mu, deadline, deadline_on, engine_refused);
+                           outputs, out_mu, start, cap_secs, engine_refused);
         });
     }
     // Synthesis barrier: each producer commits outputs[name] under out_mu

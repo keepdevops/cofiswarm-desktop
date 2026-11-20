@@ -121,7 +121,7 @@ proposer can't stall the run.
 |------|-------|--------|
 | `context`, `ctx_cap` | `swarm-config.json` per agent | per-slot KV (`ctx_cap ÷ parallel`); synthesizer prompt budget |
 | `max_tokens` | `swarm-config.json` per agent | per-request generation cap (all modes) |
-| `MATRIX_CASCADE_AGENT_DEADLINE_SECS` | `ccc_scripts/matrix-env.sh` | per-agent cascade/flat wall-clock budget (default 90, 0 = off) |
+| `MATRIX_CASCADE_AGENT_DEADLINE_SECS` | `ccc_scripts/matrix-env.sh` | per-agent cascade/flat wall-clock budget (default 90, 0 = off); an agent with `read_timeout_secs` above 120 gets that instead |
 | active mode | `POST /api/modes/active` | flat \| pipeline \| router \| cascade |
 
 ## Source map

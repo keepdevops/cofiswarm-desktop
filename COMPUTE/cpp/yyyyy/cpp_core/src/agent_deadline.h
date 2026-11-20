@@ -5,6 +5,7 @@
 // first word. The timer also carries a run-wide stop to an agent that has
 // produced nothing yet.
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -12,6 +13,17 @@
 #include <thread>
 
 namespace agent_deadline {
+
+// One agent's wall-clock budget in a parallel fan-out, in seconds (0 = none).
+// `cap` is the run-wide cap (MATRIX_CASCADE_AGENT_DEADLINE_SECS; 0 turns budgets
+// off). An agent whose read_timeout_secs was raised above the default was sized
+// for slow work, such as a reasoning model thinking for minutes, so it gets its
+// own timeout instead of being cut at the shared cap. Untuned agents keep the
+// cap, which is what stops a runaway proposer holding the synthesis barrier.
+inline int budget_secs(int cap, int read_timeout_secs, int default_read_timeout_secs) {
+    if (cap <= 0) return 0;
+    return read_timeout_secs > default_read_timeout_secs ? std::max(cap, read_timeout_secs) : cap;
+}
 
 class Timer {
 public:

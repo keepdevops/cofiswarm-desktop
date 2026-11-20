@@ -16,7 +16,7 @@ header dropdown.
 |---|---|---|---|
 | `flat` | Broadcast in parallel to **every deployed agent** (ignores per-mode roster). | No (`final = null`) | Cross-reference different roles on the same question. |
 | `pipeline` | Sequential chain. Each stage receives the previous stage's output. | Optional synthesizer; otherwise last stage is final. | Dependent steps: design → code → review. |
-| `cascade` | Parallel broadcast (like flat) followed by a synthesizer reducer. Slow proposers are cut at `MATRIX_CASCADE_AGENT_DEADLINE_SECS` (default 90s) so the synthesizer always runs. | Required for non-null `final`. | Mixture-of-agents — best of parallel + a coherent answer. |
+| `cascade` | Parallel broadcast (like flat) followed by a synthesizer reducer. Slow proposers are cut at `MATRIX_CASCADE_AGENT_DEADLINE_SECS` (default 90s) so the synthesizer always runs; an agent whose `read_timeout_secs` is raised above 120 gets that instead. | Required for non-null `final`. | Mixture-of-agents — best of parallel + a coherent answer. |
 | `router` | Classifier picks ≤ `max_select` agents from the roster, only those run. | No (selected agents respond independently). | Save tokens when most agents aren't relevant. |
 
 ### Per-mode configuration

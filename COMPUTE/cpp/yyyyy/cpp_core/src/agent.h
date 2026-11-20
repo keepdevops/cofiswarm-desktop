@@ -3,6 +3,10 @@
 #include <string>
 #include <vector>
 
+// read_timeout_secs for an agent whose config names none. An agent set above it
+// was sized for slow work, which parallel fan-outs honour (agent_deadline.h).
+inline constexpr int kDefaultReadTimeoutSecs = 120;
+
 struct Agent {
     std::string name;
     int port;
