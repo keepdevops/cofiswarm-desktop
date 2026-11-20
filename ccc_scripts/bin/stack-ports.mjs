@@ -1,6 +1,6 @@
 // Desktop stack ports. Numbers come from DATA/config/stack-defaults.json.
 // Copied next to the launcher by stage-dist.sh; import it as ./stack-ports.mjs.
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { homedir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -14,14 +14,7 @@ const candidates = [
   join(here, '..', '..', 'dist', 'config', 'stack-defaults.json'),  // npm: ccc_scripts/bin/
   join(here, 'config', 'stack-defaults.json'),  // tarball: dist/
 ];
-const defaultsPath = candidates.find((path) => {
-  try {
-    readFileSync(path);
-    return true;
-  } catch {
-    return false;
-  }
-});
+const defaultsPath = candidates.find((path) => existsSync(path));
 if (!defaultsPath) {
   console.error(`[stack-ports] stack-defaults.json not found at ${candidates.join(' or ')}`);
   process.exit(1);
@@ -29,8 +22,6 @@ if (!defaultsPath) {
 const defaults = JSON.parse(readFileSync(defaultsPath, 'utf8'));
 
 export const STACK_PORTS = defaults.ports.map((entry) => [entry.name, entry.default, entry.label]);
-// { first, last }: engine ports the proxy auto-assigns, skipping the named ports.
-export const DYNAMIC_PORTS = defaults.dynamicPorts;
 export const DEFAULT_ACTIVE_CONFIG = defaults.activeConfig;
 // { default, legacy[] }: the model root and the older roots path_expand rewrites.
 export const MODEL_DIR_DEFAULTS = defaults.modelDir;
@@ -71,6 +62,12 @@ export function slotsDir() {
   const home = homedir();
   if (home) return join(home, defaults.slotsDir.homeRelative);
   return defaults.slotsDir.fallback;
+}
+
+/** MATRIX_LLAMA_SERVER, else <MATRIX_PREFIX or the stack prefix> + llamaServer.suffix. */
+export function llamaServerPath(env = process.env) {
+  if (env.MATRIX_LLAMA_SERVER) return env.MATRIX_LLAMA_SERVER;
+  return (env.MATRIX_PREFIX || defaults.prefix) + defaults.llamaServer.suffix;
 }
 
 export function activeConfigPath() {

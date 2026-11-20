@@ -6,8 +6,9 @@ import { existsSync, mkdirSync, copyFileSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { slotsDir as defaultSlotsDir, stackPort } from './stack-ports.mjs';
-import { parseArgs, printHelp, runRosterPath, startRoster } from './cli-args.mjs';
+import { parseArgs, pickRagEmbedder, printHelp, runRosterPath, startRoster } from './cli-args.mjs';
 import { startupModelLine } from './models.mjs';
+import { startEmbedServer } from './embed-server.mjs';
 
 const SUPPORTED = { darwin: ['arm64'], linux: ['arm64', 'x64'] };
 const { platform, arch } = process;
@@ -85,7 +86,7 @@ const coordPort = stackPort('MATRIX_COORDINATOR_PORT', args['coordinator-port'])
 const uiPort = stackPort('MATRIX_UI_PORT', args['ui-port']);
 const orchPort = stackPort('ORCH_SIDECAR_PORT', args['orchestrate-port']);
 const ragPort = stackPort('RAG_INGEST_PORT', args['rag-port']);
-const ragEmbedder = String(args['rag-embedder'] ?? process.env.RAG_INGEST_EMBEDDER ?? 'mlx');
+let ragEmbedder = pickRagEmbedder(args, process.env, platform);
 
 const roster = startRoster(args, pkgRoot);
 console.log(`[cofiswarm-desktop] config:      ${roster.path}`);
@@ -114,6 +115,17 @@ const modelLine = startupModelLine(runConfig,
   process.env.MATRIX_MODEL_CATALOG || join(pythonDir, 'config', 'model-catalog.json'));
 if (modelLine) console.warn(modelLine);
 
+// `llama` needs its embedding server. Without one (no binary, no model, port
+// taken) RAG would fail on every embed, so it falls back to hash, loudly.
+let embedServer = null;
+if (pyAvailable && ragEmbedder === 'llama') {
+  embedServer = await startEmbedServer(process.env, slotsDir, bindHost, join(runDir, 'logs', 'rag-embed-server.log'));
+  if (!embedServer) {
+    console.error("[cofiswarm-desktop] RAG falls back to the 'hash' embedder: it stores and retrieves, but not by meaning");
+    ragEmbedder = 'hash';
+  }
+}
+
 const env = {
   ...process.env,
   MATRIX_PROXY_PORT: String(proxyPort),
@@ -127,8 +139,13 @@ const env = {
   ORCH_SIDECAR_PORT: String(orchPort),       // orchestrate sidecar's own port
   RAG_INGEST_PORT: String(ragPort),
   RAG_INGEST_EMBEDDER: ragEmbedder,
-  RAG_EMBED_URL: `http://127.0.0.1:${ragPort}/embed`, // coordinator query embedding
 };
+// RAG_EMBED_URL means two things: the coordinator's query embedder (default: the
+// sidecar's /embed) and the sidecar's llama embedding server. Only the sidecar
+// gets it, and only as the latter; otherwise it would call its own /embed.
+delete env.RAG_EMBED_URL;
+const ragEnv = { ...env };
+if (embedServer) ragEnv.RAG_EMBED_URL = `http://127.0.0.1:${embedServer.port}`;
 
 // detached: own process group, so a terminal Ctrl-C reaches only this launcher,
 // which must ask the proxy to reap its servers before the proxy is stopped.
@@ -152,9 +169,10 @@ if (pyAvailable) {
   console.log(`[cofiswarm-desktop] rag-ingest:  http://127.0.0.1:${ragPort} (python, embedder=${ragEmbedder})`);
   const ragIngest = spawn(
     venvPy, ['scripts/rag-ingest-server.py', '--embedder', ragEmbedder],
-    { cwd: pythonDir, env, stdio: 'inherit' },
+    { cwd: pythonDir, env: ragEnv, stdio: 'inherit' },
   );
   pyChildren.push(['orchestrate', orchestrate], ['rag-ingest', ragIngest]);
+  if (embedServer) pyChildren.push(['rag-embed', embedServer.child]);
 } else {
   console.warn(
     '[cofiswarm-desktop] Python venv not found (dist/python/.venv) — orchestrate modes + RAG disabled.\n' +
@@ -229,10 +247,10 @@ async function coordinatorAnswers(timeoutMs) {
   console.error(`[cofiswarm-desktop] coordinator health: ${last}`);
   return false;
 }
-// Python sidecars are optional — log their exit but keep the app running.
+// The Python sidecars and the embedding server are optional — log their exit but keep the app running.
 for (const [name, child] of pyChildren) {
   child.on('exit', (code) => {
-    console.warn(`[cofiswarm-desktop] ${name} (python) exited with code ${code} — that feature is now disabled`);
+    console.warn(`[cofiswarm-desktop] ${name} exited with code ${code} — that feature is now disabled`);
   });
 }
 

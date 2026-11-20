@@ -53,6 +53,22 @@ export function resolveConfig(args, pkgRoot) {
   process.exit(1);
 }
 
+/**
+ * The RAG sidecar's embedder: --rag-embedder, else RAG_INGEST_EMBEDDER, else
+ * per platform, as brewctl picks it (lifecycle/_env.py): `mlx` on macOS (Apple
+ * Silicon is the only macOS this runs on), `llama` on Linux. MLX loads lazily,
+ * so `mlx` on Linux would start and then fail on the first embed: it becomes
+ * `llama`, loudly. `llama` needs the embedding server (embed-server.mjs).
+ */
+export function pickRagEmbedder(args, env, platform) {
+  const chosen = String(args['rag-embedder'] ?? env.RAG_INGEST_EMBEDDER ?? (platform === 'darwin' ? 'mlx' : 'llama'));
+  if (chosen === 'mlx' && platform !== 'darwin') {
+    console.error(`[cofiswarm-desktop] RAG embedder 'mlx' needs Apple Silicon macOS (this host is ${platform}); using 'llama'`);
+    return 'llama';
+  }
+  return chosen;
+}
+
 /** The writable run copy of the roster: Launch saves edits here. */
 export function runRosterPath() {
   return join(homedir(), '.matrix', 'run', 'swarm-config.json');
@@ -84,7 +100,9 @@ Options:
   --ui-port <n>           UI HTTP port (env MATRIX_UI_PORT)
   --orchestrate-port <n>  Python orchestrate sidecar port (env ORCH_SIDECAR_PORT)
   --rag-port <n>          Python rag-ingest sidecar port (env RAG_INGEST_PORT)
-  --rag-embedder <name>   RAG embedder: mlx (default) | hash (env RAG_INGEST_EMBEDDER)
+  --rag-embedder <name>   RAG embedder: mlx (macOS default) | llama (Linux default) | hash
+                          (env RAG_INGEST_EMBEDDER). llama runs an embedding server on
+                          RAG_EMBED_PORT; fetch its model: models --model bge-base-en-v1.5
   --profile <name>        Bundled config: dist/config/<name>.json (default)
   --config <path>         Path to a custom swarm-config.json
   -h, --help              Show this help

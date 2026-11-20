@@ -64,6 +64,7 @@ cp "$ROOT/ccc_scripts/bin/cli-args.mjs"                    "$DIST/cli-args.mjs"
 cp "$ROOT/ccc_scripts/bin/models.mjs"                      "$DIST/models.mjs"
 cp "$ROOT/ccc_scripts/bin/models-cmd.mjs"                  "$DIST/models-cmd.mjs"
 cp "$ROOT/ccc_scripts/bin/models-fit.mjs"                  "$DIST/models-fit.mjs"
+cp "$ROOT/ccc_scripts/bin/embed-server.mjs"                "$DIST/embed-server.mjs"
 # `cofiswarm-desktop models` runs the catalogue downloader; a tarball has no ccc_scripts/.
 mkdir -p "$DIST/scripts"
 # gguf-to-mlx.py + gguf_mlx_map.py: the GGUF -> MLX converter (run with python/.venv).
