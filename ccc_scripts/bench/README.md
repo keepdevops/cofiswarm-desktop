@@ -29,7 +29,9 @@ This runs on a machine with no network:
   raises `NonLoopbackError` *before* `connect()`. Unresolvable names are refused
   too — unresolvable is not assumed safe. There is no override flag, deliberately.
 - **No model is ever resolved by name.** Ports and local weight paths come out of
-  `swarm-config.json`; the model id is whatever the running server reports. Nothing
+  the running stack's active config (`MATRIX_ACTIVE_CONFIG`, else `activeConfig`
+  in `DATA/config/stack-defaults.json`); the model id is whatever the running
+  server reports. Nothing
   here can trigger a HuggingFace fetch.
 - **No telemetry, no upload.** Output goes to stdout and to `--out` if you pass it.
 
@@ -58,14 +60,22 @@ rewritten.
 An agent with `--device none` in `extra_args` pins its whole server group to CPU.
 At ~5 tok/s a 14B CPU group takes ~10 minutes to walk the workload set and would
 dominate every mode's wall clock, so both subcommands **skip CPU-pinned groups by
-default** and log the skip explicitly. `--include-cpu` opts back in.
+default** and log the skip explicitly. `--include-cpu` opts back in, and
+`--engine llama-cpu` benchmarks only those groups (`llama-gpu`, only the others).
+
+**On macOS the pin does not hold.** The proxy's memory budget lifts it from llama
+groups when it spawns them (unified memory: it frees nothing, it only runs
+slower), so they run on the GPU and are benchmarked like any other. The configs
+keep the flag, so `targets.cpu_pinned` mirrors the proxy's rule;
+`MATRIX_MEMORY_BUDGET=off` keeps the pin, on the proxy and here.
 
 ## Flags
 
-Shared: `--config PATH`, `--reps N` (default 3), `--out results.jsonl`, `-v`.
+Shared: `--config PATH` (default: the active config; the source `swarm-config.json`
+has no engine ports), `--reps N` (default 3), `--out results.jsonl`, `-v`.
 They go *after* the subcommand.
 
-`engine`: `--engine llama|vllm`, `--port N` (repeatable), `--concurrency 1,4,8`,
+`engine`: `--engine llama|llama-gpu|llama-cpu|vllm`, `--port N` (repeatable), `--concurrency 1,4,8`,
 `--include-cpu`, `--no-warmup`.
 
 `modes`: `--mode NAME` (repeatable), `--coordinator-port N`, `--include-cpu`,

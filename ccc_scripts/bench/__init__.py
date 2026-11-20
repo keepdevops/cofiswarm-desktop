@@ -28,7 +28,7 @@ This package is designed to run on a machine with no network at all:
     raises `NonLoopbackError` before `connect()`; unresolvable names are refused
     too. There is no override flag, deliberately.
   * no model, tokenizer or config is ever resolved by name. The engine
-    benchmarks read ports and local weight paths out of `swarm-config.json` and
+    benchmarks read ports and local weight paths out of the active config and
     ask the already-running server what it has loaded. Nothing here can trigger
     a HuggingFace fetch — see `engines.vllm` for the offline env vars that keep
     the *server* honest too.

@@ -20,7 +20,8 @@ a finally block so an interrupted benchmark does not leave the stack rewritten.
 
 CPU-pinned agents are excluded by default (`--include-cpu` opts back in): a 14B
 reasoner at ~5 tok/s dominates every mode's wall clock, so leaving it in
-measures that one agent rather than the dispatch topology.
+measures that one agent rather than the dispatch topology. On macOS the proxy
+lifts the pin at spawn, so nothing is excluded there (targets.cpu_pinned).
 """
 from __future__ import annotations
 
@@ -29,7 +30,7 @@ import logging
 from typing import Any
 
 from . import netio
-from .targets import load_agents
+from .targets import backend_of, cpu_pinned, load_agents
 
 logger = logging.getLogger(__name__)
 
@@ -125,9 +126,7 @@ def default_roster(config_path, include_cpu: bool = False,
         name = agent.get("name")
         if not name:
             continue
-        extra = agent.get("extra_args") or []
-        cpu = "--device" in extra and "none" in extra
-        if cpu and not include_cpu:
+        if cpu_pinned(agent.get("extra_args"), backend_of(agent)) and not include_cpu:
             logger.info("excluding CPU-pinned agent %r from the fixed roster", name)
             continue
         picked.append(name)

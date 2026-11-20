@@ -35,7 +35,8 @@ def _parser() -> argparse.ArgumentParser:
     # Declaring them in both places instead is the classic argparse trap: the
     # subparser's default overwrites a value given before the subcommand.
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--config", help="path to swarm-config.json (default: repo root)")
+    common.add_argument("--config", help="config to read (default: the running stack's active config, "
+                        "the only copy with engine ports)")
     common.add_argument("--reps", type=int, default=3, help="repetitions per workload")
     common.add_argument("--out", help="write raw per-run rows as JSONL to this path")
     common.add_argument("--report", help="APPEND a timestamped text block of the "
