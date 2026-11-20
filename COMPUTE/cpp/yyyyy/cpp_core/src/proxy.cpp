@@ -1,3 +1,4 @@
+#include "http_listen.h"
 #include "gpu_budget.h"
 #include "httplib.h"
 #include "matrix_env.h"
@@ -86,10 +87,9 @@ int main(int argc, char* argv[]) {
     // license; default 0.0.0.0 (server/dev).
     const char* bh = std::getenv("MATRIX_BIND_HOST");
     const std::string bind_host = (bh && bh[0]) ? bh : "0.0.0.0";
-    std::cout << "Matrix Proxy active on http://" << bind_host << ":" << g_env.proxy_port << "\n";
     std::cout << "  MATRIX_MODEL_DIR=" << g_env.model_dir << "\n";
     std::cout << "  MATRIX_LLAMA_SERVER=" << g_env.llama_server_bin << "\n";
     std::cout << "  bin dir=" << g_env.bin_dir << "\n";
-    svr.listen(bind_host.c_str(), g_env.proxy_port);
-    return 0;
+    return http_listen::serve(svr, bind_host, g_env.proxy_port, "Proxy",
+        "Matrix Proxy active on http://" + bind_host + ":" + std::to_string(g_env.proxy_port));
 }
