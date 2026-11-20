@@ -1,7 +1,7 @@
 """C/C++ components of the payload that no package-manager cataloger can see.
 
   * dylibs bundled into dist/bin/lib  -> Homebrew keg version (Cellar lookup)
-  * headers vendored into cpp_core/src -> version macros in the header itself
+  * headers vendored into third_party/ -> version macros in the header itself
   * llama-server                       -> its own `--version` build number
 
 Bundling rewrites install names and re-signs, so a dylib never hashes the same
@@ -156,5 +156,4 @@ def llama_component(binary):
 
 
 def native_components(repo, dist):
-    src = os.path.join(repo, "COMPUTE", "cpp", "yyyyy", "cpp_core", "src")
-    return bundled_libs(dist) + vendored_headers(src) + llama_server(repo)
+    return bundled_libs(dist) + vendored_headers(os.path.join(repo, "third_party")) + llama_server(repo)
