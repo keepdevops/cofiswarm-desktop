@@ -1,7 +1,7 @@
 // Presentation layer: the post-purchase page. It polls /key, because the webhook
 // that issues the key may not have landed the instant Stripe redirects here.
 export const successPage = `<!doctype html><meta charset=utf8><h2>Thank you — your license</h2>
-<p>Key (run <code>matrix activate &lt;key&gt;</code>):</p><pre id=k>loading…</pre>
+<p>Your license key:</p><pre id=k>loading…</pre>
 <p><a id=d href="#">Download</a></p>
 <script>
 // Poll /key: the webhook that issues it may not have landed the instant we redirect.
