@@ -2,8 +2,7 @@
 // Uninstalls @keepdevops/cofiswarm-desktop:
 //   1. Stops any running Cofiswarm Desktop processes (proxy, coordinator, UI server)
 //   2. Removes runtime data under ~/.matrix/ and /tmp/matrix-*
-//   3. Unloads the legacy launchd agent (macOS only)
-//   4. Runs: npm uninstall -g [--prefix <the prefix it was installed into>] @keepdevops/cofiswarm-desktop
+//   3. Runs: npm uninstall -g [--prefix <the prefix it was installed into>] @keepdevops/cofiswarm-desktop
 //
 // Only this package's processes are stopped: a port's listener is signalled when
 // its command line runs from this package (or is the cofiswarm-desktop launcher).
@@ -12,7 +11,7 @@
 import { existsSync, rmSync, unlinkSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { homedir, platform } from 'node:os';
+import { homedir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { STACK_PORTS, activeConfigPath, slotsDir, stackPort } from './stack-ports.mjs';
@@ -41,7 +40,6 @@ const npmArgs = ['uninstall', '-g', ...(npmPrefix ? ['--prefix', npmPrefix] : []
 const matrixHome    = join(homedir(), '.matrix');
 const tmpConfig     = activeConfigPath();
 const tmpSlots      = slotsDir();
-const launchdAgent  = join(homedir(), 'Library', 'LaunchAgents', 'com.ccccc.swarm-dashboard.plist');
 
 const PORTS = STACK_PORTS.map(([name, , label]) => ({ port: stackPort(name), label }));
 
@@ -69,10 +67,6 @@ if (!KEEP_DATA) {
   } else {
     sections.push({ title: 'Runtime data', items: ['(none found)'] });
   }
-}
-
-if (platform() === 'darwin' && existsSync(launchdAgent)) {
-  sections.push({ title: 'launchd agent', items: [launchdAgent] });
 }
 
 sections.push({ title: 'npm package', items: [npmPrefix
@@ -134,16 +128,7 @@ if (!KEEP_DATA) {
   log('  skipping runtime data (--keep-data)');
 }
 
-// ── 3. launchd agent (macOS) ──────────────────────────────────────────────
-
-if (platform() === 'darwin' && existsSync(launchdAgent)) {
-  process.stdout.write(`  unloading launchd agent… `);
-  spawnSync('launchctl', ['unload', launchdAgent], { stdio: 'pipe' });
-  rmSync(launchdAgent, { force: true });
-  console.log('done');
-}
-
-// ── 4. npm uninstall ──────────────────────────────────────────────────────
+// ── 3. npm uninstall ──────────────────────────────────────────────────────
 
 // A tarball or checkout was never installed by npm: a plain `npm uninstall -g`
 // here would remove some other install of this package instead.
@@ -244,7 +229,6 @@ What is removed:
   • ~/.matrix/run/, ~/.matrix/slots/ (runtime state and logs)
   • ~/.matrix/config.json (user config, only if present)
   • ${activeConfigPath()} and ${slotsDir()} (if present)
-  • Legacy launchd agent com.ccccc.swarm-dashboard (macOS, if installed)
   • The npm package itself via: npm uninstall -g @keepdevops/cofiswarm-desktop
 `);
 }

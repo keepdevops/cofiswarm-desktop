@@ -14,7 +14,6 @@ The plan this implements: `docs/architecture-audit.md` §0.
 | `CoordConfigRepo` | Python | `DATA/config/coordinator.json` | read only; schema-checked `coordinator`, `ui` and `rag` sections |
 | `StackDefaultsRepo` | Python | `DATA/config/stack-defaults.json` | read only; the one place the ports/prefix/model-dir table is opened |
 | `PidfileRepo` | Python | `logs/matrix.pids` | one decimal pid per line; non-pid lines ignored on read |
-| `LaunchdRepo` | Python | one plist under `~/Library/LaunchAgents` | caller's text, written atomically |
 | `BinaryInstallRepo` | Python | `dist/bin/` (or `MATRIX_BIN_DIR`) | copies a built binary in, keeping mode and mtime |
 | `MigrationsRepo` | Python | the pgvector `NNN_*.sql` migrations | read only, in filename order |
 | `ExportRepo` | Python | `brewctl rag export` Markdown files | refuses to clobber without `--force`; atomic, keeps the file's mode |

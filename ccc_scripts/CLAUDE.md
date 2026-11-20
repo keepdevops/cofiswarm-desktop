@@ -38,7 +38,7 @@ npm run build:bin                              # C++ binaries
 - `matrix-kill.sh` is the cross-platform blunt instrument for when `brewctl down` cannot run. It stops the
   stack and frees every port the services bind.
 - The wrappers and `run_shutdown()` run on macOS and Linux, so branch platform steps instead of assuming
-  them. The launchd plist unload is Darwin-only. Port lookup falls back `lsof` → `ss` → `fuser`, because
+  them. Port lookup falls back `lsof` → `ss` → `fuser`, because
   lsof is optional on a minimal Linux install.
 
 ## Build and dist
