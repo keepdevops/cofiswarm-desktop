@@ -70,129 +70,13 @@ h1 {
   margin: 0;
 }
 
-/* ========== Mode Selector ========== */
-
-.agent-code-badge {
-  font-size: 0.58rem;
-  letter-spacing: 0.06em;
-  padding: 0.08rem 0.35rem;
-  border-radius: 3px;
-  border: 1px solid var(--color-accent, #3a82ff);
-  color: var(--color-accent, #3a82ff);
-  margin-left: 0.35rem;
-}
-
-/* ========== KV Pressure Gauge ========== */
-
-/* Faint "off-segment" placeholder behind the live digits, like an LCD. */
-
-/* ========== History Dropdown ========== */
-
-/* ========== Prompt Input ========== */
-
-/* ========== Error Banner ========== */
-
-/* ========== Conversation Thread ========== */
-
-/* Session switcher */
-
-/* Pending turn (optimistic display while stream is in-flight) */
-
-/* Reply form */
-
-/* ========== Final Answer Panel ========== */
-
-/* ========== Agents Grid — responsive, dynamic count ========== */
-
 /* ========== Agent Response ========== */
-.agent-response {
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  overflow: hidden;
-  border-top: 3px solid var(--agent-color, var(--color-primary));
-}
-
-.agent-response--pickable {
-  cursor: pointer;
-}
-
-.agent-response--pickable:hover {
-  border-color: var(--color-text-faint);
-  box-shadow: 0 0 0 1px var(--color-text-faint);
-}
-
-.agent-response--picked {
-  box-shadow: 0 0 0 2px var(--agent-color, var(--color-primary));
-  border-color: var(--agent-color, var(--color-primary));
-}
-
-.agent-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 15px;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg-base);
-}
 
 .agent-name {
   color: var(--agent-color, var(--color-primary));
   font-weight: bold;
   font-size: 0.95rem;
 }
-
-.agent-port {
-  color: var(--color-text-dim);
-  font-size: 0.8rem;
-}
-
-.agent-meta {
-  display: flex;
-  gap: 12px;
-  padding: 4px 15px 8px;
-  font-size: 0.7rem;
-  color: var(--color-text-muted);
-  border-bottom: 1px solid var(--color-primary-hover);
-}
-.agent-meta-item {
-  letter-spacing: 0.05em;
-}
-
-.agent-token-stats {
-  display: flex;
-  gap: 10px;
-  padding: 3px 15px 5px;
-  font-size: 0.68rem;
-  color: var(--agent-color, var(--color-primary));
-  opacity: 0.75;
-  border-bottom: 1px solid var(--color-primary-tint-sm);
-  font-family: monospace;
-  letter-spacing: 0.04em;
-}
-.agent-token-item {
-  white-space: nowrap;
-}
-
-.agent-status {
-  margin-left: auto;
-  font-size: 0.75rem;
-  padding: 2px 8px;
-  border-radius: 3px;
-}
-
-.agent-content {
-  padding: 15px;
-  min-height: 100px;
-  max-height: 200px;
-  overflow-y: auto;
-}
-
-/* ========== Loading Spinner ========== */
-
-/* ========== Code Output Section ========== */
-
-/* ========== Code Display ========== */
 
 /* ========== CodeMirror Overrides ========== */
 .cm-editor {
@@ -217,33 +101,6 @@ h1 {
   padding: 20px;
   margin-bottom: 20px;
 }
-
-.agent-launch-badge {
-  font-size: 0.62rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  border-radius: var(--radius-sm, 3px);
-  padding: 1px 5px;
-  margin-left: 6px;
-  vertical-align: middle;
-  white-space: nowrap;
-}
-
-/* Configure / Live Swap mode tabs */
-
-/* ModelSwapSection */
-
-/* VRAM layout preview */
-
-/* Token-budget grid: drop the native number-spinner arrows so 6-digit values
-   (ctx up to 262144, max_tok/max_in/max_out up to 131072) aren't clipped. */
-
-/* ========== Engine Selector ========== */
-
-/* Engine badge colours in layout panel */
-
-/* ========== Help Button ========== */
 
 /* ========== Help Modal ========== */
 .help-overlay {
@@ -282,107 +139,6 @@ h1 {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-text-hint);
 }
-/* ========== CodeMirror & Toolbar Overrides ========== */
-
-/* ========== Pipeline Stage Grouping ========== */
-.agent-stage-section {
-  margin-bottom: var(--space-lg, 24px);
-}
-
-.agent-stage-header {
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.15em;
-  color: var(--color-text-stage);
-  border-bottom: 1px solid var(--color-border-subtle);
-  padding-bottom: 6px;
-  margin-bottom: 12px;
-}
-
-.agent-stage-badge {
-  font-size: 0.6rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--color-text-stage);
-  border: 1px solid var(--color-border-stage);
-  border-radius: 3px;
-  padding: 1px 4px;
-  margin-left: 4px;
-  vertical-align: middle;
-  opacity: 0.8;
-}
-
-/* ── vLLM Panel ─────────────────────────────────────────────────────── */
-
-/* ========== Agent Editor Modal ========== */
-.agent-expand-btn {
-  background: transparent;
-  border: none;
-  color: var(--color-text-stage);
-  cursor: pointer;
-  font-size: 1rem;
-  padding: 2px 6px;
-  border-radius: 3px;
-  transition: color 0.15s;
-  margin-left: auto;
-}
-
-.agent-expand-btn:hover {
-  color: var(--color-primary);
-}
-
-.agent-editor-modal {
-  background: var(--color-bg-surface);
-  border: 1px solid var(--agent-color, var(--color-border));
-  border-radius: 8px;
-  width: 92%;
-  max-width: 900px;
-  max-height: 90vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.agent-editor-modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.agent-editor-modal-name {
-  font-size: 0.75rem;
-  letter-spacing: 0.12em;
-  color: var(--agent-color, var(--color-primary));
-}
-
-.agent-editor-modal-content {
-  flex: 1;
-  overflow: auto;
-  background: var(--color-bg-base);
-}
-
-.agent-editor-close {
-  background: transparent;
-  border: none;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  font-size: 1rem;
-  padding: 2px 6px;
-  transition: color 0.2s;
-}
-
-.agent-editor-close:hover {
-  color: var(--color-error);
-}
-
-/* ── PressureCluster: cluster-of-gauges per MLX port ─────────────────── */
-
-/* MetricsStrip — per-run agent timings/tokens. Themeable via the same
-   --panel-* tokens used by FinalAnswerPanel et al. */
-
-/* PresetsPanel — preset rows with name + summary + Apply/✕. */
 
 /* ========== Error Boundary ========== */
 .error-boundary {
@@ -450,24 +206,3 @@ h1 {
   word-break: break-all;
   margin-top: 0.5rem;
 }
-
-/* ========== Agent Error Banner ========== */
-.agent-error-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.4rem;
-  background: var(--color-error-dim, rgba(255,75,43,0.12));
-  border: 1px solid var(--color-error-border, rgba(255,75,43,0.4));
-  border-radius: var(--radius-sm, 4px);
-  padding: 0.4rem 0.6rem;
-  font-size: 0.8rem;
-  color: var(--color-error, var(--color-error));
-}
-.agent-error-icon { flex-shrink: 0; }
-.agent-error-msg  { flex: 1; word-break: break-word; }
-
-/* ========== Agent status-error ========== */
-
-/* ========== RSS Panel (MS-69 Phase B) ========== */
-
-/* ========== MLX Unified Memory Bar (MS-171) ========== */
