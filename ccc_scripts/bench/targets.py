@@ -1,4 +1,4 @@
-"""Discover benchmark targets from the live `swarm-config.json`.
+"""Discover benchmark targets from the running stack's active config.
 
 Agents map many-to-one onto serving processes: several agents share a
 `server_group` and therefore a port and a loaded model. Benchmarking per agent
@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -25,6 +26,8 @@ logger = logging.getLogger(__name__)
 LLAMA_BACKENDS = {"llama", "docker"}
 VLLM_BACKENDS = {"vllm", "docker-vllm"}
 DEFAULT_BACKEND = "llama"
+REPO = Path(__file__).resolve().parents[2]  # bench/ is <repo>/ccc_scripts/bench/
+HOST_PLATFORM = sys.platform  # decides whether a CPU pin holds (cpu_pinned)
 
 # Benchmark target names as the CLI exposes them, mapped to (backend, placement).
 # `llama-gpu` and `llama-cpu` are not separate engines — same llama-server binary,
@@ -38,6 +41,23 @@ TARGET_SPECS: dict[str, tuple[str, str | None]] = {
     "llama-cpu": ("llama", "cpu"),
     "vllm":      ("vllm", None),
 }
+
+
+def cpu_pinned(extra_args, backend: str = DEFAULT_BACKEND) -> bool:
+    """Whether `--device none` (or `-dev none`) really runs this agent on CPU.
+
+    Mirrors the proxy (proxy_cpu_pin.h, proxy_memory_budget_apply.cpp): on macOS
+    its memory budget lifts the pin from llama groups at spawn, because unified
+    memory means it frees nothing and only runs slower. The configs keep the
+    flag, so it has to be decided here. Linux keeps the pin, where it guards
+    VRAM, and MATRIX_MEMORY_BUDGET=off|0 keeps it everywhere.
+    """
+    args = list(extra_args or [])
+    if not any(a in ("--device", "-dev") and b == "none" for a, b in zip(args, args[1:])):
+        return False
+    lifted = (HOST_PLATFORM == "darwin" and backend == "llama"
+              and os.environ.get("MATRIX_MEMORY_BUDGET", "") not in ("off", "0"))
+    return not lifted
 
 
 @dataclass
@@ -62,21 +82,29 @@ class Target:
 
 
 def config_path(explicit: str | None = None) -> Path:
-    """Locate swarm-config.json: explicit flag, then env, then the repo root."""
-    if explicit:
-        return Path(explicit).expanduser()
-    env = os.environ.get("MATRIX_SWARM_CONFIG")
-    if env:
-        return Path(env).expanduser()
-    # bench/ lives at <repo>/ccc_scripts/bench/, so the repo root is two up.
-    return Path(__file__).resolve().parents[2] / "swarm-config.json"
+    """The config to read: --config, then MATRIX_SWARM_CONFIG, then the active config.
+
+    The active config is what the proxy wrote for the running stack, and the only
+    copy with each agent's engine port: the source swarm-config.json has none,
+    since ports are assigned at configure. Its path is MATRIX_ACTIVE_CONFIG, else
+    `activeConfig` in DATA/config/stack-defaults.json, as the stack resolves it.
+    """
+    for value in (explicit, os.environ.get("MATRIX_SWARM_CONFIG"), os.environ.get("MATRIX_ACTIVE_CONFIG")):
+        if value:
+            return Path(value).expanduser()
+    defaults = REPO / "DATA" / "config" / "stack-defaults.json"
+    try:
+        return Path(json.loads(defaults.read_text(encoding="utf-8"))["activeConfig"])
+    except (OSError, ValueError, KeyError) as exc:
+        logger.error("cannot read activeConfig from %s: %s", defaults, exc)
+        raise ValueError(f"no active config path in {defaults}; pass --config") from exc
 
 
 def load_agents(path: Path) -> list[dict]:
     if not path.is_file():
         raise FileNotFoundError(
-            f"swarm-config.json not found at {path}. Pass --config, set "
-            "MATRIX_SWARM_CONFIG, or run from the repo."
+            f"no config at {path}. Start the stack (brewctl up) so the proxy "
+            "writes the active config, or pass --config / set MATRIX_SWARM_CONFIG."
         )
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -135,7 +163,6 @@ def discover(engine: str, path: Path, placement: str | None = None) -> list[Targ
         group = agent.get("server_group") or f"port{port}"
         key = (group, port)
         if key not in by_group:
-            extra = agent.get("extra_args") or []
             by_group[key] = Target(
                 engine=engine,
                 port=port,
@@ -143,13 +170,12 @@ def discover(engine: str, path: Path, placement: str | None = None) -> list[Targ
                 server_group=group,
                 context=agent.get("context"),
                 parallel=agent.get("parallel"),
-                # `--device none` pins the group to CPU. Worth carrying into the
-                # report: a 5 tok/s row is a deliberate config choice here, not a
-                # regression, and mixing it into a GPU average would be wrong.
-                cpu_pinned=("--device" in extra
-                            and "none" in extra[extra.index("--device") + 1:
-                                                extra.index("--device") + 2]),
             )
+        # extra_args merge per server group, so one pinned agent pins the whole
+        # group. Worth carrying into the report: a 5 tok/s row is a deliberate
+        # config choice, not a regression, and mixing it into a GPU average would
+        # be wrong.
+        by_group[key].cpu_pinned |= cpu_pinned(agent.get("extra_args"), backend)
         by_group[key].agents.append(agent.get("name") or "?")
 
     targets = sorted(by_group.values(), key=lambda t: t.port)
