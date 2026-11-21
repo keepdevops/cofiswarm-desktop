@@ -5,7 +5,7 @@
 //  - mlx and vllm load a model directory: a .gguf is refused.
 //  - llama loads a .gguf file: a directory is refused.
 // A bare catalogue name ("Phi-4-mini") has no '/', is resolved later by the
-// proxy, and is never judged. Unknown backends are not judged either.
+// proxy, and is never judged. Neither are unknown or unset backends.
 // Pure: no I/O.
 
 #include <algorithm>
@@ -24,7 +24,8 @@ inline bool is_gguf(const std::string& model) {
     });
 }
 
-// `backend`, else `engine`, else "llama" (DEFAULT_BACKEND).
+// `backend`, else `engine`, else "" (a backend-less agent is left to the proxy,
+// which infers it from the model at configure time).
 inline std::string effective_backend(const nlohmann::json& agent) {
     for (const char* key : {"backend", "engine"}) {
         if (agent.is_object() && agent.contains(key) && agent[key].is_string() &&
@@ -32,7 +33,7 @@ inline std::string effective_backend(const nlohmann::json& agent) {
             return agent[key].get<std::string>();
         }
     }
-    return "llama";
+    return "";
 }
 
 // The reason `backend` cannot load `model`, or "" when it can (or can't be told).
