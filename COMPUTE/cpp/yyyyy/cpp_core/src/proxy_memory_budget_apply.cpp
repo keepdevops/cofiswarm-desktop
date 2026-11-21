@@ -90,6 +90,7 @@ std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log, j
     const char* off = std::getenv("MATRIX_MEMORY_BUDGET");
     if (off && (std::string(off) == "off" || std::string(off) == "0")) {
         if (log) std::cout << "[Budget] MATRIX_MEMORY_BUDGET=off — roster context and cache used as-is\n";
+        if (budget) (*budget)["reason"] = "off";  // say so: not "unknown on this host"
         return "";
     }
 #if defined(__APPLE__)
@@ -138,15 +139,21 @@ std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log, j
 #endif
 
     std::vector<Group> groups;
+    std::vector<Reserved> reserved;  // engines the plan does not size, shown as rows
     for (const auto& [port, g] : pgs) {
         if (g.backend == "mlx") {  // Metal on a Mac: its weights sit in the GPU pool
             const double w = static_cast<double>(models_scan_impl::mlx_dir_size(g.model));
-            (pools.count("vram") && pools["vram"].shares_host_ram ? pools["vram"] : pools["ram"])
-                .reserved_bytes += w;
+            const std::string pool = pools.count("vram") && pools["vram"].shares_host_ram ? "vram" : "ram";
+            pools[pool].reserved_bytes += w;
+            reserved.push_back({port, pool, "mlx", g.model, g.names, w});
             continue;
         }
         if (g.backend == "vllm") {  // claims its gpu-memory-utilization slice up front
-            if (pools.count("vram")) pools["vram"].reserved_bytes += g.gpu_mem_util * pools["vram"].total_bytes;
+            if (pools.count("vram")) {
+                const double w = g.gpu_mem_util * pools["vram"].total_bytes;
+                pools["vram"].reserved_bytes += w;
+                reserved.push_back({port, "vram", "vllm", g.model, g.names, w});
+            }
             continue;
         }
         if (g.backend != "llama") continue;  // docker engines live outside this host's budget
@@ -154,6 +161,9 @@ std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log, j
         b.port = port;
         // Same rule on both OSes. A Mac's pins were lifted above, so its llama
         // groups land in "vram" whenever the GPU limit is known.
+        b.model = g.model;
+        b.backend = g.backend;
+        b.agents = g.names;
         b.pool = on_gpu(g) && pools.count("vram") ? "vram" : "ram";
         b.slots = g.parallel > 0 ? g.parallel : static_cast<int>(g.names.size());
         b.requested_ctx = std::min(g.context * b.slots, g.ctx_cap);
@@ -182,11 +192,10 @@ std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log, j
         if (!fixed.empty()) b.fixed_cache_ram_mib = std::max(0, std::atoi(fixed.c_str()));
         groups.push_back(b);
     }
-    const bool have_reserved = pools.count("vram") && pools["vram"].reserved_bytes > 0;
-    if (groups.empty() && !have_reserved) return "";
+    if (groups.empty() && reserved.empty()) return "";
 
     const Plan plan = plan_memory_budget(groups, pools);
-    if (budget) *budget = report(plan, pools, groups);
+    if (budget) *budget = report(plan, pools, groups, reserved);
     std::string refusal;
     const auto vp = plan.pools.find("vram");
     if (vp != plan.pools.end() && vp->second.weights_exceed && pools["vram"].shares_host_ram) {
