@@ -25,22 +25,28 @@ ConfigureResult proxy_configure_plan(const json& request_body, const std::string
         || request_body["agents"].empty())
         return {false, 400, {{"error", "agents array required"}}};
 
+    // First, from the request as sent, so EVERY answer below carries it: a roster
+    // the build rejects (no context, a string ctx_cap) must not blank the verdict.
+    // Reported, not refused: the UI shows them and /api/configure enforces them.
+    const json problems = backend_model_check::roster_problems(request_body["agents"]);
     json agents = request_body["agents"];
     if (const std::string bad = configure_agent_check::check_and_normalize(agents); !bad.empty()) {
         std::cerr << "[Plan] rejected: " << bad << std::endl;
-        return {false, 400, {{"error", bad}}};
+        return {false, 400, {{"error", bad}, {"problems", problems}}};
     }
-    // Reported, not refused: the UI shows them and /api/configure enforces them.
-    const json problems = backend_model_check::roster_problems(agents);
     // Same affinity as a real launch, so an unchanged group shows its live port.
     auto built = proxy_configure_build_port_groups(
         std::move(agents), proxy_configure_active_model_ports(proj));
-    if (!built.ok) return {false, built.status, built.body};
+    if (!built.ok) {
+        json body = built.body;
+        body["problems"] = problems;
+        return {false, built.status, body};
+    }
 
     // log=false: the plan is a preview; the real launch logs the [Budget] lines.
     if (const std::string refusal = proxy_apply_memory_budget(built.pgs, false); !refusal.empty()) {
         std::cerr << "[Plan] rejected: " << refusal << std::endl;
-        return {false, 422, {{"error", refusal}}};
+        return {false, 422, {{"error", refusal}, {"problems", problems}}};
     }
 
     const ConfigureDiff diff = proxy_configure_compute_diff(built.pgs, proj);
