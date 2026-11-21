@@ -549,8 +549,7 @@ Cofiswarm Desktop is licensed under the [Apache License 2.0](LICENSE.md).
 Cofiswarm Server is a separate product under its own terms:
 [legal/LICENSE-SERVER.md](legal/LICENSE-SERVER.md).
 
-> **Note:** the licence terms above are unchanged, but the runtime **no longer
-> enforces** them — the key check was removed from `cofiswarm-desktop.mjs`, so the stack
-> starts without activation and `cofiswarm-desktop activate` is now a no-op. The signing and
-> verification tooling (`licensing/`, `licensing-server/`) is still present and
-> functional; nothing re-enables the gate on its own.
+> **Note:** Cofiswarm Desktop needs no licence key or activation. Apache-2.0 has
+> no key, and the runtime checks none: `cofiswarm-desktop activate` is a no-op. The
+> signing and verification tooling in `licensing/` and `licensing-server/` still
+> works, but it is not shipped in `dist/` and nothing in Desktop calls it.
