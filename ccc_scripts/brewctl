@@ -13,6 +13,7 @@
     brewctl rag delete <path>   Remove all chunks for one source_path.
     brewctl rag health          Probe pgvector connectivity.
     brewctl agents              Show agent engines + inference_backend overrides.
+    brewctl mcp [--allow-write] Serve the optional MCP plugin on stdio (for Claude Code etc.).
 
 CHOOSING THE INFERENCE ENGINE
 -----------------------------
@@ -200,6 +201,9 @@ def main() -> int:
         return run_reap(apply=not args.dry_run)
     if args.cmd == "agents":
         return _show_agents()
+    if args.cmd == "mcp":
+        from brewctl_mcp import run_mcp  # the plugin stays optional: imported only here
+        return run_mcp(args)
     # Roster selection happens BEFORE anything is spawned: run_launch() POSTs
     # swarm-config.json to /api/configure, so the file has to be the intended one
     # by then. A failure here returns without starting the stack.

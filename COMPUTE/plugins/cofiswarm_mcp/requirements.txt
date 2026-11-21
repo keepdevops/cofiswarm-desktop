@@ -1,0 +1,6 @@
+# Optional Cofiswarm MCP plugin. NOT a core dependency: install only to use
+# `brewctl mcp`. aiohttp and pydantic carry the same pins as
+# COMPUTE/orchestration/requirements.txt; keep them in step.
+mcp==1.30.0
+aiohttp==3.14.5
+pydantic==2.13.4

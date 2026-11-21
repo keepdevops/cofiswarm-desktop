@@ -39,6 +39,9 @@ def build_parser(rag_default: str) -> argparse.ArgumentParser:
     rp.add_argument("--dry-run", action="store_true",
                     help="Show what would be killed without killing.")
     sub.add_parser("agents", help="List coordinator agents and backend overrides")
+    mcp = sub.add_parser("mcp", help="Serve the optional MCP plugin on stdio (COMPUTE/plugins/cofiswarm_mcp)")
+    mcp.add_argument("--allow-write", action="store_true",
+                     help="Also expose configure / set_mode / clear_cache / shutdown_swarm")
     lch = sub.add_parser("launch", help="Start proxy + UI only")
     add_engine_flags(lch)
     sub.add_parser("shutdown", help="Stop UI, proxy, coordinator, workers")
