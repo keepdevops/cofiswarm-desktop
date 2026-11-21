@@ -209,8 +209,9 @@ conda activate vllm-env
 
 The name is load-bearing: `cofiswarm-2-launch.sh` refuses any other env. Despite
 the name it is **not** the vLLM backend — that optional env is `matrix-vllm`
-(Linux/NVIDIA only). On Linux you lose the MLX embedder and MLX backends; use the
-`hash` embedder with GGUF/llama.cpp or vLLM agents.
+(Linux/NVIDIA only). On Linux there is no MLX embedder or MLX backend: RAG uses the
+`llama` embedder (a llama.cpp embedding server on `RAG_EMBED_PORT`, model
+`bge-base-en-v1.5` in `$MATRIX_MODEL_DIR/embed/`), and agents run on llama.cpp or vLLM.
 
 ### 5. Pre-flight check
 

@@ -77,7 +77,7 @@ async function waitForPort(port, timeoutMs) {
 
 /**
  * Start the embedding server. Returns the child, or null after logging why the
- * `llama` embedder cannot be used (the caller then falls back to hash).
+ * `llama` embedder cannot be used (RAG then fails loudly; it never switches embedder).
  */
 export async function startEmbedServer(env, slotsDir, bindHost, logPath) {
   const plan = embedServerPlan(env, slotsDir, bindHost);

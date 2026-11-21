@@ -53,7 +53,8 @@ Zero `sqlite-vec` references in this repo. It runs as a **Docker container** (`c
 The `~/cofiswarm` Go lineage went serverless sqlite-vec and purged pgvector; **that migration
 did not happen here.** Do not "fix" this repo to sqlite-vec.
 
-Embedders are `hash` or `mlx` (**not** `nomic` — that is the Go lineage's embedder).
+Embedders are `mlx` on macOS and `llama` on Linux (**not** `nomic` — that is the Go lineage's embedder);
+`hash` is for tests only. The sidecar, the coordinator and `brewctl` resolve it the same way.
 
 ## Running it
 

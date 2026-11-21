@@ -177,7 +177,8 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   `meta.wall_ms`, and the SSE stream ends with the same payload. No UI panel
   shows it yet.
 - **RAG (opt-in)** — pgvector-backed retrieval (not sqlite-vec). Embedders
-  are `hash` or `mlx`. `brewctl rag` covers `index` · `query` · `sources` ·
+  are `mlx` on macOS and `llama` on Linux (a llama.cpp embedding server on
+  `RAG_EMBED_PORT`); `hash` is not semantic and is for tests only. `brewctl rag` covers `index` · `query` · `sources` ·
   `delete` · `purge-files` · `health` · `export`. `brewctl rag export
   <session> -o FILE` writes one session's agent notes as Markdown (read-only).
   `brewctl up --no-index` is a privacy control: it does not crawl the repo
@@ -419,12 +420,12 @@ docs/               Documentation
 bash ccc_scripts/rag-docker-compose.sh up
 
 # Index a directory (one path per run; off without RAG_ALLOW_FILE_INGEST=1)
-RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./COMPUTE/cpp/yyyyy/cpp_core --embedder hash
-RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./COMPUTE/orchestration --embedder hash
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./COMPUTE/cpp/yyyyy/cpp_core
+RAG_ALLOW_FILE_INGEST=1 ./ccc_scripts/brewctl rag index ./COMPUTE/orchestration
 
 # Query the index
-./ccc_scripts/brewctl rag query "kv router" --embedder hash
-./ccc_scripts/brewctl rag query "session management" -k 5 --embedder hash
+./ccc_scripts/brewctl rag query "kv router"
+./ccc_scripts/brewctl rag query "session management" -k 5
 
 # Export one session's agent notes as Markdown (read-only)
 ./ccc_scripts/brewctl rag export <session> -o notes.md
@@ -442,15 +443,21 @@ Conda env: `conda env update -n vllm-env -f environment.yml`.
 When `swarm-config.json` carries a top-level `"rag"` block with `"enabled": true`,
 the C++ coordinator injects retrieved context into every dispatch:
 
-1. Embeds the prompt using the hash embedder (`COMPUTE/cpp/yyyyy/cpp_core/src/rag_embed.cpp`,
-   byte-matched against `COMPUTE/orchestration/rag/embed.py:HashEmbedder`).
+1. Embeds the prompt with the same embedder the sidecar indexes with:
+   `RAG_INGEST_EMBEDDER`, else `rag.embedder`, else `mlx` on macOS and `llama` on
+   Linux (`rag_config.cpp`). `hash` runs in the
+   coordinator (`COMPUTE/cpp/yyyyy/cpp_core/src/rag_embed.cpp`, byte-matched against
+   `COMPUTE/orchestration/rag/embed.py:HashEmbedder`); `mlx`, `bge` and `llama` call
+   the RAG sidecar's `/embed`, so the query is embedded by the same embedder that
+   indexed the corpus (`rag_client.cpp`).
 2. Runs a cosine-distance ANN query against the `chunks` table in pgvector.
 3. Prepends a `<context source="rag">…</context>` block to the prompt before
    mode dispatch.
 
 Hit metadata appears under `meta.rag` in the response envelope. Override the
-DSN with `RAG_DSN=postgresql://...`. Only the `hash` embedder is wired into
-the C++ coordinator; the MLX/bge semantic path remains Python-only (CLI).
+DSN with `RAG_DSN=postgresql://...`, and the sidecar's embed URL with
+`rag.embed_url` (default: the sidecar's `/embed`; under `brewctl`, `RAG_EMBED_URL`
+also works).
 
 **Per-agent targeting:** set `"use_rag": true` on individual agents in
 `swarm-config.json` to inject RAG context only for those roles.
@@ -464,16 +471,19 @@ POST /api/architect { "prompt": "...", "use_rag": true, "rag_top_k": 5 }
 **Config shape:**
 
 ```json
-"rag": { "enabled": true, "top_k": 3, "min_score": 1.0, "embedder": "hash" }
+"rag": { "enabled": true, "top_k": 3, "min_score": 1.0 }
 ```
+
+`embedder` is optional: left out, it is `mlx` on macOS and `llama` on Linux, which is
+what the sidecar indexes with. Set it only together with the sidecar's.
 
 `min_score` is a **cosine distance ceiling** — a hit is kept when
 `distance <= min_score` (0 = identical, 1 = orthogonal, 2 = opposite).
 
 | Embedder | Recommended `min_score` | Notes |
 |---|---|---|
-| `hash` (default) | `1.0` (no filter) | Distances cluster near 1.0 — anything stricter drops every hit. |
-| MLX / `bge` / semantic | `~0.6` | True neighbors land at 0.1–0.5; noise at 0.8+. Tighten per-prompt via the UI slider. |
+| `hash` (tests only) | `1.0` (no filter) | Distances cluster near 1.0 — anything stricter drops every hit. |
+| `mlx` / `bge` / `llama` (semantic) | `~0.6` | True neighbors land at 0.1–0.5; noise at 0.8+. Tighten per-prompt via the UI slider. |
 
 ## Coordinator HTTP API (cheat sheet)
 

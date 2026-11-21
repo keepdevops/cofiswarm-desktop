@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Launcher for the RAG ingest sidecar.
 
-Defaults: listens on 127.0.0.1:8001, hash embedder. Override via env:
+Defaults: listens on 127.0.0.1:8001; embedder mlx on macOS, llama on Linux
+(hash only when asked for, for tests). Override via env:
     RAG_INGEST_HOST, RAG_INGEST_PORT, RAG_INGEST_EMBEDDER (hash|mlx|llama)
     RAG_INGEST_MAX_BYTES (default 25 MiB)
     RAG_DSN (shared with the C++ coordinator and brewctl)
