@@ -36,7 +36,8 @@ bool proxy_configure_roster_unchanged(const nlohmann::json& want_agents,
                                       const std::string& proj);
 
 // Diff requested `want` against the live servers. A want-port is "unchanged"
-// only if a live server on that port has an identical spawn signature AND is
+// only if a live server on that port has an identical spawn signature (a larger
+// --cache-ram share alone does not count: proxy_configure_can_keep) AND is
 // currently answering health checks; otherwise it is respawned (and its old
 // server, if any, killed first). Live ports absent from `want` are killed.
 ConfigureDiff proxy_configure_compute_diff(const std::map<int, PortGroup>& want,
