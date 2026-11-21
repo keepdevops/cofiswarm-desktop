@@ -18,11 +18,8 @@ import { useLiveRunCommit } from './useLiveRunCommit';
 import { contextLabel, greeting, joinAgentReplies, useCreatedGraphReset, shortSessionId } from './workspaceSession';
 
 /**
- * Step 3 — "Workspace". A live coordinator session. Prompts are sent through
- * the app-wide onSubmit (→ POST /architect/stream); per-agent tokens, the
- * synthesized final answer, loading and errors stream back via props. Falls
- * back to a self-contained scripted reply when no onSubmit is wired (offline
- * demo), so the composer always yields visible feedback.
+ * Workspace: a live coordinator session. Prompts go through onSubmit.
+ * With no onSubmit, the composer shows an offline line.
  */
 export default function Workspace({
   patternName, activeMode = null, modes = [], agents, edges = [], caption = '', online, activeAgents = [],
@@ -85,6 +82,8 @@ export default function Workspace({
 
   const { editMessage, replyFor } = useReplyEdits({ messagesRef, setMessages, history });
 
+  const { preview, budget, offline, unreachable, loading: planLoading, error: planError } = useConfigurePreview(agents, online);
+
   const send = useCallback(() => {
     const text = draft.trim();
     if (!text || awaiting) return;
@@ -97,7 +96,9 @@ export default function Workspace({
     if (typeof onSubmit === 'function') {
       setAwaiting(true);
       try {
-        onSubmit(text, 0.7, modeParamsOpts(modeParamsRef.current));
+        const opts = modeParamsOpts(modeParamsRef.current);
+        if (budget) opts.budget = budget;
+        onSubmit(text, 0.7, opts);
       } catch (err) {
         console.error('Workspace: onSubmit failed:', err);
         setAwaiting(false);
@@ -112,7 +113,7 @@ export default function Workspace({
         text: `Routing your request through the ${patternName} pattern across ${agents.length} agents… (offline demo)`,
       }]);
     }
-  }, [draft, awaiting, onSubmit, patternName, agents.length, beginRun]);
+  }, [draft, awaiting, onSubmit, patternName, agents.length, beginRun, budget]);
 
   // Start a fresh session: clear the live coordinator session (so a new
   // session_id is minted on the next prompt) and reset the transcript.
@@ -160,8 +161,6 @@ export default function Workspace({
   const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
   const liveLabel = online ? '↻ LIVE' : '○ OFFLINE';
   const deploying = launching || deployStatus === 'deploying';
-  // One plan per roster change; with the proxy unreachable Launch has nothing to ask.
-  const { preview, budget, offline, unreachable, loading: planLoading, error: planError } = useConfigurePreview(agents, online);
   // The DAG follows the Orchestration dropdown, not just what Launch deployed.
   const graph = useModeGraph({ activeMode, modes, online, launched, roleParams,
     canvasAgents: agents, canvasEdges: edges, canvasCaption: caption, liveAgents: activeAgents });

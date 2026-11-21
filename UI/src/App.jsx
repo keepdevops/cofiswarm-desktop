@@ -26,7 +26,6 @@ function App() {
     currentSession, setCurrentSession,
     activeAgents, modes, activeMode, kvReadings, kvHistory, hostMemory,
     modeWarnings, refreshModes, refreshAgents, handleModeChange,
-    memoryPressure,
     showHelp, setShowHelp,
   } = useAppCoreState({ showToast });
 
@@ -44,7 +43,7 @@ function App() {
 
   const { handleSubmit } = useSubmitHandlers({
     submit, loadHistory, currentSession, activeMode,
-    activeAgents, modeWarnings, memoryPressure, hostMemory,
+    activeAgents, modeWarnings,
     kvReadings, agentHealthByName,
     onModeWarning, onMemoryPressureWarning,
   });

@@ -3,7 +3,6 @@ import {
   fetchSwarmConfig, fetchModels, fetchAgents, invalidateModelsCache,
 } from '../api/client';
 import { PROFILE_CUSTOM, PROFILE_SAFE } from '../components/SwarmConfig.helpers';
-import { resolveRamBudget } from '../components/SwarmConfig.risk';
 import { useBrewRoleHandlers } from './useBrewRoleHandlers';
 
 /**
@@ -22,7 +21,7 @@ function sameModelSet(a, b) {
 }
 
 /** Encapsulates all configure-panel state, effects, and handlers. */
-export function useBrewConfig({ activeAgents, hostMemory, activeMode }) {
+export function useBrewConfig() {
   const [roles, setRoles]               = useState([]);
   const [models, setModels]             = useState([]);
   const [selected, setSelected]         = useState(new Set());
@@ -34,9 +33,6 @@ export function useBrewConfig({ activeAgents, hostMemory, activeMode }) {
   const [configLoaded, setConfigLoaded] = useState(false);
   const [loadRetries, setLoadRetries]   = useState(0);
   const [profileFit, setProfileFit]     = useState(null);
-
-  const hostMemoryRef = useRef(hostMemory);
-  useEffect(() => { hostMemoryRef.current = hostMemory; }, [hostMemory]);
 
   // `loadRetries` is a LOAD EPOCH, not just a retry counter: bumping it is the
   // only thing that re-runs the fetch effect below, so both the bounded
@@ -93,15 +89,7 @@ export function useBrewConfig({ activeAgents, hostMemory, activeMode }) {
         const preselected = {};
         liveAgents.forEach(a => { if (a.model) preselected[a.name] = a.model; });
         setRoleModels(preselected);
-        const mem = hostMemoryRef.current;
-        const liveUsedGb = mem?.ok && Number.isFinite(mem.used_gb) ? mem.used_gb : null;
-        // Threshold from this host's own total, not the fallback constant: on a
-        // small machine the frozen 28 GB warn line never trips, so a host under
-        // real pressure would still default to CUSTOM instead of SAFE.
-        const { warnGb } = resolveRamBudget(mem);
-        const defaultProfile = liveUsedGb !== null && liveUsedGb > warnGb
-          ? PROFILE_SAFE : (liveAgents.length > 0 ? PROFILE_CUSTOM : PROFILE_SAFE);
-        setActiveProfile(defaultProfile);
+        setActiveProfile(liveAgents.length > 0 ? PROFILE_CUSTOM : PROFILE_SAFE);
         autoAttemptRef.current = 0;
         setConfigLoaded(true);
       })
@@ -167,7 +155,7 @@ export function useBrewConfig({ activeAgents, hostMemory, activeMode }) {
 
   const handlers = useBrewRoleHandlers({
     roles, models, engine, engineModels,
-    hostMemory, activeMode, activeAgents, onProfileFit: setProfileFit,
+    onProfileFit: setProfileFit,
     setEngine, setRoles, setSelected, setRoleModels, setActiveProfile,
   });
 

@@ -1,13 +1,9 @@
-import {
-  getRiskBand,
-  resolveRamBudget,
-  riskBandId,
-} from '../components/SwarmConfig.risk';
-import { getModeMemoryWeight } from './modeManifest';
+// Live readings only. The memory band is the proxy's plan budget; this file
+// never estimates weights, KV, or a host size.
 
 const KV_USAGE_WARN = 0.85;
 
-/** KV slot pressure (llama-server) — distinct from system RAM. */
+/** Highest live llama/vLLM KV fill. MLX has no KV reading, so it is skipped. */
 export function maxKvUsage(kvReadings) {
   const live = (kvReadings || []).filter(
     r => r?.ok && r.backend !== 'mlx' && Number.isFinite(r.usage),
@@ -17,73 +13,24 @@ export function maxKvUsage(kvReadings) {
 }
 
 /**
- * RAM GB for banding: the live host reading only. With no reading there is no
- * number (`ramGb` null, source 'unknown'); the UI does not guess one — the
- * proxy's plan budget is the projection.
+ * One sentence to show before a prompt, or null when there is nothing to say.
+ * The band and the GB figures are the proxy's `budget`. The KV percent is the
+ * live slot reading. No local ratio, mode weight, or fallback machine size.
  */
-export function resolveRamGb({ hostMemory }) {
-  if (hostMemory?.ok && Number.isFinite(hostMemory.used_gb))
-    return { ramGb: hostMemory.used_gb, ramSource: 'host' };
-  return { ramGb: null, ramSource: 'unknown' };
-}
-
-export function assessMemoryPressure({ activeAgents = [], activeMode, kvReadings = [], hostMemory = null }) {
-  const agentCount = activeAgents.length;
-  const { ramGb, ramSource } = resolveRamGb({ hostMemory });
-  // Band against THIS host's RAM when we can read it. Previously this banded
-  // every machine against the 36 GB fallback, so an 11 GB host was told a
-  // 30 GB projection was comfortable.
-  const { ramTotalGb, budgetVerified, warnGb, blockGb } = resolveRamBudget(hostMemory);
-  const band = getRiskBand(ramGb ?? 0, ramTotalGb, budgetVerified);
-  const bandId = ramGb == null ? 'low' : riskBandId(band);
+export function submitMemoryNote({ budget, kvReadings } = {}) {
+  const known = budget && budget.host_known === true;
+  if (known && (budget.band === 'high' || budget.band === 'medium')) {
+    const projected = Number(budget.projected_gb);
+    const limit = Number(budget.budget_gb);
+    if (Number.isFinite(projected) && Number.isFinite(limit)) {
+      const band = budget.band === 'high' ? 'HIGH' : 'MEDIUM';
+      return `Memory ${band}: ~${projected.toFixed(1)} GB projected of ${limit.toFixed(0)} GB`;
+    }
+    console.error('submitMemoryNote: budget band has no projected_gb/budget_gb', budget);
+  }
   const kvMax = maxKvUsage(kvReadings);
-  const modeWeight = getModeMemoryWeight(activeMode);
-  const heavyMode = modeWeight >= 2;
-  const ramLabel = 'System RAM'; // only a live host reading is ever banded
-  // Never name the fallback tier as this machine's size.
-  const onHost = budgetVerified ? `on ${ramTotalGb.toFixed(0)}GB machine` : 'on this machine (memory size unknown)';
-  const onBudget = budgetVerified ? `on ${ramTotalGb.toFixed(0)}GB budget` : '(memory size unknown)';
-
-  const warnings = [];
-
-  if (bandId === 'high') {
-    warnings.push(
-      `${ramLabel} ~${ramGb.toFixed(1)}GB exceeds ${blockGb.toFixed(1)}GB — risk of OOM ${onHost}`,
-    );
-  } else if (bandId === 'medium') {
-    warnings.push(
-      `${ramLabel} ~${ramGb.toFixed(1)}GB — ${warnGb.toFixed(1)}GB warn threshold ${onBudget}`,
-    );
-  }
-
-  if (heavyMode && bandId !== 'low') {
-    warnings.push(`${activeMode} mode runs sequential stages — higher peak memory`);
-  }
-
-  if (agentCount >= 8 && (bandId !== 'low' || heavyMode)) {
-    warnings.push(`${agentCount} agents deployed — trim roster under memory pressure`);
-  }
-
   if (kvMax != null && kvMax >= KV_USAGE_WARN) {
-    warnings.push(
-      `KV cache slots ${Math.round(kvMax * 100)}% full (llama-server) — distinct from system RAM`,
-    );
+    return `KV cache slots ${Math.round(kvMax * 100)}% full`;
   }
-
-  return {
-    estimatedRamGb: ramGb,
-    ramSource,
-    hostMemory,
-    ramTotalGb,
-    budgetVerified,
-    band,
-    bandId,
-    agentCount,
-    modeWeight,
-    kvMax,
-    warnings,
-    shouldWarnOnSubmit: bandId !== 'low' || (kvMax != null && kvMax >= KV_USAGE_WARN),
-    suggestFlatMode: heavyMode && bandId !== 'low',
-    suggestSafeProfile: bandId !== 'low',
-  };
+  return null;
 }
