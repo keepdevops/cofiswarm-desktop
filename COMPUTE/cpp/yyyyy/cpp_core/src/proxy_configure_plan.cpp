@@ -1,4 +1,5 @@
 #include "proxy_configure_plan.h"
+#include "backend_model_check.h"
 #include "proxy_configure_agent_check.h"
 #include "proxy_configure_diff.h"
 #include "proxy_configure_ports.h"
@@ -29,6 +30,8 @@ ConfigureResult proxy_configure_plan(const json& request_body, const std::string
         std::cerr << "[Plan] rejected: " << bad << std::endl;
         return {false, 400, {{"error", bad}}};
     }
+    // Reported, not refused: the UI shows them and /api/configure enforces them.
+    const json problems = backend_model_check::roster_problems(agents);
     // Same affinity as a real launch, so an unchanged group shows its live port.
     auto built = proxy_configure_build_port_groups(
         std::move(agents), proxy_configure_active_model_ports(proj));
@@ -62,5 +65,6 @@ ConfigureResult proxy_configure_plan(const json& request_body, const std::string
     json stop = json::array();
     for (int p : diff.to_kill)
         if (!built.pgs.count(p)) stop.push_back(p);  // a restarted port is "start", not "stop"
-    return {true, 200, {{"status", "plan"}, {"servers", servers}, {"stop", stop}}};
+    return {true, 200, {{"status", "plan"}, {"servers", servers}, {"stop", stop},
+                  {"problems", problems}}};
 }

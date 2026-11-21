@@ -1,4 +1,5 @@
 #include "proxy_configure.h"
+#include "backend_model_check.h"
 #include "proxy_configure_agent_check.h"
 #include "proxy_configure_internal.h"
 #include "proxy_configure_ports.h"
@@ -54,6 +55,17 @@ ConfigureResult handle_configure(const json& request_body, const std::string& pr
     if (const std::string bad = configure_agent_check::check_and_normalize(agents); !bad.empty()) {
         std::cerr << "[Configure] REJECTED: " << bad << std::endl;
         return {false, 400, {{"error", bad}}};
+    }
+    // A backend that cannot load its model is refused before anything is killed or spawned.
+    const json problems = backend_model_check::roster_problems(agents);
+    if (!problems.empty()) {
+        std::string error;
+        for (const auto& pr : problems) {
+            if (!error.empty()) error += "; ";
+            error += pr["agent"].get<std::string>() + ": " + pr["message"].get<std::string>();
+        }
+        std::cerr << "[Configure] refused: " << error << std::endl;
+        return {false, 422, {{"error", error}, {"problems", problems}}};
     }
     auto built = proxy_configure_build_port_groups(
         std::move(agents), proxy_configure_active_model_ports(proj));
