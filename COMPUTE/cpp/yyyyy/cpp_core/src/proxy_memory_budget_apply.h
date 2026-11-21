@@ -2,6 +2,8 @@
 
 #include "proxy_configure_internal.h"
 
+#include "json.hpp"
+
 #include <map>
 #include <string>
 
@@ -15,5 +17,9 @@
  * Returns "" when the roster can be served, else a refusal message: on a Mac
  * whose GPU limit is known, the model weights alone exceed it. Configure
  * rejects with it before spawning anything; the diff ignores it.
+ *
+ * budget, when given, receives memory_budget::report() of the plan it applied
+ * (the plan endpoint shows it); left untouched when no plan was made.
  */
-std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log = true);
+std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log = true,
+                                      nlohmann::json* budget = nullptr);

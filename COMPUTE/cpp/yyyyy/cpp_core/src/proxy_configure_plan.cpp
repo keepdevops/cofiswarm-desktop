@@ -4,6 +4,7 @@
 #include "proxy_configure_diff.h"
 #include "proxy_configure_ports.h"
 #include "proxy_memory_budget_apply.h"
+#include "memory_budget_report.h"
 
 #include <algorithm>
 #include <iostream>
@@ -44,9 +45,12 @@ ConfigureResult proxy_configure_plan(const json& request_body, const std::string
     }
 
     // log=false: the plan is a preview; the real launch logs the [Budget] lines.
-    if (const std::string refusal = proxy_apply_memory_budget(built.pgs, false); !refusal.empty()) {
+    // No plan (budget off, nothing to size): an empty report, host_known false.
+    json budget = memory_budget::report({}, {}, {});
+    if (const std::string refusal = proxy_apply_memory_budget(built.pgs, false, &budget);
+        !refusal.empty()) {
         std::cerr << "[Plan] rejected: " << refusal << std::endl;
-        return {false, 422, {{"error", refusal}, {"problems", problems}}};
+        return {false, 422, {{"error", refusal}, {"problems", problems}, {"budget", budget}}};
     }
 
     const ConfigureDiff diff = proxy_configure_compute_diff(built.pgs, proj);
@@ -72,5 +76,5 @@ ConfigureResult proxy_configure_plan(const json& request_body, const std::string
     for (int p : diff.to_kill)
         if (!built.pgs.count(p)) stop.push_back(p);  // a restarted port is "start", not "stop"
     return {true, 200, {{"status", "plan"}, {"servers", servers}, {"stop", stop},
-                  {"problems", problems}}};
+                  {"problems", problems}, {"budget", budget}}};
 }

@@ -4,6 +4,7 @@
 
 #include "proxy_memory_budget_apply.h"
 #include "proxy_memory_budget.h"
+#include "memory_budget_report.h"
 #include "gguf_kv_shape.h"
 #include "gpu_budget.h"
 #include "gpu_memory_limit.h"
@@ -85,7 +86,7 @@ std::string short_model(const std::string& p) {
 
 }  // namespace
 
-std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log) {
+std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log, json* budget) {
     const char* off = std::getenv("MATRIX_MEMORY_BUDGET");
     if (off && (std::string(off) == "off" || std::string(off) == "0")) {
         if (log) std::cout << "[Budget] MATRIX_MEMORY_BUDGET=off — roster context and cache used as-is\n";
@@ -185,6 +186,7 @@ std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log) {
     if (groups.empty() && !have_reserved) return "";
 
     const Plan plan = plan_memory_budget(groups, pools);
+    if (budget) *budget = report(plan, pools, groups);
     std::string refusal;
     const auto vp = plan.pools.find("vram");
     if (vp != plan.pools.end() && vp->second.weights_exceed && pools["vram"].shares_host_ram) {
