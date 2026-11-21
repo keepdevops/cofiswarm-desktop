@@ -3,7 +3,7 @@
 // numbers instead of computing its own. Pure: Plan + the pools and groups that
 // produced it in, JSON out. Band on the tightest known pool:
 //   projected = weights (+ per-server overhead) + KV + engine reservations
-//   ratio = projected / usable;  > 0.92 high, > 0.78 medium, else low.
+//   ratio = projected / usable;  > 0.95 high, > 0.85 medium, else low.
 // A pool that holds groups or reservations but is unmeasured makes the whole
 // budget unknown (host_known false): the ram pool's ~0 ratio must not read as "low".
 // reason: "" when the budget is real, "nothing to size", or "unknown host"
@@ -38,8 +38,9 @@ inline std::string model_label(std::string p) {
     return p;
 }
 
-inline constexpr double kBandHighRatio = 0.92;  // refuse-level: the UI's RAM_BLOCK_RATIO
-inline constexpr double kBandMediumRatio = kRamUsableRatio;  // 0.78: the UI's RAM_WARN_RATIO
+// The user's choice: warn later than the old UI's 0.78/0.92, still before the proxy refuses at 1.0 of usable.
+inline constexpr double kBandHighRatio = 0.95;
+inline constexpr double kBandMediumRatio = 0.85;
 
 inline nlohmann::json report(const Plan& plan, const std::map<std::string, Pool>& pools,
                              const std::vector<Group>& groups,
