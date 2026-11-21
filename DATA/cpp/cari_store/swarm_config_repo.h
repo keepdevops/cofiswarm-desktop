@@ -10,12 +10,14 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <iostream>
 #include <iterator>
 #include <string>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
@@ -98,38 +100,47 @@ public:
     }
 
     /// Validate and replace the whole document atomically.
+    /// Holds swarm-config.json.lock for the write.
     bool write(const json& doc) const {
-        if (!valid(doc)) return false;
-        return atomic_replace(path_, doc.dump(2));
+        Exclusive lock(path_);
+        if (!lock) return false;
+        return store(doc);
     }
 
     /// Apply `edit` to agent `name`, or to a new {name} row appended at the end.
+    /// The read and the write share one lock.
     bool upsert_agent(const std::string& name, const std::function<void(json&)>& edit) const {
+        Exclusive lock(path_);
+        if (!lock) return false;
         json doc;
         if (!read(doc)) return false;
         if (!doc.contains("agents") || !doc["agents"].is_array()) doc["agents"] = json::array();
         for (auto& a : doc["agents"]) {
             if (a.is_object() && a.value("name", std::string()) == name) {
                 edit(a);
-                return write(doc);
+                return store(doc);
             }
         }
         json row = {{"name", name}};
         edit(row);
         doc["agents"].push_back(std::move(row));
-        return write(doc);
+        return store(doc);
     }
 
     /// Swap the agents array, keeping every other section.
     bool replace_agents(const json& agents) const {
+        Exclusive lock(path_);
+        if (!lock) return false;
         json doc;
         if (!read(doc)) return false;
         doc["agents"] = agents;
-        return write(doc);
+        return store(doc);
     }
 
     /// Set coordinator.modes and coordinator.presets; empty presets drop the key.
     bool set_modes_presets(const json& modes, const json& presets) const {
+        Exclusive lock(path_);
+        if (!lock) return false;
         json doc;
         if (!read(doc)) return false;
         if (!doc.contains("coordinator") || !doc["coordinator"].is_object())
@@ -137,11 +148,74 @@ public:
         doc["coordinator"]["modes"] = modes;
         if (!presets.empty()) doc["coordinator"]["presets"] = presets;
         else doc["coordinator"].erase("presets");
-        return write(doc);
+        return store(doc);
     }
 
 private:
     std::string path_;
+
+    // Validate and replace. Caller holds the lock; write() takes it itself.
+    bool store(const json& doc) const {
+        if (!valid(doc)) return false;
+        return atomic_replace(path_, doc.dump(2));
+    }
+
+    // Exclusive flock on path_.lock. The data file itself is replaced by
+    // rename, so the lock has to be a sibling inode that is never replaced.
+    class Exclusive {
+    public:
+        explicit Exclusive(const std::string& path) : path_(path) { ok_ = acquire(); }
+        ~Exclusive() { release(); }
+        Exclusive(const Exclusive&) = delete;
+        Exclusive& operator=(const Exclusive&) = delete;
+        explicit operator bool() const { return ok_; }
+
+    private:
+        std::string path_;
+        int fd_ = -1;
+        bool ok_ = false;
+
+        bool acquire() {
+            if (path_.empty()) {
+                std::cerr << "❌ [persist] cannot lock an empty path" << std::endl;
+                return false;
+            }
+            namespace fs = std::filesystem;
+            const fs::path target(path_);
+            const fs::path dir = target.has_parent_path() ? target.parent_path() : fs::path(".");
+            std::error_code ec;
+            fs::create_directories(dir, ec);
+            if (ec) {
+                std::cerr << "❌ [persist] cannot create " << dir.string()
+                          << " for the lock: " << ec.message() << std::endl;
+                return false;
+            }
+            const std::string lock = path_ + ".lock";
+            fd_ = ::open(lock.c_str(), O_CREAT | O_RDWR, 0644);
+            if (fd_ < 0) {
+                std::cerr << "❌ [persist] cannot open " << lock << ": "
+                          << std::strerror(errno) << std::endl;
+                return false;
+            }
+            if (::flock(fd_, LOCK_EX) != 0) {
+                std::cerr << "❌ [persist] cannot lock " << lock << ": "
+                          << std::strerror(errno) << std::endl;
+                ::close(fd_);
+                fd_ = -1;
+                return false;
+            }
+            return true;
+        }
+
+        void release() {
+            if (fd_ < 0) return;
+            if (::flock(fd_, LOCK_UN) != 0)
+                std::cerr << "❌ [persist] cannot unlock " << path_ << ".lock: "
+                          << std::strerror(errno) << std::endl;
+            ::close(fd_);
+            fd_ = -1;
+        }
+    };
 
     bool parse(const std::string& text, json& doc) const {
         try {

@@ -10,18 +10,23 @@ filesystem failure → OSError. Each is logged where it is raised.
 from __future__ import annotations
 
 import copy
+import fcntl
 import json
 import logging
 import os
 import tempfile
+import threading
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 logger = logging.getLogger(__name__)
 
 FILENAME = "swarm-config.json"
+# One flock per thread per path, so a read-modify-write can call save while it holds the lock.
+_hold = threading.local()
 
 
 class AgentEntry(BaseModel):
@@ -88,9 +93,52 @@ class SwarmConfigRepo:
         """The whole document, schema-checked."""
         return json.loads(self.load_raw())
 
+    @contextmanager
+    def exclusive(self) -> Iterator[None]:
+        """Lock ``swarm-config.json.lock`` for a whole read-modify-write.
+
+        Reentrant in the thread that holds it, so ``save`` can run inside.
+        Another thread or process blocks until this releases.
+        """
+        key = os.fspath(self.path)
+        if getattr(_hold, "depth", None) is None:
+            _hold.depth = {}
+            _hold.fd = {}
+        depth = _hold.depth.get(key, 0)
+        if depth == 0:
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                fd = os.open(key + ".lock", os.O_CREAT | os.O_RDWR, 0o644)
+            except OSError as exc:
+                logger.error("cannot open lock for %s: %s", self.path, exc)
+                raise
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX)
+            except OSError as exc:
+                logger.error("cannot lock %s: %s", self.path, exc)
+                os.close(fd)
+                raise
+            _hold.fd[key] = fd
+        _hold.depth[key] = depth + 1
+        try:
+            yield
+        finally:
+            _hold.depth[key] -= 1
+            if _hold.depth[key] == 0:
+                fd = _hold.fd.pop(key)
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+                except OSError as exc:
+                    logger.error("cannot unlock %s: %s", self.path, exc)
+                os.close(fd)
+
     def save(self, doc: dict[str, Any]) -> None:
         """Validate, then replace the file atomically (temp, fsync, rename)."""
         self._validate(doc)
+        with self.exclusive():
+            self._write(doc)
+
+    def _write(self, doc: dict[str, Any]) -> None:
         text = json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False)
         try:
             mode = self.path.stat().st_mode & 0o777
@@ -125,39 +173,44 @@ class SwarmConfigRepo:
         """Merge ``fields`` into agent ``name``, or append ``{name, ...}``.
 
         Same rule as ``roster_io::upsert_agent_field``. Returns the row.
+        The load and the save share one lock.
         """
-        doc = copy.deepcopy(self.load())
-        for row in doc["agents"]:
-            if isinstance(row, dict) and row.get("name") == name:
-                row.update(fields)
-                break
-        else:
-            row = {"name": name, **fields}
-            doc["agents"].append(row)
-        self.save(doc)
+        with self.exclusive():
+            doc = copy.deepcopy(self.load())
+            for row in doc["agents"]:
+                if isinstance(row, dict) and row.get("name") == name:
+                    row.update(fields)
+                    break
+            else:
+                row = {"name": name, **fields}
+                doc["agents"].append(row)
+            self.save(doc)
         logger.info("upserted agent %s in %s", name, self.path)
         return row
 
     def replace_agents(self, agents: list[dict[str, Any]]) -> None:
         """Swap the whole ``agents`` array, keeping every other section."""
-        doc = copy.deepcopy(self.load())
-        doc["agents"] = agents
-        self.save(doc)
+        with self.exclusive():
+            doc = copy.deepcopy(self.load())
+            doc["agents"] = agents
+            self.save(doc)
 
     def set_modes_presets(self, modes: dict[str, Any],
                           presets: dict[str, Any] | None) -> None:
         """Write ``coordinator.modes`` and ``coordinator.presets``.
 
         Empty presets remove the key, as ``write_modes_presets_to_file`` does.
+        The load and the save share one lock.
         """
-        doc = copy.deepcopy(self.load())
-        coord = doc.get("coordinator")
-        if not isinstance(coord, dict):
-            coord = {}
-        coord["modes"] = modes
-        if presets:
-            coord["presets"] = presets
-        else:
-            coord.pop("presets", None)
-        doc["coordinator"] = coord
-        self.save(doc)
+        with self.exclusive():
+            doc = copy.deepcopy(self.load())
+            coord = doc.get("coordinator")
+            if not isinstance(coord, dict):
+                coord = {}
+            coord["modes"] = modes
+            if presets:
+                coord["presets"] = presets
+            else:
+                coord.pop("presets", None)
+            doc["coordinator"] = coord
+            self.save(doc)

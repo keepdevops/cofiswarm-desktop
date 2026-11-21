@@ -7,20 +7,27 @@
 using json = nlohmann::json;
 
 void coordinator_load_history(CoordinatorState& st) {
-    if (!st.history_repo.load(st.history)) return;  // logged; corrupt file moved aside
-    // Backfill: entries written before _run_id existed have no stable key
-    // for edit/update. Stamp one so every historical run becomes editable,
-    // and persist once if we changed anything (idempotent on later loads).
-    bool backfilled = false;
-    for (auto& entry : st.history) {
-        if (!entry.is_object()) continue;
-        if (!entry.contains("_run_id") || !entry["_run_id"].is_string()
-            || entry["_run_id"].get<std::string>().empty()) {
-            entry["_run_id"] = session_new_id("run");
-            backfilled = true;
+    // Backfill under the repo lock: stamp a _run_id and save as one
+    // read-modify-write, so another writer cannot replace the file between them.
+    // A failed save keeps the loaded runs in memory; only a failed load clears it.
+    std::vector<json> loaded;
+    bool saw_file = false;
+    st.history_repo.update([&](std::vector<json>& runs) {
+        saw_file = true;
+        bool backfilled = false;
+        for (auto& entry : runs) {
+            if (!entry.is_object()) continue;
+            if (!entry.contains("_run_id") || !entry["_run_id"].is_string()
+                || entry["_run_id"].get<std::string>().empty()) {
+                entry["_run_id"] = session_new_id("run");
+                backfilled = true;
+            }
         }
-    }
-    if (backfilled) coordinator_save_history(st);
+        loaded = runs;
+        return backfilled;
+    });
+    if (saw_file) st.history = std::move(loaded);
+    else st.history.clear();
 }
 
 void coordinator_save_history(CoordinatorState& st) {
