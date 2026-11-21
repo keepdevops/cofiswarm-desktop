@@ -1,13 +1,12 @@
 #include "proxy_configure_diff.h"
 #include "proxy_memory_budget_apply.h"
 #include "proxy_configure_ports.h"
+#include "proxy_configure_reuse.h"
 #include "matrix_env.h"
 #include "httplib.h"
 #include "cari_store/swarm_config_repo.h"
 
 #include <iostream>
-#include <set>
-#include <sstream>
 
 using json = nlohmann::json;
 
@@ -23,22 +22,6 @@ json load_active_agents(const std::string& /*proj*/) {
         return json::array();
     }
     return agents;
-}
-
-// Canonical signature of everything that affects the spawned server command.
-// Two groups with the same signature produce byte-identical processes, so an
-// unchanged one can be left running.
-std::string port_group_sig(const PortGroup& g) {
-    std::ostringstream s;
-    s << g.backend << '|' << g.model << '|' << g.context << '|' << g.ctx_cap
-      << '|' << g.parallel << '|' << g.gpu_layers << '|' << g.n_batch
-      << '|' << (g.flash_attn ? 1 : 0) << '|' << g.draft_model << '|' << g.draft_max
-      << '|' << static_cast<int>(g.gpu_mem_util * 100 + 0.5f) << '|' << g.cache_ram_mib << '|';
-    std::set<std::string> names(g.names.begin(), g.names.end());
-    for (const auto& n : names) s << n << ',';
-    s << '|';
-    for (const auto& a : g.extra_args) s << a << ' ';
-    return s.str();
 }
 
 // Is a server currently answering on this port? llama/mlx/vllm all serve some
@@ -104,9 +87,13 @@ ConfigureDiff proxy_configure_compute_diff(const std::map<int, PortGroup>& want,
 
     for (const auto& [port, g] : want) {
         auto it = have.find(port);
-        bool same = it != have.end() && port_group_sig(it->second) == port_group_sig(g);
+        bool same = it != have.end() && proxy_configure_can_keep(it->second, g);
         if (same && port_alive(port)) {
             d.unchanged.push_back(port);
+            if (it->second.cache_ram_mib != g.cache_ram_mib)
+                std::cout << "[Configure] keeping :" << port << " — prompt cache share "
+                          << it->second.cache_ram_mib << " -> " << g.cache_ram_mib
+                          << " MiB applies at its next restart" << std::endl;
         } else {
             if (it != have.end() && port_alive(port)) d.to_kill.push_back(port);  // changed → restart
             d.to_spawn[port] = g;
