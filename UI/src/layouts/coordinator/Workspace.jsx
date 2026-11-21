@@ -12,7 +12,9 @@ import WorkspaceModeBadge from './WorkspaceModeBadge';
 import OrchestrationBar, { modeParamsOpts } from './OrchestrationBar';
 import LivePathways from './LivePathways';
 import { useModeGraph } from './useModeGraph';
-import { useConfigurePreview } from './useConfigurePreview';
+import { usePreviewOr } from './useConfigurePreview';
+import { withBackend } from './backendModelCheck';
+import BackendMismatchNotice from './BackendMismatchNotice';
 import { useReplyEdits } from './useReplyEdits';
 import { useLiveRunCommit } from './useLiveRunCommit';
 import { contextLabel, greeting, joinAgentReplies, useCreatedGraphReset, shortSessionId } from './workspaceSession';
@@ -30,7 +32,7 @@ export default function Workspace({
   onShutdown, shuttingDown = false, shutdownError = null,
   autotunePlan = null, models = [], mapReady = false,
   onEditProposal, onDropProposal, onAppendProposal, onApplyAutotune,
-  createdGraph = null,
+  createdGraph = null, planState = null,
 }) {
   // What is deployed, else the roster being edited. The greeting says how many
   // agents "are ready", so unlaunched Edit-dialog changes must not count.
@@ -82,7 +84,9 @@ export default function Workspace({
 
   const { editMessage, replyFor } = useReplyEdits({ messagesRef, setMessages, history });
 
-  const { preview, budget, offline, unreachable, loading: planLoading, error: planError } = useConfigurePreview(agents, online);
+  const { preview, problems: planProblems, budget, offline, unreachable, loading: planLoading, error: planError, unjudged } =
+    usePreviewOr(planState, agents, online);
+  const backendProblems = useMemo(() => withBackend(planProblems, agents), [planProblems, agents]);
 
   const send = useCallback(() => {
     const text = draft.trim();
@@ -161,7 +165,6 @@ export default function Workspace({
   const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
   const liveLabel = online ? '↻ LIVE' : '○ OFFLINE';
   const deploying = launching || deployStatus === 'deploying';
-  // The DAG follows the Orchestration dropdown, not just what Launch deployed.
   const graph = useModeGraph({ activeMode, modes, online, launched, roleParams,
     canvasAgents: agents, canvasEdges: edges, canvasCaption: caption, liveAgents: activeAgents });
 
@@ -188,8 +191,10 @@ export default function Workspace({
           onPick={switchSession} onOpen={onRefreshHistory}
         />
         <button type="button" className="cf-btn cf-btn--light" onClick={onLaunch}
-          title={unreachable ? 'The proxy is offline — start it to launch' : undefined}
-          disabled={!onLaunch || deploying || unreachable || (launched && !pendingEdits) || agents.length === 0}>
+          title={unreachable ? 'The proxy is offline — start it to launch'
+            : (backendProblems[0] ? `${backendProblems[0].agent}: ${backendProblems[0].message}` : undefined)}
+          disabled={!onLaunch || deploying || unreachable || backendProblems.length > 0
+            || (launched && !pendingEdits) || agents.length === 0}>
           {deploying ? 'Launching…' : <>🚀 Launch Agent Swarm</>}
         </button>
         <button type="button" className="cf-btn cf-btn--ghost cf-btn--danger" onClick={onShutdown}
@@ -202,14 +207,10 @@ export default function Workspace({
       </div>
 
       <PendingEditsNotice count={pendingEdits} onDiscard={onDiscardEdits} />
-      {(deploying || deployStatus === 'error') && (
-        deployStatus === 'error'
-          ? <p className="cf-deploy-status cf-deploy-status--error">Launch error: {deployMsg}</p>
-          : <DeployProgress label="Starting servers…" />
-      )}
-      {launchError && deployStatus !== 'error' && !deploying && (
-        <p className="cf-deploy-status cf-deploy-status--error">Launch error: {launchError}</p>
-      )}
+      <BackendMismatchNotice problems={backendProblems} models={models} error={unjudged} />
+      {deployStatus === 'error' || (launchError && !deploying)
+        ? <p className="cf-deploy-status cf-deploy-status--error">Launch error: {deployMsg || launchError}</p>
+        : deploying && <DeployProgress label="Starting servers…" />}
       {shutdownError && (
         <p className="cf-deploy-status cf-deploy-status--error">Shutdown error: {shutdownError}</p>
       )}

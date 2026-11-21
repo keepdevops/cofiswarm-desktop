@@ -23,7 +23,7 @@ export { fetchModels, fetchSwarmConfig, invalidateModelsCache } from './swarmApi
 
 // Launch, status, logs and shutdown (configureApi.js)
 export { configureSwarm, fetchConfigureStatus, fetchLogs } from './swarmApi';
-export { fetchSwarmStatus, saveRoster, shutdownSwarm, planConfigure } from './configureApi';
+export { fetchSwarmStatus, saveRoster, shutdownSwarm, planConfigure, autotuneRoster } from './configureApi';
 
 // Agents, history and modes (agentsApi.js, modesApi.js)
 export { fetchAgents, fetchHistory, fetchModes, setActiveMode } from './swarmApi';

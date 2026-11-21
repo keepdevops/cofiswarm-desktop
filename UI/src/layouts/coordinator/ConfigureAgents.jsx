@@ -15,8 +15,8 @@ import ConfigureRoster from './ConfigureRoster';
 import GraphToolbar from './GraphToolbar';
 import StackEngineSelect from './StackEngineSelect';
 import { unknownModels } from './coordinatorAutotuneKeys';
-import { withBackend } from './backendModelCheck';
-import { useConfigurePreview } from './useConfigurePreview';
+import { withBackend, modelForBackend } from './backendModelCheck';
+import { usePreviewOr } from './useConfigurePreview';
 import BackendMismatchNotice from './BackendMismatchNotice';
 
 let seq = 100;
@@ -34,7 +34,7 @@ export default function ConfigureAgents({
   autotune = null, tunedPlan = null, onAutotune, onReloadModels, kvReadings = [],
   showRounds = false, rounds = 2, onRoundsChange,
   savedGraphs = [], loadedGraphName = null, onSaveGraph, onLoadGraph, onDeleteGraph,
-  launchTarget = null, presetsFetched = true, online = true,
+  launchTarget = null, presetsFetched = true, online = true, planState = null,
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -149,13 +149,16 @@ export default function ConfigureAgents({
     setPending(null);
   }, [onRestoreDefaults, setPending]);
 
-  // Stack-wide engine change: rewrite every agent's backend. The model stays as
-  // it is on purpose — models are per-engine (vLLM needs safetensors, llama.cpp
-  // needs GGUF) and silently clearing them would discard the operator's choices.
-  // The selector says to re-check assignments instead.
+  // Stack-wide engine: rewrite every backend and pick a catalogue model that
+  // engine can load (GGUF vs a weight directory). Re-clicking remaps too.
   const selectEngine = useCallback((engineId) => {
-    setAgents((prev) => prev.map((a) => (a.backend === engineId ? a : { ...a, backend: engineId })));
-  }, [setAgents]);
+    setAgents((prev) => prev.map((a) => {
+      const next = { ...a, backend: engineId };
+      const path = modelForBackend(a.model, engineId, models);
+      if (path) next.model = path;
+      return next;
+    }));
+  }, [setAgents, models]);
 
   const saveAgent = useCallback((draft) => {
     pendingNewRef.current = null;
@@ -188,7 +191,7 @@ export default function ConfigureAgents({
       agents.filter((a) => missingModels.has(a.id)).map((a) => `${a.name} → ${a.model}`));
   }, [missingModels, agents]);
   const { preview, problems: planProblems, budget, offline, loading, refused, unjudged, error: planError } =
-    useConfigurePreview(agents, online);
+    usePreviewOr(planState, agents, online);
   const backendProblems = useMemo(() => withBackend(planProblems, agents), [planProblems, agents]);
 
   return (
@@ -199,10 +202,8 @@ export default function ConfigureAgents({
         </h1>
         <div className="cf-configure__actions">
           <button type="button" className="cf-btn cf-btn--light" onClick={onLaunch}
-            disabled={launching || agents.length === 0}>
-            {launching || deployStatus === 'deploying'
-              ? 'Launching…'
-              : <>Workspace Prompt <span aria-hidden="true">→</span></>}
+            disabled={agents.length === 0}>
+            <>Workspace Prompt <span aria-hidden="true">→</span></>
           </button>
         </div>
       </div>

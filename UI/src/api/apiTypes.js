@@ -141,3 +141,12 @@ export function isConfigureBudget(value) {
         && (g.agents === undefined || (Array.isArray(g.agents) && g.agents.every((n) => typeof n === 'string'))))
     && (value.reason === undefined || typeof value.reason === 'string');
 }
+
+/** @returns {value is {tuned: object, landing_gb: number, band: string, reason: string}} */
+export function isAutotunePlan(value) {
+  return isObject(value) && isObject(value.tuned) && finite(value.landing_gb)
+    && typeof value.band === 'string' && typeof value.reason === 'string'
+    && Object.values(value.tuned).every(
+      (c) => isObject(c) && (c.context === undefined || Number.isInteger(c.context))
+        && (c.model === undefined || typeof c.model === 'string'));
+}

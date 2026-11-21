@@ -13,8 +13,7 @@ import { REASON_MAP_NOT_IN } from './coordinatorAutotuneGate';
  *  - offline: the proxy could not be reached, so any budget is not shown.
  *  - refused / error: the proxy already refused this roster on memory (and why).
  *  - loading: a newer plan is in flight; the band is kept but marked "updating".
- *  - autotune: autotuneContexts() result ({ feasible, alreadyUnder, afterGb,
- *    perGroupChanges, advice }).
+ *  - autotune: proxy POST /api/configure/autotune, mapped for the table.
  *  - tunedPlan: sticky snapshot of the last non-empty tune plan, so the table
  *    stays up after applying (which drops risk to LOW). Same shape as autotune.
  *  - onAutotune: apply the tuned contexts. onRestore: revert to defaults.
@@ -32,10 +31,14 @@ function TuneTable({ plan }) {
     <div className="cf-risk__tablewrap">
       <table className="cf-risk__table">
         <caption className="cf-risk__caption">
-          Auto-tune adjusts {plan.perGroupChanges.length} group
-          {plan.perGroupChanges.length > 1 ? 's' : ''}
-          {swaps > 0 && ` (${swaps} moved to a smaller model)`}, landing at
-          {' '}~{plan.afterGb.toFixed(1)} GB (UI estimate).
+          {plan.fromProxy
+            ? `Auto-tune adjusts ${plan.perGroupChanges.length} group${plan.perGroupChanges.length > 1 ? 's' : ''} to the context the proxy will run (~${plan.afterGb.toFixed(1)} GB projected).`
+            : <>
+              Auto-tune adjusts {plan.perGroupChanges.length} group
+              {plan.perGroupChanges.length > 1 ? 's' : ''}
+              {swaps > 0 && ` (${swaps} moved to a smaller model)`}, landing at
+              {' '}~{plan.afterGb.toFixed(1)} GB (UI estimate).
+            </>}
         </caption>
         <thead>
           <tr>

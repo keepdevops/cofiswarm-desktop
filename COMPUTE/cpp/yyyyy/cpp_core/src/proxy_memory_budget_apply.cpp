@@ -86,7 +86,9 @@ std::string short_model(const std::string& p) {
 
 }  // namespace
 
-std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log, json* budget) {
+std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log, json* budget,
+                                      std::vector<Group>* groups_out,
+                                      std::map<std::string, Pool>* pools_out) {
     const char* off = std::getenv("MATRIX_MEMORY_BUDGET");
     if (off && (std::string(off) == "off" || std::string(off) == "0")) {
         if (log) std::cout << "[Budget] MATRIX_MEMORY_BUDGET=off — roster context and cache used as-is\n";
@@ -193,6 +195,8 @@ std::string proxy_apply_memory_budget(std::map<int, PortGroup>& pgs, bool log, j
         groups.push_back(b);
     }
     if (groups.empty() && reserved.empty()) return "";
+    if (groups_out) *groups_out = groups;
+    if (pools_out) *pools_out = pools;
 
     const Plan plan = plan_memory_budget(groups, pools);
     if (budget) *budget = report(plan, pools, groups, reserved);

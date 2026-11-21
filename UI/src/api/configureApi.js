@@ -1,6 +1,6 @@
 import { invalidateModelsCache, coalesce } from './base';
 import { send } from './httpClient';
-import { isConfigurePlan, isProblemList, isConfigureBudget } from './apiTypes';
+import { isConfigurePlan, isProblemList, isConfigureBudget, isAutotunePlan } from './apiTypes';
 
 /** Timeout for configure (server waits up to 240s; allow a bit more for slow responses) */
 const CONFIGURE_TIMEOUT_MS = 270000;
@@ -141,6 +141,48 @@ export async function planConfigure(agents) {
     delete out.budget;
   }
   return out;
+}
+
+/**
+ * POST /api/configure/autotune — the proxy's context/model proposal for `agents`.
+ * `mode` is "fit" (land in the low band) or "fill" (give agents with no context
+ * a window that stays in the low band).
+ */
+export async function autotuneRoster(agents, mode = 'fit') {
+  if (!Array.isArray(agents) || agents.length === 0) {
+    throw new Error('No agents to auto-tune.');
+  }
+  if (mode !== 'fit' && mode !== 'fill') {
+    throw new Error('Auto-tune mode must be fit or fill.');
+  }
+  let response;
+  try {
+    response = await send('/configure/autotune', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agents, mode }),
+    });
+  } catch (e) {
+    console.error('[configureApi] autotune request failed — is the proxy running?', e);
+    const offline = new Error('Cannot reach the proxy to auto-tune — is it running?');
+    offline.offline = true;
+    throw offline;
+  }
+  if (!response.ok) {
+    const err = await response.json().catch((parseErr) => {
+      console.error('[configureApi] autotune error body was not JSON:', parseErr);
+      return {};
+    });
+    const msg = err.error || `Auto-tune failed: HTTP ${response.status}`;
+    console.error('[configureApi] autotune rejected:', msg);
+    throw new Error(msg);
+  }
+  const body = await response.json();
+  if (!isAutotunePlan(body)) {
+    console.error('[configureApi] autotune has an unexpected shape:', body);
+    throw new Error('Auto-tune failed: unexpected answer from the proxy');
+  }
+  return body;
 }
 
 /** Poll per-port launch progress while a configure is running. */

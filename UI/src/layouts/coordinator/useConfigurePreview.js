@@ -41,7 +41,7 @@ const OFFLINE = { ...NONE, offline: true, error: 'The proxy is offline.' };
  * The call is debounced; a newer roster's answer wins over a slower older one.
  * Never invent numbers: when the proxy is unreachable, the last answer is dropped.
  */
-export function useConfigurePreview(agents, online = true) {
+export function useConfigurePreview(agents, online = true, enabled = true) {
   const [state, setState] = useState(NONE);
   const latest = useRef(0);
   const wasDown = useRef(false);
@@ -52,6 +52,7 @@ export function useConfigurePreview(agents, online = true) {
   const down = online === false;
 
   useEffect(() => {
+    if (!enabled) return undefined;
     const ticket = ++latest.current;
     if (down) {
       wasDown.current = true;
@@ -91,7 +92,13 @@ export function useConfigurePreview(agents, online = true) {
     timer = setTimeout(run, delay);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` is `agents` by content
-  }, [key, down]);
+  }, [key, down, enabled]);
 
   return state;
+}
+
+/** The parent's plan when it has one, otherwise this component asks itself. */
+export function usePreviewOr(external, agents, online) {
+  const own = useConfigurePreview(agents, online, external == null);
+  return external || own;
 }

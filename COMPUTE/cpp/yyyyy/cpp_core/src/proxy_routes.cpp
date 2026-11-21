@@ -4,6 +4,7 @@
 #include "proxy_routes_system.h"
 #include "proxy_routes_logs.h"
 #include "proxy_configure_plan.h"
+#include "proxy_configure_autotune.h"
 #include "proxy_configure.h"
 #include "proxy_configure_health.h"
 #include "proxy_shutdown_swarm.h"
@@ -90,6 +91,20 @@ void register_proxy_routes(httplib::Server& svr, const std::string& proj_root) {
             res.set_content(result.body.dump(), "application/json");
         } catch (const std::exception& e) {
             std::cerr << "[Plan] Error: " << e.what() << "\n";
+            res.status = 500;
+            res.set_content(json{{"error", std::string(e.what())}}.dump(), "application/json");
+        }
+    });
+
+    svr.Post("/api/configure/autotune", [&proj_root](const httplib::Request& req, httplib::Response& res) {
+        json body;
+        if (!http_body::parse_object(req, res, body, "configure/autotune")) return;
+        try {
+            auto result = proxy_configure_autotune(body, proj_root);
+            res.status = result.http_status;
+            res.set_content(result.body.dump(), "application/json");
+        } catch (const std::exception& e) {
+            std::cerr << "[Autotune] Error: " << e.what() << "\n";
             res.status = 500;
             res.set_content(json{{"error", std::string(e.what())}}.dump(), "application/json");
         }

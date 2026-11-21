@@ -48,8 +48,8 @@ export default function StackEngineSelect({ agents, onSelect, disabled = false }
         {active === 'mixed'
           ? `Mixed across ${count} agents — each engine reserves its own VRAM, so `
             + 'this only fits a card with room for both.'
-          : `All ${count} agents run on this engine. Switching rewrites every agent; `
-            + 'models are per-engine, so re-check model assignments after.'}
+          : `All ${count} agents run on this engine. Switching remaps each agent to a `
+            + 'model this engine can load.'}
       </span>
     </div>
   );

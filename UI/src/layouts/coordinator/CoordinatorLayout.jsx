@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import './coordinator.css';
 import { useAutotune } from './useAutotune';
-import { memoryMapReady } from './coordinatorAutotuneGate';
+import { useConfigurePreview } from './useConfigurePreview';
 import CoordinatorHeader from './CoordinatorHeader';
 import CoordinatorHelp from './CoordinatorHelp';
 import ConfigureAgents from './ConfigureAgents';
@@ -30,7 +30,7 @@ const STEPS = { CONFIGURE: 'configure', WORKSPACE: 'workspace' };
  */
 export default function CoordinatorLayout(props) {
   const {
-    online, onlineKnown = true, activeAgents = [], hostMemory, activeMode, modes = [], onModeChange, onDeployed,
+    online, onlineKnown = true, activeAgents = [], activeMode, modes = [], onModeChange, onDeployed,
     kvReadings, kvHistory, responses, finalAnswer, loading, error, currentSession, lastMeta,
     stageOutputs, history, onSubmit, onStop, onRefreshHistory, onClearSession, onSwitchSession,
     theme, onSetTheme, showHelp, onOpenHelp, onCloseHelp,
@@ -46,7 +46,7 @@ export default function CoordinatorLayout(props) {
   const {
     agents, setAgents, editAgents, edges, setEdges, editEdges, rosterReady,
     applyTopology, appliedPatternRef, bumpGraphEpoch, graphEpochNow,
-    pendingEdits, discardEdits, markSaved, fillAgents, baseAgents,
+    pendingEdits, discardEdits, markSaved, baseAgents,
   } = useLiveRoster({
     online, onlineKnown, pattern,
     roles: brewConfig.roles, roleModels: brewConfig.roleModels,
@@ -74,15 +74,14 @@ export default function CoordinatorLayout(props) {
     setLoadedName(null);
   }, [setLoadedName]);
 
-  // Auto-tune: the live plan, the apply, the sticky (and self-invalidating)
-  // result table, and the upward auto-fill all live in useAutotune. Its inputs
-  // feed the tune. (The advisor's band and the launch gate are the proxy's plan.)
+  // One plan for the panels and for auto-tune. Children render this instead of
+  // asking again. Auto-tune proposes the proxy's contexts, not a local estimate.
+  const planState = useConfigurePreview(agents, online);
   const {
     autotune, applyAutotune, tunedPlan, clearTunedPlan,
     editProposal, dropProposal, appendProposal,
   } = useAutotune({
-    agents, setAgents, fillAgents, models: brewConfig.models,
-    hostMemory, activeMode, deployedAgents: activeAgents,
+    agents, setAgents, models: brewConfig.models, budget: planState.budget,
   });
 
   // Rounds control only when the drawn edges contain a feedback loop.
@@ -216,7 +215,7 @@ export default function CoordinatorLayout(props) {
           deployMsg={statusMsg}
           launchError={launchError}
           caption={PATTERN_CAPTIONS[pattern] || ''}
-          autotune={autotune} online={online}
+          autotune={autotune} online={online} planState={planState}
           tunedPlan={tunedPlan}
           onAutotune={applyAutotune}
           kvReadings={kvReadings}
@@ -281,12 +280,13 @@ export default function CoordinatorLayout(props) {
           shutdownError={shutdownError}
           autotunePlan={autotune}
           models={modelCatalog}
-          mapReady={memoryMapReady(hostMemory)}
+          mapReady={planState.budget?.host_known === true}
           onEditProposal={editProposal}
           onDropProposal={dropProposal}
           onAppendProposal={appendProposal}
           onApplyAutotune={applyAutotune}
           createdGraph={createdGraph}
+          planState={planState}
         />
       )}
     </div>
