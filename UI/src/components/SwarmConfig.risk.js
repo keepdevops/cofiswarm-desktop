@@ -4,7 +4,7 @@ import { buildRiskGroups, scoreGroups, mlxModelRam, modelWeightRam } from './Swa
 // ── Fallback tier ────────────────────────────────────────────────────────────
 // Used ONLY when the live host reading is unavailable. These three are one
 // coherent set and must be re-tiered together — lowering the total alone makes
-// estimateDeployedRamGb() report a baseline larger than the budget and flag a
+// the estimator report a baseline larger than the budget and flag a
 // minimal roster as OOM-bound. Prefer resolveRamBudget()/hostMemory.total_gb;
 // this tier is what we assume when /api/health is down.
 //

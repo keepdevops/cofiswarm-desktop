@@ -58,6 +58,31 @@
  * @property {PlannedServer[]} servers
  * @property {number[]} stop          running ports the launch would stop
  * @property {{agent: string, field: string, message: string}[]} [problems] backend/model refusals
+ * @property {ConfigureBudget} [budget] the proxy's memory budget for the roster
+ */
+
+/**
+ * @typedef {Object} BudgetGroup  one server's share of the memory budget
+ * @property {number} port
+ * @property {string} pool
+ * @property {number} weights_gb      raw weight file size, NOT the pool's weights
+ * @property {number} kv_gb
+ * @property {number} ctx             context after the budget
+ * @property {number} requested_ctx
+ * @property {boolean} shrunk
+ * @property {string} note
+ */
+
+/**
+ * @typedef {Object} ConfigureBudget  the proxy's memory verdict on a roster
+ * @property {'low'|'medium'|'high'} band
+ * @property {boolean} host_known     false: the proxy could not measure this host
+ * @property {'vram'|'ram'|''} tight_pool
+ * @property {number} projected_gb
+ * @property {number} budget_gb
+ * @property {Record<string, {usable_gb: number, weights_gb: number, kv_gb: number}>} pools
+ *   pool totals (weights include reserved memory and per-server overhead)
+ * @property {BudgetGroup[]} groups
  */
 
 /** @returns {value is Record<string, unknown>} */
@@ -91,4 +116,18 @@ export function isConfigurePlan(value) {
   return isObject(value) && Array.isArray(value.servers) && Array.isArray(value.stop)
     && value.servers.every((s) => isObject(s) && Number.isInteger(s.port) && Array.isArray(s.agents))
     && (value.problems === undefined || isProblemList(value.problems));
+}
+
+const BANDS = ['low', 'medium', 'high'];
+const finite = (n) => typeof n === 'number' && Number.isFinite(n);
+
+/** @returns {value is ConfigureBudget} */
+export function isConfigureBudget(value) {
+  return isObject(value) && BANDS.includes(value.band) && typeof value.host_known === 'boolean'
+    && typeof value.tight_pool === 'string' && finite(value.projected_gb) && finite(value.budget_gb)
+    && isObject(value.pools) && Object.values(value.pools).every(
+      (p) => isObject(p) && finite(p.usable_gb) && finite(p.weights_gb) && finite(p.kv_gb))
+    && Array.isArray(value.groups) && value.groups.every(
+      (g) => isObject(g) && Number.isInteger(g.port) && typeof g.pool === 'string'
+        && finite(g.weights_gb) && finite(g.kv_gb) && finite(g.ctx));
 }

@@ -12,6 +12,7 @@ import WorkspaceModeBadge from './WorkspaceModeBadge';
 import OrchestrationBar, { modeParamsOpts } from './OrchestrationBar';
 import LivePathways from './LivePathways';
 import { useModeGraph } from './useModeGraph';
+import { useConfigurePreview } from './useConfigurePreview';
 import { useReplyEdits } from './useReplyEdits';
 import { useLiveRunCommit } from './useLiveRunCommit';
 import { contextLabel, greeting, joinAgentReplies, useCreatedGraphReset, shortSessionId } from './workspaceSession';
@@ -26,7 +27,7 @@ import { contextLabel, greeting, joinAgentReplies, useCreatedGraphReset, shortSe
 export default function Workspace({
   patternName, activeMode = null, modes = [], agents, edges = [], caption = '', online, activeAgents = [],
   kvReadings = [], kvHistory = new Map(),
-  responses, finalAnswer, loading, stageOutputs, error, currentSession, risk = null,
+  responses, finalAnswer, loading, stageOutputs, error, currentSession,
   history = [], onSubmit, onStop, onRefreshHistory, onConfigure, onClearSession, onSwitchSession, onModeChange,
   pendingEdits = 0, onDiscardEdits, onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
   onShutdown, shuttingDown = false, shutdownError = null,
@@ -159,6 +160,8 @@ export default function Workspace({
   const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
   const liveLabel = online ? '↻ LIVE' : '○ OFFLINE';
   const deploying = launching || deployStatus === 'deploying';
+  // One plan per roster change; with the proxy unreachable Launch has nothing to ask.
+  const { preview, budget, offline } = useConfigurePreview(agents);
   // The DAG follows the Orchestration dropdown, not just what Launch deployed.
   const graph = useModeGraph({ activeMode, modes, online, launched, roleParams,
     canvasAgents: agents, canvasEdges: edges, canvasCaption: caption, liveAgents: activeAgents });
@@ -186,7 +189,8 @@ export default function Workspace({
           onPick={switchSession} onOpen={onRefreshHistory}
         />
         <button type="button" className="cf-btn cf-btn--light" onClick={onLaunch}
-          disabled={!onLaunch || deploying || (launched && !pendingEdits) || agents.length === 0}>
+          title={offline ? 'The proxy is offline — start it to launch' : undefined}
+          disabled={!onLaunch || deploying || offline || (launched && !pendingEdits) || agents.length === 0}>
           {deploying ? 'Launching…' : <>🚀 Launch Agent Swarm</>}
         </button>
         <button type="button" className="cf-btn cf-btn--ghost cf-btn--danger" onClick={onShutdown}
@@ -284,7 +288,8 @@ export default function Workspace({
             onChange={onEditProposal} onDelete={onDropProposal}
             onAppend={onAppendProposal} onApply={onApplyAutotune}
           />
-          <CoordinatorMemoryPanel risk={risk} kvReadings={kvReadings} />
+          <CoordinatorMemoryPanel budget={budget} offline={offline} servers={preview?.servers}
+            kvReadings={kvReadings} />
           <KvSlotsPanel active={kvReadings.length > 0} />
           <WorkspaceAgents roster={roster} kvReadings={kvReadings} kvHistory={kvHistory} />
         </div>

@@ -3,7 +3,7 @@ import {
   fetchSwarmConfig, fetchModels, fetchAgents, invalidateModelsCache,
 } from '../api/client';
 import { PROFILE_CUSTOM, PROFILE_SAFE } from '../components/SwarmConfig.helpers';
-import { computeRiskEstimate, resolveRamBudget } from '../components/SwarmConfig.risk';
+import { resolveRamBudget } from '../components/SwarmConfig.risk';
 import { useBrewRoleHandlers } from './useBrewRoleHandlers';
 
 /**
@@ -171,11 +171,6 @@ export function useBrewConfig({ activeAgents, hostMemory, activeMode }) {
     setEngine, setRoles, setSelected, setRoleModels, setActiveProfile,
   });
 
-  const riskEstimate = useMemo(
-    () => computeRiskEstimate(roles, selected, roleModels, models, hostMemory, activeMode, activeAgents),
-    [roles, selected, roleModels, models, hostMemory, activeMode, activeAgents],
-  );
-
   const canDeploy  = selected.size > 0 && Array.from(selected).some(n => roleModels[n]);
   const agentCount = selected.size;
   const rosterPct  = Math.min(100, (agentCount / Math.max(roles.length, 1)) * 100);
@@ -185,7 +180,7 @@ export function useBrewConfig({ activeAgents, hostMemory, activeMode }) {
     engine, activeProfile, editingAgent, setEditingAgent,
     loadError, setLoadError, configLoaded, loadRetries, setLoadRetries, invalidateModelsCache,
     reloadConfig,
-    engineModels, riskEstimate, profileFit,
+    engineModels, profileFit,
     canDeploy, agentCount, rosterPct,
     ...handlers,
   };

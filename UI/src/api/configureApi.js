@@ -1,6 +1,6 @@
 import { invalidateModelsCache, coalesce } from './base';
 import { send } from './httpClient';
-import { isConfigurePlan, isProblemList } from './apiTypes';
+import { isConfigurePlan, isProblemList, isConfigureBudget } from './apiTypes';
 
 /** Timeout for configure (server waits up to 240s; allow a bit more for slow responses) */
 const CONFIGURE_TIMEOUT_MS = 270000;
@@ -101,7 +101,9 @@ export async function planConfigure(agents) {
     });
   } catch (e) {
     console.error('[configureApi] plan request failed — is the proxy running?', e);
-    throw new Error('Cannot reach the proxy to plan the launch — is it running?');
+    const offline = new Error('Cannot reach the proxy to plan the launch — is it running?');
+    offline.offline = true; // no answer at all, as opposed to a refusal
+    throw offline;
   }
   if (!response.ok) {
     const err = await response.json().catch((parseErr) => {
@@ -114,6 +116,11 @@ export async function planConfigure(agents) {
     // The proxy judges backend/model before it builds, so a refusal still
     // carries the verdict (when it is well-formed).
     if (isProblemList(err.problems)) ex.problems = err.problems;
+    // The memory 422 still says how much it needed.
+    if (err.budget !== undefined) {
+      if (isConfigureBudget(err.budget)) ex.budget = err.budget;
+      else console.error('[configureApi] plan refusal has a malformed budget:', err.budget);
+    }
     throw ex;
   }
   const plan = await response.json();
@@ -121,11 +128,18 @@ export async function planConfigure(agents) {
     console.error('[configureApi] plan has an unexpected shape:', plan);
     throw new Error('Planning the launch failed: unexpected answer from the proxy');
   }
+  const out = { ...plan };
   if (plan.problems === undefined) {
     console.warn('[configureApi] proxy too old to judge backend/model: plan has no problems field');
-    return { ...plan, problems: [] };
+    out.problems = [];
   }
-  return plan;
+  if (plan.budget === undefined) {
+    console.warn('[configureApi] proxy too old to report a memory budget: plan has no budget field');
+  } else if (!isConfigureBudget(plan.budget)) {
+    console.error('[configureApi] plan has a malformed budget:', plan.budget);
+    delete out.budget;
+  }
+  return out;
 }
 
 /** Poll per-port launch progress while a configure is running. */

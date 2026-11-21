@@ -1,25 +1,11 @@
 import {
-  RAM_MODEL_GB,
-  RAM_OS_GB,
   getRiskBand,
   resolveRamBudget,
   riskBandId,
 } from '../components/SwarmConfig.risk';
 import { getModeMemoryWeight } from './modeManifest';
 
-// Per deployed agent beyond the baseline pair (architect + programmer).
-const RAM_PER_EXTRA_AGENT_GB = 0.75;
-const BASELINE_AGENT_COUNT = 2;
 const KV_USAGE_WARN = 0.85;
-
-/** Heuristic unified-memory estimate from live roster + orchestration mode. */
-export function estimateDeployedRamGb(activeAgents, activeMode) {
-  const count = Array.isArray(activeAgents) ? activeAgents.length : 0;
-  const extra = Math.max(0, count - BASELINE_AGENT_COUNT);
-  const modeWeight = getModeMemoryWeight(activeMode);
-  const modeOverhead = (modeWeight - 1) * 1.5;
-  return RAM_MODEL_GB + RAM_OS_GB + extra * RAM_PER_EXTRA_AGENT_GB + modeOverhead;
-}
 
 /** KV slot pressure (llama-server) — distinct from system RAM. */
 export function maxKvUsage(kvReadings) {
@@ -30,29 +16,30 @@ export function maxKvUsage(kvReadings) {
   return Math.max(...live.map(r => r.usage));
 }
 
-/** RAM GB for banding — prefers live host snapshot when available. */
-export function resolveRamGb({ activeAgents, activeMode, hostMemory }) {
+/**
+ * RAM GB for banding: the live host reading only. With no reading there is no
+ * number (`ramGb` null, source 'unknown'); the UI does not guess one — the
+ * proxy's plan budget is the projection.
+ */
+export function resolveRamGb({ hostMemory }) {
   if (hostMemory?.ok && Number.isFinite(hostMemory.used_gb))
     return { ramGb: hostMemory.used_gb, ramSource: 'host' };
-  return {
-    ramGb: estimateDeployedRamGb(activeAgents, activeMode),
-    ramSource: 'estimate',
-  };
+  return { ramGb: null, ramSource: 'unknown' };
 }
 
 export function assessMemoryPressure({ activeAgents = [], activeMode, kvReadings = [], hostMemory = null }) {
   const agentCount = activeAgents.length;
-  const { ramGb, ramSource } = resolveRamGb({ activeAgents, activeMode, hostMemory });
+  const { ramGb, ramSource } = resolveRamGb({ hostMemory });
   // Band against THIS host's RAM when we can read it. Previously this banded
   // every machine against the 36 GB fallback, so an 11 GB host was told a
   // 30 GB projection was comfortable.
   const { ramTotalGb, budgetVerified, warnGb, blockGb } = resolveRamBudget(hostMemory);
-  const band = getRiskBand(ramGb, ramTotalGb, budgetVerified);
-  const bandId = riskBandId(band);
+  const band = getRiskBand(ramGb ?? 0, ramTotalGb, budgetVerified);
+  const bandId = ramGb == null ? 'low' : riskBandId(band);
   const kvMax = maxKvUsage(kvReadings);
   const modeWeight = getModeMemoryWeight(activeMode);
   const heavyMode = modeWeight >= 2;
-  const ramLabel = ramSource === 'host' ? 'System RAM' : 'RAM estimate';
+  const ramLabel = 'System RAM'; // only a live host reading is ever banded
   // Never name the fallback tier as this machine's size.
   const onHost = budgetVerified ? `on ${ramTotalGb.toFixed(0)}GB machine` : 'on this machine (memory size unknown)';
   const onBudget = budgetVerified ? `on ${ramTotalGb.toFixed(0)}GB budget` : '(memory size unknown)';

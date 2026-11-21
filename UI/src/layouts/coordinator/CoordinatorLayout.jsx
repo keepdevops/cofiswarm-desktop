@@ -15,7 +15,6 @@ import { isNewNamedGraph, launchTarget } from './coordinatorLaunchTarget';
 import { PATTERN_CAPTIONS, graphHasCycle as hasCycle } from './coordinatorTopology';
 import { useLiveRoster } from './useLiveRoster';
 import { useSwarmLaunch } from './useSwarmLaunch';
-import { useWizardRisk } from './useWizardRisk';
 import RosterStatus from './RosterStatus';
 
 const STEPS = { CONFIGURE: 'configure', WORKSPACE: 'workspace' };
@@ -58,10 +57,6 @@ export default function CoordinatorLayout(props) {
   const { status: deployStatus, statusMsg, deploy, reset } =
     useDeploy({ onDeployed });
 
-  const wizardRisk = useWizardRisk({
-    agents, models: brewConfig.models, hostMemory, activeMode, activeAgents,
-  });
-
   const { launch } = useCoordinatorWiring({
     brewConfig, deploy, onModeChange,
   });
@@ -81,8 +76,7 @@ export default function CoordinatorLayout(props) {
 
   // Auto-tune: the live plan, the apply, the sticky (and self-invalidating)
   // result table, and the upward auto-fill all live in useAutotune. Its inputs
-  // mirror wizardRisk exactly so the advisor and its tune agree. (The launch
-  // gate is the proxy plan, not this estimate.)
+  // feed the tune. (The advisor's band and the launch gate are the proxy's plan.)
   const {
     autotune, applyAutotune, tunedPlan, clearTunedPlan,
     editProposal, dropProposal, appendProposal,
@@ -222,7 +216,6 @@ export default function CoordinatorLayout(props) {
           deployMsg={statusMsg}
           launchError={launchError}
           caption={PATTERN_CAPTIONS[pattern] || ''}
-          risk={wizardRisk}
           autotune={autotune}
           tunedPlan={tunedPlan}
           onAutotune={applyAutotune}
@@ -263,7 +256,6 @@ export default function CoordinatorLayout(props) {
           activeAgents={activeAgents}
           kvReadings={kvReadings}
           kvHistory={kvHistory}
-          risk={wizardRisk}
           responses={responses}
           finalAnswer={finalAnswer}
           loading={loading}

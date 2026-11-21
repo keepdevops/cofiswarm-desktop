@@ -2,44 +2,26 @@ import React from 'react';
 import { usagePct } from './metricHistory';
 
 /**
- * Per-model-group memory panel for the Choose Coordinator Agents step. Always
- * on (unlike RiskAdvisor, which only appears under memory pressure): it shows
- * what each model group costs now and what dropping it would reclaim, plus a
- * live KV-fill bar per server while a run streams. Presentational only —
- * `cf-*` design tokens, no hardcoded colors.
+ * Per-server memory panel for the Choose Coordinator Agents step. Always on
+ * (unlike RiskAdvisor, which only appears under memory pressure): it shows the
+ * proxy's `budget` for the roster, plus a live KV-fill bar per server while a
+ * run streams. Presentational only — `cf-*` design tokens, no hardcoded colors.
+ * Nothing is estimated here: pool totals come from `pools` (they include
+ * reserved memory and per-server overhead, so group weights must NOT be summed
+ * into them), per-server rows from `groups`.
  *
  * Live KV reuses the app-wide `/api/pressure` feed (kvReadings) rather than a
- * second poller: each reading carries { port, names, usage, slots_busy,
- * slots_total }. A group matches the reading whose `names` overlap its agents.
+ * second poller: each reading carries { port, usage, slots_busy, slots_total }.
+ * A group matches the reading on its port.
  *
  * Props:
- *  - risk: computeRiskEstimate() result. Uses `groups` (each carrying weightGb,
- *    kvGb, reclaimGb, modelLabel, engine, parallel, agents), plus totalRamGb
- *    and ramTotalGb for the header projection.
+ *  - budget: the proxy's `budget` (ConfigureBudget; null = none yet).
+ *  - servers: the plan's servers, to name each group's model/backend/slots.
+ *  - offline: the proxy could not be reached; say so and show no numbers.
  *  - kvReadings: useKvPoller() readings array (per-port live KV usage).
  */
 
 const gb = (n) => `${(Number(n) || 0).toFixed(1)}G`;
-
-// Find the live reading for a group by intersecting agent names.
-function readingFor(group, kvReadings) {
-  if (!Array.isArray(kvReadings)) return null;
-  const agents = group.agents || [];
-  return kvReadings.find((r) => (r.names || []).some((n) => agents.includes(n))) || null;
-}
-
-// Effective KV GB: prefer the deployed server's ACTUAL allocated cache
-// (reading.kv_total tokens — already reflects the real --parallel and folding)
-// over the gate's agent-count projection. Reuses the estimator's own per-token
-// rate (g.kvGb / g.rawCtx) so units stay consistent; falls back to the
-// projection pre-launch or when kv_total is unavailable (e.g. MLX).
-function effectiveKvGb(g, reading) {
-  if (reading && reading.kv_total > 0 && g.rawCtx > 0) {
-    const rateGbPerTok = g.kvGb / g.rawCtx;
-    return reading.kv_total * rateGbPerTok;
-  }
-  return g.kvGb;
-}
 
 function LiveKv({ reading }) {
   const pct = reading ? usagePct(reading) : null; // null = unknown (MLX/down)
@@ -62,36 +44,57 @@ function LiveKv({ reading }) {
   );
 }
 
-export default function CoordinatorMemoryPanel({ risk, kvReadings = [] }) {
-  const groups = risk && Array.isArray(risk.groups) ? risk.groups : [];
-  if (groups.length === 0) return null;
+function Pools({ pools }) {
+  // A pool the proxy could not size (usable 0) says nothing; skip it.
+  const shown = Object.entries(pools || {}).filter(([, p]) => p.usable_gb > 0);
+  if (shown.length === 0) return null;
+  return (
+    <ul className="cf-mem__pools" aria-label="Memory pools">
+      {shown.map(([name, p]) => (
+        <li key={name}>
+          <strong>{name}</strong>: {p.weights_gb.toFixed(1)} GB weights + {p.kv_gb.toFixed(1)} GB KV
+          {' '}of {p.usable_gb.toFixed(1)} GB
+        </li>
+      ))}
+    </ul>
+  );
+}
 
+export default function CoordinatorMemoryPanel({ budget = null, servers = [], offline = false, kvReadings = [] }) {
+  if (offline) {
+    return (
+      <section className="cf-mem" aria-label="Per-model memory cost and reclaim">
+        <p className="cf-mem__note" role="status">
+          The proxy is offline, so memory cannot be planned. Start it to see the budget.
+        </p>
+      </section>
+    );
+  }
+  if (!budget) return null;
+  const groups = budget.groups;
+  if (!budget.host_known) {
+    return (
+      <section className="cf-mem" aria-label="Per-model memory cost and reclaim">
+        <p className="cf-mem__note" role="status">Memory budget unknown on this host</p>
+      </section>
+    );
+  }
+  if (groups.length === 0) return null;
   // Most-reclaimable first — that's the actionable order on a tight host.
-  const rows = [...groups].sort((a, b) => b.reclaimGb - a.reclaimGb);
-  // Unverified = the fallback tier, not this machine: no budget, no headroom.
-  const known = risk.budgetVerified !== false;
-  // With a GPU limit (Mac: Metal working set) the budget is that limit, and the
-  // projection is what the GPU must hold; otherwise total RAM vs the full projection.
-  const gpu = known && Number.isFinite(risk.gpuLimitGb) && Number.isFinite(risk.gpuUseGb);
-  const projectedGb = gpu ? risk.gpuUseGb : risk.totalRamGb;
-  const headroom = gpu ? risk.gpuLimitGb - risk.gpuUseGb
-    : known && risk.ramTotalGb != null && risk.totalRamGb != null
-      ? risk.ramTotalGb - risk.totalRamGb : null;
-  const budgetText = !known ? 'budget unknown'
-    : gpu ? `GPU limit ${risk.gpuLimitGb.toFixed(0)} GB${risk.gpuLimitSource ? ` (${risk.gpuLimitSource})` : ''} of ${risk.ramTotalGb.toFixed(0)} GB`
-      : `budget ${risk.ramTotalGb.toFixed(0)} GB`;
+  const rows = [...groups].sort((a, b) => (b.weights_gb + b.kv_gb) - (a.weights_gb + a.kv_gb));
+  const headroom = budget.budget_gb - budget.projected_gb;
+  const serverAt = (port) => servers.find((s) => s.port === port);
 
   return (
     <section className="cf-mem" aria-label="Per-model memory cost and reclaim">
       <div className="cf-mem__head">
         <h3 className="cf-mem__title">Memory by model group</h3>
-        {risk.totalRamGb != null && (
-          <span className="cf-mem__proj">
-            ~{projectedGb.toFixed(1)} GB projected · {budgetText}
-            {headroom != null && <> · ~{headroom.toFixed(1)} GB headroom</>}
-          </span>
-        )}
+        <span className="cf-mem__proj">
+          ~{budget.projected_gb.toFixed(1)} GB projected · budget {budget.budget_gb.toFixed(0)} GB
+          {' '}· ~{headroom.toFixed(1)} GB headroom
+        </span>
       </div>
+      <Pools pools={budget.pools} />
 
       <div className="cf-risk__tablewrap">
         <table className="cf-risk__table cf-mem__table">
@@ -100,29 +103,29 @@ export default function CoordinatorMemoryPanel({ risk, kvReadings = [] }) {
               <th scope="col">Group</th>
               <th scope="col" className="cf-risk__num">Weights</th>
               <th scope="col" className="cf-risk__num">KV</th>
+              <th scope="col" className="cf-risk__num">Context</th>
               <th scope="col" className="cf-risk__num">Drop frees</th>
               <th scope="col">Live KV</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((g) => {
-              const reading = readingFor(g, kvReadings);
-              const kv = effectiveKvGb(g, reading);
-              const live = reading && reading.kv_total > 0;
+              const server = serverAt(g.port);
+              const reading = Array.isArray(kvReadings)
+                ? kvReadings.find((r) => r.port === g.port) || null : null;
               return (
-                <tr key={g.key}>
+                <tr key={g.port}>
                   <td>
-                    <strong>{g.modelLabel}</strong>{' '}
-                    <span className="cf-risk__eng">[{g.engine}]</span>{' '}
-                    <span className="cf-mem__count" title={live ? `${reading.slots_total} live slots` : 'projected slots (not deployed)'}>
-                      ×{live ? reading.slots_total : g.parallel}
-                    </span>
+                    <strong>{server?.model || `port ${g.port}`}</strong>{' '}
+                    <span className="cf-risk__eng">[{server?.backend || g.pool}]</span>
+                    {server?.parallel != null && <>{' '}<span className="cf-mem__count">×{server.parallel}</span></>}
                   </td>
-                  <td className="cf-risk__num">{gb(g.weightGb)}</td>
-                  <td className="cf-risk__num" title={live ? 'actual allocated KV' : 'projected KV (not deployed)'}>
-                    {kv.toFixed(2)}G{live ? '' : '*'}
+                  <td className="cf-risk__num">{gb(g.weights_gb)}</td>
+                  <td className="cf-risk__num">{g.kv_gb.toFixed(2)}G</td>
+                  <td className="cf-risk__num" title={g.note || undefined}>
+                    {g.shrunk ? `${g.ctx} (asked ${g.requested_ctx})` : g.ctx}
                   </td>
-                  <td className="cf-risk__num cf-mem__reclaim">~{gb(g.weightGb + kv)}</td>
+                  <td className="cf-risk__num cf-mem__reclaim">~{gb(g.weights_gb + g.kv_gb)}</td>
                   <td><LiveKv reading={reading} /></td>
                 </tr>
               );
@@ -132,10 +135,9 @@ export default function CoordinatorMemoryPanel({ risk, kvReadings = [] }) {
       </div>
 
       <p className="cf-mem__note">
-        Weights dominate on a tight host — the biggest wins come from dropping a group
-        (frees its model’s weights), not lowering context. KV is the deployed server’s
-        actual allocated cache (<span className="cf-mem__count">*</span> = projected, not yet
-        deployed). “Drop frees” = weights + that group’s KV. Live KV is the running cache
+        The proxy sized this roster against {budget.tight_pool || 'the host'} memory. Weights
+        dominate on a tight host — the biggest wins come from dropping a group, not lowering
+        context. “Drop frees” = the group’s weight file + its KV. Live KV is the running cache
         fill (n/a for MLX).
       </p>
     </section>
