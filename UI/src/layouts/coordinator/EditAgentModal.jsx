@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { BACKENDS, shortModel } from './coordinatorData';
 import useDialogDismiss from '../../hooks/useDialogDismiss';
 import PromptField from './PromptField';
-import { modelBackendProblem, backendFixHint } from './backendModelCheck';
+import { backendFixHint } from './backendModelCheck';
+import { usePlanProblems } from './usePlanProblems';
 
 // The range POST /api/configure accepts (proxy_configure_agent_check.h), so an
 // edit the dialog allows never fails at Launch.
@@ -18,6 +19,8 @@ const CONTEXT_MAX = 262144;
 // no plan can ever route to.
 export const AGENT_NAME_RE = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 
+const NO_ROSTER = [];
+
 const toOption = (m) =>
   typeof m === 'string'
     ? { value: m, label: m }
@@ -29,12 +32,22 @@ const toOption = (m) =>
  * before committing; invalid saves surface an inline error rather than failing
  * silently.
  */
-export default function EditAgentModal({ agent, models, takenNames = [], onSave, onCancel }) {
+export default function EditAgentModal({ agent, models, roster = NO_ROSTER, takenNames = [], onSave, onCancel }) {
   const [draft, setDraft] = useState(agent);
   const [error, setError] = useState('');
 
   useEffect(() => { setDraft(agent); setError(''); }, [agent]);
   const dialogRef = useDialogDismiss(!!(agent && draft), onCancel);
+
+  // The proxy judges the whole draft roster (the edit substituted in), so the
+  // backend/model rule stays in one place; this dialog only shows its verdict
+  // on this agent. With the proxy unreachable no problem is shown.
+  const draftRoster = useMemo(() => {
+    if (!agent || !draft) return [];
+    const others = roster.filter((a) => a.id !== agent.id);
+    return [...others, draft];
+  }, [roster, agent, draft]);
+  const { problems } = usePlanProblems(draftRoster);
 
   if (!agent || !draft) return null;
 
@@ -54,7 +67,7 @@ export default function EditAgentModal({ agent, models, takenNames = [], onSave,
   const set = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }));
   // A backend that cannot load the chosen model fails the proxy pre-flight at
   // Launch; say so here, while the model can still be changed.
-  const mismatch = modelBackendProblem(draft.backend, draft.model);
+  const mismatch = problems.find((p) => p.agent === draft.name)?.message;
   const mismatchText = mismatch && `${mismatch} ${backendFixHint(draft.backend, catalog)}`;
 
   // Selecting a model also adopts its backend (an MLX dir vs a .gguf imply

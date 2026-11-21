@@ -94,8 +94,11 @@ export async function runDeploy({
   // never blocked by the UI's own estimate. The plan's real ports also drive
   // per-agent progress and the failure logs.
   let planned;
+  let planProblems = [];
   try {
-    planned = (await planConfigure(agents)).servers;
+    const plan = await planConfigure(agents);
+    planned = plan.servers;
+    planProblems = plan.problems || [];
   } catch (e) {
     console.error('[runDeploy] the proxy refused the launch plan:', e);
     setStatus('error');
@@ -103,6 +106,19 @@ export async function runDeploy({
     setAgentStatuses(new Map());
     if (deployingRef) deployingRef.current = false;
     return { ok: false, error: e };
+  }
+
+  // A backend that cannot load its model (the proxy's verdict, in `problems`)
+  // would 422 at configure; stop before anything is stopped or respawned and
+  // hand the problems to the caller, which words them with fix hints.
+  if (planProblems.length > 0) {
+    const text = planProblems.map((p) => `${p.agent}: ${p.message}`).join('; ');
+    console.error('[runDeploy] the proxy reports backend/model problems:', planProblems);
+    setStatus('error');
+    setStatusMsg(`Launch blocked: ${text}`);
+    setAgentStatuses(new Map());
+    if (deployingRef) deployingRef.current = false;
+    return { ok: false, error: new Error(text), problems: planProblems };
   }
 
   try {

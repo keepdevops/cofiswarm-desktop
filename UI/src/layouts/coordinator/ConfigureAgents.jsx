@@ -15,7 +15,8 @@ import ConfigureRoster from './ConfigureRoster';
 import GraphToolbar from './GraphToolbar';
 import StackEngineSelect from './StackEngineSelect';
 import { unknownModels } from './coordinatorAutotuneKeys';
-import { rosterBackendProblems } from './backendModelCheck';
+import { withBackend } from './backendModelCheck';
+import { usePlanProblems } from './usePlanProblems';
 import BackendMismatchNotice from './BackendMismatchNotice';
 
 let seq = 100;
@@ -188,7 +189,8 @@ export default function ConfigureAgents({
     console.warn('ConfigureAgents: agents on models missing from the catalogue:',
       agents.filter((a) => missingModels.has(a.id)).map((a) => `${a.name} → ${a.model}`));
   }, [missingModels, agents]);
-  const backendProblems = useMemo(() => rosterBackendProblems(agents), [agents]);
+  const { problems: planProblems } = usePlanProblems(agents);
+  const backendProblems = useMemo(() => withBackend(planProblems, agents), [planProblems, agents]);
 
   return (
     <div className="cf-screen cf-configure">
@@ -287,7 +289,7 @@ export default function ConfigureAgents({
         )}
       />
 
-      <EditAgentModal agent={editing} models={models} takenNames={agents.map((a) => a.name)}
+      <EditAgentModal agent={editing} models={models} roster={agents} takenNames={agents.map((a) => a.name)}
         onSave={saveAgent} onCancel={dismissEdit} />
     </div>
   );
