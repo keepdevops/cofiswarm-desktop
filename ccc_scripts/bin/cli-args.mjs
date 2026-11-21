@@ -100,7 +100,7 @@ Options:
   --ui-port <n>           UI HTTP port (env MATRIX_UI_PORT)
   --orchestrate-port <n>  Python orchestrate sidecar port (env ORCH_SIDECAR_PORT)
   --rag-port <n>          Python rag-ingest sidecar port (env RAG_INGEST_PORT)
-  --rag-embedder <name>   RAG embedder: mlx (macOS default) | llama (Linux default) | hash
+  --rag-embedder <name>   RAG embedder: mlx (macOS) | llama (Linux); hash is for tests only
                           (env RAG_INGEST_EMBEDDER). llama runs an embedding server on
                           RAG_EMBED_PORT; fetch its model: models --model bge-base-en-v1.5
   --profile <name>        Bundled config: dist/config/<name>.json (default)

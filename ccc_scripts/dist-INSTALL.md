@@ -99,7 +99,7 @@ node cofiswarm-desktop.mjs \
   --ui-port 3000           # web UI
   --orchestrate-port 3003  # Python orchestrate sidecar
   --rag-port 8001          # Python rag-ingest sidecar
-  --rag-embedder mlx       # mlx (macOS default) | llama (Linux default) | hash
+  --rag-embedder mlx       # mlx (macOS) | llama (Linux); hash for tests only
   --config config/default.json
 ```
 Environment overrides: `MATRIX_PROXY_PORT`, `MATRIX_COORDINATOR_PORT`, `MATRIX_UI_PORT`,

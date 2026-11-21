@@ -86,7 +86,7 @@ const coordPort = stackPort('MATRIX_COORDINATOR_PORT', args['coordinator-port'])
 const uiPort = stackPort('MATRIX_UI_PORT', args['ui-port']);
 const orchPort = stackPort('ORCH_SIDECAR_PORT', args['orchestrate-port']);
 const ragPort = stackPort('RAG_INGEST_PORT', args['rag-port']);
-let ragEmbedder = pickRagEmbedder(args, process.env, platform);
+const ragEmbedder = pickRagEmbedder(args, process.env, platform);
 
 const roster = startRoster(args, pkgRoot);
 console.log(`[cofiswarm-desktop] config:      ${roster.path}`);
@@ -116,13 +116,15 @@ const modelLine = startupModelLine(runConfig,
 if (modelLine) console.warn(modelLine);
 
 // `llama` needs its embedding server. Without one (no binary, no model, port
-// taken) RAG would fail on every embed, so it falls back to hash, loudly.
+// taken) the embedder stays llama and RAG fails loudly until it is fixed. It
+// never falls back to hash: hash vectors in a table of llama ones would make
+// retrieval return unrelated chunks, with no error to say so.
 let embedServer = null;
 if (pyAvailable && ragEmbedder === 'llama') {
   embedServer = await startEmbedServer(process.env, slotsDir, bindHost, join(runDir, 'logs', 'rag-embed-server.log'));
   if (!embedServer) {
-    console.error("[cofiswarm-desktop] RAG falls back to the 'hash' embedder: it stores and retrieves, but not by meaning");
-    ragEmbedder = 'hash';
+    console.error('[cofiswarm-desktop] RAG is unavailable until the embedding server can start (see above); '
+      + 'ingest and retrieval will fail until then');
   }
 }
 

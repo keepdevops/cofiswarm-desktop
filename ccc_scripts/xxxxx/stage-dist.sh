@@ -6,8 +6,8 @@
 # launcher, installer, docs.
 set -euo pipefail
 
-# Resolve the repo root by walking up to the package.json — robust to where this
-# script is located (works from scripts/ or scripts/<subdir>/).
+# Resolve the repo root by walking up to the package.json, wherever under
+# ccc_scripts/ this script sits.
 ROOT="$(cd "$(dirname "$0")" && while [ ! -f package.json ] && [ "$PWD" != / ]; do cd ..; done && pwd)"
 DIST="$ROOT/dist"
 
@@ -32,10 +32,10 @@ find "$DIST/web" -name '*.map' -delete
 cp "$ROOT/DATA/config/stack-defaults.json"           "$DIST/config/stack-defaults.json"
 
 # ── Python sidecars: orchestrate (:3003) + rag-ingest (:8001) ─────────────────
-# Mirror the repo's relative layout (orchestration/ + scripts/rag-ingest-server.py)
-# so rag-ingest-server.py's ROOT = __file__.parent.parent still resolves the
-# orchestration package with no source edits. Production only — tests and
-# __pycache__ are pruned so dist/python mirrors the test-free dist/bin.
+# dist/python holds orchestration/, cari_store/ and scripts/rag-ingest-server.py
+# side by side; rag-ingest-server.py finds the package there as well as in the
+# repo (COMPUTE/orchestration). Production only — tests and __pycache__ are
+# pruned so dist/python mirrors the test-free dist/bin.
 rm -rf "$DIST/python"
 mkdir -p "$DIST/python/scripts"
 cp -R "$ROOT/COMPUTE/orchestration"               "$DIST/python/orchestration"

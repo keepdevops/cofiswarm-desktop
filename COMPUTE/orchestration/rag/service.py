@@ -248,8 +248,12 @@ def main() -> None:
     p = argparse.ArgumentParser(prog="rag-ingest-server")
     p.add_argument("--host", default=os.environ.get("RAG_INGEST_HOST", "127.0.0.1"))
     p.add_argument("--port", type=int, default=stack_port("RAG_INGEST_PORT"))
+    # The platform's embedder, as brewctl and the coordinator default (mlx on
+    # macOS, llama elsewhere); hash only when asked for. It must match what the
+    # coordinator embeds queries with, or retrieval returns unrelated chunks.
     p.add_argument("--embedder", choices=["hash", "mlx", "llama"],
-                   default=os.environ.get("RAG_INGEST_EMBEDDER", "hash"))
+                   default=os.environ.get("RAG_INGEST_EMBEDDER")
+                   or ("mlx" if sys.platform == "darwin" else "llama"))
     args = p.parse_args()
     try:
         web.run_app(make_app(args.embedder), host=args.host, port=args.port)
