@@ -16,6 +16,7 @@ from typing import AsyncIterator, Sequence
 import aiohttp
 
 from backends.base import EngineError, GenerateRequest, HealthStatus, InferenceBackend, TokenChunk
+from orchestration.orchestrate.sampling_filters import apply as apply_sampling_filters
 
 logger = logging.getLogger(__name__)
 
@@ -181,6 +182,8 @@ class MlxBackend(InferenceBackend):
             "temperature": self.temperature if req.temperature is None else req.temperature,
             "stream": True,
         }
+        # Same top_k/top_p/min_p on every engine (sampling_filters.py).
+        apply_sampling_filters(payload)
         if req.stop:
             payload["stop"] = list(req.stop)
 

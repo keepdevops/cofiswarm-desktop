@@ -8,6 +8,7 @@
 #include "kv_pool_gate.h"
 #include "kv_pool_size.h"
 #include "kv_router.h"
+#include "sampling_filters.h"
 #include "kv_slots.h"
 #include "kv_slots_reply.h"
 #include "agent_inflight.h"
@@ -73,6 +74,7 @@ AttemptResult call_agent_once(const Agent& agent,
                                      || agent.backend == "docker-vllm")) {
             body["model"] = agent.model;
         }
+        sampling_filters::apply(body);  // same top_k/top_p/min_p on every engine
         if (agent.engine == "llama") {
             if (agent.max_output_tokens > 0) body["num_predict"] = agent.max_output_tokens;
             body["cache_prompt"] = true;
