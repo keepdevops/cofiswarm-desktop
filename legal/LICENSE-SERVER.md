@@ -1,7 +1,9 @@
 # SOFTWARE LICENSE AGREEMENT — SERVER / NETWORK (SUBSCRIPTION)
 
 > **TEMPLATE — NOT LEGAL ADVICE.** Starting draft only; have a licensed attorney
-> finalize before use. Complete all bracketed `[…]` fields.
+> finalize before use.
+
+Copyright 2026 Coficube (Bret Kuhne)
 
 **Product:** Cofiswarm Server (the "**Software**")
 **Licensor:** Coficube — Bret Kuhne, bret@coficube.com (the "**Licensor**")
@@ -24,8 +26,8 @@ Subject to your payment of the recurring subscription fee and compliance with th
 Agreement, the Licensor grants you, during the Subscription Term, a
 **non-exclusive, non-transferable, non-sublicensable, revocable** license to
 **install, operate, and make the Software available over a network** within your
-organization, **limited to the number of Instances and Seats purchased**
-(**[N] Instances / [M] Seats]**).
+organization, **limited to the number of Instances and Seats stated in your order and License
+Key**.
 
 ## 3. Networked Use
 This Agreement **permits networked, multi-user, server,
@@ -48,7 +50,7 @@ interest and all intellectual property rights. Third-party components remain und
 their own terms.
 
 ## 6. Fees, Billing, and Lapse
-The subscription fee is billed **recurring** ([monthly/annual]) through the
+The subscription fee is billed **recurring** (monthly or annually, as selected at purchase) through the
 Licensor's payment provider (Stripe) and **auto-renews** until cancelled. Fees are
 exclusive of taxes. **If payment fails or the subscription lapses or is cancelled,
 the license terminates at the end of the paid period and you must cease all use of
@@ -57,14 +59,15 @@ refunds for partial periods except where required by law.
 
 ## 7. Term and Termination
 This Agreement runs for the Subscription Term and renews per Section 6. Either party
-may terminate for material breach not cured within [30] days' notice. On
+may terminate for material breach not cured within 60 days' notice. On
 termination or lapse, you must stop using and delete all copies. Sections 4, 5,
 8–12 survive.
 
-## 8. Support and Updates
-During an active Subscription Term, the Licensor provides updates and **[support
-level / SLA]** as described at purchase. Support is not provided for lapsed
-subscriptions.
+## 8. Updates; No Support
+During an active Subscription Term, the Licensor may make updates available. The
+Licensor has **no obligation to provide support, maintenance, or any service level**,
+and none is included in the subscription fee. Any assistance the Licensor chooses to
+offer is at its discretion and does not create an ongoing obligation.
 
 ## 9. Disclaimer of Warranties
 THE SOFTWARE IS PROVIDED **"AS IS" AND "AS AVAILABLE," WITHOUT WARRANTY OF ANY
@@ -86,7 +89,8 @@ process with the Software. You represent you are not a restricted party and are 
 located in an embargoed jurisdiction.
 
 ## 12. Governing Law; Miscellaneous
-Governed by the laws of **[STATE/COUNTRY]** (excluding conflict-of-laws rules);
-exclusive venue in **[VENUE]**. Entire agreement; severability; no waiver by delay.
+Governed by the laws of the **State of California, USA** (excluding
+conflict-of-laws rules); exclusive venue in the **state or federal courts located
+in San Francisco County, California**. Entire agreement; severability; no waiver by delay.
 The Licensor may update terms for future Subscription Terms with notice. For a quote
 or enterprise/SaaS terms, contact **bret@coficube.com**.
