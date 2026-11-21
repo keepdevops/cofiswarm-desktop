@@ -206,9 +206,33 @@ body[data-theme="light"] .cf-wordmark__name { color: var(--color-text-body); }
   flex: 1 1 auto;
   width: 100% !important;
   max-width: none !important;
-  height: 100% !important;
+  height: auto !important;
+  max-height: 36rem !important;
+  min-height: 0;
+}
+/* Commentary and code share one tall pane. Edit notes is the commentary editor. */
+.cf-reply-doc {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  width: 100%;
+  min-height: min(70vh, 48rem);
+}
+.cf-session__body .cf-reply-doc .matrix-editor-wrapper--doc .cm-editor {
+  height: auto !important;
+  min-height: 9rem;
+  max-height: 18rem !important;
+}
+.cf-session__body .cf-reply-doc .matrix-editor-wrapper:not(.matrix-editor-wrapper--doc) .cm-editor {
+  min-height: 16rem;
   max-height: none !important;
-  min-height: 22rem;
+}
+/* A markdown file with no surrounding note still opens as a tall pane. */
+.cf-session__body .matrix-editor-wrapper--doc .cm-editor {
+  height: min(70vh, 48rem) !important;
+  max-height: none !important;
+  min-height: min(70vh, 48rem);
 }
 .cf-session__body .matrix-editor-wrapper .cm-scroller {
   overflow: auto !important;

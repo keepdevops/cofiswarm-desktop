@@ -18,6 +18,8 @@ import { sql } from '@codemirror/lang-sql';
 import { php } from '@codemirror/lang-php';
 import { markdown } from '@codemirror/lang-markdown';
 import { xml } from '@codemirror/lang-xml';
+import { parseFenceInfo } from '../utils/codeExtractorFence.parse';
+import { normalizeLanguage } from '../utils/codeExtractorDetect';
 
 /**
  * langMap moved to module scope to avoid re-creation on every render.
@@ -104,6 +106,20 @@ const highlightStyle = HighlightStyle.define([
 
 const themeExtensions = [editorTheme, syntaxHighlighting(highlightStyle)];
 
+// Markdown view keeps the commentary and still highlights each fenced language.
+function fencedLanguage(info) {
+  const { lang, filename } = parseFenceInfo(info);
+  const namedMarkdown = /\.(md|markdown)$/i.test(filename || '');
+  const key = namedMarkdown ? 'markdown' : normalizeLanguage(lang || '');
+  if (!key || key === 'text' || key === 'markdown') return null;
+  const langFunc = langMap[key];
+  if (!langFunc) return null;
+  const support = langFunc();
+  return support && support.language ? support.language : support;
+}
+
+const markdownView = markdown({ codeLanguages: fencedLanguage });
+
 /**
  * File extension per language key, so Save/Open name the blob sensibly.
  * Falls back to `.txt` for prose and unknown hints.
@@ -139,9 +155,12 @@ const SwarmEditor = ({
 
   // Memoize extensions so the editor doesn't flicker/reset unless language changes
   const extensions = useMemo(() => {
-    const langFunc = langMap[language.toLowerCase()];
-    // Always include the token-driven theme; append the language pack when known.
-    return langFunc ? [...themeExtensions, langFunc()] : [...themeExtensions];
+    const key = language.toLowerCase();
+    // Commentary around a snippet is markdown; fenced code inside it stays highlighted.
+    const pack = (key === 'markdown' || key === 'md')
+      ? markdownView
+      : (langMap[key] ? langMap[key]() : null);
+    return pack ? [...themeExtensions, pack] : [...themeExtensions];
   }, [language]);
 
   const handleChange = useCallback((val) => {
@@ -216,8 +235,11 @@ const SwarmEditor = ({
     }
   }, [draft]);
 
+  const notes = language === 'markdown' || language === 'md';
+  const editLabel = notes ? 'Edit notes' : 'Edit';
+
   return (
-    <div className="matrix-editor-wrapper" style={{ border: '1px solid var(--color-border)', borderRadius: '4px' }}>
+    <div className={`matrix-editor-wrapper${notes ? ' matrix-editor-wrapper--doc' : ''}`} style={{ border: '1px solid var(--color-border)', borderRadius: '4px' }}>
       <div className="matrix-editor-toolbar">
         <span className="matrix-editor-toolbar__lang">{language}</span>
         <span role="status" aria-live="polite"
@@ -229,9 +251,9 @@ const SwarmEditor = ({
             type="button"
             className={`cf-btn cf-btn--sm cf-btn--ghost${isEditing ? ' cf-btn--on' : ''}`}
             onClick={() => setIsEditing((v) => !v)}
-            title={isEditing ? 'Return to read-only' : 'Edit this snippet'}
+            title={isEditing ? 'Return to read-only' : (notes ? 'Edit the markdown commentary' : 'Edit this snippet')}
           >
-            {isEditing ? 'Editing' : 'Edit'}
+            {isEditing ? 'Editing' : editLabel}
           </button>
           <button type="button" className="cf-btn cf-btn--sm cf-btn--ghost" onClick={handleCopy} title="Copy to clipboard">Copy</button>
           <button type="button" className="cf-btn cf-btn--sm cf-btn--ghost" onClick={handleOpen} title="Open in a new tab">Open</button>

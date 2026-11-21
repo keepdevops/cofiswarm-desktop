@@ -28,79 +28,155 @@ function editorLanguage(infoLine) {
   return normalized === 'markdown' ? 'markdown' : normalized;
 }
 
-/**
- * Renders a coordinator-team reply, splitting it on ``` fences so that fenced
- * code blocks land in a read-only CodeMirror 6 editor (SwarmEditor) while the
- * surrounding prose stays plain text. Odd-indexed segments of a ```-split are
- * code; even-indexed are prose. The first line of a code segment is treated as
- * the language hint (```python, ```cpp, …) and stripped from the body.
- *
- * A malformed reply with an unterminated fence would otherwise render its tail
- * as code; we guard by falling back to prose when a closing fence is missing.
- *
- * When `onEdit(messageId, newText)` is supplied, in-editor code edits are
- * reconstructed back into the full ```-fenced message and lifted up so the
- * caller can persist them into the transcript. Omit it (live streaming block)
- * to keep the editors read-only-with-no-persistence.
- */
-function CoordinatorBody({ text, messageId, onEdit }) {
-  const parts = useMemo(() => {
-    const raw = String(text ?? '');
-    const segments = raw.split('```');
-    // A well-formed reply has an odd number of segments (prose/code/prose…).
-    // An even count means an unterminated fence — treat the dangling tail as
-    // prose by merging it back so we never show half-open code.
-    if (segments.length % 2 === 0) {
-      const tail = segments.pop();
-      segments[segments.length - 1] += '```' + tail;
-    }
-    return segments;
-  }, [text]);
+// A well-formed reply has an odd number of ``` segments. An even count is an
+// unterminated fence: keep the tail as prose so a half-open block is not an editor.
+function fenceParts(raw) {
+  const segments = raw.split('```');
+  const closed = segments.length % 2 === 1 && segments.length > 1;
+  if (segments.length % 2 === 0) {
+    const tail = segments.pop();
+    segments[segments.length - 1] += '```' + tail;
+  }
+  const hasComment = closed && segments.some((seg, i) => i % 2 === 0 && seg.trim());
+  return { segments, closed, hasComment };
+}
 
-  // Reconstruct the whole message when one code block is edited: swap the edited
-  // segment's body while preserving its language-hint line, then re-fence by
-  // rejoining every raw segment on ```. Lifted via onEdit so Workspace persists it.
-  const handleBlockEdit = useCallback((idx, newCode) => {
-    if (!onEdit) return;
-    const seg = parts[idx];
+function agentSections(raw) {
+  const pieces = raw.split(AGENT_HEADING);
+  if (pieces.length === 1) return [{ name: null, body: raw }];
+  const out = [];
+  if (pieces[0]) out.push({ name: null, body: pieces[0] });
+  for (let i = 1; i < pieces.length; i += 2) {
+    const body = pieces[i + 1] ?? '';
+    out.push({ name: pieces[i], body: out.length ? body.replace(/^\n/, '') : body });
+  }
+  return out;
+}
+
+function joinSections(sections) {
+  return sections.map((s) => (s.name ? `**${s.name}**\n${s.body}` : s.body)).join('\n\n');
+}
+
+function writeSegment(segments, idx, value, prose) {
+  const next = segments.slice();
+  if (prose) {
+    const trimmed = value.replace(/^\n+|\n+$/g, '');
+    next[idx] = trimmed ? `${trimmed}\n` : '\n';
+  } else {
+    const seg = segments[idx];
     const nl = seg.indexOf('\n');
     const langLine = nl >= 0 ? seg.slice(0, nl) : '';
-    const next = parts.slice();
-    next[idx] = (langLine ? langLine + '\n' : '') + newCode + '\n';
-    onEdit(messageId, next.join('```'));
-  }, [parts, onEdit, messageId]);
+    next[idx] = (langLine ? langLine + '\n' : '') + value.replace(/\s+$/, '') + '\n';
+  }
+  return next.join('```');
+}
+
+function FenceEditor({ seg, onChange }) {
+  const nl = seg.indexOf('\n');
+  const info = (nl >= 0 ? seg.slice(0, nl) : '').trim();
+  const code = (nl >= 0 ? seg.slice(nl + 1) : seg).replace(/\s+$/, '');
+  return (
+    <SwarmEditor
+      code={code}
+      language={editorLanguage(info)}
+      editable={false}
+      onChange={onChange}
+      height="100%"
+      width="100%"
+    />
+  );
+}
+
+function SectionBody({ text, onEdit }) {
+  const parts = useMemo(() => fenceParts(text), [text]);
+
+  const write = useCallback((idx, value, prose) => {
+    if (!onEdit) return;
+    onEdit(writeSegment(parts.segments, idx, value, prose));
+  }, [parts, onEdit]);
+
+  if (!text) return null;
+  if (!parts.closed) return <Prose text={text} />;
+
+  // Commentary gets its own editor so Edit notes changes the markdown and leaves
+  // the fenced code in place. Both sit in one pane.
+  if (parts.hasComment) {
+    return (
+      <div className="cf-reply-doc">
+        {parts.segments.map((seg, i) => {
+          if (i % 2 === 0) {
+            const note = seg.replace(/^\n+|\n+$/g, '');
+            if (!note) return null;
+            return (
+              <SwarmEditor
+                key={`n${i}`}
+                code={note}
+                language="markdown"
+                editable={false}
+                onChange={onEdit ? (val) => write(i, val, true) : undefined}
+                height="100%"
+                width="100%"
+              />
+            );
+          }
+          return (
+            <FenceEditor
+              key={`c${i}`}
+              seg={seg}
+              onChange={onEdit ? (val) => write(i, val, false) : undefined}
+            />
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
     <>
-      {parts.map((seg, i) => {
-        // Even index → prose. Preserve whitespace/newlines with a wrapper.
-        if (i % 2 === 0) {
-          return seg ? <Prose key={i} text={seg} /> : null;
-        }
-        // Odd index → fenced file. First line is an optional language hint
-        // (```python, ```markdown, ```md filename=README.md). Markdown files
-        // use the same CodeMirror surface as code, with the markdown mode.
-        const nl = seg.indexOf('\n');
-        const info = (nl >= 0 ? seg.slice(0, nl) : '').trim();
-        const lang = editorLanguage(info);
-        const code = (nl >= 0 ? seg.slice(nl + 1) : seg).replace(/\s+$/, '');
-        return (
-          <SwarmEditor
+      {parts.segments.map((seg, i) => (
+        i % 2 === 0 ? null : (
+          <FenceEditor
             key={i}
-            code={code}
-            language={lang}
-            editable={false}
-            onChange={onEdit ? (val) => handleBlockEdit(i, val) : undefined}
-            height="100%"
-            width="100%"
+            seg={seg}
+            onChange={onEdit ? (val) => write(i, val, false) : undefined}
           />
-        );
-      })}
+        )
+      ))}
+    </>
+  );
+}
+
+/**
+ * A coordinator reply. Fenced code opens in SwarmEditor. Markdown written around
+ * those fences opens beside it, with Edit notes, in the same pane. A reply with
+ * no fence stays plain text, with **agent** lines called out. Edits go through onEdit.
+ */
+function CoordinatorBody({ text, messageId, onEdit }) {
+  const raw = String(text ?? '');
+  const sections = useMemo(() => agentSections(raw), [raw]);
+  const editSection = useCallback((index, body) => {
+    if (!onEdit) return;
+    const next = sections.slice();
+    next[index] = { ...next[index], body };
+    onEdit(messageId, joinSections(next));
+  }, [sections, onEdit, messageId]);
+
+  return (
+    <>
+      {sections.map((section, index) => (
+        <React.Fragment key={index}>
+          {section.name ? <span className="cf-msg__agent">{section.name}</span> : null}
+          <SectionBody
+            text={section.body}
+            onEdit={onEdit ? (body) => editSection(index, body) : undefined}
+          />
+        </React.Fragment>
+      ))}
     </>
   );
 }
 
 // Memoized: during a live run the parent re-renders on every streamed token.
-// Committed messages have stable `text`, so memo keeps their (heavy, CodeMirror-
-// backed) subtrees from re-rendering each token — the main source of scroll jank.
+// Committed messages have stable `text`, so memo keeps their CodeMirror subtrees
+// from re-rendering each token.
 export default React.memo(CoordinatorBody);
