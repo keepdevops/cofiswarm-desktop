@@ -8,9 +8,11 @@ import { backendFixHint, groupProblems } from './backendModelCheck';
  * GGUF roster lands here, one line per backend, instead of reaching the proxy
  * and failing its pre-flight.
  */
-export default function BackendMismatchNotice({ problems, models }) {
+export default function BackendMismatchNotice({ problems, models, error }) {
   const groups = groupProblems(problems);
-  if (groups.length === 0) return null;
+  // No verdict to show, and the proxy said why: never leave the user thinking
+  // an unchecked roster is a clean one.
+  if (groups.length === 0) return error ? <CannotCheckNotice error={error} /> : null;
   return (
     <div className="cf-deploy-status cf-deploy-status--error" role="alert">
       {groups.map(({ backend, message, names }) => (
@@ -19,6 +21,15 @@ export default function BackendMismatchNotice({ problems, models }) {
           {' '}Edit {names.length === 1 ? 'the agent' : 'those agents'}, or switch the Stack engine back.
         </p>
       ))}
+    </div>
+  );
+}
+
+/** The proxy could not judge backend/model; nothing is blocked, but say so. */
+export function CannotCheckNotice({ error }) {
+  return (
+    <div className="cf-deploy-status" role="status">
+      Cannot check backend/model: {error}
     </div>
   );
 }

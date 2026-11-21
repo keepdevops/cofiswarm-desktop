@@ -47,7 +47,7 @@ export default function EditAgentModal({ agent, models, roster = NO_ROSTER, take
     const others = roster.filter((a) => a.id !== agent.id);
     return [...others, draft];
   }, [roster, agent, draft]);
-  const { problems } = usePlanProblems(draftRoster);
+  const { problems, error: planError } = usePlanProblems(draftRoster);
 
   if (!agent || !draft) return null;
 
@@ -206,6 +206,8 @@ export default function EditAgentModal({ agent, models, roster = NO_ROSTER, take
             ))}
           </div>
           {mismatchText && <p className="cf-field__hint cf-modal__error" role="alert">{mismatchText}</p>}
+          {!mismatchText && planError && (
+            <p className="cf-field__hint" role="status">Cannot check backend/model: {planError}</p>)}
         </fieldset>
 
         {error && <p className="cf-modal__error">{error}</p>}

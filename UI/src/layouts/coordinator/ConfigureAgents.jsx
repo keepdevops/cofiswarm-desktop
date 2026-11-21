@@ -189,7 +189,7 @@ export default function ConfigureAgents({
     console.warn('ConfigureAgents: agents on models missing from the catalogue:',
       agents.filter((a) => missingModels.has(a.id)).map((a) => `${a.name} → ${a.model}`));
   }, [missingModels, agents]);
-  const { problems: planProblems } = usePlanProblems(agents);
+  const { problems: planProblems, error: planError } = usePlanProblems(agents);
   const backendProblems = useMemo(() => withBackend(planProblems, agents), [planProblems, agents]);
 
   return (
@@ -208,7 +208,7 @@ export default function ConfigureAgents({
         </div>
       </div>
       <StackEngineSelect agents={agents} onSelect={selectEngine} disabled={launching} />
-      <BackendMismatchNotice problems={backendProblems} models={models} />
+      <BackendMismatchNotice problems={backendProblems} models={models} error={planError} />
       <p className="cf-configure__sub">
         {caption
           ? `${caption} Add, edit, and draw relationships to customize.`

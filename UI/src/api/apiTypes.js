@@ -81,10 +81,14 @@ export function isPressureList(value) {
 }
 
 /** @returns {value is ConfigurePlan} */
+export function isProblemList(value) {
+  return Array.isArray(value) && value.every(
+    (p) => isObject(p) && typeof p.agent === 'string' && typeof p.field === 'string'
+      && typeof p.message === 'string');
+}
+
 export function isConfigurePlan(value) {
   return isObject(value) && Array.isArray(value.servers) && Array.isArray(value.stop)
     && value.servers.every((s) => isObject(s) && Number.isInteger(s.port) && Array.isArray(s.agents))
-    && (value.problems === undefined || (Array.isArray(value.problems) && value.problems.every(
-      (p) => isObject(p) && typeof p.agent === 'string' && typeof p.field === 'string'
-        && typeof p.message === 'string')));
+    && (value.problems === undefined || isProblemList(value.problems));
 }
