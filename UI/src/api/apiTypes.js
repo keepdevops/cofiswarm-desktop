@@ -67,10 +67,14 @@
  * @property {string} pool
  * @property {number} weights_gb      raw weight file size, NOT the pool's weights
  * @property {number} kv_gb
- * @property {number} ctx             context after the budget
- * @property {number} requested_ctx
+ * @property {number|null} ctx       context after the budget (null: reserved row)
+ * @property {number|null} requested_ctx
  * @property {boolean} shrunk
  * @property {string} note
+ * @property {string} [model]         model basename, no .gguf (absent on an older proxy)
+ * @property {string} [backend]       llama | mlx | vllm
+ * @property {string[]} [agents]      agent names served by this server
+ * @property {boolean} [reserved]     an engine the plan does not size; ctx is null
  */
 
 /**
@@ -83,6 +87,7 @@
  * @property {Record<string, {usable_gb: number, weights_gb: number, kv_gb: number}>} pools
  *   pool totals (weights include reserved memory and per-server overhead)
  * @property {BudgetGroup[]} groups
+ * @property {''|'off'|'nothing to size'|'unknown host'} [reason]  why there is no band (absent on an older proxy)
  */
 
 /** @returns {value is Record<string, unknown>} */
@@ -129,5 +134,10 @@ export function isConfigureBudget(value) {
       (p) => isObject(p) && finite(p.usable_gb) && finite(p.weights_gb) && finite(p.kv_gb))
     && Array.isArray(value.groups) && value.groups.every(
       (g) => isObject(g) && Number.isInteger(g.port) && typeof g.pool === 'string'
-        && finite(g.weights_gb) && finite(g.kv_gb) && finite(g.ctx));
+        && finite(g.weights_gb) && finite(g.kv_gb)
+        && (finite(g.ctx) || (g.reserved === true && g.ctx === null))
+        && (g.model === undefined || typeof g.model === 'string')
+        && (g.backend === undefined || typeof g.backend === 'string')
+        && (g.agents === undefined || (Array.isArray(g.agents) && g.agents.every((n) => typeof n === 'string'))))
+    && (value.reason === undefined || typeof value.reason === 'string');
 }

@@ -21,8 +21,9 @@ const DEFAULT_CTX_CAP = 65536; // matches PortGroup.ctx_cap default in the proxy
 
 const floorToStep = (n) => Math.max(0, Math.floor(n / CTX_STEP) * CTX_STEP);
 
-// Build the computeRiskEstimate inputs from a wizard `agents` array. MUST mirror
-// CoordinatorLayout's wizardRisk memo so the projection here equals the gate.
+// Build the computeRiskEstimate inputs from a wizard `agents` array. Auto-tune
+// still plans against the UI's own estimate (not the proxy's budget) until
+// Phase 3 moves its oracle to the proxy.
 function riskInputsFor(agents) {
   const roles = agents.map((a) => ({
     name: a.name, model: a.model, engine: a.backend,

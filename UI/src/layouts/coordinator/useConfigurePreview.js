@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { planConfigure } from '../../api/client';
 
 const DEBOUNCE_MS = 300;
+const RETRY_MS = 5000;  // while the proxy is unreachable, ask again at this pace
 // Canvas-only keys: the proxy never reads them, so moving a node must not re-plan.
 const LAYOUT_KEYS = ['x', 'y'];
 const forProxy = (agents) => (agents ?? []).map((a) => {
@@ -9,7 +10,12 @@ const forProxy = (agents) => (agents ?? []).map((a) => {
   for (const k of LAYOUT_KEYS) delete rest[k];
   return rest;
 });
-const NONE = { preview: null, problems: [], budget: null, error: null, offline: false, loading: false };
+const NONE = {
+  preview: null, problems: [], budget: null, error: null, offline: false, loading: false,
+  refused: false, unjudged: null, unreachable: false,
+};
+// The proxy could not be reached: no numbers, and Launch must wait.
+const OFFLINE = { ...NONE, offline: true, error: 'The proxy is offline.' };
 
 /**
  * The proxy's verdict on a roster, from POST /api/configure/plan: the one place
@@ -20,51 +26,72 @@ const NONE = { preview: null, problems: [], budget: null, error: null, offline: 
  *   budget    the memory budget — also present on the memory 422, so the panels
  *             can show the numbers it refused over; null when none was sent
  *   error     why there is no preview (a refusal, or the proxy being down)
+ *   refused   the proxy refused on memory (422 with a budget): Launch will refuse
+ *   unjudged  the error text when the plan could not judge at all (no budget, no
+ *             problems: a 400 or an offline proxy), else null
+ *   unreachable  a plan call itself found no proxy (`online` false alone is the
+ *             coordinator's health, down before a first Launch, which must stay possible)
  *   offline   true when the proxy could not be reached at all: nothing is shown
  *             as a number, and Launch must wait
  *   loading   a newer roster is waiting on, or in, its plan call
  *
+ * `online` (false = the app knows the proxy is down) drops any answer and reports
+ * offline; false to true re-plans at once. While offline the same roster is
+ * retried every 5 s, so a proxy that comes back is noticed without an edit.
  * The call is debounced; a newer roster's answer wins over a slower older one.
  * Never invent numbers: when the proxy is unreachable, the last answer is dropped.
  */
-export function useConfigurePreview(agents) {
+export function useConfigurePreview(agents, online = true) {
   const [state, setState] = useState(NONE);
   const latest = useRef(0);
+  const wasDown = useRef(false);
   // Keyed on content, so a caller passing a fresh-but-equal array each render
   // does not re-plan (or loop).
   const sent = forProxy(agents);
   const key = JSON.stringify(sent);
+  const down = online === false;
 
   useEffect(() => {
+    const ticket = ++latest.current;
+    if (down) {
+      wasDown.current = true;
+      setState(OFFLINE);
+      return undefined;
+    }
     if (!Array.isArray(agents) || agents.length === 0) {
-      latest.current += 1;
+      wasDown.current = false;
       setState(NONE);
       return undefined;
     }
-    const ticket = ++latest.current;
-    setState((s) => ({ ...s, loading: true }));
-    const timer = setTimeout(async () => {
+    const delay = wasDown.current ? 0 : DEBOUNCE_MS;
+    wasDown.current = false;
+    let timer;
+    let loggedStreak = false;
+    const run = async () => {
       try {
         const plan = await planConfigure(sent);
-        if (ticket === latest.current) {
-          setState({
-            preview: plan, problems: plan.problems || [], budget: plan.budget ?? null,
-            error: null, offline: false, loading: false,
-          });
-        }
+        if (ticket !== latest.current) return;
+        loggedStreak = false;
+        setState({ ...NONE, preview: plan, problems: plan.problems || [], budget: plan.budget ?? null });
       } catch (e) {
-        console.error('useConfigurePreview: the proxy could not plan the roster:', e);
-        if (ticket === latest.current) {
-          setState({
-            preview: null, problems: e.problems ?? [], budget: e.budget ?? null,
-            error: e.message, offline: e.offline === true, loading: false,
-          });
-        }
+        if (!loggedStreak) console.error('useConfigurePreview: the proxy could not plan the roster:', e);
+        loggedStreak = true;
+        if (ticket !== latest.current) return;
+        const problems = e.problems ?? [];
+        const budget = e.budget ?? null;
+        setState({
+          ...NONE, problems, budget, error: e.message, offline: e.offline === true, unreachable: e.offline === true,
+          refused: e.status === 422 && budget !== null,
+          unjudged: budget === null && problems.length === 0 ? e.message : null,
+        });
+        if (e.offline === true) timer = setTimeout(run, RETRY_MS);
       }
-    }, DEBOUNCE_MS);
+    };
+    setState((s) => ({ ...s, loading: true }));
+    timer = setTimeout(run, delay);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` is `agents` by content
-  }, [key]);
+  }, [key, down]);
 
   return state;
 }

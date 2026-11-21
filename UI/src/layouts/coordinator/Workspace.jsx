@@ -161,7 +161,7 @@ export default function Workspace({
   const liveLabel = online ? '↻ LIVE' : '○ OFFLINE';
   const deploying = launching || deployStatus === 'deploying';
   // One plan per roster change; with the proxy unreachable Launch has nothing to ask.
-  const { preview, budget, offline } = useConfigurePreview(agents);
+  const { preview, budget, offline, unreachable, loading: planLoading, error: planError } = useConfigurePreview(agents, online);
   // The DAG follows the Orchestration dropdown, not just what Launch deployed.
   const graph = useModeGraph({ activeMode, modes, online, launched, roleParams,
     canvasAgents: agents, canvasEdges: edges, canvasCaption: caption, liveAgents: activeAgents });
@@ -189,8 +189,8 @@ export default function Workspace({
           onPick={switchSession} onOpen={onRefreshHistory}
         />
         <button type="button" className="cf-btn cf-btn--light" onClick={onLaunch}
-          title={offline ? 'The proxy is offline — start it to launch' : undefined}
-          disabled={!onLaunch || deploying || offline || (launched && !pendingEdits) || agents.length === 0}>
+          title={unreachable ? 'The proxy is offline — start it to launch' : undefined}
+          disabled={!onLaunch || deploying || unreachable || (launched && !pendingEdits) || agents.length === 0}>
           {deploying ? 'Launching…' : <>🚀 Launch Agent Swarm</>}
         </button>
         <button type="button" className="cf-btn cf-btn--ghost cf-btn--danger" onClick={onShutdown}
@@ -288,7 +288,8 @@ export default function Workspace({
             onChange={onEditProposal} onDelete={onDropProposal}
             onAppend={onAppendProposal} onApply={onApplyAutotune}
           />
-          <CoordinatorMemoryPanel budget={budget} offline={offline} servers={preview?.servers}
+          <CoordinatorMemoryPanel budget={budget} offline={offline} loading={planLoading} error={planError}
+            servers={preview?.servers}
             kvReadings={kvReadings} />
           <KvSlotsPanel active={kvReadings.length > 0} />
           <WorkspaceAgents roster={roster} kvReadings={kvReadings} kvHistory={kvHistory} />

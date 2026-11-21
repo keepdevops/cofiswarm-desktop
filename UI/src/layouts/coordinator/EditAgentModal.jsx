@@ -47,7 +47,7 @@ export default function EditAgentModal({ agent, models, roster = NO_ROSTER, take
     const others = roster.filter((a) => a.id !== agent.id);
     return [...others, draft];
   }, [roster, agent, draft]);
-  const { problems, error: planError } = useConfigurePreview(draftRoster);
+  const { problems, unjudged: planError } = useConfigurePreview(draftRoster);
 
   if (!agent || !draft) return null;
 

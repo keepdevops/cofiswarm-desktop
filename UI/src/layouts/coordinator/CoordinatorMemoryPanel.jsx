@@ -18,10 +18,26 @@ import { usagePct } from './metricHistory';
  *  - budget: the proxy's `budget` (ConfigureBudget; null = none yet).
  *  - servers: the plan's servers, to name each group's model/backend/slots.
  *  - offline: the proxy could not be reached; say so and show no numbers.
+ *  - loading: a newer plan is in flight; the numbers stay but are marked "updating".
+ *  - error: why there is no budget (a plan that could not judge); shown as such.
  *  - kvReadings: useKvPoller() readings array (per-port live KV usage).
  */
 
 const gb = (n) => `${(Number(n) || 0).toFixed(1)}G`;
+
+// Why there is nothing to size, in words; null = say nothing.
+const REASON_NOTE = {
+  off: 'Memory budget is turned off',
+  'nothing to size': null,
+};
+
+function Note({ children }) {
+  return (
+    <section className="cf-mem" aria-label="Per-model memory cost and reclaim">
+      <p className="cf-mem__note" role="status">{children}</p>
+    </section>
+  );
+}
 
 function LiveKv({ reading }) {
   const pct = reading ? usagePct(reading) : null; // null = unknown (MLX/down)
@@ -60,25 +76,16 @@ function Pools({ pools }) {
   );
 }
 
-export default function CoordinatorMemoryPanel({ budget = null, servers = [], offline = false, kvReadings = [] }) {
-  if (offline) {
-    return (
-      <section className="cf-mem" aria-label="Per-model memory cost and reclaim">
-        <p className="cf-mem__note" role="status">
-          The proxy is offline, so memory cannot be planned. Start it to see the budget.
-        </p>
-      </section>
-    );
-  }
-  if (!budget) return null;
+export default function CoordinatorMemoryPanel({
+  budget = null, servers = [], offline = false, loading = false, error = null, kvReadings = [],
+}) {
+  if (offline) return <Note>The proxy is offline, so memory cannot be planned. Start it to see the budget.</Note>;
+  if (!budget) return error ? <Note>Memory cannot be planned: {error}</Note> : null;
   const groups = budget.groups;
-  if (!budget.host_known) {
-    return (
-      <section className="cf-mem" aria-label="Per-model memory cost and reclaim">
-        <p className="cf-mem__note" role="status">Memory budget unknown on this host</p>
-      </section>
-    );
+  if (budget.reason in REASON_NOTE) {
+    return REASON_NOTE[budget.reason] ? <Note>{REASON_NOTE[budget.reason]}</Note> : null;
   }
+  if (!budget.host_known) return <Note>Memory budget unknown on this host</Note>;
   if (groups.length === 0) return null;
   // Most-reclaimable first — that's the actionable order on a tight host.
   const rows = [...groups].sort((a, b) => (b.weights_gb + b.kv_gb) - (a.weights_gb + a.kv_gb));
@@ -87,11 +94,12 @@ export default function CoordinatorMemoryPanel({ budget = null, servers = [], of
 
   return (
     <section className="cf-mem" aria-label="Per-model memory cost and reclaim">
-      <div className="cf-mem__head">
+      <div className={`cf-mem__head${loading ? ' cf-mem--stale' : ''}`} aria-busy={loading ? 'true' : undefined}>
         <h3 className="cf-mem__title">Memory by model group</h3>
         <span className="cf-mem__proj">
           ~{budget.projected_gb.toFixed(1)} GB projected · budget {budget.budget_gb.toFixed(0)} GB
           {' '}· ~{headroom.toFixed(1)} GB headroom
+          {loading && <span className="cf-mem__updating"> · updating…</span>}
         </span>
       </div>
       <Pools pools={budget.pools} />
@@ -116,14 +124,16 @@ export default function CoordinatorMemoryPanel({ budget = null, servers = [], of
               return (
                 <tr key={g.port}>
                   <td>
-                    <strong>{server?.model || `port ${g.port}`}</strong>{' '}
-                    <span className="cf-risk__eng">[{server?.backend || g.pool}]</span>
+                    <strong>{g.model || server?.model || `port ${g.port}`}</strong>{' '}
+                    <span className="cf-risk__eng">[{g.backend || server?.backend || g.pool}]</span>
+                    {g.reserved && <>{' '}<span className="cf-mem__count">reserved</span></>}
+                    {g.agents?.length > 0 && <><br /><span className="cf-mem__count">{g.agents.join(', ')}</span></>}
                     {server?.parallel != null && <>{' '}<span className="cf-mem__count">×{server.parallel}</span></>}
                   </td>
                   <td className="cf-risk__num">{gb(g.weights_gb)}</td>
                   <td className="cf-risk__num">{g.kv_gb.toFixed(2)}G</td>
                   <td className="cf-risk__num" title={g.note || undefined}>
-                    {g.shrunk ? `${g.ctx} (asked ${g.requested_ctx})` : g.ctx}
+                    {g.reserved ? '—' : g.shrunk ? `${g.ctx} (asked ${g.requested_ctx})` : g.ctx}
                   </td>
                   <td className="cf-risk__num cf-mem__reclaim">~{gb(g.weights_gb + g.kv_gb)}</td>
                   <td><LiveKv reading={reading} /></td>

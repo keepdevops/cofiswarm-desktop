@@ -11,6 +11,8 @@ import { REASON_MAP_NOT_IN } from './coordinatorAutotuneGate';
  * Props:
  *  - budget: the proxy's `budget` for the roster (ConfigureBudget; null = none).
  *  - offline: the proxy could not be reached, so any budget is not shown.
+ *  - refused / error: the proxy already refused this roster on memory (and why).
+ *  - loading: a newer plan is in flight; the band is kept but marked "updating".
  *  - autotune: autotuneContexts() result ({ feasible, alreadyUnder, afterGb,
  *    perGroupChanges, advice }).
  *  - tunedPlan: sticky snapshot of the last non-empty tune plan, so the table
@@ -33,7 +35,7 @@ function TuneTable({ plan }) {
           Auto-tune adjusts {plan.perGroupChanges.length} group
           {plan.perGroupChanges.length > 1 ? 's' : ''}
           {swaps > 0 && ` (${swaps} moved to a smaller model)`}, landing at
-          {' '}~{plan.afterGb.toFixed(1)} GB.
+          {' '}~{plan.afterGb.toFixed(1)} GB (UI estimate).
         </caption>
         <thead>
           <tr>
@@ -69,7 +71,7 @@ const drivers = (b) => {
   return tight.length > 0 ? tight : b.groups;
 };
 
-export default function RiskAdvisor({ budget, offline = false, autotune, tunedPlan, onAutotune, onRestore }) {
+export default function RiskAdvisor({ budget, offline = false, refused = false, error = null, loading = false, autotune, tunedPlan, onAutotune, onRestore }) {
   // Only a budget measured on this host speaks: an unknown host has no band.
   const risk = !offline && budget && budget.host_known ? budget : null;
   const bandActive = risk && risk.band !== 'low';
@@ -115,13 +117,15 @@ export default function RiskAdvisor({ budget, offline = false, autotune, tunedPl
 
   return (
     <section className={`cf-risk cf-risk--${bandId}`} aria-label="Memory risk advisor">
-      <div className="cf-risk__head">
+      <div className={`cf-risk__head${loading ? ' cf-mem--stale' : ''}`} aria-busy={loading ? 'true' : undefined}>
         <span className={`cf-risk__badge cf-risk__badge--${bandId}`}>{BAND_LABEL[bandId]}</span>
-        <span className="cf-risk__proj">{projection(risk)}</span>
+        <span className="cf-risk__proj">{projection(risk)}{loading && <span className="cf-mem__updating"> · updating…</span>}</span>
       </div>
 
       <p className="cf-risk__lede">
-        {bandId === 'high'
+        {refused
+          ? `Launch will refuse this roster: ${error}`
+          : bandId === 'high'
           ? `Projected memory is ${risk.projected_gb.toFixed(1)} GB against a ${risk.budget_gb.toFixed(1)} GB budget${risk.tight_pool ? ` (${risk.tight_pool} is the tight pool)` : ''}. At Launch the proxy sizes context to fit, or refuses with a reason. The groups below drive the projection:`
           : 'Elevated memory pressure — watch for slowdowns. Suggestions below.'}
       </p>
@@ -130,8 +134,12 @@ export default function RiskAdvisor({ budget, offline = false, autotune, tunedPl
         <ul className="cf-risk__math">
           {rows.map((g) => (
             <li key={g.port} title={g.note || undefined}>
-              <strong>port {g.port}</strong> <span className="cf-risk__eng">[{g.pool}]</span>
-              {' — '}ctx {g.ctx}{g.shrunk ? ` (requested ${g.requested_ctx})` : ''}, KV ≈{g.kv_gb.toFixed(2)} GB
+              <strong>{g.model || `port ${g.port}`}</strong>{' '}
+              <span className="cf-risk__eng">[{g.backend || g.pool}]</span>
+              {g.agents?.length > 0 && ` ${g.agents.join(', ')}`}
+              {g.reserved
+                ? ` — reserved ≈${g.weights_gb.toFixed(2)} GB`
+                : ` — ctx ${g.ctx}${g.shrunk ? ` (requested ${g.requested_ctx})` : ''}, KV ≈${g.kv_gb.toFixed(2)} GB`}
             </li>
           ))}
         </ul>

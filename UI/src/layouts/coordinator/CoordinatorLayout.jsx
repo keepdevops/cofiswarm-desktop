@@ -216,7 +216,7 @@ export default function CoordinatorLayout(props) {
           deployMsg={statusMsg}
           launchError={launchError}
           caption={PATTERN_CAPTIONS[pattern] || ''}
-          autotune={autotune}
+          autotune={autotune} online={online}
           tunedPlan={tunedPlan}
           onAutotune={applyAutotune}
           kvReadings={kvReadings}

@@ -34,7 +34,7 @@ export default function ConfigureAgents({
   autotune = null, tunedPlan = null, onAutotune, onReloadModels, kvReadings = [],
   showRounds = false, rounds = 2, onRoundsChange,
   savedGraphs = [], loadedGraphName = null, onSaveGraph, onLoadGraph, onDeleteGraph,
-  launchTarget = null, presetsFetched = true,
+  launchTarget = null, presetsFetched = true, online = true,
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -187,7 +187,8 @@ export default function ConfigureAgents({
     console.warn('ConfigureAgents: agents on models missing from the catalogue:',
       agents.filter((a) => missingModels.has(a.id)).map((a) => `${a.name} → ${a.model}`));
   }, [missingModels, agents]);
-  const { preview, problems: planProblems, budget, offline, error: planError } = useConfigurePreview(agents);
+  const { preview, problems: planProblems, budget, offline, loading, refused, unjudged, error: planError } =
+    useConfigurePreview(agents, online);
   const backendProblems = useMemo(() => withBackend(planProblems, agents), [planProblems, agents]);
 
   return (
@@ -206,7 +207,7 @@ export default function ConfigureAgents({
         </div>
       </div>
       <StackEngineSelect agents={agents} onSelect={selectEngine} disabled={launching} />
-      <BackendMismatchNotice problems={backendProblems} models={models} error={planError} />
+      <BackendMismatchNotice problems={backendProblems} models={models} error={unjudged} />
       <p className="cf-configure__sub">
         {caption
           ? `${caption} Add, edit, and draw relationships to customize.`
@@ -225,10 +226,11 @@ export default function ConfigureAgents({
         <p className="cf-deploy-status cf-deploy-status--error">Launch error: {launchError}</p>
       )}
 
-      <RiskAdvisor budget={budget} offline={offline} autotune={autotune} tunedPlan={tunedPlan}
+      <RiskAdvisor budget={budget} offline={offline} loading={loading} refused={refused} error={planError}
+        autotune={autotune} tunedPlan={tunedPlan}
         onAutotune={onAutotune} onRestore={onRestoreDefaults} />
 
-      <CoordinatorMemoryPanel budget={budget} offline={offline} servers={preview?.servers}
+      <CoordinatorMemoryPanel budget={budget} offline={offline} loading={loading} error={planError} servers={preview?.servers}
         kvReadings={kvReadings} />
       <KvSlotsPanel active={kvReadings.length > 0} />
 

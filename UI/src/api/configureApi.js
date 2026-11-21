@@ -113,6 +113,7 @@ export async function planConfigure(agents) {
     const msg = err.error || `Planning the launch failed: HTTP ${response.status}`;
     console.error('[configureApi] plan rejected:', msg);
     const ex = new Error(msg);
+    ex.status = response.status; // 422 + a budget is a memory refusal, 400 a roster it could not build
     // The proxy judges backend/model before it builds, so a refusal still
     // carries the verdict (when it is well-formed).
     if (isProblemList(err.problems)) ex.problems = err.problems;
