@@ -113,7 +113,7 @@ cmake --build "$BUILD_DIR" --parallel "$JOBS" \
   || { err "build failed — see the output above."; exit 1; }
 
 # Stage into the cpp tree root so install_cpp_binaries.sh finds the binaries
-# exactly where the bash build used to leave them.
+# exactly where the bash build (build_cpp_binaries.sh) leaves them.
 for b in coordinator proxy; do
   built="$BUILD_DIR/$b"
   [ -f "$built" ] || { err "expected binary not produced: $built"; exit 1; }

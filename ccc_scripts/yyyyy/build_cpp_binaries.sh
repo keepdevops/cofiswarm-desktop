@@ -6,7 +6,7 @@ echo "ROOT=${ROOT}"
 
 mkdir -p "$ROOT/build/modes"
 
-# C++ sources live under cpp_core/src/ (moved from src2/ in Phase 1).
+# C++ sources live under cpp_core/src/.
 # ROOT is COMPUTE/cpp/yyyyy: build:bin and build-dist.sh run this script from
 # a copy in COMPUTE/cpp/yyyyy/_distbuild/, never from ccc_scripts/yyyyy/.
 CPP_SRC="$ROOT/cpp_core/src"
@@ -279,9 +279,6 @@ SRCS=("${PROXY_SRCS[@]}")
 CXX_FLAGS=(-std=c++17 -O2 -pthread -I"$CPP_SRC" -I"$DATA_INC" -I"$TP_INC")
 compile_all "$ROOT/build/obj/proxy"
 "$CXX_BIN" -std=c++17 -O2 -pthread -o "$ROOT/proxy" "${OBJS[@]}"
-
-### mkdir -p "$ROOT/bin/logs"
-### cp "$ROOT/src2/swarm-config.json" "$ROOT/bin/."
 
 mkdir -p "$ROOT/logs"
 ls -lart "$ROOT/proxy"
