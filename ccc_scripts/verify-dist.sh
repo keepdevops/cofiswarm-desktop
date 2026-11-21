@@ -26,6 +26,7 @@ for f in bin/coordinator bin/proxy \
          python/migrations/rag/001_init.sql \
          cofiswarm-desktop.mjs stack-ports.mjs cofiswarm-desktop-uninstall.mjs \
          cli-args.mjs models.mjs models-cmd.mjs models-fit.mjs embed-server.mjs \
+         coordinator-watch.mjs \
          python/config/model-catalog.json \
          scripts/models_hf.sh scripts/model_catalog.py scripts/model-dir.sh scripts/stack-defaults.sh \
          scripts/gguf-to-mlx.py scripts/gguf_mlx_map.py \
