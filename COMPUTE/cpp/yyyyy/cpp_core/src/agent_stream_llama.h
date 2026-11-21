@@ -11,6 +11,7 @@
 #include "agent_stream_watch.h"
 #include "httplib.h"
 #include "json.hpp"
+#include "sampling_filters.h"
 #include "kv_pool_gate.h"
 #include "kv_pool_size.h"
 #include "kv_router.h"
@@ -61,6 +62,7 @@ inline std::string stream_llama(const Agent& agent,
                   "<|eot_id|>", "<|start_header_id|>",
                   "<|endoftext|>"}}
     };
+    sampling_filters::apply(body);  // explicit, not left to llama-server defaults
 
     std::string accumulated;
     std::string buf;

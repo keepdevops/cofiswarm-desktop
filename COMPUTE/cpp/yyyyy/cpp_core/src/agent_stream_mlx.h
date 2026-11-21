@@ -11,6 +11,7 @@
 #include "agent_stream_watch.h"
 #include "httplib.h"
 #include "json.hpp"
+#include "sampling_filters.h"
 #include "agent_inflight.h"
 #include "session_context.h"
 #include "token_ledger.h"
@@ -81,6 +82,7 @@ inline std::string stream_mlx(const Agent& agent,
         {"stream_options", {{"include_usage", true}}},
         {"stop",        {"<|im_end|>", "<|im_start|>", "<|eot_id|>", "<|endoftext|>"}},
     };
+    sampling_filters::apply(body);  // mlx_lm.server and vLLM have no default filters
 
     std::string accumulated;
     std::string buf;
