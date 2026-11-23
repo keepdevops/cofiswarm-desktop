@@ -21,8 +21,7 @@ static constexpr int RETRY_BACKOFF_MS = 250;
 
 static std::string call_agent_impl(const Agent& agent,
                                    const std::string& system_prompt_in,
-                                   const std::string& prompt_in,
-                                   const std::string& session_id = "") {
+                                   const std::string& prompt_in) {
     std::string system_prompt = system_prompt_in;
     if (!agent.description.empty()) {
         system_prompt = "# Role\n" + agent.description + "\n\n" + system_prompt_in;
@@ -48,7 +47,7 @@ static std::string call_agent_impl(const Agent& agent,
 
     AttemptResult attempt;
     auto dispatch_once = [&](const Agent& a, BackendId id) {
-        return inference_backend::complete(id, a, system_prompt, prompt, session_id);
+        return inference_backend::complete(id, a, system_prompt, prompt);
     };
     for (int i = 0; i < RETRY_ATTEMPTS; ++i) {
         attempt = dispatch_once(work, routing.backend);

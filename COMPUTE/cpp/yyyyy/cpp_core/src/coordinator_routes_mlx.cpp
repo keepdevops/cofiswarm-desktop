@@ -90,10 +90,11 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
         // the model-evicted RSS event and sweeps idle prompt caches).
         model_mem::ModelRegistry::instance().evict_idle(model_mem::model_idle_secs());
 #endif
+        const std::string sent = mlx_routes::agent_prompt(st, in, session_id, prompt);
         mlx_sessions().append_message(session_id, "user", prompt);
 
         std::map<std::string, std::string> outputs;
-        const std::string result = mlx_routes::broadcast(mlx_agents, prompt, outputs);
+        const std::string result = mlx_routes::broadcast(mlx_agents, sent, outputs);
         mlx_sessions().append_message(session_id, "assistant", result);
 
         // MS-149: persist to global history + sessions (same path as architect routes)
@@ -148,6 +149,7 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
         // the model-evicted RSS event and sweeps idle prompt caches).
         model_mem::ModelRegistry::instance().evict_idle(model_mem::model_idle_secs());
 #endif
+        const std::string sent = mlx_routes::agent_prompt(st, in, session_id, prompt);
         mlx_sessions().append_message(session_id, "user", prompt);
 
         const std::string mode = read_mode();  // snapshot before entering the stream
@@ -156,11 +158,11 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
         res.set_header("Cache-Control", "no-cache");
 
         res.set_chunked_content_provider("text/event-stream",
-            [mlx_agents, prompt, session_id, mode, temperature, run_id,
+            [mlx_agents, prompt, sent, session_id, mode, temperature, run_id,
              save_to_rag = in.save_to_rag, &st]
             (size_t, httplib::DataSink& sink) -> bool {
 
-            return mlx_routes::stream_dispatch(sink, mlx_agents, prompt, session_id,
+            return mlx_routes::stream_dispatch(sink, mlx_agents, prompt, sent, session_id,
                                                mode, temperature, run_id, save_to_rag, st);
         });
     });

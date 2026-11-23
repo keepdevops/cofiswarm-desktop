@@ -6,6 +6,7 @@
 #include "agent_stream.h"
 #include "coordinator_routes_architect_persist.h"
 #include "model_registry.h"
+#include "session_store.h"
 #include "synthesis_budget.h"
 
 #include <iostream>
@@ -16,10 +17,17 @@ using json = nlohmann::json;
 
 namespace mlx_routes {
 
+std::string agent_prompt(CoordinatorState& st, const stream_parse::StreamRequest& in,
+                         const std::string& session_id, const std::string& prompt) {
+    if (!in.followup) return prompt;
+    std::lock_guard<std::mutex> lock(st.sessions_mutex);
+    return session_build_continuation(st.sessions, session_id, prompt, in.context_policy).prompt;
+}
+
 bool stream_dispatch(httplib::DataSink& sink, const std::vector<Agent>& mlx_agents,
-                     const std::string& prompt, const std::string& session_id,
-                     const std::string& mode, double temperature,
-                     const std::string& run_id, bool save_to_rag, CoordinatorState& st) {
+                     const std::string& prompt, const std::string& sent,
+                     const std::string& session_id, const std::string& mode,
+                     double temperature, const std::string& run_id, bool save_to_rag, CoordinatorState& st) {
     std::mutex sink_mu;
     auto emit = [&](const std::string& event, const json& data) {
         std::lock_guard<std::mutex> lk(sink_mu);
@@ -46,7 +54,7 @@ bool stream_dispatch(httplib::DataSink& sink, const std::vector<Agent>& mlx_agen
             // MS-161 Phase C / MS-68 2b: stream in-process (inproc or auto).
             if (resolve_inproc(agent)) {
                 const int mt = agent.max_tokens > 0 ? agent.max_tokens : 512;
-                auto sr = model_mem::ModelRegistry::instance().generate_stream(agent, prompt, mt, on_tok, session_id);
+                auto sr = model_mem::ModelRegistry::instance().generate_stream(agent, sent, mt, on_tok, session_id);
                 agent_out = sr.ok ? sr.text : ("[inproc error] " + sr.error);
             } else
 #endif
@@ -54,7 +62,7 @@ bool stream_dispatch(httplib::DataSink& sink, const std::vector<Agent>& mlx_agen
                 std::lock_guard<std::mutex> port_lk(
                     mlx_coordinator::port_mutex(agent.port));
                 agent_out = agent_stream::stream_agent(
-                    agent, agent.system_prompt, prompt, on_tok, nullptr, session_id);
+                    agent, agent.system_prompt, sent, on_tok, nullptr, session_id);
             }
         } catch (const std::exception& e) {
             std::cerr << "❌ [mlx/dispatch] " << agent.name << " failed: " << e.what() << std::endl;
@@ -106,7 +114,7 @@ bool stream_dispatch(httplib::DataSink& sink, const std::vector<Agent>& mlx_agen
 
         const std::string synth_prompt =
             synthesis_budget::build_stream_synthesis_prompt(
-                prompt, contributors, &synth_agent);
+                sent, contributors, &synth_agent);
         std::string synth_out;
         auto synth_on_tok = [&](const std::string& delta) {
             emit("token", {{"text", delta}, {"agent_id", synth_name}});

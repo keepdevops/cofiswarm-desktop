@@ -34,7 +34,8 @@ public:
 // when the engine refuses the request. If `cancel` is
 // flipped to true mid-stream, the call returns early with whatever has been
 // received so far. `cancel` may be null.
-// `session_id` injects mlx_session_store history for MLX engines; ignored otherwise.
+// `session_id` records the reply in mlx_session_store for MLX engines; ignored otherwise.
+// It never adds history to the request.
 std::string stream_agent(const Agent& agent,
                          const std::string& system_prompt,
                          const std::string& prompt,

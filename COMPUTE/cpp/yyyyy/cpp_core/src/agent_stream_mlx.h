@@ -31,9 +31,9 @@ namespace agent_stream {
 using json = nlohmann::json;
 
 // MS-148: true SSE streaming for mlx_lm.server (stream=true + sse::drain_frames).
-// MS-149: session_id injects mlx_session_store history (caller appends user
-//         message before calling, so get_messages returns full history including
-//         current turn — don't add the current prompt again).
+// Sends the system prompt and the prompt it is given, never the session's history:
+// recalled text, earlier stages and follow-up context all arrive in the prompt.
+// MS-149: session_id only records the reply, for the /api/mlx session listing.
 inline std::string stream_mlx(const Agent& agent,
                                const std::string& system_prompt_in,
                                const std::string& prompt_in,
@@ -50,23 +50,9 @@ inline std::string stream_mlx(const Agent& agent,
     const std::string prompt        = sanitize_invalid_utf8(prompt_in);
 
     json messages = json::array();
-    bool history_injected = false;
-#ifdef MATRIX_MLX_NATIVE_COORD
-    if (!session_id.empty()) {
-        auto hist = mlx_sessions().get_messages(session_id);
-        if (!hist.empty()) {
-            if (!system_prompt.empty())
-                messages.push_back({{"role", "system"}, {"content", system_prompt}});
-            for (const auto& m : hist) messages.push_back(m);
-            history_injected = true;
-        }
-    }
-#endif
-    if (!history_injected) {
-        if (!system_prompt.empty())
-            messages.push_back({{"role", "system"}, {"content", system_prompt}});
-        messages.push_back({{"role", "user"}, {"content", prompt}});
-    }
+    if (!system_prompt.empty())
+        messages.push_back({{"role", "system"}, {"content", system_prompt}});
+    messages.push_back({{"role", "user"}, {"content", prompt}});
 
     json body = {
         {"messages",    messages},

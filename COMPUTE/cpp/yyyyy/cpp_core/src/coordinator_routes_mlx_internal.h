@@ -5,6 +5,7 @@
 // the memory guard / eviction preamble of submit and stream, stays in
 // coordinator_routes_mlx.cpp.
 #ifdef MATRIX_MLX_NATIVE_COORD
+#include "coordinator_routes_architect_stream_parse.h"
 #include "coordinator_routes_mlx.h"
 #include "json.hpp"
 
@@ -39,11 +40,17 @@ inline std::string dispatch_route(const Agent& agent) {
 #endif
 }
 
-/** SSE body of POST /api/mlx/stream: run the agents for MODE, persist, emit done. */
+/** The prompt the agents get: PROMPT, or for a follow-up, PROMPT with the session's
+ *  earlier context (the same continuation /api/architect/stream sends). */
+std::string agent_prompt(CoordinatorState& st, const stream_parse::StreamRequest& in,
+                         const std::string& session_id, const std::string& prompt);
+
+/** SSE body of POST /api/mlx/stream: run the agents for MODE on SENT, persist the run
+ *  under PROMPT (what the user typed), emit done. */
 bool stream_dispatch(httplib::DataSink& sink, const std::vector<Agent>& mlx_agents,
-                     const std::string& prompt, const std::string& session_id,
-                     const std::string& mode, double temperature,
-                     const std::string& run_id, bool save_to_rag, CoordinatorState& st);
+                     const std::string& prompt, const std::string& sent,
+                     const std::string& session_id, const std::string& mode,
+                     double temperature, const std::string& run_id, bool save_to_rag, CoordinatorState& st);
 
 /** Flat broadcast for POST /api/mlx/submit. Fills OUTPUTS by agent name and
  *  returns their concatenation in roster order. */

@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-// session_id is threaded through to stream_agent for MLX history injection (MS-149).
+// session_id is threaded through to stream_agent so MLX replies are recorded (MS-149).
 // Non-MLX agents ignore it.
 void stream_parallel_agents(const std::vector<const Agent*>& parallel_agents,
                             const RecallPrompt& prompt,

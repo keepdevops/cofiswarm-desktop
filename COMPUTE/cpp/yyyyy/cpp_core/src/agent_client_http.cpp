@@ -16,9 +16,6 @@
 #include "session_context.h"
 #include "token_ledger.h"
 #include "utf8_sanitize.h"
-#ifdef MATRIX_MLX_NATIVE_COORD
-#include "mlx_session_store.h"
-#endif
 
 #include <chrono>
 #include <iostream>
@@ -27,8 +24,7 @@ using json = nlohmann::json;
 
 AttemptResult call_agent_once(const Agent& agent,
                               const std::string& system_prompt,
-                              const std::string& prompt,
-                              const std::string& session_id) {
+                              const std::string& prompt) {
     AttemptResult out;
     try {
         auto cli_ptr = pool_checkout(agent.port, agent.read_timeout_secs);
@@ -41,26 +37,12 @@ AttemptResult call_agent_once(const Agent& agent,
             : prompt;
 
         json messages = json::array();
-        bool history_injected = false;
-#ifdef MATRIX_MLX_NATIVE_COORD
-        if (agent.engine == "mlx" && !session_id.empty()) {
-            auto hist = mlx_sessions().get_messages(session_id);
-            if (!hist.empty()) {
-                if (!system_prompt.empty())
-                    messages.push_back({{"role", "system"}, {"content", system_prompt}});
-                for (const auto& m : hist) messages.push_back(m);
-                history_injected = true;
-            }
-        }
-#endif
-        if (!history_injected) {
-            if (agent.engine == "mlx" && !system_prompt.empty()) {
-                messages.push_back({{"role", "user"}, {"content", system_prompt + "\n\n" + eff_prompt}});
-            } else {
-                if (!system_prompt.empty())
-                    messages.push_back({{"role", "system"}, {"content", system_prompt}});
-                messages.push_back({{"role", "user"}, {"content", eff_prompt}});
-            }
+        if (agent.engine == "mlx" && !system_prompt.empty()) {
+            messages.push_back({{"role", "user"}, {"content", system_prompt + "\n\n" + eff_prompt}});
+        } else {
+            if (!system_prompt.empty())
+                messages.push_back({{"role", "system"}, {"content", system_prompt}});
+            messages.push_back({{"role", "user"}, {"content", eff_prompt}});
         }
         // Wait for room in the server's shared KV pool (kv_pool_gate.h). The lease
         // is released on every exit from this scope, including exceptions.

@@ -202,8 +202,8 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
                 }
 
 #ifdef MATRIX_MLX_NATIVE_COORD
-                // MS-149: seed mlx_sessions with the user turn once if any MLX
-                // agent is in the run, so stream_mlx can inject history.
+                // MS-149: record the user turn in mlx_sessions once if any MLX agent
+                // is in the run, for the session listing. No request is built from it.
                 {
                     bool has_mlx = false;
                     for (const auto& a : *agents_snap)

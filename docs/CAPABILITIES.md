@@ -363,7 +363,7 @@ As of MS-130 (ship gate MS-146) the MLX inference path is served by the **native
 Key behaviours:
 - All `/api/mlx/*` routes handled by `coordinator_routes_mlx.cpp` (enabled by `-DMATRIX_MLX_NATIVE_COORD=1` at build time).
 - Per-port `std::mutex` serialises HTTP calls to `mlx_lm.server` (single-threaded per instance).
-- `MlxSessionStore` keeps each session's history, evicting sessions idle for 300 s and, past 50 sessions, the least recently used one.
+- `MlxSessionStore` records each session's turns for the session listing (no request is built from them), evicting sessions idle for 300 s and, past 50 sessions, the least recently used one.
 - Python orchestrate modes (`map_reduce`, `speculative`, `critic_debate`, `tree_of_thought`) continue via an in-process sidecar — they never use the native `/api/mlx/*` path.
 
 **Routes (C++ native):**
@@ -390,7 +390,7 @@ Cofiswarm supports multi-turn conversations per agent session.
 - The **Prompt Session** panel shows the turns of the current session; **⟲ Prompt History** reopens earlier ones.
 - Session state persists in `sessions.json`; each session has an ID, agent roster, and message history.
 - The streaming route emits a `session` SSE event carrying `{session_id}` before the first token so the UI can wire follow-ups to the correct session.
-- `POST /api/architect/stream` with `{session_id}` continues the thread; without it a new session is created.
+- `POST /api/architect/stream` with `{session_id, followup: true}` continues the thread on every engine: the prompt carries a compacted summary of the session's first request and the previous run. Without `followup` no history is sent; without `session_id` a new session is created.
 - **🧹 Clear KV cache** restarts MLX servers, which drops their state, and frees llama.cpp KV slots. **+ New Prompt** starts a new session.
 
 ---
