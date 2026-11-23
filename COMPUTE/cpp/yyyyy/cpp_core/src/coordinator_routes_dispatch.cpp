@@ -14,6 +14,7 @@
 #include "rag_trajectory.h"
 #include "rag_embed.h"
 #include "context_gate.h"
+#include "coordinator_custom_modes.h"
 #include "kv_auto_clear.h"
 #include "rl_trajectory_logger.h"
 #include "swarm_supervisor.h"
@@ -50,9 +51,6 @@ void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState
                 dreq.effective_prompt = cont.prompt;
                 dreq.compaction       = cont.compaction;
             }
-
-            RagResult rag = dispatch_build_rag(dreq, st);
-            dreq.effective_prompt = rag.effective_prompt;
 
             // Summarization gate: compress prompt if it exceeds max_input_chars
             nlohmann::json gate_meta;
@@ -160,6 +158,12 @@ void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState
                 supervisor_meta = supv.audit_entry;
             }
 
+            // After the gate and the roster are settled: recall is sized to both.
+            // A custom mode runs its base here, which may be flat: count everyone.
+            const RagResult rag = dispatch_build_rag(
+                dreq, st, mode_agents,
+                custom_modes::is_reserved_mode_name(mode_name) ? mode_name : "flat", cfg_for_mode);
+
             const std::string qp_target = dreq.context_policy.value("target_agent", std::string("programmer"));
             ModeContext ctx{mode_agents, dreq.effective_prompt, dreq.temperature,
                             cfg_for_mode, dreq.quality_pass, qp_target,
@@ -224,7 +228,8 @@ void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState
 
             dispatch_write_history(st, envelope, dreq.prompt, dreq.temperature, ms,
                                    dreq.session_id, dreq.run_id, dreq.parent_run_id,
-                                   dreq.effective_prompt, dreq.followup,
+                                   (dreq.rag_agents.empty() ? rag.rag_block : std::string())
+                                       + dreq.effective_prompt, dreq.followup,
                                    dreq.quality_pass, mode_name, dreq.compaction);
 
             // Auto KV clear: fire after dispatch if pressure + query divergence threshold met

@@ -8,7 +8,7 @@
 
 void run_stream_router_mode(const std::vector<Agent>& agents,
                             const nlohmann::json& cfg,
-                            const std::string& prompt,
+                            const RecallPrompt& prompt,
                             std::atomic<bool>* cancel,
                             const WriteEventFn& write_event,
                             std::map<std::string, std::string>& outputs,
@@ -52,7 +52,7 @@ void run_stream_router_mode(const std::vector<Agent>& agents,
     }
     std::string classifier_user =
         "Allowed agents: " + choices_csv + "\n\nUser request:\n" +
-        prompt + "\n\nRespond with one line: SELECTED: <agents>.";
+        prompt.text + "\n\nRespond with one line: SELECTED: <agents>.";
     std::string classifier_system =
         "You are a routing classifier. Pick 1-" + std::to_string(max_select) +
         " agents from the allowed list. Respond with exactly one line: "

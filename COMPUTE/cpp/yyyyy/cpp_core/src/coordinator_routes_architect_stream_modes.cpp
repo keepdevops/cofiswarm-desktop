@@ -2,6 +2,7 @@
 #include "agent_deadline.h"
 #include "agent_stream.h"
 #include "agent_stream_error.h"
+#include "recall_cap.h"
 
 #include <atomic>
 #include <iostream>
@@ -133,7 +134,7 @@ bool stream_parallel_staged(
 }
 
 void stream_parallel_agents(const std::vector<const Agent*>& parallel_agents,
-                            const std::string& prompt,
+                            const RecallPrompt& prompt,
                             std::atomic<bool>* cancel,
                             const WriteEventFn& write_event,
                             std::map<std::string, std::string>& outputs,
@@ -148,7 +149,7 @@ void stream_parallel_agents(const std::vector<const Agent*>& parallel_agents,
     for (const Agent* a : parallel_agents) {
         threads.emplace_back([a, &prompt, &session_id, cancel, &write_event,
                               &outputs, &out_mu, start, cap_secs, &engine_refused]() {
-            run_agent_turn(a, prompt, session_id, cancel, write_event,
+            run_agent_turn(a, recall_cap::wrap_fitting(*a, prompt.for_agent(a->name), prompt.text), session_id, cancel, write_event,
                            outputs, out_mu, start, cap_secs, engine_refused);
         });
     }
@@ -162,7 +163,7 @@ void stream_parallel_agents(const std::vector<const Agent*>& parallel_agents,
 // its own method without duplicating the fan-out logic.
 static void stream_broadcast_participants(const std::vector<Agent>& agents,
                                           const std::string& synth_name,
-                                          const std::string& prompt,
+                                          const RecallPrompt& prompt,
                                           std::atomic<bool>* cancel,
                                           const WriteEventFn& write_event,
                                           std::map<std::string, std::string>& outputs,
@@ -180,7 +181,7 @@ static void stream_broadcast_participants(const std::vector<Agent>& agents,
 // flat: broadcast to every agent in parallel.
 void run_stream_flat_mode(const std::vector<Agent>& agents,
                           const std::string& synth_name,
-                          const std::string& prompt,
+                          const RecallPrompt& prompt,
                           std::atomic<bool>* cancel,
                           const WriteEventFn& write_event,
                           std::map<std::string, std::string>& outputs,
@@ -194,7 +195,7 @@ void run_stream_flat_mode(const std::vector<Agent>& agents,
 void run_stream_cascade_mode(const std::vector<Agent>& agents,
                              const std::string& synth_name,
                              const Agent* synth_agent,
-                             const std::string& prompt,
+                             const RecallPrompt& prompt,
                              std::atomic<bool>* cancel,
                              const WriteEventFn& write_event,
                              std::map<std::string, std::string>& outputs,
@@ -202,6 +203,6 @@ void run_stream_cascade_mode(const std::vector<Agent>& agents,
                              const std::string& session_id) {
     stream_broadcast_participants(agents, synth_name, prompt, cancel,
                                   write_event, outputs, participants, session_id);
-    run_stream_synthesis(synth_agent, prompt, "cascade", participants,
+    run_stream_synthesis(synth_agent, prompt.text, "cascade", participants,
                          outputs, cancel, write_event);
 }

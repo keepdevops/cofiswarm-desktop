@@ -79,13 +79,19 @@ export function runOrchestrateStream({
             ? `${resultText}\n\n⚠ ${agentFailures.join('\n⚠ ')}` : resultText;
           setFinalAnswer(shown || null);
           const ragChunks = data?.meta?.rag_chunks;
-          const ragMeta = Array.isArray(ragChunks) && ragChunks.length > 0 ? {
-            requested: true, used: true, top_k: ragChunks.length,
-            hits: ragChunks.map((c, i) => ({
-              source_path: c.source_path, chunk_idx: i,
-              distance: c.distance, content: c.content,
-            })),
-          } : null;
+          let ragMeta = null;
+          if (Array.isArray(ragChunks) && ragChunks.length > 0) {
+            ragMeta = {
+              requested: true, used: true, top_k: ragChunks.length,
+              hits: ragChunks.map((c, i) => ({
+                source_path: c.source_path, chunk_idx: i,
+                distance: c.distance, content: c.content,
+              })),
+            };
+          } else if (ragOpts.useRag) {
+            // Asked for and not used; rag_reason says why, when it was not a plain miss.
+            ragMeta = { requested: true, used: false, hits: [], reason: data?.meta?.rag_reason };
+          }
           setLastMeta({
             mode: orchestrateMode, ...(data?.meta || {}),
             wall_ms: Date.now() - wallStart,

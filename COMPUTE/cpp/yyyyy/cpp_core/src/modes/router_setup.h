@@ -6,6 +6,7 @@
 #include "router_classifier.h"
 #include "router_plan_parse.h"
 #include "../agent_client.h"
+#include "../recall_cap.h"
 #include <iostream>
 #include <string>
 #include <unordered_map>
@@ -29,7 +30,8 @@ inline json handle_quality_pass(
     if (by_name.count(target)) {
         std::cout << "🧭 [router] quality_pass: skipping classifier, re-running '"
                   << target << "'" << std::endl;
-        agent_outputs[target] = call_agent(*by_name.at(target), ctx.prompt_for(target));
+        agent_outputs[target] = call_agent(*by_name.at(target), recall_cap::wrap_fitting(
+            *by_name.at(target), ctx.prompt_for(target), ctx.user_prompt));
     } else {
         std::cerr << "⚠️  [router] quality_pass target '" << target
                   << "' not reachable — no agents called" << std::endl;

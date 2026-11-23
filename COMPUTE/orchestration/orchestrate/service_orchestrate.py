@@ -19,30 +19,10 @@ from orchestration.modes.speculative import SpeculativeMode
 from orchestration.modes.tree_of_thought import TreeOfThoughtMode
 from orchestration.memory_utils import check_mode_memory_ok
 from orchestration.orchestrate.pressure_route import handle_orchestrate_pressure
+from orchestration.orchestrate.recall import recall_for
 from orchestration.orchestrate.request_check import OrchestrateRequest, RequestError, read_request
 
 logger = logging.getLogger(__name__)
-
-
-async def _fetch_rag_chunks(
-    query: str, k: int = 3, sources: list[str] | None = None,
-) -> list[dict[str, Any]]:
-    """Call the RAG ingest service /retrieve and return chunk dicts."""
-    url = f"{rag_base()}/retrieve"
-    payload: dict[str, Any] = {"query": query, "k": k}
-    if sources:
-        payload["sources"] = list(sources)
-    try:
-        async with aiohttp.ClientSession() as s:
-            async with s.post(url, json=payload, timeout=aiohttp.ClientTimeout(total=10)) as r:
-                if r.status != 200:
-                    logger.error("rag retrieve HTTP %d from %s", r.status, url)
-                    return []
-                data = await r.json()
-                return data.get("chunks") or []
-    except Exception as exc:
-        logger.error("rag retrieve failed (non-fatal): %s", exc)
-        return []
 
 
 async def _ingest_agent_responses(
@@ -75,22 +55,6 @@ async def _ingest_agent_responses(
                              session_id, agent_id, exc)
 
 
-async def _rag_context_for(req: OrchestrateRequest) -> list[dict[str, Any]]:
-    """Retrieve top-k RAG chunks for a request, filtered by min_score.
-
-    ``min_score`` is the maximum cosine distance to accept (1.0 = no filter),
-    matching the C++ coordinator (rag_client.cpp) and the UI tooltip. Returns []
-    when RAG is disabled or nothing passes the filter.
-    """
-    if not req.use_rag:
-        return []
-    k = req.rag_top_k or 3
-    min_score = 1.0 if req.rag_min_score is None else req.rag_min_score
-    sources = [s for s in (req.rag_sources or []) if s.strip()]
-    chunks = await _fetch_rag_chunks(req.prompt, k=k, sources=sources or None)
-    return [c for c in chunks if float(c.get("distance", 0.0)) <= min_score]
-
-
 async def _checked_request(request: web.Request, label: str) -> OrchestrateRequest:
     """The schema-checked body, or a 400 naming the bad field (logged)."""
     try:
@@ -108,6 +72,12 @@ async def _checked_request(request: web.Request, label: str) -> OrchestrateReque
 _PYTHON_MODES = {m.mode_id: m for m in [MapReduceMode(), SpeculativeMode(), CriticDebateMode(), TreeOfThoughtMode()]}
 
 
+def _context(request: web.Request, req: OrchestrateRequest, session_id: str) -> ModeContext:
+    roster = request.app["roster"]
+    return ModeContext(swarm=roster.swarm, backends=roster.backends, agents=list(roster.swarm),
+                       params=req.params, request_id=session_id)
+
+
 async def handle_orchestrate(request: web.Request) -> web.Response:
     req = await _checked_request(request, "orchestrate")
     mode_id, prompt, mode = req.mode, req.prompt, _PYTHON_MODES[req.mode]
@@ -119,22 +89,10 @@ async def handle_orchestrate(request: web.Request) -> web.Response:
 
     session_id = (req.session_id or "").strip() or str(uuid.uuid4())
     save_to_rag = req.save_to_rag
-    params: dict[str, Any] = req.params
-
-    # Retrieve top-k chunks (filtered by min_score) and inject into params so the
-    # mode can cite sources in each chunk prompt and the synthesizer output.
-    rag_chunks = await _rag_context_for(req)
-    if rag_chunks:
-        params = {**params, "rag_context": rag_chunks}
 
     try:
-        ctx = ModeContext(
-            swarm=request.app["roster"].swarm,
-            backends=request.app["roster"].backends,
-            agents=list(request.app["roster"].swarm),
-            params=params,
-            request_id=session_id,
-        )
+        ctx = _context(request, req, session_id)
+        rag_meta = await recall_for(req, ctx)
         parts: list[str] = []
         agent_text: dict[str, str] = {}  # agent_id → accumulated response text
         meta: dict[str, Any] = {}
@@ -156,9 +114,7 @@ async def handle_orchestrate(request: web.Request) -> web.Response:
     if save_to_rag:
         await _ingest_agent_responses(session_id, agent_text)
 
-    rag_context = params.get("rag_context") or []
-    if rag_context:
-        meta = {**meta, "rag_chunks": rag_context}
+    meta = {**meta, **rag_meta}
     return web.json_response({"result": "".join(parts), "session_id": session_id, "mode": mode_id, "meta": meta})
 
 
@@ -174,11 +130,6 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
 
     session_id = (req.session_id or "").strip() or str(uuid.uuid4())
     save_to_rag = req.save_to_rag
-    params: dict[str, Any] = req.params
-
-    rag_chunks = await _rag_context_for(req)
-    if rag_chunks:
-        params = {**params, "rag_context": rag_chunks}
 
     resp = web.StreamResponse(headers={
         "Content-Type": "text/event-stream",
@@ -198,13 +149,8 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
     agent_elapsed: dict[str, float] = {}  # agent_id → accumulated ms
     agent_start_ts: dict[str, float] = {}  # agent_id → monotonic start time
     try:
-        ctx = ModeContext(
-            swarm=request.app["roster"].swarm,
-            backends=request.app["roster"].backends,
-            agents=list(request.app["roster"].swarm),
-            params=params,
-            request_id=session_id,
-        )
+        ctx = _context(request, req, session_id)
+        rag_meta = await recall_for(req, ctx)
         async for event in mode.execute(ctx, prompt):
             if event.kind == "token":
                 result_parts.append(event.text)
@@ -250,9 +196,7 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
     if save_to_rag:
         await _ingest_agent_responses(session_id, agent_text)
 
-    rag_context = params.get("rag_context") or []
-    if rag_context:
-        final_meta = {**final_meta, "rag_chunks": rag_context}
+    final_meta = {**final_meta, **rag_meta}
     all_agent_ids = set(token_counts) | set(agent_elapsed)
     if all_agent_ids:
         final_meta = {

@@ -407,6 +407,10 @@ body[data-theme="light"] .cf-session__title { color: var(--color-text-body); }
 .cf-msg__bubble .matrix-editor-wrapper { margin: var(--space-sm) 0; }
 .cf-composer { flex: 0 0 auto; display: flex; gap: var(--space-md); padding: var(--space-md) var(--space-lg); border-top: 1px solid var(--cf-card-border); }
 .cf-composer__input { border-radius: 999px; }
+.cf-memory { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-lg); padding: 0 var(--space-lg) var(--space-md); font-size: var(--font-size-sm); color: var(--color-text-body); }
+.cf-memory__option { display: inline-flex; align-items: center; gap: var(--space-sm); cursor: pointer; }
+.cf-memory__notice { color: var(--color-text-muted); }
+.cf-memory__unsaved { font-weight: 600; }
 .cf-send { flex: none; width: 48px; height: 48px; border-radius: 50%; border: none; background: var(--cf-blue); color: #fff; font-size: 1.1rem; cursor: pointer; }
 .cf-send:disabled { opacity: 0.4; cursor: not-allowed; }
 .cf-send--stop { background: var(--color-error); }

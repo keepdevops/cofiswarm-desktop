@@ -13,6 +13,9 @@ namespace synthesis_budget {
 /// context_window minus max_tokens and a fixed reserve (system / template slack).
 size_t effective_max_prompt_chars(const Agent* synthesizer);
 
+/// The same from the agent's window alone, without the environment override.
+size_t slot_prompt_chars(const Agent* synthesizer);
+
 /// Pipeline / cascade non-streaming synthesis user prompts (matches prior wording).
 std::string build_pipeline_synthesis_prompt(
     const std::string& user_prompt,

@@ -21,15 +21,15 @@ struct ModeContext {
     int    budget_remaining = -1;   // -1 = unlimited; ≥0 = tokens left this session
     double kv_pressure      = 0.0;  // 0–1 KV cache fill ratio from frontend
 
-    // Per-agent RAG targeting: when non-empty, only named agents receive rag_context_block.
-    // When empty, rag_context_block is already baked into user_prompt (legacy path).
+    // Recalled text, kept out of user_prompt so synthesis never sees it. Every agent
+    // gets it, or only those named in rag_agents.
     std::string rag_context_block;
     std::unordered_set<std::string> rag_agents;
 
-    // Returns the prompt for a specific agent, prepending RAG context if targeted.
+    // Returns the prompt for a specific agent, with the recalled text it gets.
     std::string prompt_for(const std::string& agent_name) const {
-        if (rag_context_block.empty() || rag_agents.empty()) return user_prompt;
-        if (rag_agents.count(agent_name)) return rag_context_block + user_prompt;
+        if (rag_context_block.empty()) return user_prompt;
+        if (rag_agents.empty() || rag_agents.count(agent_name)) return rag_context_block + user_prompt;
         return user_prompt;
     }
 };

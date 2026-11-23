@@ -7,6 +7,7 @@
 #include "pipeline_stage_loop.h"
 #include "../agent_client.h"
 #include "../mode_module.h"
+#include "../recall_cap.h"
 
 #include <iostream>
 #include <string>
@@ -52,12 +53,14 @@ inline void run_stage_loop(
 
         std::string prev_for_prompt = pipeline_stage::compact_context(
             prev_output, prev_agent, stage_context_chars, (int)step, stage_compaction);
-        const std::string staged = prev_agent.empty()
-            ? ctx.prompt_for(name)
-            : build_pipeline_staged_user_prompt(ctx.prompt_for(name), prev_agent, prev_for_prompt,
-                                                verdict_agent, verdict);
-        std::string result = call_agent(*it->second,
-            mode_module::pipeline_stage_prompt(staged, name, preset));
+        const std::string staged = recall_cap::wrap_fitting(
+            *it->second, ctx.prompt_for(name), ctx.user_prompt, [&](const std::string& p) {
+                return mode_module::pipeline_stage_prompt(
+                    prev_agent.empty() ? p : build_pipeline_staged_user_prompt(
+                        p, prev_agent, prev_for_prompt, verdict_agent, verdict),
+                    name, preset);
+            });
+        std::string result = call_agent(*it->second, staged);
         agent_outputs[name] = result;
         executed.push_back(name);
         stage_outputs.push_back({{"step", (int)step}, {"agent", name}, {"output", result}});

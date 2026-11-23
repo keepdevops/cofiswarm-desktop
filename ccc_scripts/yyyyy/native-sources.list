@@ -73,6 +73,8 @@ coordinator code_fence_normalize.cpp
 coordinator rag_config.cpp
 coordinator rag_embed.cpp
 coordinator rag_client.cpp
+coordinator rag_context_block.cpp
+coordinator recall_cap.cpp
 coordinator rag_client_http.cpp
 proxy proxy.cpp
 proxy proxy_routes.cpp

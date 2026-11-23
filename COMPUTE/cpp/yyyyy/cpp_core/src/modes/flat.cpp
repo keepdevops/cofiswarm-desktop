@@ -1,6 +1,7 @@
 #include "mode.h"
 #include "../agent_client.h"
 #include "../mode_module.h"
+#include "../recall_cap.h"
 
 #include <future>
 #include <iostream>
@@ -46,8 +47,11 @@ json run_flat(const ModeContext& ctx) {
     for (size_t i = 0; i < active_agents.size(); ++i) {
         const Agent agent = active_agents[i];
         participants.push_back(agent.name);
-        const std::string prompt = mode_module::flat_prompt_for_agent(
-            ctx.prompt_for(agent.name), agent, variant_policy, i, active_agents.size());
+        const std::string prompt = recall_cap::wrap_fitting(
+            agent, ctx.prompt_for(agent.name), ctx.user_prompt, [&](const std::string& p) {
+                return mode_module::flat_prompt_for_agent(p, agent, variant_policy, i,
+                                                          active_agents.size());
+            });
         futures.push_back(std::async(std::launch::async, [prompt, agent]() {
             return std::make_pair(agent.name, call_agent(agent, prompt));
         }));

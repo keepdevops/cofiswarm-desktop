@@ -4,6 +4,7 @@
 
 #include "mode.h"
 #include "../agent_client.h"
+#include "../recall_cap.h"
 #include "../synthesis_budget.h"
 #include "../synthesis_tiered.h"
 #include <iostream>
@@ -31,7 +32,8 @@ inline void run_fallback(
     const Agent& a0 = ctx.agents.front();
     std::cerr << "⚠️  [pipeline] no configured agents matched; falling back to "
               << a0.name << std::endl;
-    std::string result = call_agent(a0, ctx.user_prompt);
+    std::string result = call_agent(
+        a0, recall_cap::wrap_fitting(a0, ctx.prompt_for(a0.name), ctx.user_prompt));
     agent_outputs[a0.name] = result;
     final_output = result;
     executed.push_back(a0.name);
