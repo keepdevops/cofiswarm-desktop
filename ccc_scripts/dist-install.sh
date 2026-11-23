@@ -5,9 +5,11 @@
 #   1. verifies platform + Node                (hard requirements)
 #   2. makes the native binaries executable
 #   3. (optional) builds the Python sidecar venv  — orchestrate modes + RAG
+#   4. (optional) builds the RAG pgvector image from docker/pgvector/Dockerfile
 #
 # Flags:
 #   --no-python    skip the venv (run C++-only)
+#   --no-docker    skip the RAG pgvector image
 #   --python BIN   use a specific python interpreter (default: the first of
 #                  python3, python3.14 … python3.11 that is >= 3.11)
 set -euo pipefail
@@ -15,13 +17,15 @@ set -euo pipefail
 # dist/ root = the directory this script lives in.
 DIST="$(cd "$(dirname "$0")" && pwd)"
 WITH_PYTHON=1
+WITH_DOCKER=1
 PY=""   # empty: probe for a new enough interpreter (step 3)
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-python)   WITH_PYTHON=0 ;;
+    --no-docker)   WITH_DOCKER=0 ;;
     --python)      shift; PY="${1:?--python needs an interpreter}" ;;
-    -h|--help)     sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)     sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "[install] unknown flag: $1" >&2; exit 2 ;;
   esac
   shift
@@ -29,7 +33,7 @@ done
 
 fail() { echo "[install] ERROR: $*" >&2; exit 1; }
 
-# ── 1/3  Platform + Node preflight (hard requirements) ───────────────────────
+# ── 1/4  Platform + Node preflight (hard requirements) ───────────────────────
 echo "[install] checking prerequisites…"
 
 OS="$(uname -s)"; ARCH="$(uname -m)"
@@ -48,14 +52,14 @@ if ! command -v llama-server >/dev/null 2>&1; then
   echo "[install]   note: 'llama-server' not on PATH — LLAMA (GGUF) agents will be unavailable."
 fi
 
-# ── 2/3  Make native binaries executable ─────────────────────────────────────
+# ── 2/4  Make native binaries executable ─────────────────────────────────────
 for b in coordinator proxy; do
   [ -f "$DIST/bin/$b" ] || fail "missing native binary: bin/$b (incomplete dist?)."
 done
 chmod +x "$DIST"/bin/* 2>/dev/null || fail "could not chmod bin/* — check permissions."
 echo "[install] native binaries are executable ✓"
 
-# ── 3/3  Python sidecar venv (optional) ──────────────────────────────────────
+# ── 3/4  Python sidecar venv (optional) ──────────────────────────────────────
 # The pinned requirements resolve on Python >= 3.11 only (numpy 2.4.x). Stock
 # macOS python3 is the Command Line Tools 3.9, so probe rather than trust it.
 PY_MIN_MINOR=11
@@ -112,6 +116,30 @@ if [ "$WITH_PYTHON" -eq 1 ]; then
   fi
 else
   echo "[install] --no-python: skipping venv (C++-only mode)."
+fi
+
+# ── 4/4  RAG pgvector image (optional) ───────────────────────────────────────
+# Staged from ccc_docker/pgvector. Built here, not pulled: the upstream image
+# carries unfixed CVEs. Docker is optional; without it the rest of the app runs.
+RAG_DIR="$DIST/docker/pgvector"
+if [ "$WITH_DOCKER" -eq 1 ]; then
+  [ -f "$RAG_DIR/Dockerfile" ] || fail "missing docker/pgvector/Dockerfile (incomplete dist?)."
+  if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+    echo "[install]   note: Docker is not available — the RAG pgvector image was not built."
+    echo "[install]   enable later: start Docker, then re-run: bash install.sh"
+  else
+    COMPOSE="$RAG_DIR/docker-compose.yml"
+    [ -f "$COMPOSE" ] || fail "missing docker/pgvector/docker-compose.yml (incomplete dist?)."
+    IMAGE="$(awk '/^[[:space:]]*image:/ { print $2; exit }' "$COMPOSE")"
+    [ -n "$IMAGE" ] || fail "docker/pgvector/docker-compose.yml has no image name."
+    echo "[install] building the RAG pgvector image ($IMAGE)…"
+    docker build -t "$IMAGE" -f "$RAG_DIR/Dockerfile" "$RAG_DIR" \
+      || fail "RAG image build failed — re-run with --no-docker to skip, or fix the error above."
+    echo "[install] RAG pgvector image ready ✓"
+    echo "[install]   start the store: docker compose -f docker/pgvector/docker-compose.yml -p matrix-rag up -d"
+  fi
+else
+  echo "[install] --no-docker: skipping the RAG pgvector image."
 fi
 
 # ── Done ─────────────────────────────────────────────────────────────────────

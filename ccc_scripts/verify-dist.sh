@@ -30,6 +30,7 @@ for f in bin/coordinator bin/proxy \
          python/config/model-catalog.json \
          scripts/models_hf.sh scripts/model_catalog.py scripts/model-dir.sh scripts/stack-defaults.sh \
          scripts/gguf-to-mlx.py scripts/gguf_mlx_map.py \
+         docker/pgvector/Dockerfile docker/pgvector/docker-compose.yml \
          install.sh INSTALL.md LICENSE.md NOTICE BUILD_INFO.json; do
   [ -e "$DIST/$f" ] || bad "missing $f"
 done

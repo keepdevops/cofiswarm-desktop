@@ -12,6 +12,7 @@ dist/
   web/        the built React UI
   config/     swarm-config (default.json) plus coordinator.json and stack-defaults.json
   python/     orchestration + rag-ingest sidecars + requirements.txt (+ .venv after setup)
+  docker/pgvector/   RAG Dockerfile + compose (image built by install.sh)
   INSTALL.md  this file
 ```
 
@@ -26,7 +27,7 @@ dist/
 | **GGUF / MLX model files** on disk | the agents | `node cofiswarm-desktop.mjs models` fetches the roster's (see [Models](#models)); set `MATRIX_MODEL_DIR` (default `/opt/cofiswarm-desktop/models` on every OS) |
 | **Python ≥ 3.10** | orchestrate modes (map_reduce/speculative/critic_debate/tree_of_thought) + RAG | optional; `mlx` requires macOS/arm64 |
 | **pgvector** (Postgres) | RAG retrieval/indexing | optional; reachable via `RAG_DSN` |
-| **Docker** | the pgvector container and/or vLLM | optional |
+| **Docker** | the pgvector image `install.sh` builds from `docker/pgvector/Dockerfile` | optional; `--no-docker` skips the build |
 
 Without the Python venv the app still runs **C++-only** — the four Python modes and RAG
 embedding are simply disabled.
@@ -80,8 +81,8 @@ Run this `dist/` tree directly — everything it needs is bundled here.
 ```bash
 cd dist
 
-# 1. Set up: chmod the binaries + build the Python venv + preflight checks.
-#    Use --no-python to run C++-only (skips orchestrate modes + RAG).
+# 1. Set up: chmod the binaries, build the Python venv, build the RAG image.
+#    --no-python skips the venv. --no-docker skips the pgvector image.
 bash install.sh
 
 # 2. Launch.
@@ -89,7 +90,13 @@ node cofiswarm-desktop.mjs
 ```
 Then open **http://localhost:3000**.
 
-`install.sh` flags: `--no-python` (skip the venv), `--python <bin>` (pick the interpreter).
+`install.sh` flags: `--no-python` (skip the venv), `--no-docker` (skip the RAG image), `--python <bin>` (pick the interpreter).
+
+When Docker is running, `install.sh` builds `cofiswarm-desktop/pgvector` from `docker/pgvector/Dockerfile`. It does not start the database. Start it with:
+
+```bash
+docker compose -f docker/pgvector/docker-compose.yml -p matrix-rag up -d   # listens on :5433
+```
 
 ## Run-time flags (all optional)
 ```

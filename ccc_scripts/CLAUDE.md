@@ -59,6 +59,9 @@ npm run build:bin                              # C++ binaries
   without Homebrew.
 - `dist/config/default.json` is a fresh `build_swarm_config.py --stock --output`, never the live
   `swarm-config.json` with its saved modes and presets.
+- `dist/docker/pgvector/` is the RAG image: `ccc_docker/pgvector/Dockerfile` plus the compose file,
+  with its initdb mount pointed at `python/migrations/rag`. `install.sh` builds that image when Docker
+  is up (`--no-docker` skips). It does not start the container.
 - `cofiswarm-desktop` copies its config to `~/.matrix/run` only on the first start or with an explicit
   `--config`/`--profile`, because Launch saves roster edits into that copy.
 - `npm pack` never rewrites a finished `dist/`. `xxxxx/prepack.sh` ships it as built and refuses one that is

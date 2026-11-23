@@ -30,6 +30,7 @@
     "dist/web/",
     "dist/config/",
     "dist/python/",
+    "dist/docker/",
     "ccc_scripts/postinstall.mjs",
     "ccc_scripts/models_hf.sh",
     "ccc_scripts/model_catalog.py",
