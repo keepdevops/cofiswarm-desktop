@@ -30,8 +30,12 @@ struct RunRecord {
     // (refusals, time-budget notices). History only; never session context.
     nlohmann::json shown = nullptr;
     bool stopped = false;  // the user stopped it: history "_stopped", never session context
+    bool save_to_rag = true;  // false: the user turned "Save answers" off for this run
     nlohmann::json session_extra = nlohmann::json::object();  // merged into the session run
 };
+
+/** Answers the user opted out of saving, or of a run they stopped: never in RAG. */
+inline bool run_kept_out_of_rag(const RunRecord& r) { return !r.save_to_rag || r.stopped; }
 
 /** The /api/history entry: agent outputs plus bookkeeping, code fences normalised. */
 inline nlohmann::json run_history_entry(const RunRecord& r) {
@@ -44,6 +48,7 @@ inline nlohmann::json run_history_entry(const RunRecord& r) {
     if (!r.meta.is_null())       entry["_meta"]  = r.meta;
     if (r.shown.is_object() && !r.shown.empty()) entry["_shown"] = r.shown;
     if (r.stopped)               entry["_stopped"] = true;
+    if (run_kept_out_of_rag(r))  entry["_save_to_rag"] = false;  // absent = saved
     entry["_session_id"] = r.session_id;
     entry["_run_id"]     = r.run_id;
     code_fence::normalize_agents_in_entry(entry);
@@ -64,6 +69,7 @@ inline nlohmann::json run_session_record(const RunRecord& r) {
     };
     for (auto it = r.session_extra.begin(); it != r.session_extra.end(); ++it)
         run[it.key()] = it.value();
+    if (run_kept_out_of_rag(r)) run["save_to_rag"] = false;  // the backfill skips it; absent = saved
     return run;
 }
 

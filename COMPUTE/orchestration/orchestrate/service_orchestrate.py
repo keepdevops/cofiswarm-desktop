@@ -7,52 +7,21 @@ import time
 import uuid
 from typing import Any
 
-import aiohttp
 from aiohttp import web
 
 from orchestration.http_cors import apply_cors
-from orchestration.stack_ports import rag_base
 from orchestration.modes.base import ModeContext
 from orchestration.modes.critic_debate import CriticDebateMode
 from orchestration.modes.map_reduce import MapReduceMode
 from orchestration.modes.speculative import SpeculativeMode
 from orchestration.modes.tree_of_thought import TreeOfThoughtMode
 from orchestration.memory_utils import check_mode_memory_ok
+from orchestration.orchestrate.agent_ingest import register_drain, start_ingest
 from orchestration.orchestrate.pressure_route import handle_orchestrate_pressure
 from orchestration.orchestrate.recall import recall_for
 from orchestration.orchestrate.request_check import OrchestrateRequest, RequestError, read_request
 
 logger = logging.getLogger(__name__)
-
-
-async def _ingest_agent_responses(
-    session_id: str, agent_text: dict[str, str],
-) -> None:
-    """Feed each agent's session response into the RAG store (agent:// keyed).
-
-    Non-fatal: ingest failures are logged and never affect the orchestration
-    result. Skips empty session ids / responses. Mirrors the C++ coordinator's
-    ``ingest_agent_responses`` so both dispatch paths ground RAG only in
-    in-session agent generation.
-    """
-    if not session_id:
-        return
-    url = f"{rag_base()}/ingest-agent"
-    async with aiohttp.ClientSession() as s:
-        for agent_id, text in agent_text.items():
-            if not text or not text.strip():
-                continue
-            payload = {"session_id": session_id, "agent_id": agent_id, "response": text}
-            try:
-                async with s.post(
-                    url, json=payload, timeout=aiohttp.ClientTimeout(total=30),
-                ) as r:
-                    if r.status != 200:
-                        logger.error("rag ingest-agent HTTP %d for %s/%s",
-                                     r.status, session_id, agent_id)
-            except Exception as exc:
-                logger.error("rag ingest-agent failed (non-fatal) %s/%s: %s",
-                             session_id, agent_id, exc)
 
 
 async def _checked_request(request: web.Request, label: str) -> OrchestrateRequest:
@@ -112,7 +81,7 @@ async def handle_orchestrate(request: web.Request) -> web.Response:
         raise web.HTTPInternalServerError(reason=str(exc))
 
     if save_to_rag:
-        await _ingest_agent_responses(session_id, agent_text)
+        start_ingest(session_id, agent_text)
 
     meta = {**meta, **rag_meta}
     return web.json_response({"result": "".join(parts), "session_id": session_id, "mode": mode_id, "meta": meta})
@@ -194,7 +163,7 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
         return resp
 
     if save_to_rag:
-        await _ingest_agent_responses(session_id, agent_text)
+        start_ingest(session_id, agent_text)
 
     final_meta = {**final_meta, **rag_meta}
     all_agent_ids = set(token_counts) | set(agent_elapsed)
@@ -219,6 +188,7 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
 
 
 def register_orchestrate_routes(app: web.Application) -> None:
+    register_drain(app)
     app.router.add_post("/api/orchestrate", handle_orchestrate)
     app.router.add_post("/api/orchestrate/stream", handle_orchestrate_stream)
     app.router.add_get("/api/orchestrate/pressure", handle_orchestrate_pressure)

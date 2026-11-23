@@ -5,12 +5,15 @@ export { submitOrchestrateStream, splitIntoChunks } from './orchestrateApi.strea
  * Persist an orchestrate run into the coordinator's shared history
  * so it appears in the conversation thread alongside streaming runs.
  */
-export async function saveOrchestrateHistory({ prompt, result, mode, sessionId, temperature = 0.2 }) {
+export async function saveOrchestrateHistory({ prompt, result, mode, sessionId, temperature = 0.2, saveToRag }) {
   try {
     const res = await send(`/history/entry`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt, result, mode, session_id: sessionId, temperature }),
+      body: JSON.stringify({
+        prompt, result, mode, session_id: sessionId, temperature,
+        ...(saveToRag === false ? { save_to_rag: false } : {}),
+      }),
     });
     if (!res.ok) {
       console.error('[orchestrate] history save failed:', res.status);

@@ -51,6 +51,8 @@ inline void register_coordinator_routes_history_fork(httplib::Server& svr,
         };
         // Carry agent responses into run so session_build_continuation can use them
         run["agents"] = entry_agent_outputs(entry);
+        // Same answers under a new session id: still not to be saved.
+        if (entry.contains("_save_to_rag") && entry["_save_to_rag"] == false) run["save_to_rag"] = false;
 
         {
             std::lock_guard<std::mutex> lk(st.sessions_mutex);

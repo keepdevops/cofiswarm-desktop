@@ -3,9 +3,13 @@
 
 The RAG store is normally fed live by the coordinator/orchestrate dispatch
 paths (keyed ``agent://<session_id>/<agent_id>``). Sessions that ran before
-that wiring existed — or with the per-session "Save results to RAG" toggle
-off — live only in ``sessions.json``. This script replays them into the same
-``/ingest-agent`` endpoint so historical results become retrievable.
+that wiring existed live only in ``sessions.json``. This script replays them
+into the same ``/ingest-agent`` endpoint so historical results become retrievable.
+
+Runs made with "Save answers" off, and runs the user stopped, are marked
+``save_to_rag: false`` and skipped, as are engine failures stored as an agent's
+text. Runs recorded before that mark existed carry no mark and are still
+backfilled, even if saving was off or the run was stopped.
 
 It is idempotent: the sidecar dedupes by content hash and re-keys the same
 ``agent://`` path in place, so re-running never creates duplicates.
@@ -43,6 +47,7 @@ for _layer in ("COMPUTE", "DATA"):  # orchestration, cari_store
     if _dir not in sys.path:
         sys.path.insert(0, _dir)
 from orchestration.stack_ports import stack_port  # noqa: E402
+from orchestration.orchestrate.agent_ingest import is_failure_text  # noqa: E402
 from cari_store import SessionsRepo  # noqa: E402
 
 
@@ -70,7 +75,18 @@ def _post(url: str, payload: dict, timeout: float) -> dict:
 RESERVED_KEYS = frozenset({
     "prompt", "timestamp", "temperature", "final", "effective_prompt",
     "mode", "followup", "quality_pass", "parent_run_id", "run_id", "meta",
+    "save_to_rag",
 })
+
+
+def opted_out(run) -> bool:
+    """The run is marked as not to be saved. No mark means saved."""
+    return isinstance(run, dict) and run.get("save_to_rag") is False
+
+
+def count_opted_out(sessions: dict) -> int:
+    return sum(opted_out(run) for sess in sessions.values() if isinstance(sess, dict)
+               for run in sess.get("runs", []) or [])
 
 
 def iter_responses(sessions: dict, *, min_chars: int):
@@ -78,21 +94,24 @@ def iter_responses(sessions: dict, *, min_chars: int):
 
     sessions.json maps session_id -> {runs: [{agents: {agent_id: text}, ...}]}.
     A later run for the same (session, agent) overwrites the earlier one in the
-    store anyway, so we simply yield them in file order. Metadata keys and
-    too-short snippets are filtered out as non-results.
+    store anyway, so we simply yield them in file order. Opted-out runs, metadata
+    keys, engine failures and too-short snippets are filtered out.
     """
     for sid, sess in sessions.items():
         if not isinstance(sess, dict):
             logger.warning("skipping malformed session %r (not an object)", sid)
             continue
         for run in sess.get("runs", []) or []:
+            if opted_out(run):
+                continue
             agents = run.get("agents") if isinstance(run, dict) else None
             if not isinstance(agents, dict):
                 continue
             for agent_id, text in agents.items():
                 if agent_id.startswith("_") or agent_id in RESERVED_KEYS:
                     continue
-                if isinstance(text, str) and len(text.strip()) >= min_chars:
+                if isinstance(text, str) and len(text.strip()) >= min_chars \
+                        and not is_failure_text(text, agent_id):
                     yield sid, agent_id, text
 
 
@@ -145,6 +164,7 @@ def main() -> int:
     pairs = list(iter_responses(selected, min_chars=args.min_chars))
     logger.info("%d sessions selected, %d agent responses to ingest%s",
                 len(selected), len(pairs), "" if args.apply else " (DRY RUN)")
+    logger.info("%d run(s) skipped: marked as not to be saved", count_opted_out(selected))
 
     if not args.apply:
         for sid, agent_id, text in pairs[:10]:

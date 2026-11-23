@@ -59,8 +59,8 @@ inline bool is_error_response(const std::string& text, const std::string& agent_
     if (text.empty()) return true;
     if (text.rfind("[" + agent_name + " error]", 0) == 0) return true;
     if (text.rfind("Connection Error (" + agent_name + ")", 0) == 0) return true;
-    if (text.find(" is not responding.") != std::string::npos
-        && text.rfind("Agent " + agent_name, 0) == 0) return true;
+    if (text.rfind("Agent " + agent_name + " (Port ", 0) == 0
+        && text.find(" is not responding.") != std::string::npos) return true;
     return false;
 }
 

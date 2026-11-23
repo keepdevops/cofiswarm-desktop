@@ -20,6 +20,7 @@ void persist_stream_run(
 {
     RunRecord r;
     r.stopped = stopped;
+    r.save_to_rag = save_to_rag;
     for (const auto& [name, text] : outputs) r.agents[name] = text;
     r.shown = shown;
     if (!final_text.empty()) {
@@ -36,7 +37,7 @@ void persist_stream_run(
     r.session_mode  = mode;
     r.entry_mode    = mode;
     record_run(st, r);
-    if (save_to_rag && !stopped)
+    if (!run_kept_out_of_rag(r))
         rag_ingest::post_async(rag_ingest::payloads(session_id, outputs));
     write_event("session", json({
         {"session_id", session_id},

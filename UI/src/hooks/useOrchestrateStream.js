@@ -104,6 +104,7 @@ export function runOrchestrateStream({
             result: resultText || '',
             mode: orchestrateMode,
             sessionId: data?.session_id || '',
+            saveToRag: ragOpts.saveToRag,
           }).catch((err) => console.error('[useOrchestrateStream] history save failed:', err))
             // After the save, so the caller's history reload includes this run.
             .finally(() => resolve({ final: resultText, meta: data?.meta }));

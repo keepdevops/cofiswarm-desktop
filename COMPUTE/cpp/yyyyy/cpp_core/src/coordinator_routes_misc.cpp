@@ -61,6 +61,8 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
                 return refuse(std::string("'") + k + "' must be a string");
         if (body.contains("temperature") && !body["temperature"].is_null() && !body["temperature"].is_number())
             return refuse("'temperature' must be a number");
+        if (body.contains("save_to_rag") && !body["save_to_rag"].is_null() && !body["save_to_rag"].is_boolean())
+            return refuse("'save_to_rag' must be a boolean");
         auto str = [&body](const char* k) {
             return body.contains(k) && body[k].is_string() ? body[k].get<std::string>() : std::string();
         };
@@ -81,6 +83,7 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
             r.final        = result;
             r.entry_mode   = mode;
             r.session_id   = session_id;
+            r.save_to_rag  = !(body.contains("save_to_rag") && body["save_to_rag"] == false);
             r.run_id       = session_new_id("run");
             const std::string run_id = r.run_id;
             json entry = run_history_entry(r);

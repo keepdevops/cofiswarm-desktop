@@ -230,7 +230,8 @@ void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState
                                    dreq.session_id, dreq.run_id, dreq.parent_run_id,
                                    (dreq.rag_agents.empty() ? rag.rag_block : std::string())
                                        + dreq.effective_prompt, dreq.followup,
-                                   dreq.quality_pass, mode_name, dreq.compaction);
+                                   dreq.quality_pass, mode_name, dreq.compaction,
+                                   dreq.save_to_rag);
 
             // Auto KV clear: fire after dispatch if pressure + query divergence threshold met
             dispatch_post::maybe_auto_clear_kv(st, envelope, dreq);

@@ -10,8 +10,9 @@ work, not the codebase.
 - **Live** — the coordinator/orchestrate dispatch paths POST agent responses to
   `/ingest-agent` (sidecar :8001), keyed `agent://<session>/<agent>`.
 - **Backfill** — `ccc_scripts/rag-backfill-sessions.py` replays responses from
-  `sessions.json` (sessions that ran before the wiring existed, or with the
-  per-session "Save results to RAG" toggle off). Dry-run by default; `--apply`
+  `sessions.json` (sessions that ran before the wiring existed). It skips runs
+  marked `save_to_rag: false` ("Save answers" off, or stopped); runs recorded
+  before that mark existed carry none and are replayed. Dry-run by default; `--apply`
   to ingest. Idempotent: content-hash dedup + re-key in place, so re-running
   never duplicates.
 
