@@ -19,7 +19,7 @@ namespace mlx_routes {
 bool stream_dispatch(httplib::DataSink& sink, const std::vector<Agent>& mlx_agents,
                      const std::string& prompt, const std::string& session_id,
                      const std::string& mode, double temperature,
-                     const std::string& run_id, CoordinatorState& st) {
+                     const std::string& run_id, bool save_to_rag, CoordinatorState& st) {
     std::mutex sink_mu;
     auto emit = [&](const std::string& event, const json& data) {
         std::lock_guard<std::mutex> lk(sink_mu);
@@ -146,7 +146,7 @@ bool stream_dispatch(httplib::DataSink& sink, const std::vector<Agent>& mlx_agen
 
     // MS-149: persist run to global history + sessions; emit session event
     persist_stream_run(prompt, temperature, mode, session_id, run_id, "",
-                       outputs, st, emit);
+                       outputs, st, emit, json::object(), "", /*stopped=*/false, save_to_rag);
 
     emit("done", {{"session_id", session_id}});
     std::lock_guard<std::mutex> lk(sink_mu);

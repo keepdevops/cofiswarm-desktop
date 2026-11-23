@@ -3,12 +3,11 @@
 #include "coordinator_routes_internal.h"
 #include "distillation_push.h"
 #include "symbolic_importance.h"
+#include "rag_agent_ingest.h"
 #include "rag_embed.h"
 #include "kv_auto_clear.h"
 #include "rl_trajectory_logger.h"
-#include "stack_ports.h"
 #include <cmath>
-#include <cstdlib>
 #include <iostream>
 #include <map>
 #include <string>
@@ -16,14 +15,19 @@
 
 namespace dispatch_post {
 
+// Each agent's text from the envelope.
+inline std::map<std::string, std::string> text_outputs(const json& envelope) {
+    std::map<std::string, std::string> outputs;
+    if (envelope.contains("agents") && envelope["agents"].is_object())
+        for (const auto& [k, v] : envelope["agents"].items())
+            if (v.is_string()) outputs[k] = v.get<std::string>();
+    return outputs;
+}
+
 // Symbolic importance scoring on agent outputs + RAG similarity enrichment.
 // Writes importance / avg_importance / rag_agent_similarities into envelope meta.
 inline void score_importance(json& envelope, const DispatchRequest& dreq) {
-    std::map<std::string, std::string> outputs;
-    if (envelope.contains("agents") && envelope["agents"].is_object()) {
-        for (const auto& [k, v] : envelope["agents"].items())
-            if (v.is_string()) outputs[k] = v.get<std::string>();
-    }
+    const std::map<std::string, std::string> outputs = text_outputs(envelope);
     if (outputs.empty()) return;
 
     auto ranked = symbolic_importance::rank(outputs);
@@ -166,45 +170,10 @@ inline void record_trajectory(CoordinatorState& st, const json& envelope,
     }
 }
 
-// Feed each agent's response into the RAG store, keyed `agent://<session>/<id>`.
-// This is the *only* source of RAG ingest now — the store is grounded purely in
-// prior in-session agent generation, never uploaded files. Fire-and-forget per
-// response (like the distillation webhook); failures are logged, never block
-// dispatch. Skips runs with no session_id, and empty / non-string outputs.
+// Save each agent's answer to RAG (agent:// keyed); non-string outputs are skipped.
 inline void ingest_agent_responses(const json& envelope,
                                    const DispatchRequest& dreq) {
-    if (dreq.session_id.empty()) return;
-    if (!envelope.contains("agents") || !envelope["agents"].is_object()) return;
-
-    static const std::string url = []() {
-        const char* env = std::getenv("RAG_INGEST_AGENT_URL");
-        if (env && *env) return std::string(env);
-        return stack_ports::loopback(stack_ports::rag(), "/ingest-agent");
-    }();
-
-    for (const auto& [agent_id, val] : envelope["agents"].items()) {
-        if (!val.is_string()) continue;
-        const std::string text = val.get<std::string>();
-        if (text.empty()) continue;
-        nlohmann::json payload = {
-            {"session_id", dreq.session_id},
-            {"agent_id",   agent_id},
-            {"response",   text},
-        };
-        std::string body = payload.dump();
-        std::string aid = agent_id;
-        std::thread([body = std::move(body), aid]() {
-            try {
-                int status = distillation_push::post_jsonl(url, body);
-                if (status < 200 || status >= 300)
-                    std::cerr << "⚠️ [dispatch] rag ingest agent=" << aid
-                              << " HTTP " << status << std::endl;
-            } catch (const std::exception& e) {
-                std::cerr << "⚠️ [dispatch] rag ingest failed agent=" << aid
-                          << ": " << e.what() << std::endl;
-            }
-        }).detach();
-    }
+    rag_ingest::post_async(rag_ingest::payloads(dreq.session_id, text_outputs(envelope)));
 }
 
 } // namespace dispatch_post

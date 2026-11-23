@@ -112,7 +112,7 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
         res.set_chunked_content_provider("text/event-stream",
             [agents_snap, prompt_snap, user_prompt_snap, cfg_snap, mode_snap, cancel,
              session_id_snap, run_id_snap, parent_run_id_snap, temperature_snap,
-             kv_pressure_snap, rag_meta_snap, &st]
+             kv_pressure_snap, rag_meta_snap, save_to_rag = sreq.save_to_rag, &st]
             (size_t /*offset*/, httplib::DataSink& sink) -> bool {
                 session_context::set(*session_id_snap);
 
@@ -260,7 +260,8 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
                     *session_id_snap, *run_id_snap, *parent_run_id_snap,
                     outputs, st, write_event, shown.differing(outputs),
                     merged != outputs.end() ? merged->second : std::string(),
-                    cancel->load());  // only a client that went away sets the run's cancel
+                    cancel->load(),  // only a client that went away sets the run's cancel
+                    save_to_rag);
 
                 session_context::clear();
 

@@ -43,7 +43,7 @@ inline std::string dispatch_route(const Agent& agent) {
 bool stream_dispatch(httplib::DataSink& sink, const std::vector<Agent>& mlx_agents,
                      const std::string& prompt, const std::string& session_id,
                      const std::string& mode, double temperature,
-                     const std::string& run_id, CoordinatorState& st);
+                     const std::string& run_id, bool save_to_rag, CoordinatorState& st);
 
 /** Flat broadcast for POST /api/mlx/submit. Fills OUTPUTS by agent name and
  *  returns their concatenation in roster order. */

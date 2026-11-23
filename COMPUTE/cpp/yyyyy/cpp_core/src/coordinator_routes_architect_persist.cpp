@@ -1,5 +1,6 @@
 #include "coordinator_routes_architect_persist.h"
 #include "coordinator_run_record.h"
+#include "rag_agent_ingest.h"
 #include <chrono>
 
 void persist_stream_run(
@@ -14,7 +15,8 @@ void persist_stream_run(
     const WriteEventFn& write_event,
     const nlohmann::json& shown,
     const std::string& final_text,
-    bool stopped)
+    bool stopped,
+    bool save_to_rag)
 {
     RunRecord r;
     r.stopped = stopped;
@@ -34,6 +36,8 @@ void persist_stream_run(
     r.session_mode  = mode;
     r.entry_mode    = mode;
     record_run(st, r);
+    if (save_to_rag && !stopped)
+        rag_ingest::post_async(rag_ingest::payloads(session_id, outputs));
     write_event("session", json({
         {"session_id", session_id},
         {"run_id",     run_id}

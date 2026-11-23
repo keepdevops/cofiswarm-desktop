@@ -100,7 +100,8 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
         const std::string run_id = session_new_id("run");
         persist_stream_run(prompt, temperature, read_mode(), session_id, run_id, "",
                            outputs, st,
-                           [](const std::string&, const std::string&) {});
+                           [](const std::string&, const std::string&) {},
+                           json::object(), "", /*stopped=*/false, in.save_to_rag);
 
         cors(res);
         res.set_content(
@@ -155,11 +156,12 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
         res.set_header("Cache-Control", "no-cache");
 
         res.set_chunked_content_provider("text/event-stream",
-            [mlx_agents, prompt, session_id, mode, temperature, run_id, &st]
+            [mlx_agents, prompt, session_id, mode, temperature, run_id,
+             save_to_rag = in.save_to_rag, &st]
             (size_t, httplib::DataSink& sink) -> bool {
 
             return mlx_routes::stream_dispatch(sink, mlx_agents, prompt, session_id,
-                                               mode, temperature, run_id, st);
+                                               mode, temperature, run_id, save_to_rag, st);
         });
     });
 

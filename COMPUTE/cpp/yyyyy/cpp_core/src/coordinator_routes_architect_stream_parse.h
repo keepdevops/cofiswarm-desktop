@@ -13,6 +13,7 @@ struct StreamRequest {
     std::string parent_run_id;
     double temperature = 0.7;
     bool followup = false;
+    bool save_to_rag = true;  // per-session opt-out of RAG ingest
     double kv_pressure = 0.0;
     json context_policy = json::object();
     std::string error;  // why the body was refused; empty when it was read
@@ -67,6 +68,7 @@ inline StreamRequest parse(const std::string& body) {
     r.session_id    = str("session_id");
     r.parent_run_id = str("parent_run_id");
     r.followup      = j.contains("followup") && j["followup"].is_boolean() && j["followup"].get<bool>();
+    r.save_to_rag   = !(j.contains("save_to_rag") && j["save_to_rag"].is_boolean() && !j["save_to_rag"].get<bool>());
     r.kv_pressure   = num("kv_pressure", 0.0);
     if (j.contains("context_policy") && j["context_policy"].is_object())
         r.context_policy = j["context_policy"];
