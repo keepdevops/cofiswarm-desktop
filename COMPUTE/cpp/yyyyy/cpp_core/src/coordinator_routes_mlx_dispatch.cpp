@@ -145,8 +145,14 @@ bool stream_dispatch(httplib::DataSink& sink, const std::vector<Agent>& mlx_agen
     }
 
     // MS-149: persist run to global history + sessions; emit session event
+    bool stopped = false;  // the client went away; the engines still ran to the end
+    {
+        std::lock_guard<std::mutex> lk(sink_mu);
+        stopped = !sink.is_writable();
+    }
+    if (stopped) std::cerr << "[mlx/stream] client gone; run recorded as stopped" << std::endl;
     persist_stream_run(prompt, temperature, mode, session_id, run_id, "",
-                       outputs, st, emit, json::object(), "", /*stopped=*/false, save_to_rag);
+                       outputs, st, emit, json::object(), "", stopped, save_to_rag);
 
     emit("done", {{"session_id", session_id}});
     std::lock_guard<std::mutex> lk(sink_mu);

@@ -10,20 +10,29 @@
 #include <iostream>
 #include <unordered_set>
 
+namespace {
+// Absent or null takes the default, as stream_parse::check_fields accepts it.
+template <typename T>
+T optional_field(const json& body, const char* key, T fallback) {
+    const auto it = body.find(key);
+    return it == body.end() || it->is_null() ? fallback : it->get<T>();
+}
+}  // namespace
+
 DispatchRequest dispatch_parse_request(const json& body) {
     DispatchRequest r;
     r.prompt          = body.value("prompt", "");
-    r.temperature     = body.value("temperature", 0.7);
-    r.followup        = body.value("followup", false);
-    r.quality_pass    = body.value("quality_pass", false);
-    r.session_id      = body.value("session_id", std::string(""));
-    r.parent_run_id   = body.value("parent_run_id", std::string(""));
-    r.context_policy  = body.value("context_policy", json::object());
-    r.use_rag         = body.value("use_rag", false);
-    r.rag_top_k       = body.value("rag_top_k", 0);
-    r.rag_min_score   = body.value("rag_min_score", -1.0);
-    r.rag_rerank      = body.value("rag_rerank", false);
-    r.save_to_rag     = body.value("save_to_rag", true);
+    r.temperature     = optional_field(body, "temperature", 0.7);
+    r.followup        = optional_field(body, "followup", false);
+    r.quality_pass    = optional_field(body, "quality_pass", false);
+    r.session_id      = optional_field(body, "session_id", std::string(""));
+    r.parent_run_id   = optional_field(body, "parent_run_id", std::string(""));
+    r.context_policy  = optional_field(body, "context_policy", json::object());
+    r.use_rag         = optional_field(body, "use_rag", false);
+    r.rag_top_k       = optional_field(body, "rag_top_k", 0);
+    r.rag_min_score   = optional_field(body, "rag_min_score", -1.0);
+    r.rag_rerank      = optional_field(body, "rag_rerank", false);
+    r.save_to_rag     = optional_field(body, "save_to_rag", true);
     if (body.contains("rag_agents") && body["rag_agents"].is_array()) {
         for (const auto& a : body["rag_agents"])
             if (a.is_string()) r.rag_agents.insert(a.get<std::string>());
@@ -33,7 +42,7 @@ DispatchRequest dispatch_parse_request(const json& body) {
             if (src.is_string() && !src.get<std::string>().empty())
                 r.rag_sources.push_back(src.get<std::string>());
     }
-    r.kv_pressure = body.value("kv_pressure", 0.0);
+    r.kv_pressure = optional_field(body, "kv_pressure", 0.0);
     if (r.session_id.empty()) r.session_id = session_new_id("sess");
     r.run_id = session_new_id("run");
     return r;
