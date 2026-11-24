@@ -39,6 +39,11 @@ export function useSwarmSubmit({
     if (opts.followup && !requestOpts.parentRunId && currentSession?.runId)
       requestOpts.parentRunId = currentSession.runId;
 
+    // Marks lastMeta as this run's. Leaving the run (New Prompt, another session)
+    // clears lastMeta and the mark with it, though the stream may go on.
+    const runMark = Symbol('run');
+    setLastMeta({ runMark });
+
     const { assembled, scheduleFlush, flushNow, cancelFlush } =
       createRafResponseAccumulator(setResponses);
 
@@ -48,7 +53,7 @@ export function useSwarmSubmit({
       const abort = streamFn(prompt, temperature, requestOpts,
         buildStreamCallbacks({
           assembled, scheduleFlush, flushNow, cancelFlush,
-          cancelRef, wallStart,
+          cancelRef, wallStart, runMark,
           setResponses, setAgentErrors, setFinalAnswer,
           setLastMeta, setLoading, setError, setCurrentSession,
           onTes,

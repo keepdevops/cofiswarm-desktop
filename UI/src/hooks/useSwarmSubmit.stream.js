@@ -1,6 +1,6 @@
 export function buildStreamCallbacks({
   assembled, scheduleFlush, flushNow, cancelFlush,
-  cancelRef, wallStart,
+  cancelRef, wallStart, runMark,
   setResponses, setAgentErrors, setFinalAnswer,
   setLastMeta, setLoading, setError, setCurrentSession,
   onTes,
@@ -14,6 +14,10 @@ export function buildStreamCallbacks({
   return {
     onSynthesisStart(agent) {
       if (agent) synthAgent = agent;
+    },
+    // The critic accepted before the last round. Dropped once the user has left the run.
+    onGraphStop({ round, rounds }) {
+      setLastMeta(prev => (prev?.runMark === runMark ? { ...prev, graphStop: { round, rounds } } : prev));
     },
     onToken(agent, delta) {
       if (assembled[agent]) assembled[agent].push(delta);

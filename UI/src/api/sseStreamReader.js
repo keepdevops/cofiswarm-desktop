@@ -26,12 +26,14 @@ export function buildStreamBody(prompt, temperature, opts = {}, extra = {}) {
 }
 
 /**
- * An event's JSON data, or null (logged) when it is not JSON. A malformed event
+ * An event's JSON data, or null (logged) when it is not JSON or is null. A malformed event
  * used to be passed on as the raw string and vanish as onToken(undefined, …).
  */
 export function eventJson(eventName, dataStr, logPrefix) {
   try {
-    return JSON.parse(dataStr);
+    const data = JSON.parse(dataStr);
+    if (data === null) console.error(`${logPrefix} "${eventName}" event is null, skipped`);
+    return data;
   } catch (err) {
     console.error(`${logPrefix} "${eventName}" event is not JSON, skipped:`, String(dataStr).slice(0, 200), err);
     return null;

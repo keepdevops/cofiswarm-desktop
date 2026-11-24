@@ -36,10 +36,15 @@ export function clipLive(text, limit = CLIP) {
 /**
  * Agents the live stream has named as in flight. Stage rows stay open until
  * agent_done fills `output`. Token-only modes (flat, swarm, router) name
- * speakers via `responses` keys.
+ * speakers via `responses` keys. After an early stop every staged agent has
+ * finished, even one that said nothing, so only the synthesizer can be speaking.
  */
-export function speakingNames(loading, responses, stageOutputs) {
+export function speakingNames(loading, responses, stageOutputs, stopped = false) {
   if (!loading) return [];
+  if (stopped) {
+    const finished = new Set((stageOutputs || []).map((s) => s?.agent));
+    return Object.keys(responses || {}).filter((name) => responses[name] && !finished.has(name));
+  }
   const open = (stageOutputs || [])
     .filter((s) => s && s.agent && !s.output)
     .map((s) => s.agent);
@@ -64,8 +69,8 @@ function completedText(name, stages, responses) {
  * agent is no longer open). Swarm (no edges) puts each agent’s own output on
  * its node.
  */
-export function pathwayState({ agents = [], edges = [], loading = false, responses, stageOutputs }) {
-  const speaking = speakingNames(loading, responses, stageOutputs);
+export function pathwayState({ agents = [], edges = [], loading = false, responses, stageOutputs, stopped = false }) {
+  const speaking = speakingNames(loading, responses, stageOutputs, stopped);
 
   const nameById = Object.fromEntries(agents.map((a) => [a.id, a.name || a.id]));
   const allowed = new Map();
@@ -134,6 +139,7 @@ export function pathwayState({ agents = [], edges = [], loading = false, respons
  */
 export default function LivePathways({
   agents = [], edges = [], loading = false, responses, stageOutputs, caption = '',
+  graphStop = null,
 }) {
   const { speaking, edgeNotes, nodeNotes } = useMemo(
     () => pathwayState({
@@ -142,8 +148,9 @@ export default function LivePathways({
       loading,
       responses,
       stageOutputs,
+      stopped: !!graphStop,
     }),
-    [agents, edges, loading, responses, stageOutputs],
+    [agents, edges, loading, responses, stageOutputs, graphStop],
   );
   // A new node set (mode switch, relaunch) refits instead of keeping a stale pan.
   const nodeKey = agents.map((a) => a.id).join('|');
@@ -194,11 +201,18 @@ export default function LivePathways({
         </div>
   );
   const legend = (
-    <p className="cf-graph__legend">
-      {speaking.length
-        ? `Speaking: ${speaking.join(', ')}`
-        : (caption || 'Directed pathways show who can send to whom.')}
-    </p>
+    <>
+      {graphStop && (
+        <p className="cf-graph__legend" role="status">
+          {`Accepted in round ${graphStop.round} of ${graphStop.rounds}`}
+        </p>
+      )}
+      <p className="cf-graph__legend">
+        {speaking.length
+          ? `Speaking: ${speaking.join(', ')}`
+          : (caption || 'Directed pathways show who can send to whom.')}
+      </p>
+    </>
   );
   if (detached) {
     return (

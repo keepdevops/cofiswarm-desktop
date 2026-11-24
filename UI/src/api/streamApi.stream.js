@@ -1,4 +1,5 @@
 import { API_BASE, MLX_API_BASE } from './base';
+import { isGraphStop } from './apiTypes';
 import { buildStreamBody, eventJson, fetchSseStream, readSseStream } from './sseStreamReader';
 
 // The JSON of an event, or null (logged). A plain-text error event still reaches onError.
@@ -8,8 +9,13 @@ function eventData(eventName, dataStr, onError, logPrefix) {
   return data;
 }
 
+function graphStop(data, onGraphStop, logPrefix) {
+  if (isGraphStop(data)) onGraphStop?.({ round: data.round, rounds: data.rounds });
+  else console.error(`${logPrefix} malformed graph_stop event, ignored:`, data);
+}
+
 function dispatchStreamEvent(eventName, dataStr, callbacks) {
-  const { onToken, onAgentDone, onSelected, onStage, onSynthesisStart, onMetrics, onRouting, onRag, onError, onSession } = callbacks;
+  const { onToken, onAgentDone, onSelected, onStage, onSynthesisStart, onGraphStop, onMetrics, onRouting, onRag, onError, onSession } = callbacks;
   const data = eventData(eventName, dataStr, onError, '[stream]');
   if (data === null) return;
   if (eventName === 'token') onToken?.(data.agent, data.delta);
@@ -17,6 +23,7 @@ function dispatchStreamEvent(eventName, dataStr, callbacks) {
   else if (eventName === 'selected') onSelected?.(data);
   else if (eventName === 'stage') onStage?.(data);
   else if (eventName === 'synthesis_start') onSynthesisStart?.(data.agent);
+  else if (eventName === 'graph_stop') graphStop(data, onGraphStop, '[stream]');
   else if (eventName === 'session') onSession?.(data);
   else if (eventName === 'metrics') onMetrics?.(data);
   else if (eventName === 'routing') onRouting?.(data);  // MS-161 Phase C
@@ -25,7 +32,7 @@ function dispatchStreamEvent(eventName, dataStr, callbacks) {
 }
 
 function dispatchMlxEvent(eventName, dataStr, callbacks) {
-  const { onToken, onAgentDone, onSelected, onStage, onSynthesisStart, onMetrics, onRouting, onRag, onError, onSession } = callbacks;
+  const { onToken, onAgentDone, onSelected, onStage, onSynthesisStart, onGraphStop, onMetrics, onRouting, onRag, onError, onSession } = callbacks;
   const data = eventData(eventName, dataStr, onError, '[mlx-stream]');
   if (data === null) return;
   if (eventName === 'token') onToken?.(data.agent_id ?? data.agent, data.text ?? data.delta);
@@ -33,6 +40,7 @@ function dispatchMlxEvent(eventName, dataStr, callbacks) {
   else if (eventName === 'selected') onSelected?.(data);
   else if (eventName === 'stage') onStage?.(data);
   else if (eventName === 'synthesis_start') onSynthesisStart?.(data.agent_id ?? data.agent);
+  else if (eventName === 'graph_stop') graphStop(data, onGraphStop, '[mlx-stream]');
   else if (eventName === 'session') onSession?.(data);
   else if (eventName === 'metrics') onMetrics?.(data);
   else if (eventName === 'routing') onRouting?.(data);  // MS-161 Phase C
@@ -42,7 +50,7 @@ function dispatchMlxEvent(eventName, dataStr, callbacks) {
 
 /**
  * Submit a prompt via SSE streaming. Calls back on each event as agents respond.
- * callbacks: { onToken, onAgentDone, onSelected, onStage, onSynthesisStart, onMetrics, onDone, onError, onSession }
+ * callbacks: { onToken, onAgentDone, onSelected, onStage, onSynthesisStart, onGraphStop, onMetrics, onDone, onError, onSession }
  * Returns a cancel function.
  */
 export function submitPromptStream(prompt, temperature = 0.2, opts = {}, callbacks = {}) {

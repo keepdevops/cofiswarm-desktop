@@ -243,6 +243,7 @@ export default function Workspace({
           <LivePathways
             agents={graph.agents} edges={graph.edges} loading={hiddenLive ? false : loading}
             responses={viewResponses} stageOutputs={viewStages} caption={graph.caption}
+            graphStop={hiddenLive ? null : lastMeta?.graphStop}
           />
           <WorkspaceMessages messages={messages} awaiting={awaiting} liveText={liveText}
             onEdit={editMessage} bodyRef={bodyRef} onScroll={onBodyScroll} />
