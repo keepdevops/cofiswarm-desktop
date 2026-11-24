@@ -8,6 +8,7 @@ from backends.base import GenerateRequest
 from .base import Event, ModeContext, OrchestrationMode
 from ._helpers import clamp_text, fit_sections, prompt_room, rag_xml, render_prompt
 from ._helpers.roles import pick_roles
+from ._helpers.verdict import is_ship
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +16,8 @@ _ATTEMPT = "Your previous answer"
 _CRITIQUE = "Critique of that answer"
 _REWRITE_TASK = "Write an improved answer that addresses the critique."
 _PROPOSAL = "Proposed answer"
-_REVIEW_TASK = "Reply with SHIP if acceptable, otherwise REWRITE followed by specific critiques."
+_REVIEW_TASK = ("Reply with the single word SHIP and nothing else if acceptable, "
+                "otherwise REWRITE followed by specific critiques.")
 
 
 class CriticDebateMode(OrchestrationMode):
@@ -97,7 +99,7 @@ class CriticDebateMode(OrchestrationMode):
             critique = "".join(cbuf)
             yield Event(kind="agent_end", agent_id=critic_id)
 
-            if critique.strip().upper().startswith("SHIP"):
+            if is_ship(critique):
                 yield Event(
                     kind="result",
                     text=current,

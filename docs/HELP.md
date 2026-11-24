@@ -54,11 +54,11 @@ Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage) → `PO
 | **⚡ Auto-tune to fit budget** / **↺ Restore defaults** | (Configure Agents.) Fit the roster to this machine's memory, or undo that. |
 | **+ Add Agent** / **✎ Edit** / **🗑** | (Agents in Workspace.) Add, edit or remove an agent. Edit covers model, context, temperature, prompt and inference backend, applied at the next launch. |
 | **Agent Execution Graph** | (Configure Agents.) Pick one of eight patterns, then **🔗 Add Edge**, **+ Add Node**, **↺ Reset to Pattern**, **⤺ Restore Defaults**, **↻ Refresh Models**. |
-| **Load graph… / 💾 Save… / Save As… / Delete** | Save a drawn graph under a name and load it again. A saved graph appears in the mode selector. |
+| **Load graph… / 💾 Save… / Save As… / Delete** | Save a drawn graph under a name and load it again. A saved graph appears in the mode selector. Saving a new graph stops a running prompt. |
 | **LIVE / OFFLINE** | Coordinator status on Workspace Prompt. OFFLINE means no swarm is deployed — click **🚀 Launch Agent Swarm** first. |
 | **Mode selector** | (Workspace Prompt.) flat / pipeline / cascade / router / map_reduce / speculative / critic_debate / tree_of_thought, plus saved graphs. |
-| **🚀 Launch Agent Swarm** / **⏹ Shutdown Agent Swarm** | Start or stop the swarm. |
-| **+ New Prompt** | Start a new session. |
+| **🚀 Launch Agent Swarm** / **⏹ Shutdown Agent Swarm** | Start or stop the swarm. Shutdown, or a launch that deploys, stops a running prompt. |
+| **+ New Prompt** | Start a new session. A running prompt is stopped. |
 | **⟲ Prompt History** | Reopen an earlier session. |
 | **💬 Session** | Tab with Message pathways, the Coordinator Team replies and the composer. |
 | **Send (➤) / Enter** | Send the prompt under the active mode. |
@@ -80,10 +80,20 @@ Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage) → `PO
 | `router` | Classifier (foreman) picks ≤ `max_select` agents from the roster; load-aware. | Save tokens when only a subset of agents is relevant. |
 | `map_reduce` | Splits the prompt into chunks, maps across agents, synthesizes findings. | Long inputs. |
 | `speculative` | Drafter proposes; verifier confirms or corrects. Pick both agents beside the mode selector. The verifier sees each draft block and repeats or corrects it, under a fixed instruction rather than its own role. | Fast drafts with a check. |
-| `critic_debate` | Generator proposes; critic reviews until SHIP or max rounds. Pick both roles beside the mode selector. | Iterative refinement. |
+| `critic_debate` | Generator proposes; critic reviews until it replies only SHIP, or max rounds. Pick both roles beside the mode selector. | Iterative refinement. |
 | `tree_of_thought` | Branches candidates per depth, scores and prunes, returns the best path. Pick generator and scorer. | Open design questions. |
 
 A graph you save on Configure Agents also appears in the mode selector (for example `graph-orchestrator`).
+
+### Stopping a loop early
+
+A graph with a loop replays up to **↻ Rounds** times. To make it stop early:
+
+- Tell the critic, in its system prompt, to reply with only SHIP when the work is good, or REWRITE and the reasons when it is not.
+- A loop whose critics all answer in prose runs every round. So does "SHIP, but fix X". One SHIP per loop is enough, unless someone replies REWRITE.
+- SHIP counts only from an agent that was shown, that round, the work of another agent in the same loop. Work from outside the loop does not count. A critic that runs first in its loop cannot accept anything in round 1, and an empty answer cannot be accepted.
+- Each separate loop needs its own SHIP. A REWRITE in any loop keeps all of them going.
+- An agent after the critic still runs that round, so the final answer can differ from the text the critic accepted.
 
 ---
 

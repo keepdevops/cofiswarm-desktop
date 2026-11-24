@@ -28,7 +28,7 @@ export default function Workspace({
   patternName, activeMode = null, modes = [], agents, edges = [], caption = '', online, activeAgents = [],
   kvReadings = [], kvHistory = new Map(),
   responses, finalAnswer, loading, stageOutputs, error, currentSession, lastMeta = null,
-  history = [], onSubmit, onStop, onRefreshHistory, onConfigure, onClearSession, onSwitchSession, onModeChange,
+  history = [], onSubmit, onStop, runStoppedRef, onRefreshHistory, onConfigure, onClearSession, onSwitchSession, onModeChange,
   pendingEdits = 0, onDiscardEdits, onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
   onShutdown, shuttingDown = false, shutdownError = null,
   autotunePlan = null, models = [], mapReady = false,
@@ -82,7 +82,7 @@ export default function Workspace({
   }, [messages, liveText, awaiting]);
 
   const { begin: beginRun, stop: stopRun, abandon: abandonRun } = useLiveRunCommit({
-    hiddenLive, awaiting, loading, error, liveText, sentPromptRef, setMessages, setAwaiting, onStop });
+    hiddenLive, awaiting, loading, error, liveText, sentPromptRef, setMessages, setAwaiting, onStop, runStoppedRef });
 
   const { editMessage, replyFor } = useReplyEdits({ messagesRef, setMessages, history });
 
@@ -121,9 +121,10 @@ export default function Workspace({
     }
   }, [draft, awaiting, onSubmit, patternName, agents.length, beginRun, budget, memoryOpts]);
 
-  // Start a fresh session: clear the live coordinator session (so a new
-  // session_id is minted on the next prompt) and reset the transcript.
+  // Start a fresh session: stop a running prompt, clear the live coordinator session
+  // (so a new session_id is minted on the next prompt) and reset the transcript.
   const newSession = useCallback(() => {
+    abandonRun(); // first: stopping flushes what had arrived, and the clear drops it
     stickRef.current = true; // fresh transcript starts pinned to the bottom
     try { onClearSession?.(); }
     catch (err) {
@@ -136,7 +137,7 @@ export default function Workspace({
     setDraft('');
     setAwaiting(false);
     setTab('session');
-  }, [onClearSession, session, patternName, readyCount]);
+  }, [abandonRun, onClearSession, session, patternName, readyCount]);
   const resetRef = useRef(newSession);
   resetRef.current = newSession;
   useCreatedGraphReset(createdGraph, activeMode, resetRef);
@@ -243,6 +244,7 @@ export default function Workspace({
           <LivePathways
             agents={graph.agents} edges={graph.edges} loading={hiddenLive ? false : loading}
             responses={viewResponses} stageOutputs={viewStages} caption={graph.caption}
+            graphStop={hiddenLive ? null : lastMeta?.graphStop}
           />
           <WorkspaceMessages messages={messages} awaiting={awaiting} liveText={liveText}
             onEdit={editMessage} bodyRef={bodyRef} onScroll={onBodyScroll} />

@@ -15,6 +15,7 @@ import { isNewNamedGraph, launchTarget } from './coordinatorLaunchTarget';
 import { PATTERN_CAPTIONS, graphHasCycle as hasCycle } from './coordinatorTopology';
 import { useLiveRoster } from './useLiveRoster';
 import { useSwarmLaunch } from './useSwarmLaunch';
+import { useStopThenClear } from './useStopThenClear';
 import RosterStatus from './RosterStatus';
 
 const STEPS = { CONFIGURE: 'configure', WORKSPACE: 'workspace' };
@@ -41,6 +42,8 @@ export default function CoordinatorLayout(props) {
   const [rounds, setRounds] = useState(2);
   // The named graph created this visit: opening that mode starts a clear prompt.
   const [createdGraph, setCreatedGraph] = useState(null);
+
+  const { stopRun, stopThenClear, runStoppedRef } = useStopThenClear({ loading, onStop, onClearSession });
 
   const brewConfig = useBrewConfig();
   const {
@@ -130,7 +133,7 @@ export default function CoordinatorLayout(props) {
     });
     return graphPresets.saveAs(target, payloadFor(target)).then((ok) => {
       if (ok && creating) {
-        try { onClearSession?.(); }
+        try { stopThenClear(); }
         catch (err) {
           console.error('CoordinatorLayout: clearing the prompt for a new graph failed:', err);
         }
@@ -138,7 +141,7 @@ export default function CoordinatorLayout(props) {
       }
       return ok;
     });
-  }, [graphPresets, payloadFor, onClearSession]);
+  }, [graphPresets, payloadFor, stopThenClear]);
 
   // A loaded preset replaces the canvas. Chips unselect so they don't claim a
   // topology the saved graph didn't come from. Launch runs this graph as its
@@ -186,7 +189,7 @@ export default function CoordinatorLayout(props) {
     handleLaunch, handleShutdown,
   } = useSwarmLaunch({
     launch, reset, pattern, agents, edges, rounds, graphHasCycle,
-    graphPresets, payloadFor, onModeChange, onClearSession, onSaved: markSaved,
+    graphPresets, payloadFor, onModeChange, stopRun, stopThenClear, onSaved: markSaved,
   });
 
   return (
@@ -264,7 +267,7 @@ export default function CoordinatorLayout(props) {
           stageOutputs={stageOutputs}
           history={history}
           onSubmit={onSubmit}
-          onStop={onStop} onRefreshHistory={onRefreshHistory}
+          onStop={onStop} runStoppedRef={runStoppedRef} onRefreshHistory={onRefreshHistory}
           onClearSession={onClearSession}
           onSwitchSession={onSwitchSession}
           onConfigure={() => setStep(STEPS.CONFIGURE)}

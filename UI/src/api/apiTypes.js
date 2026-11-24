@@ -142,6 +142,15 @@ export function isConfigureBudget(value) {
     && (value.reason === undefined || typeof value.reason === 'string');
 }
 
+/**
+ * A `graph_stop` event: the critic accepted the work in `round` (1-based) of `rounds`.
+ * @returns {value is {round: number, rounds: number}}
+ */
+export function isGraphStop(value) {
+  return isObject(value) && Number.isInteger(value.round) && Number.isInteger(value.rounds)
+    && value.round >= 1 && value.round <= value.rounds;
+}
+
 /** @returns {value is {tuned: object, landing_gb: number, band: string, reason: string}} */
 export function isAutotunePlan(value) {
   return isObject(value) && isObject(value.tuned) && finite(value.landing_gb)

@@ -3,7 +3,8 @@
 Event shapes come from the coordinator (coordinator_routes_architect_stream.cpp,
 stream_shown.h): `token` {agent, delta}, `error` {agent, error}, `session`
 {session_id}, `agent_done` {agent}, then `done`. Other events (stage, routing,
-rag, metrics, selected, synthesis_start) are progress the UI draws; ignored here.
+rag, metrics, selected, synthesis_start, graph_stop) are progress the UI draws;
+ignored here.
 
 An `error` event's text goes to `errors`, never `outputs`. An `error` with no
 agent is the proxy's own failure (coordinator offline, a refusal such as 429, or

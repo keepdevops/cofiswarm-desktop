@@ -1,5 +1,6 @@
 #include "json_kind.h"
 #include "coordinator_graph_rounds.h"
+#include "graph_verdict.h"
 #include "coordinator_routes_architect_stream_modes.h"
 #include "modes/pipeline_prompts.h"
 #include "recall_cap.h"
@@ -23,10 +24,11 @@
 //
 // Cyclic patterns run too (Phase C, bounded iteration): find_back_edges()
 // classifies the feedback arcs, the rest is layered as a DAG, and the whole
-// thing is replayed `rounds` times with back-edges reading the PREVIOUS round's
-// output. That is what makes debate (moderator ⇄ debater, opponent ⇄ opponent)
-// and reflective (generate → critique → improve → generate) execute as drawn
-// rather than degrading to their base mode.
+// thing is replayed up to `rounds` times with back-edges reading the PREVIOUS
+// round's output; a SHIP in every loop ends them early (graph_verdict.h). That
+// is what makes debate (moderator ⇄ debater, opponent ⇄ opponent) and reflective
+// (generate → critique → improve → generate) execute as drawn rather than
+// degrading to their base mode.
 
 namespace {
 
@@ -77,7 +79,7 @@ using EdgeSet = std::set<std::pair<std::string, std::string>>;
 // is still on the DFS stack (an ancestor of u). Removing exactly this set turns
 // any digraph into a DAG — the standard feedback-arc result — which is what lets
 // bounded iteration model cycles (debate ⇄, reflective loops) as a DAG replayed
-// K rounds, with back-edges reading the previous round's output. Rosters are
+// up to K rounds, with back-edges reading the previous round's output. Rosters are
 // small, so a recursive DFS is fine.
 EdgeSet find_back_edges(const GraphModel& g) {
     enum Color { White, Gray, Black };
@@ -158,6 +160,7 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
     GraphModel g = build_graph(cfg, agents, synth_name);
     const EdgeSet back = find_back_edges(g);
     const auto layers = forward_layers(g, back);
+    const auto loops = graph_verdict::loops(g.succ, back);
 
     // Cyclic graphs iterate; acyclic ones run exactly once (Phase B behavior).
     // `rounds` (default 2) is honored only when the graph actually has feedback
@@ -185,6 +188,7 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
         // Snapshot the prior round so back-edges (feedback) read last round's
         // output while forward edges read this round's, as each layer commits.
         const std::map<std::string, std::string> prev_outputs = outputs;
+        std::map<std::string, std::set<std::string>> shown;  // node -> upstreams with work in its prompt
         for (size_t li = 0; li < layers.size(); ++li) {
             if (cancel && cancel->load()) break;
             std::vector<std::pair<const Agent*, std::string>> work;
@@ -213,6 +217,11 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
                         }
                     }
                 }
+                // A blank output or another critic's SHIP is nothing to judge.
+                for (const auto& [from, output] : upstream)
+                    if (!graph_verdict::is_blank(per_source_cap > 0 ? output.substr(0, per_source_cap) : output)
+                        && graph_verdict::parse(output) != graph_verdict::Verdict::Ship)
+                        shown[name].insert(from);
                 std::string node_prompt = recall_cap::wrap_fitting(
                     *g.by_name[name], prompt.for_agent(name), prompt.text, [&](const std::string& p) {
                         // no upstream: a source (or round-0 node with only back-edges)
@@ -227,6 +236,14 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
                 std::cerr << "[graph] stopped: an engine refused a node" << std::endl;
                 return;
             }
+        }
+        // A SHIP in every loop ends the rounds. Every node commits its output (maybe
+        // empty) each round, so `outputs` holds only this round's replies here.
+        if (round + 1 < rounds && !(cancel && cancel->load())
+            && graph_verdict::should_stop(outputs, loops, shown)) {
+            std::cerr << "[graph] stopped after round " << round + 1 << " of " << rounds << ": SHIP" << std::endl;
+            write_event("graph_stop", nlohmann::json({{"round", round + 1}, {"rounds", rounds}}).dump());
+            break;
         }
     }
 

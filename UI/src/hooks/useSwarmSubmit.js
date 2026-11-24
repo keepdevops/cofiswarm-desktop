@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { submitPromptStream, submitPromptStreamMlx } from '../api/client';
 import { createRafResponseAccumulator, runOrchestrateStream } from './useOrchestrateStream';
 import { buildStreamCallbacks } from './useSwarmSubmit.stream';
+import { createRunGuard } from './runGuard';
 
 export function useSwarmSubmit({
   currentSession, backend, cancelRef,
@@ -39,25 +40,31 @@ export function useSwarmSubmit({
     if (opts.followup && !requestOpts.parentRunId && currentSession?.runId)
       requestOpts.parentRunId = currentSession.runId;
 
+    // Marks lastMeta as this run's. Leaving the run (New Prompt, another session)
+    // clears lastMeta and the mark with it.
+    const runMark = Symbol('run');
+    setLastMeta({ runMark });
+
     const { assembled, scheduleFlush, flushNow, cancelFlush } =
       createRafResponseAccumulator(setResponses);
+    const run = createRunGuard();
 
     const streamFn = backend === 'mlx' ? submitPromptStreamMlx : submitPromptStream;
 
     return new Promise((resolve, reject) => {
       const abort = streamFn(prompt, temperature, requestOpts,
-        buildStreamCallbacks({
+        run.guard(buildStreamCallbacks({
           assembled, scheduleFlush, flushNow, cancelFlush,
-          cancelRef, wallStart,
+          cancelRef, wallStart, runMark,
           setResponses, setAgentErrors, setFinalAnswer,
           setLastMeta, setLoading, setError, setCurrentSession,
           onTes,
           resolve, reject,
-        }),
+        })),
       );
       // A stopped or superseded run settles with what had arrived, so the caller
       // moves on instead of waiting on a stream that will never finish.
-      cancelRef.current = () => { abort(); flushNow(); resolve(null); };
+      cancelRef.current = () => { run.end(); abort(); flushNow(); resolve(null); };
     });
   }, [currentSession, backend, cancelRef,
       setLoading, setError, setResponses, setAgentErrors,
