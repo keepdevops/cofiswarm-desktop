@@ -76,7 +76,8 @@ struct CoordinatorState {
 };
 
 void coordinator_load_history(CoordinatorState& st);
-void coordinator_save_history(CoordinatorState& st);
+/// False when the file was not written (logged); memory is unchanged either way.
+bool coordinator_save_history(CoordinatorState& st);
 void coordinator_load_sessions(CoordinatorState& st);
 void coordinator_save_sessions(CoordinatorState& st);
 
