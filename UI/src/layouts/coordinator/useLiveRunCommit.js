@@ -10,14 +10,19 @@ import { NO_OUTPUT_TEXT, stoppedReply } from './workspaceSession';
  * for leaving the transcript while a run is going.
  */
 export function useLiveRunCommit({
-  hiddenLive, awaiting, loading, error, liveText, sentPromptRef, setMessages, setAwaiting, onStop,
+  hiddenLive, awaiting, loading, error, liveText, sentPromptRef, setMessages, setAwaiting, onStop, runStoppedRef,
 }) {
   const runStartedRef = useRef(false); // `loading` has risen for the pending send
-  const stoppedRef = useRef(false);    // the user pressed Stop on the pending send
+  // The pending send's reply is in the transcript. A session cleared straight after
+  // can render before `awaiting` falls, and must not commit a second, empty reply.
+  const committedRef = useRef(false);
+  // The pending send was stopped: by Stop here, or by the layout (useStopThenClear).
+  const ownStoppedRef = useRef(false);
+  const stoppedRef = runStoppedRef || ownStoppedRef;
 
   useEffect(() => {
     if (loading) runStartedRef.current = true;
-    if (hiddenLive || !awaiting || loading) return;
+    if (hiddenLive || !awaiting || loading || committedRef.current) return;
     let text = error ? `⚠ ${error}` : liveText;
     if (stoppedRef.current) {
       text = stoppedReply(text);
@@ -30,12 +35,17 @@ export function useLiveRunCommit({
     }
     const plain = !error && !stoppedRef.current && text !== NO_OUTPUT_TEXT;
     stoppedRef.current = false;
+    committedRef.current = true;
     setMessages((m) => [...m, { id: `c${m.length}`, from: 'coordinator', text,
       livePrompt: plain ? sentPromptRef.current : undefined }]);
     setAwaiting(false);
-  }, [hiddenLive, awaiting, loading, error, liveText, sentPromptRef, setMessages, setAwaiting]);
+  }, [hiddenLive, awaiting, loading, error, liveText, sentPromptRef, setMessages, setAwaiting, stoppedRef]);
 
-  const begin = useCallback(() => { runStartedRef.current = false; stoppedRef.current = false; }, []);
+  const begin = useCallback(() => {
+    runStartedRef.current = false;
+    stoppedRef.current = false;
+    committedRef.current = false;
+  }, [stoppedRef]);
 
   const stop = useCallback(() => {
     if (!onStop) return;
@@ -43,7 +53,7 @@ export function useLiveRunCommit({
     try { onStop(); } catch (err) {
       console.error('Workspace: stopping the run failed:', err);
     }
-  }, [onStop]);
+  }, [onStop, stoppedRef]);
 
   // Leaving the run's transcript (New Prompt, a created graph's reset, switching
   // session): stop it, mark nothing. A run left going would show its replies in the

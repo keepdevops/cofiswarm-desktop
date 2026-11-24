@@ -54,10 +54,10 @@ Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage) → `PO
 | **⚡ Auto-tune to fit budget** / **↺ Restore defaults** | (Configure Agents.) Fit the roster to this machine's memory, or undo that. |
 | **+ Add Agent** / **✎ Edit** / **🗑** | (Agents in Workspace.) Add, edit or remove an agent. Edit covers model, context, temperature, prompt and inference backend, applied at the next launch. |
 | **Agent Execution Graph** | (Configure Agents.) Pick one of eight patterns, then **🔗 Add Edge**, **+ Add Node**, **↺ Reset to Pattern**, **⤺ Restore Defaults**, **↻ Refresh Models**. |
-| **Load graph… / 💾 Save… / Save As… / Delete** | Save a drawn graph under a name and load it again. A saved graph appears in the mode selector. |
+| **Load graph… / 💾 Save… / Save As… / Delete** | Save a drawn graph under a name and load it again. A saved graph appears in the mode selector. Saving a new graph stops a running prompt. |
 | **LIVE / OFFLINE** | Coordinator status on Workspace Prompt. OFFLINE means no swarm is deployed — click **🚀 Launch Agent Swarm** first. |
 | **Mode selector** | (Workspace Prompt.) flat / pipeline / cascade / router / map_reduce / speculative / critic_debate / tree_of_thought, plus saved graphs. |
-| **🚀 Launch Agent Swarm** / **⏹ Shutdown Agent Swarm** | Start or stop the swarm. |
+| **🚀 Launch Agent Swarm** / **⏹ Shutdown Agent Swarm** | Start or stop the swarm. Shutdown, or a launch that deploys, stops a running prompt. |
 | **+ New Prompt** | Start a new session. A running prompt is stopped. |
 | **⟲ Prompt History** | Reopen an earlier session. |
 | **💬 Session** | Tab with Message pathways, the Coordinator Team replies and the composer. |

@@ -9,7 +9,7 @@ import { persistLaunchGraph } from './coordinatorLaunchPersist';
  */
 export function useSwarmLaunch({
   launch, reset, pattern, agents, edges, rounds, graphHasCycle,
-  graphPresets, payloadFor, onModeChange, onClearSession, onSaved,
+  graphPresets, payloadFor, onModeChange, stopRun, stopThenClear, onSaved,
 }) {
   const [launching, setLaunching] = useState(false);
   const [launchError, setLaunchError] = useState(null);
@@ -73,7 +73,7 @@ export function useSwarmLaunch({
         return;
       }
       setLaunched(true);       // launch succeeded → keep the Launch button grayed
-      onClearSession?.();      // start every launch on a fresh coordinator session
+      stopThenClear();         // start every launch on a fresh coordinator session
       // No navigation here: launching runs from the Workspace page's "Launch
       // Agent Swarm" button, so we stay put. The ↻ LIVE badge + deploy status on
       // that page surface the result. Reaching the Workspace is a separate manual
@@ -85,7 +85,7 @@ export function useSwarmLaunch({
       setLaunching(false);
     }
   }, [launch, pattern, agents, edges, rounds, graphHasCycle, reset, graphPresets,
-      onModeChange, onClearSession, payloadFor, onSaved]);
+      onModeChange, stopThenClear, payloadFor, onSaved]);
 
   // Hard-stop the running swarm. Reaps every inference server + the coordinator
   // via the proxy, then re-enables Launch (setLaunched(false)) and drops the live
@@ -97,6 +97,7 @@ export function useSwarmLaunch({
     shuttingDownRef.current = true;
     setShuttingDown(true);
     setShutdownError(null);
+    stopRun();   // first: a run the reap cut off would end as an engine error
     try {
       await shutdownSwarm();
     } catch (err) {
@@ -112,11 +113,11 @@ export function useSwarmLaunch({
       // shutdownError, and re-launching a swarm that never died is safe
       // (/api/configure respawns idempotently).
       setLaunched(false);
-      onClearSession?.();      // coordinator is gone → drop the live session
+      stopThenClear();         // coordinator is gone → drop the live session, and a run sent meanwhile
       shuttingDownRef.current = false;
       setShuttingDown(false);
     }
-  }, [onClearSession]);
+  }, [stopRun, stopThenClear]);
 
   return {
     launching, launchError, launched, shuttingDown, shutdownError,

@@ -28,7 +28,7 @@ export default function Workspace({
   patternName, activeMode = null, modes = [], agents, edges = [], caption = '', online, activeAgents = [],
   kvReadings = [], kvHistory = new Map(),
   responses, finalAnswer, loading, stageOutputs, error, currentSession, lastMeta = null,
-  history = [], onSubmit, onStop, onRefreshHistory, onConfigure, onClearSession, onSwitchSession, onModeChange,
+  history = [], onSubmit, onStop, runStoppedRef, onRefreshHistory, onConfigure, onClearSession, onSwitchSession, onModeChange,
   pendingEdits = 0, onDiscardEdits, onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
   onShutdown, shuttingDown = false, shutdownError = null,
   autotunePlan = null, models = [], mapReady = false,
@@ -82,7 +82,7 @@ export default function Workspace({
   }, [messages, liveText, awaiting]);
 
   const { begin: beginRun, stop: stopRun, abandon: abandonRun } = useLiveRunCommit({
-    hiddenLive, awaiting, loading, error, liveText, sentPromptRef, setMessages, setAwaiting, onStop });
+    hiddenLive, awaiting, loading, error, liveText, sentPromptRef, setMessages, setAwaiting, onStop, runStoppedRef });
 
   const { editMessage, replyFor } = useReplyEdits({ messagesRef, setMessages, history });
 
