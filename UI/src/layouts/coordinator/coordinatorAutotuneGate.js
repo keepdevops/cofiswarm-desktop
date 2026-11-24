@@ -2,6 +2,9 @@
 // the Workspace table has to keep distinct. The 12 GB fallback in the risk
 // estimator is not a map — planning waits until a real reading is in.
 
+export const MIN_CONTEXT = 1024;
+export const CTX_STEP = 256;
+
 export const REASON_MAP_NOT_IN = 'map not in yet';
 export const REASON_ALREADY_UNDER = 'already within budget';
 export const REASON_NO_SMALLER = 'no smaller model';

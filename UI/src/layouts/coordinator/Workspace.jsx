@@ -12,27 +12,27 @@ import WorkspaceModeBadge from './WorkspaceModeBadge';
 import OrchestrationBar, { modeParamsOpts } from './OrchestrationBar';
 import LivePathways from './LivePathways';
 import { useModeGraph } from './useModeGraph';
+import { usePreviewOr } from './useConfigurePreview';
+import { withBackend } from './backendModelCheck';
+import BackendMismatchNotice from './BackendMismatchNotice';
 import { useReplyEdits } from './useReplyEdits';
 import { useLiveRunCommit } from './useLiveRunCommit';
 import { contextLabel, greeting, joinAgentReplies, useCreatedGraphReset, shortSessionId } from './workspaceSession';
 
 /**
- * Step 3 — "Workspace". A live coordinator session. Prompts are sent through
- * the app-wide onSubmit (→ POST /architect/stream); per-agent tokens, the
- * synthesized final answer, loading and errors stream back via props. Falls
- * back to a self-contained scripted reply when no onSubmit is wired (offline
- * demo), so the composer always yields visible feedback.
+ * Workspace: a live coordinator session. Prompts go through onSubmit.
+ * With no onSubmit, the composer shows an offline line.
  */
 export default function Workspace({
   patternName, activeMode = null, modes = [], agents, edges = [], caption = '', online, activeAgents = [],
   kvReadings = [], kvHistory = new Map(),
-  responses, finalAnswer, loading, stageOutputs, error, currentSession, risk = null,
+  responses, finalAnswer, loading, stageOutputs, error, currentSession,
   history = [], onSubmit, onStop, onRefreshHistory, onConfigure, onClearSession, onSwitchSession, onModeChange,
   pendingEdits = 0, onDiscardEdits, onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
   onShutdown, shuttingDown = false, shutdownError = null,
   autotunePlan = null, models = [], mapReady = false,
   onEditProposal, onDropProposal, onAppendProposal, onApplyAutotune,
-  createdGraph = null,
+  createdGraph = null, planState = null,
 }) {
   // What is deployed, else the roster being edited. The greeting says how many
   // agents "are ready", so unlaunched Edit-dialog changes must not count.
@@ -84,6 +84,10 @@ export default function Workspace({
 
   const { editMessage, replyFor } = useReplyEdits({ messagesRef, setMessages, history });
 
+  const { preview, problems: planProblems, budget, offline, unreachable, loading: planLoading, error: planError, unjudged } =
+    usePreviewOr(planState, agents, online);
+  const backendProblems = useMemo(() => withBackend(planProblems, agents), [planProblems, agents]);
+
   const send = useCallback(() => {
     const text = draft.trim();
     if (!text || awaiting) return;
@@ -96,7 +100,9 @@ export default function Workspace({
     if (typeof onSubmit === 'function') {
       setAwaiting(true);
       try {
-        onSubmit(text, 0.7, modeParamsOpts(modeParamsRef.current));
+        const opts = modeParamsOpts(modeParamsRef.current);
+        if (budget) opts.budget = budget;
+        onSubmit(text, 0.7, opts);
       } catch (err) {
         console.error('Workspace: onSubmit failed:', err);
         setAwaiting(false);
@@ -111,7 +117,7 @@ export default function Workspace({
         text: `Routing your request through the ${patternName} pattern across ${agents.length} agents… (offline demo)`,
       }]);
     }
-  }, [draft, awaiting, onSubmit, patternName, agents.length, beginRun]);
+  }, [draft, awaiting, onSubmit, patternName, agents.length, beginRun, budget]);
 
   // Start a fresh session: clear the live coordinator session (so a new
   // session_id is minted on the next prompt) and reset the transcript.
@@ -159,7 +165,6 @@ export default function Workspace({
   const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
   const liveLabel = online ? '↻ LIVE' : '○ OFFLINE';
   const deploying = launching || deployStatus === 'deploying';
-  // The DAG follows the Orchestration dropdown, not just what Launch deployed.
   const graph = useModeGraph({ activeMode, modes, online, launched, roleParams,
     canvasAgents: agents, canvasEdges: edges, canvasCaption: caption, liveAgents: activeAgents });
 
@@ -186,7 +191,10 @@ export default function Workspace({
           onPick={switchSession} onOpen={onRefreshHistory}
         />
         <button type="button" className="cf-btn cf-btn--light" onClick={onLaunch}
-          disabled={!onLaunch || deploying || (launched && !pendingEdits) || agents.length === 0}>
+          title={unreachable ? 'The proxy is offline — start it to launch'
+            : (backendProblems[0] ? `${backendProblems[0].agent}: ${backendProblems[0].message}` : undefined)}
+          disabled={!onLaunch || deploying || unreachable || backendProblems.length > 0
+            || (launched && !pendingEdits) || agents.length === 0}>
           {deploying ? 'Launching…' : <>🚀 Launch Agent Swarm</>}
         </button>
         <button type="button" className="cf-btn cf-btn--ghost cf-btn--danger" onClick={onShutdown}
@@ -199,14 +207,10 @@ export default function Workspace({
       </div>
 
       <PendingEditsNotice count={pendingEdits} onDiscard={onDiscardEdits} />
-      {(deploying || deployStatus === 'error') && (
-        deployStatus === 'error'
-          ? <p className="cf-deploy-status cf-deploy-status--error">Launch error: {deployMsg}</p>
-          : <DeployProgress label="Starting servers…" />
-      )}
-      {launchError && deployStatus !== 'error' && !deploying && (
-        <p className="cf-deploy-status cf-deploy-status--error">Launch error: {launchError}</p>
-      )}
+      <BackendMismatchNotice problems={backendProblems} models={models} error={unjudged} />
+      {deployStatus === 'error' || (launchError && !deploying)
+        ? <p className="cf-deploy-status cf-deploy-status--error">Launch error: {deployMsg || launchError}</p>
+        : deploying && <DeployProgress label="Starting servers…" />}
       {shutdownError && (
         <p className="cf-deploy-status cf-deploy-status--error">Shutdown error: {shutdownError}</p>
       )}
@@ -284,7 +288,9 @@ export default function Workspace({
             onChange={onEditProposal} onDelete={onDropProposal}
             onAppend={onAppendProposal} onApply={onApplyAutotune}
           />
-          <CoordinatorMemoryPanel risk={risk} kvReadings={kvReadings} />
+          <CoordinatorMemoryPanel budget={budget} offline={offline} loading={planLoading} error={planError}
+            servers={preview?.servers}
+            kvReadings={kvReadings} />
           <KvSlotsPanel active={kvReadings.length > 0} />
           <WorkspaceAgents roster={roster} kvReadings={kvReadings} kvHistory={kvHistory} />
         </div>

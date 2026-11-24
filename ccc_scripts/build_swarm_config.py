@@ -98,27 +98,30 @@ def activate(root: Path, config: dict) -> None:
     """Install `config`'s roster as the boot roster, preserving the live control
     plane. Every write of swarm-config.json goes through here — stock included."""
     repo = SwarmConfigRepo.in_project(root)
-    merged = dict(config)
-    if repo.exists():
-        try:
-            live = repo.load()  # schema-checked; logs the reason itself
-        except (OSError, ValueError):
-            log.error("swarm-config.json exists but is unreadable — refusing to "
-                      "overwrite it and lose saved modes/presets. Fix or move it, "
-                      "then re-run.")
-            sys.exit(1)
-        for section in CONTROL_PLANE_SECTIONS:
-            if section in live:
-                merged[section] = live[section]
-        kept = [s for s in CONTROL_PLANE_SECTIONS if s in live]
-        log.info("preserved live %s from swarm-config.json (%d modes, %d presets)",
-                 "/".join(kept),
-                 len(live.get("coordinator", {}).get("modes", {}) or {}),
-                 len(live.get("coordinator", {}).get("presets", {}) or {}))
-    else:
-        log.info("no existing swarm-config.json — writing control plane from "
-                 "DATA/config/coordinator.json")
-    repo.save(merged)  # validated, atomic (temp + fsync + rename)
+    # Hold the file lock from the read of the live control plane through the
+    # replace, so a roster edit cannot land in between and be dropped.
+    with repo.exclusive():
+        merged = dict(config)
+        if repo.exists():
+            try:
+                live = repo.load()  # schema-checked; logs the reason itself
+            except (OSError, ValueError):
+                log.error("swarm-config.json exists but is unreadable — refusing to "
+                          "overwrite it and lose saved modes/presets. Fix or move it, "
+                          "then re-run.")
+                sys.exit(1)
+            for section in CONTROL_PLANE_SECTIONS:
+                if section in live:
+                    merged[section] = live[section]
+            kept = [s for s in CONTROL_PLANE_SECTIONS if s in live]
+            log.info("preserved live %s from swarm-config.json (%d modes, %d presets)",
+                     "/".join(kept),
+                     len(live.get("coordinator", {}).get("modes", {}) or {}),
+                     len(live.get("coordinator", {}).get("presets", {}) or {}))
+        else:
+            log.info("no existing swarm-config.json — writing control plane from "
+                     "DATA/config/coordinator.json")
+        repo.save(merged)  # validated, atomic (temp + fsync + rename)
     log.info("wrote %s", repo.path.relative_to(root))
 
 

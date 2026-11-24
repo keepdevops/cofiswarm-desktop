@@ -13,10 +13,12 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
@@ -69,13 +71,85 @@ public:
         return true;
     }
 
-    /// Replace the file atomically.
+    /// Replace the file atomically. Holds history.json.lock for the write.
     bool save(const std::vector<nlohmann::json>& runs) const {
+        Exclusive lock(path_);
+        if (!lock) return false;
+        return atomic_replace(path_, nlohmann::json(runs).dump(2));
+    }
+
+    /// Load, let `edit` change the runs, and save, under one lock.
+    /// `edit` returns true when the file should be written. A missing file
+    /// is an empty log. Returns false when the lock, the load, or the save fails.
+    template <class Edit>
+    bool update(Edit edit) const {
+        Exclusive lock(path_);
+        if (!lock) return false;
+        std::vector<nlohmann::json> runs;
+        if (!load(runs)) return false;
+        if (!edit(runs)) return true;
         return atomic_replace(path_, nlohmann::json(runs).dump(2));
     }
 
 private:
     std::string path_;
+
+    // Exclusive flock on path_.lock. The data file itself is replaced by
+    // rename, so the lock has to be a sibling inode that is never replaced.
+    class Exclusive {
+    public:
+        explicit Exclusive(const std::string& path) : path_(path) { ok_ = acquire(); }
+        ~Exclusive() { release(); }
+        Exclusive(const Exclusive&) = delete;
+        Exclusive& operator=(const Exclusive&) = delete;
+        explicit operator bool() const { return ok_; }
+
+    private:
+        std::string path_;
+        int fd_ = -1;
+        bool ok_ = false;
+
+        bool acquire() {
+            if (path_.empty()) {
+                std::cerr << "❌ [history] cannot lock an empty path" << std::endl;
+                return false;
+            }
+            namespace fs = std::filesystem;
+            const fs::path target(path_);
+            const fs::path dir = target.has_parent_path() ? target.parent_path() : fs::path(".");
+            std::error_code ec;
+            fs::create_directories(dir, ec);
+            if (ec) {
+                std::cerr << "❌ [history] cannot create " << dir.string()
+                          << " for the lock: " << ec.message() << std::endl;
+                return false;
+            }
+            const std::string lock = path_ + ".lock";
+            fd_ = ::open(lock.c_str(), O_CREAT | O_RDWR, 0644);
+            if (fd_ < 0) {
+                std::cerr << "❌ [history] cannot open " << lock << ": "
+                          << std::strerror(errno) << std::endl;
+                return false;
+            }
+            if (::flock(fd_, LOCK_EX) != 0) {
+                std::cerr << "❌ [history] cannot lock " << lock << ": "
+                          << std::strerror(errno) << std::endl;
+                ::close(fd_);
+                fd_ = -1;
+                return false;
+            }
+            return true;
+        }
+
+        void release() {
+            if (fd_ < 0) return;
+            if (::flock(fd_, LOCK_UN) != 0)
+                std::cerr << "❌ [history] cannot unlock " << path_ << ".lock: "
+                          << std::strerror(errno) << std::endl;
+            ::close(fd_);
+            fd_ = -1;
+        }
+    };
 
     void quarantine() const {
         const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(

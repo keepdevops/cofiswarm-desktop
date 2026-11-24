@@ -12,10 +12,12 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
@@ -65,16 +67,77 @@ public:
     }
 
     /// Replace the file atomically. Refuses (and logs) a non-object store.
+    /// Holds sessions.json.lock for the write so it cannot land in the middle
+    /// of another writer's read-modify-write.
     bool save(const nlohmann::json& sessions) const {
         if (!sessions.is_object()) {
             std::cerr << "❌ [sessions] refusing to save a non-object store to " << path_ << std::endl;
             return false;
         }
+        Exclusive lock(path_);
+        if (!lock) return false;
         return atomic_replace(path_, sessions.dump(2));
     }
 
 private:
     std::string path_;
+
+    // Exclusive flock on path_.lock. The data file itself is replaced by
+    // rename, so the lock has to be a sibling inode that is never replaced.
+    class Exclusive {
+    public:
+        explicit Exclusive(const std::string& path) : path_(path) { ok_ = acquire(); }
+        ~Exclusive() { release(); }
+        Exclusive(const Exclusive&) = delete;
+        Exclusive& operator=(const Exclusive&) = delete;
+        explicit operator bool() const { return ok_; }
+
+    private:
+        std::string path_;
+        int fd_ = -1;
+        bool ok_ = false;
+
+        bool acquire() {
+            if (path_.empty()) {
+                std::cerr << "❌ [sessions] cannot lock an empty path" << std::endl;
+                return false;
+            }
+            namespace fs = std::filesystem;
+            const fs::path target(path_);
+            const fs::path dir = target.has_parent_path() ? target.parent_path() : fs::path(".");
+            std::error_code ec;
+            fs::create_directories(dir, ec);
+            if (ec) {
+                std::cerr << "❌ [sessions] cannot create " << dir.string()
+                          << " for the lock: " << ec.message() << std::endl;
+                return false;
+            }
+            const std::string lock = path_ + ".lock";
+            fd_ = ::open(lock.c_str(), O_CREAT | O_RDWR, 0644);
+            if (fd_ < 0) {
+                std::cerr << "❌ [sessions] cannot open " << lock << ": "
+                          << std::strerror(errno) << std::endl;
+                return false;
+            }
+            if (::flock(fd_, LOCK_EX) != 0) {
+                std::cerr << "❌ [sessions] cannot lock " << lock << ": "
+                          << std::strerror(errno) << std::endl;
+                ::close(fd_);
+                fd_ = -1;
+                return false;
+            }
+            return true;
+        }
+
+        void release() {
+            if (fd_ < 0) return;
+            if (::flock(fd_, LOCK_UN) != 0)
+                std::cerr << "❌ [sessions] cannot unlock " << path_ << ".lock: "
+                          << std::strerror(errno) << std::endl;
+            ::close(fd_);
+            fd_ = -1;
+        }
+    };
 
     // Shape check: logs, never drops a session (losing history is worse).
     void warn_malformed(const nlohmann::json& doc) const {

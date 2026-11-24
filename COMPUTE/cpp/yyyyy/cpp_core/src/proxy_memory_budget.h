@@ -49,6 +49,10 @@ struct Group {
     int slots = 1;
     int requested_ctx = 0;            // -c the roster asks for (context x slots, capped)
     int fixed_cache_ram_mib = -1;     // >=0 when extra_args already sets --cache-ram
+    // Identity, for the plan answer's rows only: the sizing never reads these.
+    std::string model;                // model path as the roster names it
+    std::string backend;              // "llama"
+    std::vector<std::string> agents;  // agent names served by this server
 };
 
 struct Decision {

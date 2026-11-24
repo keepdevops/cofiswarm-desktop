@@ -3,7 +3,7 @@ import { BACKENDS, shortModel } from './coordinatorData';
 import useDialogDismiss from '../../hooks/useDialogDismiss';
 import PromptField from './PromptField';
 import { backendFixHint } from './backendModelCheck';
-import { usePlanProblems } from './usePlanProblems';
+import { useConfigurePreview } from './useConfigurePreview';
 
 // The range POST /api/configure accepts (proxy_configure_agent_check.h), so an
 // edit the dialog allows never fails at Launch.
@@ -47,7 +47,7 @@ export default function EditAgentModal({ agent, models, roster = NO_ROSTER, take
     const others = roster.filter((a) => a.id !== agent.id);
     return [...others, draft];
   }, [roster, agent, draft]);
-  const { problems, error: planError } = usePlanProblems(draftRoster);
+  const { problems, unjudged: planError } = useConfigurePreview(draftRoster);
 
   if (!agent || !draft) return null;
 

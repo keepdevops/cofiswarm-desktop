@@ -82,6 +82,8 @@ proxy proxy_models_scan.cpp
 proxy proxy_configure.cpp
 proxy proxy_configure_diff.cpp
 proxy proxy_configure_plan.cpp
+proxy proxy_configure_autotune.cpp
+proxy proxy_autotune.cpp
 proxy proxy_configure_ports_build.cpp
 proxy proxy_configure_ports_write.cpp
 proxy proxy_configure_spawn.cpp

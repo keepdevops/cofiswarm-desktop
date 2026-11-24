@@ -8,10 +8,8 @@
 // removed. Stamping the plan with planSignature() and dropping it when the
 // signature drifts is what fixes that.
 //
-// The field lists mirror riskInputsFor() in coordinatorAutotune.js — exactly the
-// inputs that feed computeRiskEstimate, and nothing else. Fields that do NOT
-// change the memory projection are deliberately excluded, because including them
-// would clear the table for a cosmetic edit:
+// Fields that do NOT change the proxy's memory projection are excluded, because
+// including them would clear the table for a cosmetic edit:
 //   x, y         — moveNode writes these through setAgents on every drag frame
 //   role         — the system prompt has no bearing on KV or weights
 //   temperature  — likewise

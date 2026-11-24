@@ -1,7 +1,6 @@
 // Edits to the one auto-tune plan Apply sends. There is no second plan:
 // each change returns the next version of the same object shape.
-import { MIN_CONTEXT, CTX_STEP } from './coordinatorAutotune';
-import { REASON_ALREADY_UNDER, REASON_EMPTY, REASON_NO_SMALLER } from './coordinatorAutotuneGate';
+import { MIN_CONTEXT, CTX_STEP, REASON_ALREADY_UNDER, REASON_EMPTY, REASON_NO_SMALLER } from './coordinatorAutotuneGate';
 
 const agentName = (plan, agents, agentId) => (
   plan.from?.[agentId]?.name

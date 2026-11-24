@@ -3,10 +3,9 @@ import { backendFixHint, groupProblems } from './backendModelCheck';
 
 /**
  * Agents the proxy says cannot load their model ({agent, message, backend}),
- * shown before Launch (which refuses them; see useCoordinatorWiring). The Stack engine switch rewrites
- * every agent's backend but not its model, so after a switch to MLX the whole
- * GGUF roster lands here, one line per backend, instead of reaching the proxy
- * and failing its pre-flight.
+ * shown before Launch (which refuses them; see useCoordinatorWiring). The Stack
+ * engine switch remaps each agent onto a catalogue model that engine can load;
+ * leftover mismatches (no model of that kind installed) still land here.
  */
 export default function BackendMismatchNotice({ problems, models, error }) {
   const groups = groupProblems(problems);

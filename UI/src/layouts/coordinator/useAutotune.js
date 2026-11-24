@@ -1,11 +1,12 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { autotuneContexts, autofillContexts } from './coordinatorAutotune';
-import { fillSignature, planSignature } from './coordinatorAutotuneKeys';
-import { memoryMapReady, canApplyAutotune, REASON_ALREADY_UNDER } from './coordinatorAutotuneGate';
+import { planFromProxy } from './coordinatorAutotuneProxy';
+import { planSignature } from './coordinatorAutotuneKeys';
+import {
+  canApplyAutotune, mapNotInPlan, REASON_ALREADY_UNDER,
+} from './coordinatorAutotuneGate';
 import { commitProposal, dropFromPlan, appendToPlan } from './workspaceAutotunePlan';
+import { autotuneRoster } from '../../api/client';
 
-// Solver output that should replace an unedited plan. Edits keep `baseStamp`
-// so a drag (same projection) does not wipe them.
 function solverStamp(solved) {
   return JSON.stringify({
     reason: solved?.reason || '',
@@ -16,15 +17,38 @@ function solverStamp(solved) {
 }
 
 /**
- * The plan Apply sends is `autotune`. Workspace edits update that object.
- * `tunedPlan` is only the sticky snapshot taken at apply time.
+ * Advisor plan from POST /api/configure/autotune. Apply writes `tuned` onto
+ * the draft roster. Workspace row edits change that same object.
  */
-export function useAutotune({
-  agents, setAgents, fillAgents, models, hostMemory, activeMode, deployedAgents = [],
-}) {
-  const solved = useMemo(() => autotuneContexts({
-    agents, models, hostMemory, activeMode, deployedAgents,
-  }), [agents, models, hostMemory, activeMode, deployedAgents]);
+export function useAutotune({ agents, setAgents, models, budget }) {
+  const [proxySolved, setProxySolved] = useState(null);
+  const ticket = useRef(0);
+  const sentAgents = JSON.stringify((agents || []).map((a) => ({
+    id: a.id, name: a.name, model: a.model, backend: a.backend, context: a.context,
+    ctx_cap: a.ctx_cap, context_pinned: a.context_pinned,
+  })));
+  useEffect(() => {
+    if (!budget || budget.host_known !== true) {
+      setProxySolved({ ...mapNotInPlan(), fromProxy: true });
+      return undefined;
+    }
+    const n = ++ticket.current;
+    const timer = setTimeout(async () => {
+      try {
+        const body = await autotuneRoster(agents, 'fit');
+        if (n !== ticket.current) return;
+        setProxySolved(planFromProxy(agents, body));
+      } catch (e) {
+        console.error('useAutotune: the proxy could not auto-tune the roster:', e);
+        if (n !== ticket.current) return;
+        setProxySolved({ ...mapNotInPlan(), fromProxy: true });
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [budget, sentAgents, agents]);
+
+  const waiting = useMemo(() => ({ ...mapNotInPlan(), fromProxy: true }), []);
+  const solved = proxySolved || waiting;
   const stamp = solverStamp(solved);
 
   const [plan, setPlan] = useState(() => ({ ...solved, baseStamp: stamp }));
@@ -32,9 +56,8 @@ export function useAutotune({
     setPlan((prev) => (prev?.baseStamp === stamp ? prev : { ...solved, baseStamp: stamp }));
   }, [stamp, solved]);
 
-  const mapReady = memoryMapReady(hostMemory);
+  const mapReady = budget?.host_known === true;
   const canApply = canApplyAutotune(plan, mapReady);
-
   const [tunedPlan, setTunedPlan] = useState(null);
   const clearTunedPlan = useCallback(() => setTunedPlan(null), []);
 
@@ -96,22 +119,6 @@ export function useAutotune({
       + 'auto-tune — dropping the stale plan');
     setTunedPlan(null);
   }, [planKey, tunedPlan]);
-
-  const fillKey = useMemo(() => fillSignature(agents, models), [agents, models]);
-  const lastFilledRef = useRef(null);
-  useEffect(() => {
-    if (!mapReady) return;
-    if (lastFilledRef.current === fillKey) return;
-    lastFilledRef.current = fillKey;
-    const { tuned } = autofillContexts({
-      agents, models, hostMemory, activeMode, deployedAgents,
-    });
-    if (tuned && Object.keys(tuned).length > 0) {
-      if (fillAgents) fillAgents(tuned);
-      else setAgents((list) => list.map((a) => (tuned[a.id] ? { ...a, ...tuned[a.id] } : a)));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fillKey, hostMemory, mapReady, activeMode, deployedAgents, setAgents, fillAgents]);
 
   return {
     autotune: plan, applyAutotune, tunedPlan, clearTunedPlan, canApply,

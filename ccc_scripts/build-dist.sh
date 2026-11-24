@@ -165,5 +165,5 @@ if [ "$RELEASE_TARBALL" = 1 ]; then
 fi
 
 echo "[build-dist] done — dist/ is ready.  Set up + run:  cd dist && bash install.sh && node cofiswarm-desktop.mjs"
-echo "[build-dist] (install.sh handles chmod + the optional Python venv; use --no-python to skip it)"
+echo "[build-dist] (install.sh handles chmod, the optional Python venv, and the RAG image; --no-python / --no-docker skip those)"
 echo "[build-dist] (re-run with --dist-tarball to emit the shippable cofiswarm-desktop-<plat>-dist-<stamp>.tar.gz)"

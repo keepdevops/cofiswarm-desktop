@@ -1,6 +1,6 @@
 import { invalidateModelsCache, coalesce } from './base';
 import { send } from './httpClient';
-import { isConfigurePlan, isProblemList } from './apiTypes';
+import { isConfigurePlan, isProblemList, isConfigureBudget, isAutotunePlan } from './apiTypes';
 
 /** Timeout for configure (server waits up to 240s; allow a bit more for slow responses) */
 const CONFIGURE_TIMEOUT_MS = 270000;
@@ -101,7 +101,9 @@ export async function planConfigure(agents) {
     });
   } catch (e) {
     console.error('[configureApi] plan request failed — is the proxy running?', e);
-    throw new Error('Cannot reach the proxy to plan the launch — is it running?');
+    const offline = new Error('Cannot reach the proxy to plan the launch — is it running?');
+    offline.offline = true; // no answer at all, as opposed to a refusal
+    throw offline;
   }
   if (!response.ok) {
     const err = await response.json().catch((parseErr) => {
@@ -111,9 +113,15 @@ export async function planConfigure(agents) {
     const msg = err.error || `Planning the launch failed: HTTP ${response.status}`;
     console.error('[configureApi] plan rejected:', msg);
     const ex = new Error(msg);
+    ex.status = response.status; // 422 + a budget is a memory refusal, 400 a roster it could not build
     // The proxy judges backend/model before it builds, so a refusal still
     // carries the verdict (when it is well-formed).
     if (isProblemList(err.problems)) ex.problems = err.problems;
+    // The memory 422 still says how much it needed.
+    if (err.budget !== undefined) {
+      if (isConfigureBudget(err.budget)) ex.budget = err.budget;
+      else console.error('[configureApi] plan refusal has a malformed budget:', err.budget);
+    }
     throw ex;
   }
   const plan = await response.json();
@@ -121,11 +129,60 @@ export async function planConfigure(agents) {
     console.error('[configureApi] plan has an unexpected shape:', plan);
     throw new Error('Planning the launch failed: unexpected answer from the proxy');
   }
+  const out = { ...plan };
   if (plan.problems === undefined) {
     console.warn('[configureApi] proxy too old to judge backend/model: plan has no problems field');
-    return { ...plan, problems: [] };
+    out.problems = [];
   }
-  return plan;
+  if (plan.budget === undefined) {
+    console.warn('[configureApi] proxy too old to report a memory budget: plan has no budget field');
+  } else if (!isConfigureBudget(plan.budget)) {
+    console.error('[configureApi] plan has a malformed budget:', plan.budget);
+    delete out.budget;
+  }
+  return out;
+}
+
+/**
+ * POST /api/configure/autotune — the proxy's context/model proposal for `agents`.
+ * `mode` is "fit" (land in the low band) or "fill" (give agents with no context
+ * a window that stays in the low band).
+ */
+export async function autotuneRoster(agents, mode = 'fit') {
+  if (!Array.isArray(agents) || agents.length === 0) {
+    throw new Error('No agents to auto-tune.');
+  }
+  if (mode !== 'fit' && mode !== 'fill') {
+    throw new Error('Auto-tune mode must be fit or fill.');
+  }
+  let response;
+  try {
+    response = await send('/configure/autotune', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agents, mode }),
+    });
+  } catch (e) {
+    console.error('[configureApi] autotune request failed — is the proxy running?', e);
+    const offline = new Error('Cannot reach the proxy to auto-tune — is it running?');
+    offline.offline = true;
+    throw offline;
+  }
+  if (!response.ok) {
+    const err = await response.json().catch((parseErr) => {
+      console.error('[configureApi] autotune error body was not JSON:', parseErr);
+      return {};
+    });
+    const msg = err.error || `Auto-tune failed: HTTP ${response.status}`;
+    console.error('[configureApi] autotune rejected:', msg);
+    throw new Error(msg);
+  }
+  const body = await response.json();
+  if (!isAutotunePlan(body)) {
+    console.error('[configureApi] autotune has an unexpected shape:', body);
+    throw new Error('Auto-tune failed: unexpected answer from the proxy');
+  }
+  return body;
 }
 
 /** Poll per-port launch progress while a configure is running. */

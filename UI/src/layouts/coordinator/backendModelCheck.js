@@ -20,6 +20,29 @@ export function modelsForBackend(backend, models) {
   );
 }
 
+function stem(p) {
+  return String(p || '').split('/').pop().replace(/\.gguf$/i, '').toLowerCase();
+}
+
+/** Catalogue path that `backend` can load, closest to `current`. */
+export function modelForBackend(current, backend, models) {
+  const fits = modelsForBackend(backend, models);
+  if (fits.length === 0) return null;
+  const cur = stem(current);
+  const pick = (m) => m.path || m.name;
+  const exact = fits.find((m) => m.path === current || stem(m.path) === cur || stem(m.name) === cur);
+  if (exact) return pick(exact);
+  let best = fits[0];
+  let bestN = 0;
+  fits.forEach((m) => {
+    const t = stem(m.path || m.name);
+    let n = 0;
+    while (n < t.length && n < cur.length && t[n] === cur[n]) n += 1;
+    if (n > bestN) { bestN = n; best = m; }
+  });
+  return pick(bestN >= 6 ? best : fits[0]);
+}
+
 /** What to do about a mismatch: the models that fit, or how to fetch one. */
 export function backendFixHint(backend, models) {
   const id = normalizeBackend(backend);

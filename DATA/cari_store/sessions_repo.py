@@ -10,18 +10,23 @@ filesystem failure → OSError. Each is logged where it is raised.
 """
 from __future__ import annotations
 
+import fcntl
 import json
 import logging
 import os
 import tempfile
+import threading
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 logger = logging.getLogger(__name__)
 
 FILENAME = "sessions.json"
+# One flock per thread per path, so a read-modify-write can call save while it holds the lock.
+_hold = threading.local()
 
 
 class SessionRun(BaseModel):
@@ -91,9 +96,52 @@ class SessionsRepo:
         self._validate(doc)
         return doc
 
+    @contextmanager
+    def exclusive(self) -> Iterator[None]:
+        """Lock ``sessions.json.lock`` for a whole read-modify-write.
+
+        Reentrant in the thread that holds it, so ``save`` can run inside.
+        Another thread or process blocks until this releases.
+        """
+        key = os.fspath(self.path)
+        if getattr(_hold, "depth", None) is None:
+            _hold.depth = {}
+            _hold.fd = {}
+        depth = _hold.depth.get(key, 0)
+        if depth == 0:
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                fd = os.open(key + ".lock", os.O_CREAT | os.O_RDWR, 0o644)
+            except OSError as exc:
+                logger.error("cannot open lock for %s: %s", self.path, exc)
+                raise
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX)
+            except OSError as exc:
+                logger.error("cannot lock %s: %s", self.path, exc)
+                os.close(fd)
+                raise
+            _hold.fd[key] = fd
+        _hold.depth[key] = depth + 1
+        try:
+            yield
+        finally:
+            _hold.depth[key] -= 1
+            if _hold.depth[key] == 0:
+                fd = _hold.fd.pop(key)
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+                except OSError as exc:
+                    logger.error("cannot unlock %s: %s", self.path, exc)
+                os.close(fd)
+
     def save(self, sessions: dict[str, Any]) -> None:
         """Validate, then replace the file atomically (temp, fsync, rename)."""
         self._validate(sessions)
+        with self.exclusive():
+            self._write(sessions)
+
+    def _write(self, sessions: dict[str, Any]) -> None:
         text = json.dumps(sessions, indent=2, sort_keys=True, ensure_ascii=False)
         try:
             mode = self.path.stat().st_mode & 0o777
@@ -125,10 +173,16 @@ class SessionsRepo:
         return sessions[session_id]
 
     def delete(self, session_id: str) -> bool:
-        """Remove a session; returns False if it was not there."""
-        sessions = self.load()
-        if session_id not in sessions:
-            return False
-        del sessions[session_id]
-        self.save(sessions)
-        return True
+        """Remove a session; returns False if it was not there.
+
+        The load and the save share one lock, so a second writer cannot
+        replace the file between them and drop this removal — or keep a
+        session this removal already deleted.
+        """
+        with self.exclusive():
+            sessions = self.load()
+            if session_id not in sessions:
+                return False
+            del sessions[session_id]
+            self.save(sessions)
+            return True

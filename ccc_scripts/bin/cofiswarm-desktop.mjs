@@ -9,6 +9,7 @@ import { slotsDir as defaultSlotsDir, stackPort } from './stack-ports.mjs';
 import { parseArgs, pickRagEmbedder, printHelp, runRosterPath, startRoster } from './cli-args.mjs';
 import { startupModelLine } from './models.mjs';
 import { startEmbedServer } from './embed-server.mjs';
+import { coordinatorExitAction } from './coordinator-watch.mjs';
 
 const SUPPORTED = { darwin: ['arm64'], linux: ['arm64', 'x64'] };
 const { platform, arch } = process;
@@ -215,9 +216,9 @@ process.on('SIGTERM', () => shutdown('SIGTERM'));
 // Closing the terminal: the detached services no longer get the HUP themselves.
 process.on('SIGHUP', () => shutdown('SIGHUP'));
 
-// C++ services are critical. The proxy's exit shuts the app down. The coordinator
-// is replaced by the proxy on every configure (kill by port, respawn detached), so
-// its exit is fatal only if nothing is answering on its port shortly after.
+// The proxy's exit shuts the app down. The coordinator is killed by port on
+// configure (then respawned detached) and on Shutdown (not respawned). Its exit
+// is fatal only when nothing answers afterwards and the stop was not Shutdown.
 proxy.on('exit', (code, signal) => {
   console.error(`[cofiswarm-desktop] proxy exited with code ${code}${signal ? ` (${signal})` : ''}`);
   shutdown('proxy-exit');
@@ -225,12 +226,19 @@ proxy.on('exit', (code, signal) => {
 coordinator.on('exit', async (code, signal) => {
   if (shuttingDown) return;
   console.warn(`[cofiswarm-desktop] coordinator exited with code ${code}${signal ? ` (${signal})` : ''} — waiting for the proxy's replacement`);
-  if (await coordinatorAnswers(15000)) {
+  const replaced = await coordinatorAnswers(15000);
+  const proxyAlive = proxy.exitCode === null && proxy.signalCode === null;
+  const action = coordinatorExitAction({ signal, replaced, proxyAlive });
+  if (action === 'continue') {
     console.log('[cofiswarm-desktop] coordinator replaced by the proxy — continuing');
-  } else {
-    console.error(`[cofiswarm-desktop] no coordinator on :${coordPort} after 15 s`);
-    shutdown('coordinator-exit');
+    return;
   }
+  if (action === 'stay') {
+    console.warn('[cofiswarm-desktop] coordinator stopped (Shutdown) — proxy and UI staying up');
+    return;
+  }
+  console.error(`[cofiswarm-desktop] no coordinator on :${coordPort} after 15 s`);
+  shutdown('coordinator-exit');
 });
 
 async function coordinatorAnswers(timeoutMs) {

@@ -65,6 +65,7 @@ cp "$ROOT/ccc_scripts/bin/models.mjs"                      "$DIST/models.mjs"
 cp "$ROOT/ccc_scripts/bin/models-cmd.mjs"                  "$DIST/models-cmd.mjs"
 cp "$ROOT/ccc_scripts/bin/models-fit.mjs"                  "$DIST/models-fit.mjs"
 cp "$ROOT/ccc_scripts/bin/embed-server.mjs"                "$DIST/embed-server.mjs"
+cp "$ROOT/ccc_scripts/bin/coordinator-watch.mjs"           "$DIST/coordinator-watch.mjs"
 # `cofiswarm-desktop models` runs the catalogue downloader; a tarball has no ccc_scripts/.
 mkdir -p "$DIST/scripts"
 # gguf-to-mlx.py + gguf_mlx_map.py: the GGUF -> MLX converter (run with python/.venv).
@@ -73,7 +74,14 @@ for f in models_hf.sh model_catalog.py model-dir.sh stack-defaults.sh gguf-to-ml
 done
 cp "$ROOT/ccc_scripts/bin/cofiswarm-desktop-uninstall.mjs" "$DIST/cofiswarm-desktop-uninstall.mjs"
 
-# One-command installer for the standalone dist/ (chmod + venv + preflight).
+# RAG store image. install.sh builds it. The compose initdb mount is rewritten
+# from the repo's DATA/migrations/rag to the staged python/migrations/rag.
+mkdir -p "$DIST/docker/pgvector"
+cp "$ROOT/ccc_docker/pgvector/Dockerfile" "$DIST/docker/pgvector/Dockerfile"
+sed 's|../../DATA/migrations/rag|../../python/migrations/rag|' \
+  "$ROOT/ccc_docker/pgvector/docker-compose.yml" > "$DIST/docker/pgvector/docker-compose.yml"
+
+# One-command installer for the standalone dist/ (chmod + venv + RAG image).
 cp "$ROOT/ccc_scripts/dist-install.sh"  "$DIST/install.sh"
 chmod +x "$DIST/install.sh"
 
@@ -82,4 +90,4 @@ cp "$ROOT/ccc_scripts/dist-INSTALL.md" "$DIST/INSTALL.md"
 # The license and notices ship with the product.
 cp "$ROOT/LICENSE.md" "$ROOT/NOTICE" "$DIST/"
 
-echo "[stage-dist] staged web + configs + python + launcher + install.sh + INSTALL.md + LICENSE into $DIST"
+echo "[stage-dist] staged web + configs + python + RAG image + launcher + install.sh + INSTALL.md + LICENSE into $DIST"

@@ -1,28 +1,26 @@
 import { useCallback } from 'react';
 import { splitIntoChunks } from '../api/client';
-import { getModeManifestEntry, PYTHON_ORCHESTRATE_MODES } from '../utils/modeManifest';
+import { PYTHON_ORCHESTRATE_MODES } from '../utils/modeManifest';
+import { submitMemoryNote } from '../utils/memoryPressure';
 import { reloadHistoryUntil } from './reloadHistoryUntil';
 
 export function useSubmitHandlers({
   submit, loadHistory, currentSession, activeMode, useRag = false,
   activeAgents,
-  modeWarnings = [], memoryPressure = null, hostMemory = null,
+  modeWarnings = [],
   kvReadings = [],
   agentHealthByName = {},
   onModeWarning, onMemoryPressureWarning,
 }) {
   const handleSubmit = useCallback(async (prompt, temperature, opts = {}) => {
+    if (!opts.qualityPass && !opts.followup && !opts.skipMemoryWarn) {
+      const note = submitMemoryNote({ budget: opts.budget, kvReadings });
+      if (note) onMemoryPressureWarning?.({ warnings: [note] });
+    }
     if (PYTHON_ORCHESTRATE_MODES.has(activeMode) && !opts.followup && !opts.qualityPass) {
       let orchestrateParams = opts.modeParams || {};
       if (activeMode === 'map_reduce') {
         orchestrateParams = { chunks: splitIntoChunks(prompt, opts.chunkCount || 3) };
-      }
-      const entry = getModeManifestEntry(activeMode);
-      const freeGb = hostMemory?.ok && Number.isFinite(hostMemory.free_gb) ? hostMemory.free_gb : null;
-      if (freeGb !== null && freeGb < (entry?.memoryWeight ?? 2) * 4) {
-        onMemoryPressureWarning?.({
-          warnings: [`${activeMode}: only ${freeGb.toFixed(1)} GB free — elevated pressure during multi-agent run`],
-        });
       }
       try {
         await submit(prompt, temperature, { orchestrateMode: activeMode, orchestrateParams, useRag, ragTopK: opts.ragTopK, ragMinScore: opts.ragMinScore, ragSources: opts.ragSources, saveToRag: opts.saveToRag });
@@ -40,9 +38,6 @@ export function useSubmitHandlers({
       if (tripped.length > 0) onModeWarning?.(tripped);
     }
     if (modeWarnings.length > 0 && !opts.qualityPass && !opts.followup) onModeWarning?.(modeWarnings);
-    if (memoryPressure?.shouldWarnOnSubmit && !opts.qualityPass && !opts.followup && !opts.skipMemoryWarn) {
-      onMemoryPressureWarning?.(memoryPressure);
-    }
 
     try {
       const autoOpts = { ...opts };
@@ -73,7 +68,7 @@ export function useSubmitHandlers({
     } catch (err) {
       console.error('Submission failed:', err);
     }
-  }, [submit, loadHistory, currentSession, activeMode, useRag, kvReadings, hostMemory, modeWarnings, memoryPressure, agentHealthByName, activeAgents, onModeWarning, onMemoryPressureWarning]);
+  }, [submit, loadHistory, currentSession, activeMode, useRag, kvReadings, modeWarnings, agentHealthByName, activeAgents, onModeWarning, onMemoryPressureWarning]);
 
   return { handleSubmit };
 }
