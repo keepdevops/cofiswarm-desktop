@@ -16,15 +16,14 @@ Agent with_engine(const Agent& agent, const std::string& engine) {
 AttemptResult complete(BackendId id,
                        const Agent& agent,
                        const std::string& system_prompt,
-                       const std::string& prompt,
-                       const std::string& session_id) {
+                       const std::string& prompt) {
     switch (id) {
     case BackendId::LlamaMetal:
-        return call_agent_once(with_engine(agent, "llama"), system_prompt, prompt, session_id);
+        return call_agent_once(with_engine(agent, "llama"), system_prompt, prompt);
     case BackendId::PythonMlx:
-        return call_agent_once(with_engine(agent, "mlx"), system_prompt, prompt, session_id);
+        return call_agent_once(with_engine(agent, "mlx"), system_prompt, prompt);
     }
-    return call_agent_once(agent, system_prompt, prompt, session_id);
+    return call_agent_once(agent, system_prompt, prompt);
 }
 
 } // namespace inference_backend

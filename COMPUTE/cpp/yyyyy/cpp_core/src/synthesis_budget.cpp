@@ -25,6 +25,10 @@ size_t effective_max_prompt_chars(const Agent* synthesizer) {
                       << " (expected a whole number from 256 to 262144)" << std::endl;
         }
     }
+    return slot_prompt_chars(synthesizer);
+}
+
+size_t slot_prompt_chars(const Agent* synthesizer) {
     if (synthesizer && synthesizer->context_window >= 512) {
         unsigned ctx = static_cast<unsigned>(synthesizer->context_window);
         unsigned mt = static_cast<unsigned>(std::max(1, synthesizer->max_tokens));

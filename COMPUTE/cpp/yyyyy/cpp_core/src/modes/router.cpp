@@ -6,6 +6,7 @@
 
 #include "../agent_stream.h"
 #include "../mode_module.h"
+#include "../recall_cap.h"
 
 #include <iostream>
 #include <string>
@@ -56,7 +57,8 @@ json run_router(const ModeContext& ctx) {
         if (by_name.count(cc.classifier_name))
             agent_outputs[cc.classifier_name] =
                 call_agent(*by_name.at(cc.classifier_name),
-                           ctx.prompt_for(cc.classifier_name));
+                           recall_cap::wrap_fitting(*by_name.at(cc.classifier_name),
+                               ctx.prompt_for(cc.classifier_name), ctx.user_prompt));
         meta["classifier"] = cc.classifier_name;
         meta["selected"] = json::array({cc.classifier_name});
         meta["degenerate_single_agent"] = true;

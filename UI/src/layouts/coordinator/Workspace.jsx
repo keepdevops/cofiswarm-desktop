@@ -3,8 +3,8 @@ import WorkspaceAgents from './WorkspaceAgents';
 import WorkspaceAutotuneTable from './WorkspaceAutotuneTable';
 import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
 import KvSlotsPanel from './KvSlotsPanel';
-import CoordinatorBody from './CoordinatorBody';
-import UserPromptBody from './UserPromptBody';
+import WorkspaceMessages from './WorkspaceMessages';
+import MemoryControl from './MemoryControl';
 import SessionSwitcher from './SessionSwitcher';
 import DeployProgress from './DeployProgress';
 import PendingEditsNotice from './PendingEditsNotice';
@@ -16,6 +16,7 @@ import { usePreviewOr } from './useConfigurePreview';
 import { withBackend } from './backendModelCheck';
 import BackendMismatchNotice from './BackendMismatchNotice';
 import { useReplyEdits } from './useReplyEdits';
+import { useMemoryPrefs } from '../../hooks/useMemoryPrefs';
 import { useLiveRunCommit } from './useLiveRunCommit';
 import { contextLabel, greeting, joinAgentReplies, useCreatedGraphReset, shortSessionId } from './workspaceSession';
 
@@ -26,7 +27,7 @@ import { contextLabel, greeting, joinAgentReplies, useCreatedGraphReset, shortSe
 export default function Workspace({
   patternName, activeMode = null, modes = [], agents, edges = [], caption = '', online, activeAgents = [],
   kvReadings = [], kvHistory = new Map(),
-  responses, finalAnswer, loading, stageOutputs, error, currentSession,
+  responses, finalAnswer, loading, stageOutputs, error, currentSession, lastMeta = null,
   history = [], onSubmit, onStop, onRefreshHistory, onConfigure, onClearSession, onSwitchSession, onModeChange,
   pendingEdits = 0, onDiscardEdits, onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
   onShutdown, shuttingDown = false, shutdownError = null,
@@ -49,6 +50,7 @@ export default function Workspace({
   const setModeParams = useCallback((p) => { modeParamsRef.current = p; setRoleParams(p || {}); }, []);
   const [draft, setDraft] = useState('');
   const [awaiting, setAwaiting] = useState(false);
+  const { prefs: memoryPrefs, setPref: setMemoryPref, submitOpts: memoryOpts, unsaved } = useMemoryPrefs();
   const sentPromptRef = useRef('');    // the prompt the pending reply answers
   // Drop the previous run's responses until the next send. Parent state can lag.
   const [hiddenLive, setHiddenLive] = useState(false);
@@ -100,7 +102,7 @@ export default function Workspace({
     if (typeof onSubmit === 'function') {
       setAwaiting(true);
       try {
-        const opts = modeParamsOpts(modeParamsRef.current);
+        const opts = { ...modeParamsOpts(modeParamsRef.current), ...memoryOpts };
         if (budget) opts.budget = budget;
         onSubmit(text, 0.7, opts);
       } catch (err) {
@@ -117,7 +119,7 @@ export default function Workspace({
         text: `Routing your request through the ${patternName} pattern across ${agents.length} agents… (offline demo)`,
       }]);
     }
-  }, [draft, awaiting, onSubmit, patternName, agents.length, beginRun, budget]);
+  }, [draft, awaiting, onSubmit, patternName, agents.length, beginRun, budget, memoryOpts]);
 
   // Start a fresh session: clear the live coordinator session (so a new
   // session_id is minted on the next prompt) and reset the transcript.
@@ -242,33 +244,8 @@ export default function Workspace({
             agents={graph.agents} edges={graph.edges} loading={hiddenLive ? false : loading}
             responses={viewResponses} stageOutputs={viewStages} caption={graph.caption}
           />
-          <div className="cf-session__body" ref={bodyRef} onScroll={onBodyScroll}>
-            {messages.map((m) => (
-              <div key={m.id} className={`cf-msg cf-msg--${m.from}`}>
-                {m.from === 'coordinator' && <span className="cf-msg__avatar">☕</span>}
-                <div className="cf-msg__col">
-                  {m.from === 'coordinator' && <span className="cf-msg__who">Coordinator Team</span>}
-                  <div className="cf-msg__bubble">
-                    {m.from === 'coordinator' ? <CoordinatorBody text={m.text} messageId={m.id} onEdit={editMessage} />
-                      : <UserPromptBody text={m.text} />}
-                  </div>
-                </div>
-              </div>
-            ))}
-            {awaiting && (
-              <div className="cf-msg cf-msg--coordinator">
-                <span className="cf-msg__avatar">☕</span>
-                <div className="cf-msg__col">
-                  <span className="cf-msg__who">Coordinator Team</span>
-                  <div className="cf-msg__bubble">
-                    {liveText
-                      ? <CoordinatorBody text={liveText} />
-                      : <span className="cf-typing">● ● ●</span>}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
+          <WorkspaceMessages messages={messages} awaiting={awaiting} liveText={liveText}
+            onEdit={editMessage} bodyRef={bodyRef} onScroll={onBodyScroll} />
           <div className="cf-composer">
             <input className="cf-input cf-composer__input" placeholder="Ask the coordinator team anything…"
               value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} />
@@ -280,6 +257,8 @@ export default function Workspace({
                 onClick={send}>➤</button>
             )}
           </div>
+          <MemoryControl prefs={memoryPrefs} setPref={setMemoryPref} unsaved={unsaved}
+            rag={hiddenLive ? null : lastMeta?.rag} />
         </div>
       ) : (
         <div className="cf-stats">

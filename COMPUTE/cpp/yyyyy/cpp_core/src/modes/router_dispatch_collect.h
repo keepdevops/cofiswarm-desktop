@@ -2,6 +2,7 @@
 #include "router_dispatch.h"
 #include "../agent_client.h"
 #include "../kv_router.h"
+#include "../recall_cap.h"
 #include <iostream>
 #include <future>
 #include <unordered_set>
@@ -14,7 +15,7 @@ inline void launch_agents(
     const ModeContext& ctx) {
     for (const auto& name : st.selected) {
         Agent agent_copy = *by_name.at(name);
-        std::string prompt = ctx.prompt_for(name);
+        std::string prompt = recall_cap::wrap_fitting(agent_copy, ctx.prompt_for(name), ctx.user_prompt);
         st.agent_futures.push_back(std::async(std::launch::async,
             [agent_copy, prompt]() mutable {
                 return std::make_pair(agent_copy.name, call_agent(agent_copy, prompt));

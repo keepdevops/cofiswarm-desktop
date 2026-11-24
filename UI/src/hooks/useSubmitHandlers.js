@@ -23,7 +23,7 @@ export function useSubmitHandlers({
         orchestrateParams = { chunks: splitIntoChunks(prompt, opts.chunkCount || 3) };
       }
       try {
-        await submit(prompt, temperature, { orchestrateMode: activeMode, orchestrateParams, useRag, ragTopK: opts.ragTopK, ragMinScore: opts.ragMinScore, ragSources: opts.ragSources, saveToRag: opts.saveToRag });
+        await submit(prompt, temperature, { orchestrateMode: activeMode, orchestrateParams, useRag: opts.useRag ?? useRag, ragTopK: opts.ragTopK, ragMinScore: opts.ragMinScore, ragSources: opts.ragSources, saveToRag: opts.saveToRag });
         loadHistory();
       } catch (err) {
         console.error(`[useSubmitHandlers] ${activeMode} failed:`, err);

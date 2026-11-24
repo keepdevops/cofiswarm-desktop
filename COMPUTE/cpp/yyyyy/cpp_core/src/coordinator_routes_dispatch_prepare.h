@@ -29,14 +29,17 @@ struct DispatchRequest {
 };
 
 struct RagResult {
-    std::string effective_prompt;
-    std::string rag_block;
+    std::string rag_block;  // recalled text for the agents, never part of the prompt
     json        rag_meta = json::object();
 };
 
 DispatchRequest dispatch_parse_request(const json& body);
 
-// Applies RAG retrieval and follow-up context; may update effective_prompt.
-RagResult dispatch_build_rag(const DispatchRequest& req, CoordinatorState& st);
+// Retrieves for req.prompt and renders what fits beside req.effective_prompt in the
+// smallest of `agents` that will get it. Never throws: a failure is logged and
+// reported in rag_meta, and the run goes on without recall.
+RagResult dispatch_build_rag(const DispatchRequest& req, CoordinatorState& st,
+                             const std::vector<Agent>& agents, const std::string& mode,
+                             const json& mode_cfg);
 
 // dispatch_write_history is defined inline in coordinator_routes_dispatch_history.h

@@ -17,7 +17,8 @@ inline void dispatch_write_history(
         bool followup,
         bool quality_pass,
         const std::string& mode_name,
-        const json& compaction) {
+        const json& compaction,
+        bool save_to_rag) {
     RunRecord r;
     r.agents        = envelope.value("agents", json::object());
     r.prompt        = user_prompt;
@@ -27,6 +28,7 @@ inline void dispatch_write_history(
     r.run_id        = run_id;
     r.parent_run_id = parent_run_id;
     r.session_mode  = mode_name;
+    r.save_to_rag   = save_to_rag;
     if (envelope.contains("mode")) r.entry_mode = envelope["mode"];
     if (!envelope.value("final", json()).is_null()) r.final = envelope["final"];
     if (envelope.contains("meta")) r.meta = envelope["meta"];

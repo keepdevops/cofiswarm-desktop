@@ -3,6 +3,7 @@
 #include "agent_stream.h"
 #include "agent_stream_error.h"
 #include "modes/pipeline_prompts.h"
+#include "recall_cap.h"
 #include "modes/router_selected_parse.h"
 
 #include <iostream>
@@ -13,7 +14,7 @@ void run_stream_pipeline_mode(const std::vector<Agent>& agents,
                               const nlohmann::json& cfg,
                               const std::string& synth_name,
                               const Agent* synth_agent,
-                              const std::string& prompt,
+                              const RecallPrompt& prompt,
                               const std::string& mode,
                               std::atomic<bool>* cancel,
                               const WriteEventFn& write_event,
@@ -46,9 +47,11 @@ void run_stream_pipeline_mode(const std::vector<Agent>& agents,
         write_event("stage", nlohmann::json({
             {"step", step}, {"total", total}, {"agent", a->name}
         }).dump());
-        std::string staged = prev_agent.empty()
-            ? prompt
-            : build_pipeline_staged_user_prompt(prompt, prev_agent, prev_output, verdict_agent, verdict);
+        const std::string staged = recall_cap::wrap_fitting(
+            *a, prompt.for_agent(a->name), prompt.text, [&](const std::string& p) {
+                return prev_agent.empty() ? p : build_pipeline_staged_user_prompt(
+                    p, prev_agent, prev_output, verdict_agent, verdict);
+            });
         std::string assembled;
         auto on_chunk = [&](const std::string& delta) {
             assembled += delta;
@@ -86,6 +89,6 @@ void run_stream_pipeline_mode(const std::vector<Agent>& agents,
         }
         write_event("agent_done", nlohmann::json({{"agent", a->name}}).dump());
     }
-    run_stream_synthesis(synth_agent, prompt, mode, participants, outputs, cancel, write_event);
+    run_stream_synthesis(synth_agent, prompt.text, mode, participants, outputs, cancel, write_event);
 }
 

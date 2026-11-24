@@ -4,6 +4,7 @@
 #include "coordinator_routes_architect_persist.h"
 #include "coordinator_routes_architect_stream_parse.h"
 #include "coordinator_routes_dispatch_prepare.h"
+#include "recall_cap.h"
 #include "session_context.h"
 #include "stream_shown.h"
 #include "token_ledger.h"
@@ -42,27 +43,6 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
             effective_prompt = cont.prompt;
         }
 
-        // RAG retrieval parity with /api/architect: when use_rag is set, retrieve
-        // context (honoring rag_top_k/rag_min_score and rag_sources scoping),
-        // prepend it to the prompt, and stash the meta to emit as a `rag` SSE
-        // event so the UI's RAG sources panel + scoped badge populate. Retrieval
-        // failures are logged and degrade to no context (never fail the stream).
-        json rag_meta = json::object();
-        try {
-            DispatchRequest rreq = dispatch_parse_request(json::parse(req.body));
-            if (rreq.use_rag) {
-                rreq.effective_prompt = effective_prompt;
-                RagResult rr = dispatch_build_rag(rreq, st);
-                effective_prompt = rr.effective_prompt;
-                // rag_agents targeting returns the block separately; inject it
-                // globally here so streamed runs still receive the context.
-                if (!rr.rag_block.empty()) effective_prompt = rr.rag_block + effective_prompt;
-                rag_meta = rr.rag_meta;
-            }
-        } catch (const std::exception& e) {
-            std::cerr << "⚠️ [stream] RAG retrieval skipped: " << e.what() << std::endl;
-        }
-
         const std::string mode_name = modes::active();
         json cfg_for_mode;
         {
@@ -75,8 +55,26 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
             [](const Agent& a){ return agent_health::is_open(a.name); }),
             filtered.end());
 
+        // RAG retrieval parity with /api/architect: when use_rag is set, retrieve
+        // context (honoring rag_top_k/rag_min_score and rag_sources scoping) and
+        // stash the meta to emit as a `rag` SSE event so the UI's RAG sources panel +
+        // scoped badge populate. Failures are logged and never fail the stream.
+        json rag_meta = json::object();
+        RecallPrompt recall(effective_prompt);
+        try {
+            DispatchRequest rreq = dispatch_parse_request(json::parse(req.body));
+            rreq.effective_prompt = effective_prompt;
+            RagResult rr = dispatch_build_rag(rreq, st, filtered, mode_name, cfg_for_mode);
+            recall   = RecallPrompt(effective_prompt, rr.rag_block, rreq.rag_agents);
+            rag_meta = rr.rag_meta;
+        } catch (const std::exception& e) {
+            std::cerr << "⚠️ [stream] RAG retrieval skipped: " << e.what() << std::endl;
+            if (sreq.use_rag)
+                rag_meta = {{"requested", true}, {"used", false}, {"reason", recall_cap::kUnavailable}};
+        }
+
         auto agents_snap        = std::make_shared<std::vector<Agent>>(std::move(filtered));
-        auto prompt_snap        = std::make_shared<std::string>(effective_prompt);
+        auto prompt_snap        = std::make_shared<RecallPrompt>(std::move(recall));
         auto cfg_snap           = std::make_shared<json>(std::move(cfg_for_mode));
         auto mode_snap          = std::make_shared<std::string>(mode_name);
         auto cancel             = std::make_shared<std::atomic<bool>>(false);
@@ -112,7 +110,7 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
         res.set_chunked_content_provider("text/event-stream",
             [agents_snap, prompt_snap, user_prompt_snap, cfg_snap, mode_snap, cancel,
              session_id_snap, run_id_snap, parent_run_id_snap, temperature_snap,
-             kv_pressure_snap, rag_meta_snap, &st]
+             kv_pressure_snap, rag_meta_snap, save_to_rag = sreq.save_to_rag, &st]
             (size_t /*offset*/, httplib::DataSink& sink) -> bool {
                 session_context::set(*session_id_snap);
 
@@ -204,8 +202,8 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
                 }
 
 #ifdef MATRIX_MLX_NATIVE_COORD
-                // MS-149: seed mlx_sessions with the user turn once if any MLX
-                // agent is in the run, so stream_mlx can inject history.
+                // MS-149: record the user turn in mlx_sessions once if any MLX agent
+                // is in the run, for the session listing. No request is built from it.
                 {
                     bool has_mlx = false;
                     for (const auto& a : *agents_snap)
@@ -260,7 +258,8 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
                     *session_id_snap, *run_id_snap, *parent_run_id_snap,
                     outputs, st, write_event, shown.differing(outputs),
                     merged != outputs.end() ? merged->second : std::string(),
-                    cancel->load());  // only a client that went away sets the run's cancel
+                    cancel->load(),  // only a client that went away sets the run's cancel
+                    save_to_rag);
 
                 session_context::clear();
 

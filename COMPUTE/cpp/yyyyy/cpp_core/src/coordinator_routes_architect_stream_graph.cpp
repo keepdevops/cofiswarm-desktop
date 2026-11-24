@@ -2,6 +2,7 @@
 #include "coordinator_graph_rounds.h"
 #include "coordinator_routes_architect_stream_modes.h"
 #include "modes/pipeline_prompts.h"
+#include "recall_cap.h"
 #include "coordinator_custom_modes.h"
 
 #include <algorithm>
@@ -148,7 +149,7 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
                            const nlohmann::json& cfg,
                            const std::string& synth_name,
                            const Agent* synth_agent,
-                           const std::string& prompt,
+                           const RecallPrompt& prompt,
                            std::atomic<bool>* cancel,
                            const WriteEventFn& write_event,
                            std::map<std::string, std::string>& outputs,
@@ -212,9 +213,11 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
                         }
                     }
                 }
-                std::string node_prompt = upstream.empty()
-                    ? prompt   // source (or round-0 node with only back-edges)
-                    : build_graph_fanin_prompt(prompt, upstream, per_source_cap);
+                std::string node_prompt = recall_cap::wrap_fitting(
+                    *g.by_name[name], prompt.for_agent(name), prompt.text, [&](const std::string& p) {
+                        // no upstream: a source (or round-0 node with only back-edges)
+                        return upstream.empty() ? p : build_graph_fanin_prompt(p, upstream, per_source_cap);
+                    });
                 work.emplace_back(g.by_name[name], std::move(node_prompt));
                 if (round == 0) participants.push_back(name); // unique contributors
             }
@@ -230,6 +233,6 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
     // Optional final reduction over the last round's outputs — mirrors
     // cascade/pipeline. No-op when the mode has no synthesizer (e.g. flat-mapped
     // swarm/fanout), leaving sink outputs in the outputs map for the UI.
-    run_stream_synthesis(synth_agent, prompt, "graph", participants,
+    run_stream_synthesis(synth_agent, prompt.text, "graph", participants,
                          outputs, cancel, write_event);
 }

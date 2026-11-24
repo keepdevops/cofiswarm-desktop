@@ -164,7 +164,7 @@ UI: **✎ Edit → Role / Prompt** changes the system prompt at the next launch.
 
 ## 4. Streaming dispatch (SSE)
 
-`POST /api/architect/stream {prompt, session_id?}` runs the same dispatch as
+`POST /api/architect/stream {prompt, use_rag?, rag_top_k?, rag_min_score?, save_to_rag?, session_id?}` runs the same dispatch as
 `/api/architect` but emits Server-Sent Events. The event taxonomy depends on
 the active mode:
 
@@ -290,8 +290,8 @@ manual launches but per-mode edits will vanish on the next UI redeploy.
 | `PUT  /api/agents/<name>/prompt {system_prompt}` | Live system-prompt edit; clears response cache; persists to active + source config. |
 | `GET  /api/health/agents` | Per-agent circuit-breaker snapshot. |
 | `GET  /api/pressure` | Per-port KV / queue pressure. |
-| `POST /api/architect {prompt, temperature?, use_rag?, rag_top_k?, session_id?}` | Non-streaming dispatch → `{mode, agents, final, meta}`. |
-| `POST /api/architect/stream {prompt, session_id?}` | Streaming SSE dispatch. First event is always `session {session_id}`. |
+| `POST /api/architect {prompt, temperature?, use_rag?, rag_top_k?, rag_min_score?, save_to_rag?, session_id?}` | Non-streaming dispatch → `{mode, agents, final, meta}`. |
+| `POST /api/architect/stream {prompt, use_rag?, rag_top_k?, rag_min_score?, save_to_rag?, session_id?}` | Streaming SSE dispatch. First event is always `session {session_id}`. |
 | `POST /api/clear-cache` | Clear all KV slots and reset MLX session state. |
 
 Coordinator port defaults to 8000; override with `MATRIX_COORDINATOR_PORT`.
@@ -363,7 +363,7 @@ As of MS-130 (ship gate MS-146) the MLX inference path is served by the **native
 Key behaviours:
 - All `/api/mlx/*` routes handled by `coordinator_routes_mlx.cpp` (enabled by `-DMATRIX_MLX_NATIVE_COORD=1` at build time).
 - Per-port `std::mutex` serialises HTTP calls to `mlx_lm.server` (single-threaded per instance).
-- `MlxSessionStore` keeps each session's history, evicting sessions idle for 300 s and, past 50 sessions, the least recently used one.
+- `MlxSessionStore` records each session's turns for the session listing (no request is built from them), evicting sessions idle for 300 s and, past 50 sessions, the least recently used one.
 - Python orchestrate modes (`map_reduce`, `speculative`, `critic_debate`, `tree_of_thought`) continue via an in-process sidecar — they never use the native `/api/mlx/*` path.
 
 **Routes (C++ native):**
@@ -390,7 +390,7 @@ Cofiswarm supports multi-turn conversations per agent session.
 - The **Prompt Session** panel shows the turns of the current session; **⟲ Prompt History** reopens earlier ones.
 - Session state persists in `sessions.json`; each session has an ID, agent roster, and message history.
 - The streaming route emits a `session` SSE event carrying `{session_id}` before the first token so the UI can wire follow-ups to the correct session.
-- `POST /api/architect/stream` with `{session_id}` continues the thread; without it a new session is created.
+- `POST /api/architect/stream` with `{session_id, followup: true}` continues the thread on every engine: the prompt carries a compacted summary of the session's first request and the previous run. Without `followup` no history is sent; without `session_id` a new session is created.
 - **🧹 Clear KV cache** restarts MLX servers, which drops their state, and frees llama.cpp KV slots. **+ New Prompt** starts a new session.
 
 ---

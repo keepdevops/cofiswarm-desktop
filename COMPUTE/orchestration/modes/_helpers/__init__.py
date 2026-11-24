@@ -58,6 +58,11 @@ def prompt_budget(context: int, max_tokens: int) -> int:
                 return v
             logger.error("MATRIX_SYNTHESIS_MAX_PROMPT_TOKENS=%d out of range "
                          "[256, 262144] — deriving from the agent instead", v)
+    return slot_budget(context, max_tokens)
+
+
+def slot_budget(context: int, max_tokens: int) -> int:
+    """prompt_budget from the agent's window alone, without the environment override."""
     reserve = min(max_tokens, max(1, context // 2))
     return max(0, context - reserve - _SAFETY_TOKENS)
 

@@ -20,8 +20,7 @@ BackendId   from_name(const std::string& name, bool* ok = nullptr);
 AttemptResult complete(BackendId id,
                        const Agent& agent,
                        const std::string& system_prompt,
-                       const std::string& prompt,
-                       const std::string& session_id = "");
+                       const std::string& prompt);
 
 /// Whether this agent's spawn config can use the given backend.
 bool supports(const Agent& agent, BackendId id);
