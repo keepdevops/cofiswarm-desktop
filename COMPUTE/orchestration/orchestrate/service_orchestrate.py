@@ -162,9 +162,6 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
         await send("error", json.dumps({"agent_id": None, "error": str(exc)}))
         return resp
 
-    if save_to_rag:
-        start_ingest(session_id, agent_text)
-
     final_meta = {**final_meta, **rag_meta}
     all_agent_ids = set(token_counts) | set(agent_elapsed)
     if all_agent_ids:
@@ -178,12 +175,18 @@ async def handle_orchestrate_stream(request: web.Request) -> web.StreamResponse:
                 for agent_id in all_agent_ids
             },
         }
-    await send("done", json.dumps({
-        "result": "".join(result_parts),
-        "session_id": session_id,
-        "mode": mode_id,
-        "meta": final_meta,
-    }))
+    try:
+        await send("done", json.dumps({
+            "result": "".join(result_parts),
+            "session_id": session_id,
+            "mode": mode_id,
+            "meta": final_meta,
+        }))
+    except ConnectionResetError:  # stopped after the last event: a stopped run is not saved
+        logger.info("orchestrate/stream: mode=%s session=%s stopped: client disconnected", mode_id, session_id)
+        return resp
+    if save_to_rag:  # only a run whose client was still there to the end
+        start_ingest(session_id, agent_text)
     return resp
 
 

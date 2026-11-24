@@ -20,6 +20,7 @@ UNAVAILABLE = "Recall is unavailable"
 NO_ROOM = "Not enough context to recall"
 MAX_CHARS = 3000
 MIN_CHARS = 200
+RETRIEVE_TIMEOUT_SECS = 8  # the sidecar embeds the query, then gives the database 3 s
 # These modes feed their own work (drafts, critiques, findings) into the same room,
 # and drop it when none is left, so recall takes at most this share.
 ROOM_SHARE = 0.5
@@ -41,7 +42,7 @@ async def fetch_chunks(
         payload["sources"] = list(sources)
     try:
         async with aiohttp.ClientSession() as s:
-            async with s.post(url, json=payload, timeout=aiohttp.ClientTimeout(total=10)) as r:
+            async with s.post(url, json=payload, timeout=aiohttp.ClientTimeout(total=RETRIEVE_TIMEOUT_SECS)) as r:
                 if r.status != 200:
                     logger.error("rag retrieve HTTP %d from %s", r.status, url)
                     return None

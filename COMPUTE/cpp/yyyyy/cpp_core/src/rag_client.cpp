@@ -1,6 +1,6 @@
 #include "rag_client.h"
-#include "rag_client_conn.h"
 #include "rag_client_http.h"
+#include "rag_client_query.h"
 #include "rag_embed.h"
 
 #include <iostream>
@@ -50,10 +50,6 @@ std::vector<Hit> retrieve(const Settings& s, const std::string& query, bool* fai
     std::string lit = vec_literal(emb);
     std::string k   = std::to_string(s.top_k);
 
-    rag_conn::Conn& c = rag_conn::singleton();
-    std::lock_guard<std::mutex> lock(c.mu);
-    if (!rag_conn::ensure_open_locked(c, s.dsn)) return hits;
-
     // Scope to specific source_paths when the user picked documents.
     std::string joined;
     for (size_t i = 0; i < s.sources.size(); ++i) {
@@ -62,15 +58,10 @@ std::vector<Hit> retrieve(const Settings& s, const std::string& query, bool* fai
     }
     const bool scoped = !s.sources.empty();
     const char* params[3] = { lit.c_str(), k.c_str(), joined.c_str() };
-    PGresult* res = PQexecParams(
-        c.pg, scoped ? kSearchScopedSql : kSearchSql,
-        scoped ? 3 : 2, nullptr, params, nullptr, nullptr, 0);
-    if (!res || PQresultStatus(res) != PGRES_TUPLES_OK) {
-        std::cerr << "❌ [rag] search failed: "
-                  << (res ? PQresultErrorMessage(res) : "no result") << std::endl;
-        if (res) PQclear(res);
-        return hits;
-    }
+    PGresult* res = rag_conn::search(rag_conn::singleton(), s.dsn,
+                                     scoped ? kSearchScopedSql : kSearchSql,
+                                     scoped ? 3 : 2, params);
+    if (!res) return hits;
     if (failed) *failed = false;
     int rows = PQntuples(res);
     hits.reserve(rows);

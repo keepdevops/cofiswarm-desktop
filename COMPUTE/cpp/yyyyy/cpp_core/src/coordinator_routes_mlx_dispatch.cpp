@@ -27,7 +27,8 @@ std::string agent_prompt(CoordinatorState& st, const stream_parse::StreamRequest
 bool stream_dispatch(httplib::DataSink& sink, const std::vector<Agent>& mlx_agents,
                      const std::string& prompt, const std::string& sent,
                      const std::string& session_id, const std::string& mode,
-                     double temperature, const std::string& run_id, bool save_to_rag, CoordinatorState& st) {
+                     double temperature, const std::string& run_id, bool save_to_rag,
+                     const json& rag_meta, CoordinatorState& st) {
     std::mutex sink_mu;
     auto emit = [&](const std::string& event, const json& data) {
         std::lock_guard<std::mutex> lk(sink_mu);
@@ -35,6 +36,8 @@ bool stream_dispatch(httplib::DataSink& sink, const std::vector<Agent>& mlx_agen
         std::string frame = "event: " + event + "\ndata: " + data.dump() + "\n\n";
         sink.write(frame.data(), frame.size());
     };
+
+    if (!rag_meta.is_null()) emit("rag", rag_meta);
 
     // Per-agent helper: agent_start → stream (tokens) → agent_end
     // Collects output per agent for history persistence (MS-149)

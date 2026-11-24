@@ -37,7 +37,7 @@ std::vector<double> mlx_embed(const std::string& embed_url,
     }
     httplib::Client cli(host, port);
     cli.set_connection_timeout(2);
-    cli.set_read_timeout(10);
+    cli.set_read_timeout(5);
     nlohmann::json body = {{"texts", {query}}};
     auto res = cli.Post(path.c_str(), body.dump(), "application/json");
     if (!res || res->status != 200) {

@@ -23,6 +23,7 @@ struct Hit {
 
 /// Run a retrieve against pgvector. Returns at most `top_k` hits ordered by
 /// ascending cosine distance, filtered by `min_score` (distance <= min_score).
+/// The database part takes at most rag_conn::kDbTimeout, a hung server included.
 /// Returns an empty vector on any error (always logged) or when disabled; `failed`,
 /// if given, tells an error from a search that matched nothing.
 std::vector<Hit> retrieve(const Settings& s, const std::string& query, bool* failed = nullptr);

@@ -2,11 +2,16 @@ import React from 'react';
 
 function recallNotice(rag) {
   if (!rag) return '';
+  const hits = Array.isArray(rag.hits) ? rag.hits : [];
   // in_prompt: the hits left after the coordinator's cap on recalled text.
-  let n = 0;
-  if (Number.isInteger(rag.in_prompt)) n = rag.in_prompt;
-  else if (Array.isArray(rag.hits)) n = rag.hits.length;
-  if (rag.used && n > 0) return `Recalled ${n} past answer${n === 1 ? '' : 's'}`;
+  const used = Number.isInteger(rag.in_prompt) ? rag.in_prompt : hits.length;
+  if (rag.used && used > 0) {
+    // A long answer is stored in chunks: several hits can be the same answer.
+    const answers = new Set(hits.slice(0, used).map((h) => h?.source_path)
+      .filter((path) => typeof path === 'string' && path));
+    const n = answers.size || used;
+    return `Recalled ${n} past answer${n === 1 ? '' : 's'}`;
+  }
   return typeof rag.reason === 'string' && rag.reason ? rag.reason : 'No past answers matched';
 }
 

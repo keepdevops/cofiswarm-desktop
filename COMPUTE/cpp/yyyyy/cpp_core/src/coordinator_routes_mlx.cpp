@@ -105,9 +105,9 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
                            json::object(), "", /*stopped=*/false, in.save_to_rag);
 
         cors(res);
-        res.set_content(
-            json{{"result", result}, {"session_id", session_id}}.dump(),
-            "application/json");
+        json out = {{"result", result}, {"session_id", session_id}};
+        if (const json rag = mlx_routes::recall_meta(in); !rag.is_null()) out["rag"] = rag;
+        res.set_content(out.dump(), "application/json");
     });
 
     // ── POST /api/mlx/stream — SSE, mode-aware dispatch (MS-136 / MS-137) ────
@@ -159,11 +159,11 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
 
         res.set_chunked_content_provider("text/event-stream",
             [mlx_agents, prompt, sent, session_id, mode, temperature, run_id,
-             save_to_rag = in.save_to_rag, &st]
+             save_to_rag = in.save_to_rag, rag_meta = mlx_routes::recall_meta(in), &st]
             (size_t, httplib::DataSink& sink) -> bool {
 
             return mlx_routes::stream_dispatch(sink, mlx_agents, prompt, sent, session_id,
-                                               mode, temperature, run_id, save_to_rag, st);
+                                               mode, temperature, run_id, save_to_rag, rag_meta, st);
         });
     });
 

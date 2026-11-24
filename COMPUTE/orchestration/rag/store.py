@@ -1,6 +1,7 @@
 """pgvector store via asyncpg. All DB errors are logged loudly (CLAUDE.md §2)."""
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from typing import Any, Sequence
@@ -16,6 +17,9 @@ from .store_types import (  # noqa: F401  (re-exported: callers import these fro
 
 logger = logging.getLogger(__name__)
 
+# Longest one search may take, connecting and waiting for a pool slot included: a run
+# is waiting for it. The C++ coordinator's kDbTimeout is the same.
+SEARCH_TIMEOUT_SECS = 3.0
 
 
 def _deleted_count(tag: object, what: str) -> int:
@@ -222,6 +226,26 @@ class PgVectorStore:
             raise
         return _deleted_count(tag, f"delete_sources({len(paths)} paths)")
 
+    async def _fetch_in_time(self, sql: str, args: Sequence[Any]) -> list[asyncpg.Record]:
+        """The rows, or TimeoutError after SEARCH_TIMEOUT_SECS even if the server hangs."""
+        try:
+            async with asyncio.timeout(SEARCH_TIMEOUT_SECS):
+                pool = await self._pool_or_connect()
+                # The timeout is also the pool's budget for taking the connection back.
+                async with pool.acquire(timeout=SEARCH_TIMEOUT_SECS) as conn:
+                    try:
+                        return await conn.fetch(sql, *args)
+                    except asyncio.CancelledError:
+                        # Releasing it would wait for the server to confirm the cancel.
+                        logger.warning("rag: search abandoned, dropping its connection")
+                        conn.terminate()
+                        raise
+        except TimeoutError as exc:
+            # asyncpg's own cancellation error carries no text; say what happened.
+            logger.error("rag: the database did not answer within %g s", SEARCH_TIMEOUT_SECS)
+            raise TimeoutError(
+                f"the database did not answer within {SEARCH_TIMEOUT_SECS:g} s") from exc
+
     async def search(
         self,
         query_vec: Sequence[float],
@@ -230,7 +254,6 @@ class PgVectorStore:
     ) -> list[SearchHit]:
         """Nearest-k chunks. When ``sources`` is given, restrict to those
         source_paths so retrieval is scoped to specific indexed documents."""
-        pool = await self._pool_or_connect()
         src_filter = "WHERE source_path = ANY($3::text[])" if sources else ""
         sql = f"""
             SELECT id, source_path, chunk_idx, content, metadata,
@@ -245,8 +268,7 @@ class PgVectorStore:
             args.append(list(sources))
         with RAG_QUERY_SECONDS.time():
             try:
-                async with pool.acquire() as conn:
-                    rows = await conn.fetch(sql, *args)
+                rows = await self._fetch_in_time(sql, args)
             except Exception as exc:
                 logger.error("rag: search failed (k=%d, sources=%s): %s",
                              k, list(sources) if sources else None, exc)

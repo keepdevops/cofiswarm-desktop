@@ -164,7 +164,7 @@ UI: **✎ Edit → Role / Prompt** changes the system prompt at the next launch.
 
 ## 4. Streaming dispatch (SSE)
 
-`POST /api/architect/stream {prompt, session_id?}` runs the same dispatch as
+`POST /api/architect/stream {prompt, use_rag?, rag_top_k?, rag_min_score?, save_to_rag?, session_id?}` runs the same dispatch as
 `/api/architect` but emits Server-Sent Events. The event taxonomy depends on
 the active mode:
 
@@ -290,8 +290,8 @@ manual launches but per-mode edits will vanish on the next UI redeploy.
 | `PUT  /api/agents/<name>/prompt {system_prompt}` | Live system-prompt edit; clears response cache; persists to active + source config. |
 | `GET  /api/health/agents` | Per-agent circuit-breaker snapshot. |
 | `GET  /api/pressure` | Per-port KV / queue pressure. |
-| `POST /api/architect {prompt, temperature?, use_rag?, rag_top_k?, session_id?}` | Non-streaming dispatch → `{mode, agents, final, meta}`. |
-| `POST /api/architect/stream {prompt, session_id?}` | Streaming SSE dispatch. First event is always `session {session_id}`. |
+| `POST /api/architect {prompt, temperature?, use_rag?, rag_top_k?, rag_min_score?, save_to_rag?, session_id?}` | Non-streaming dispatch → `{mode, agents, final, meta}`. |
+| `POST /api/architect/stream {prompt, use_rag?, rag_top_k?, rag_min_score?, save_to_rag?, session_id?}` | Streaming SSE dispatch. First event is always `session {session_id}`. |
 | `POST /api/clear-cache` | Clear all KV slots and reset MLX session state. |
 
 Coordinator port defaults to 8000; override with `MATRIX_COORDINATOR_PORT`.
