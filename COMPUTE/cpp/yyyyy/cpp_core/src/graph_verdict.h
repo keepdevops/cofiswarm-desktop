@@ -96,8 +96,8 @@ inline bool shown_by(const std::set<std::string>& loop,
 }
 
 // `outputs` are the replies of the round just finished, and `shown` maps a
-// node to the upstream nodes whose non-blank output was in its prompt this
-// round. Every loop needs a SHIP from a node shown work from that same loop
+// node to the upstream nodes whose work (not blank, not a SHIP) was in its prompt
+// this round. Every loop needs a SHIP from a node shown work from that same loop
 // (without it the node has judged nothing the loop made). A REWRITE from any
 // loop node keeps all the loops going, whatever it was shown. A node with no
 // reply has no verdict, and nodes outside every loop have no say.

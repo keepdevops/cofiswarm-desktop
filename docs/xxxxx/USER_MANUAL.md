@@ -175,7 +175,7 @@ A saved graph runs its own topology and appears in the mode selector.
 A graph with a loop replays up to **↻ Rounds** times. To make it stop early:
 
 - Tell the critic, in its system prompt, to reply with only SHIP when the work is good, or REWRITE and the reasons when it is not.
-- A critic that answers in prose runs every round. So does "SHIP, but fix X".
+- A loop whose critics all answer in prose runs every round. So does "SHIP, but fix X". One SHIP per loop is enough, unless someone replies REWRITE.
 - SHIP counts only from an agent that was shown, that round, the work of another agent in the same loop. Work from outside the loop does not count. A critic that runs first in its loop cannot accept anything in round 1, and an empty answer cannot be accepted.
 - Each separate loop needs its own SHIP. A REWRITE in any loop keeps all of them going.
 - An agent after the critic still runs that round, so the final answer can differ from the text the critic accepted.

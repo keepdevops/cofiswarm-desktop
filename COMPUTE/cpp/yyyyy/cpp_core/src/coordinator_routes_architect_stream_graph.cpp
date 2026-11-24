@@ -25,9 +25,10 @@
 // Cyclic patterns run too (Phase C, bounded iteration): find_back_edges()
 // classifies the feedback arcs, the rest is layered as a DAG, and the whole
 // thing is replayed up to `rounds` times with back-edges reading the PREVIOUS
-// round's output; a critic's SHIP ends them early (graph_verdict.h). That is what makes debate (moderator ⇄ debater, opponent ⇄ opponent)
-// and reflective (generate → critique → improve → generate) execute as drawn
-// rather than degrading to their base mode.
+// round's output; a SHIP in every loop ends them early (graph_verdict.h). That
+// is what makes debate (moderator ⇄ debater, opponent ⇄ opponent) and reflective
+// (generate → critique → improve → generate) execute as drawn rather than
+// degrading to their base mode.
 
 namespace {
 
@@ -216,8 +217,10 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
                         }
                     }
                 }
+                // A blank output or another critic's SHIP is nothing to judge.
                 for (const auto& [from, output] : upstream)
-                    if (!graph_verdict::is_blank(per_source_cap > 0 ? output.substr(0, per_source_cap) : output))
+                    if (!graph_verdict::is_blank(per_source_cap > 0 ? output.substr(0, per_source_cap) : output)
+                        && graph_verdict::parse(output) != graph_verdict::Verdict::Ship)
                         shown[name].insert(from);
                 std::string node_prompt = recall_cap::wrap_fitting(
                     *g.by_name[name], prompt.for_agent(name), prompt.text, [&](const std::string& p) {
