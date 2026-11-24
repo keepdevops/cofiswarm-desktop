@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { PATTERN_TO_MODE } from './coordinatorData';
 import { buildDeployRoster } from './coordinatorRoster';
-import { rosterBackendProblems, groupBackendProblems, backendFixHint } from './backendModelCheck';
+import { withBackend, groupProblems, backendFixHint } from './backendModelCheck';
 import { fetchSwarmStatus } from '../../api/client';
 
 /**
@@ -60,17 +60,6 @@ export function useCoordinatorWiring({ brewConfig, deploy, onModeChange }) {
         console.error('Coordinator: unresolved node models:', unresolved);
         return { deployed: false, error: err };
       }
-      // A backend that cannot load its model (MLX given a .gguf after a Stack
-      // engine switch, say) would only fail the proxy pre-flight. Refuse here,
-      // naming the agents, before anything is stopped or respawned.
-      const mismatched = rosterBackendProblems(wizardAgents);
-      if (mismatched.length > 0) {
-        const err = new Error(groupBackendProblems(mismatched)
-          .map((g) => `${g.names.join(', ')}: ${g.message} ${backendFixHint(g.backend, models)}`)
-          .join(' '));
-        console.error('Coordinator: backend/model mismatch:', mismatched);
-        return { deployed: false, error: err };
-      }
       if (selected.size > 0) {
         deployAttempted = true;
         const result = await deploy({
@@ -85,6 +74,13 @@ export function useCoordinatorWiring({ brewConfig, deploy, onModeChange }) {
           sentAgents = result.agents;
         } else {
           deployError = result?.error || null;
+          // The proxy's plan refused a backend/model pairing: name the agents and
+          // say what to pick instead. Nothing was stopped or posted to /configure.
+          if (result?.problems?.length > 0) {
+            deployError = new Error(groupProblems(withBackend(result.problems, wizardAgents))
+              .map((g) => `${g.names.join(', ')}: ${g.message} ${backendFixHint(g.backend, models)}`)
+              .join(' '));
+          }
           if (deployError) console.error('Coordinator: deploy failed:', deployError);
         }
       }

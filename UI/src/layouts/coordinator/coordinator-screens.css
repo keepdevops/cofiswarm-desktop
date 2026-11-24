@@ -294,6 +294,8 @@ body[data-theme="light"] .cf-modal__title { color: var(--color-text-body); }
 .cf-backends__row { display: flex; gap: var(--space-lg); }
 .cf-backend { display: flex; align-items: center; gap: var(--space-sm); color: var(--color-text-body); cursor: pointer; font-size: var(--font-size-sm); }
 .cf-backend input { position: absolute; opacity: 0; width: 0; height: 0; }
+/* A note under the backend choices: no negative top margin, or it covers the choices and takes their clicks. */
+.cf-backends__note { margin: var(--space-sm) 0 0; }
 .cf-modal__error { color: var(--color-error); font-size: var(--font-size-sm); margin: 0 0 var(--space-md); }
 .cf-modal__actions { display: flex; justify-content: flex-end; gap: var(--space-sm); margin-top: var(--space-md); }
 

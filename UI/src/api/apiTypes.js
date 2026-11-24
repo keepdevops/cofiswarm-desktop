@@ -57,6 +57,7 @@
  * @property {'plan'} status
  * @property {PlannedServer[]} servers
  * @property {number[]} stop          running ports the launch would stop
+ * @property {{agent: string, field: string, message: string}[]} [problems] backend/model refusals
  */
 
 /** @returns {value is Record<string, unknown>} */
@@ -80,7 +81,14 @@ export function isPressureList(value) {
 }
 
 /** @returns {value is ConfigurePlan} */
+export function isProblemList(value) {
+  return Array.isArray(value) && value.every(
+    (p) => isObject(p) && typeof p.agent === 'string' && typeof p.field === 'string'
+      && typeof p.message === 'string');
+}
+
 export function isConfigurePlan(value) {
   return isObject(value) && Array.isArray(value.servers) && Array.isArray(value.stop)
-    && value.servers.every((s) => isObject(s) && Number.isInteger(s.port) && Array.isArray(s.agents));
+    && value.servers.every((s) => isObject(s) && Number.isInteger(s.port) && Array.isArray(s.agents))
+    && (value.problems === undefined || isProblemList(value.problems));
 }

@@ -1,6 +1,6 @@
 import { invalidateModelsCache, coalesce } from './base';
 import { send } from './httpClient';
-import { isConfigurePlan } from './apiTypes';
+import { isConfigurePlan, isProblemList } from './apiTypes';
 
 /** Timeout for configure (server waits up to 240s; allow a bit more for slow responses) */
 const CONFIGURE_TIMEOUT_MS = 270000;
@@ -110,12 +110,20 @@ export async function planConfigure(agents) {
     });
     const msg = err.error || `Planning the launch failed: HTTP ${response.status}`;
     console.error('[configureApi] plan rejected:', msg);
-    throw new Error(msg);
+    const ex = new Error(msg);
+    // The proxy judges backend/model before it builds, so a refusal still
+    // carries the verdict (when it is well-formed).
+    if (isProblemList(err.problems)) ex.problems = err.problems;
+    throw ex;
   }
   const plan = await response.json();
   if (!isConfigurePlan(plan)) {
     console.error('[configureApi] plan has an unexpected shape:', plan);
     throw new Error('Planning the launch failed: unexpected answer from the proxy');
+  }
+  if (plan.problems === undefined) {
+    console.warn('[configureApi] proxy too old to judge backend/model: plan has no problems field');
+    return { ...plan, problems: [] };
   }
   return plan;
 }

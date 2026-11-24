@@ -1,16 +1,8 @@
 import { BACKENDS, normalizeBackend } from './coordinatorData';
 
-// Whether a backend can load a model, by the same rules the proxy's pre-flight
-// applies at Launch, so the editor and the Launch button refuse what the proxy
-// would reject instead of showing it afterwards as "Launch error: …":
-//  - mlx and vllm load a model directory (proxy_validate.cpp,
-//    proxy_validate_vllm.cpp): a .gguf is "MLX model directory not found".
-//  - llama loads a .gguf file and checks its header (proxy_validate_gguf.cpp),
-//    so an MLX or vLLM directory fails there.
-// Only a path can be judged. A bare catalogue name ("Phi-4-mini") is resolved
-// by the proxy, and an agent with no backend takes its model's own at Launch.
+// Display helpers only. Whether a backend can load a model is the proxy's call
+// (POST /api/configure/plan answers it as `problems`); nothing here judges.
 
-const isGguf = (model) => /\.gguf$/i.test(model);
 const labelOf = (id) => BACKENDS.find((b) => b.id === id)?.label || id;
 
 // Where to get models for a backend when none are installed.
@@ -19,19 +11,6 @@ const FETCH_HINT = {
   vllm: 'bash ccc_scripts/vllm-models.sh',
   llama: 'bash ccc_scripts/models_hf.sh',
 };
-
-/** The reason `backend` cannot load `model`, or '' when it can (or can't be told). */
-export function modelBackendProblem(backend, model) {
-  const id = normalizeBackend(backend);
-  if (!id || typeof model !== 'string' || !model.includes('/')) return '';
-  if ((id === 'mlx' || id === 'vllm') && isGguf(model)) {
-    return `${labelOf(id)} loads a model directory, not a .gguf file.`;
-  }
-  if (id === 'llama' && !isGguf(model)) {
-    return `${labelOf(id)} loads a .gguf file, not a model directory.`;
-  }
-  return '';
-}
 
 /** Scanned models ({ name, path, backend }) that `backend` can load. */
 export function modelsForBackend(backend, models) {
@@ -54,20 +33,18 @@ export function backendFixHint(backend, models) {
     + 'or pick another backend.';
 }
 
-/** Problems grouped by backend: [{ backend, message, names }], one per backend. */
-export function groupBackendProblems(problems) {
-  const by = new Map();
-  (problems || []).forEach((p) => {
-    if (!by.has(p.backend)) by.set(p.backend, { backend: p.backend, message: p.message, names: [] });
-    by.get(p.backend).names.push(p.name);
-  });
-  return [...by.values()];
+/** The proxy's problems with each agent's backend attached, for the fix hint. */
+export function withBackend(problems, agents) {
+  const byName = new Map((Array.isArray(agents) ? agents : []).map((a) => [a?.name, a?.backend]));
+  return (problems || []).map((p) => ({ ...p, backend: normalizeBackend(byName.get(p.agent)) }));
 }
 
-/** Every agent whose backend cannot load its model: [{ name, backend, message }]. */
-export function rosterBackendProblems(agents) {
-  return (Array.isArray(agents) ? agents : []).flatMap((a) => {
-    const message = modelBackendProblem(a?.backend, a?.model);
-    return message ? [{ name: a.name, backend: normalizeBackend(a.backend), message }] : [];
+/** Problems grouped by message: [{ backend, message, names }], for display. */
+export function groupProblems(problems) {
+  const by = new Map();
+  (problems || []).forEach((p) => {
+    if (!by.has(p.message)) by.set(p.message, { backend: p.backend, message: p.message, names: [] });
+    by.get(p.message).names.push(p.agent);
   });
+  return [...by.values()];
 }
