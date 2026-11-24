@@ -79,6 +79,19 @@ inline Verdict parse(const std::string& reply) {
     return t == "SHIP" ? Verdict::Ship : Verdict::None;
 }
 
+// Whether SHIP or REWRITE is the whole reply, under parse()'s trimming: nothing in
+// it to remember. Mirrored by is_bare_verdict (modes/_helpers/verdict.py).
+inline bool is_bare(const std::string& reply) {
+    std::string t = trimmed(without_think(reply));
+    if (!t.empty() && (t.back() == '.' || t.back() == '!')) {
+        t.pop_back();
+        t = trimmed(t);
+    }
+    for (char& c : t)
+        if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+    return t == "SHIP" || t == "REWRITE";
+}
+
 // Whether there is nothing in an upstream output for a critic to judge.
 inline bool is_blank(const std::string& s) {
     return s.find_first_not_of(" \t\r\n\f\v") == std::string::npos;

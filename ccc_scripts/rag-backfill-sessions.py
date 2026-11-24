@@ -8,7 +8,7 @@ into the same ``/ingest-agent`` endpoint so historical results become retrievabl
 
 Runs made with "Save answers" off, and runs the user stopped, are marked
 ``save_to_rag: false`` and skipped, as are engine failures stored as an agent's
-text. Runs recorded before that mark existed carry no mark and are still
+text and bare SHIP / REWRITE verdicts. Runs recorded before that mark existed carry no mark and are still
 backfilled, even if saving was off or the run was stopped.
 
 It is idempotent: the sidecar dedupes by content hash and re-keys the same
@@ -48,6 +48,7 @@ for _layer in ("COMPUTE", "DATA"):  # orchestration, cari_store
         sys.path.insert(0, _dir)
 from orchestration.stack_ports import stack_port  # noqa: E402
 from orchestration.orchestrate.agent_ingest import is_failure_text  # noqa: E402
+from orchestration.modes._helpers.verdict import is_bare_verdict  # noqa: E402
 from cari_store import SessionsRepo  # noqa: E402
 
 
@@ -95,7 +96,7 @@ def iter_responses(sessions: dict, *, min_chars: int):
     sessions.json maps session_id -> {runs: [{agents: {agent_id: text}, ...}]}.
     A later run for the same (session, agent) overwrites the earlier one in the
     store anyway, so we simply yield them in file order. Opted-out runs, metadata
-    keys, engine failures and too-short snippets are filtered out.
+    keys, engine failures, bare verdicts and too-short snippets are filtered out.
     """
     for sid, sess in sessions.items():
         if not isinstance(sess, dict):
@@ -111,7 +112,7 @@ def iter_responses(sessions: dict, *, min_chars: int):
                 if agent_id.startswith("_") or agent_id in RESERVED_KEYS:
                     continue
                 if isinstance(text, str) and len(text.strip()) >= min_chars \
-                        and not is_failure_text(text, agent_id):
+                        and not is_failure_text(text, agent_id) and not is_bare_verdict(text):
                     yield sid, agent_id, text
 
 

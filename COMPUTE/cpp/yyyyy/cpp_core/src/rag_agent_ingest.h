@@ -6,6 +6,7 @@
 // or fails the run.
 
 #include "distillation_push.h"
+#include "graph_verdict.h"
 #include "json.hpp"
 #include "modes/mode.h"
 #include "stack_ports.h"
@@ -27,16 +28,16 @@ inline bool is_failure(const std::string& text, const std::string& agent_id) {
     return modes::is_error_response(text, agent_id) || text.rfind("[inproc error]", 0) == 0;
 }
 
-// One /ingest-agent body per answer with text, in agent order; engine failures are
-// not answers. None without a
-// session: there is no key to store them under.
+// One /ingest-agent body per answer with text, in agent order; engine failures and
+// bare verdicts are not answers. None without a session: there is no key to store
+// them under.
 inline std::vector<nlohmann::json> payloads(const std::string& session_id,
                                             const std::map<std::string, std::string>& outputs) {
     std::vector<nlohmann::json> out;
     if (session_id.empty()) return out;
     for (const auto& [agent_id, text] : outputs) {
         if (text.find_first_not_of(" \t\r\n\f\v") == std::string::npos) continue;
-        if (is_failure(text, agent_id)) continue;
+        if (is_failure(text, agent_id) || graph_verdict::is_bare(text)) continue;
         out.push_back({{"session_id", session_id}, {"agent_id", agent_id}, {"response", text}});
     }
     return out;
