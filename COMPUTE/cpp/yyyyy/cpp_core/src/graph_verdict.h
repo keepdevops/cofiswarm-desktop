@@ -7,9 +7,9 @@
 #include <utility>
 #include <vector>
 
-// Early stop for cyclic graph runs: a critic whose reply is SHIP ends the
-// rounds, and a REWRITE anywhere in the cycle keeps them going. Pure functions;
-// the round loop is in coordinator_routes_architect_stream_graph.cpp.
+// Early stop for cyclic graph runs: a SHIP in every separate loop, from a node
+// that was shown that loop's work, ends the rounds, and a REWRITE in any loop keeps
+// them going. Pure functions; the round loop is in coordinator_routes_architect_stream_graph.cpp.
 namespace graph_verdict {
 
 enum class Verdict { None, Ship, Rewrite };
@@ -79,19 +79,44 @@ inline Verdict parse(const std::string& reply) {
     return t == "SHIP" ? Verdict::Ship : Verdict::None;
 }
 
-// `outputs` are the replies of the round just finished. A node with no reply
-// has no verdict, and nodes outside every cycle have no say.
+// Whether there is nothing in an upstream output for a critic to judge.
+inline bool is_blank(const std::string& s) {
+    return s.find_first_not_of(" \t\r\n\f\v") == std::string::npos;
+}
+
+// Whether `name` was shown the work of a node in `loop`.
+inline bool shown_by(const std::set<std::string>& loop,
+                     const std::map<std::string, std::set<std::string>>& shown,
+                     const std::string& name) {
+    const auto it = shown.find(name);
+    if (it == shown.end()) return false;
+    for (const auto& from : it->second)
+        if (loop.count(from)) return true;
+    return false;
+}
+
+// `outputs` are the replies of the round just finished, and `shown` maps a
+// node to the upstream nodes whose non-blank output was in its prompt this
+// round. Every loop needs a SHIP from a node shown work from that same loop
+// (without it the node has judged nothing the loop made). A REWRITE from any
+// loop node keeps all the loops going, whatever it was shown. A node with no
+// reply has no verdict, and nodes outside every loop have no say.
 inline bool should_stop(const std::map<std::string, std::string>& outputs,
-                        const std::set<std::string>& cycle_nodes) {
-    bool ship = false;
-    for (const auto& name : cycle_nodes) {
-        const auto it = outputs.find(name);
-        if (it == outputs.end()) continue;
-        const Verdict v = parse(it->second);
-        if (v == Verdict::Rewrite) return false;
-        if (v == Verdict::Ship) ship = true;
+                        const std::set<std::set<std::string>>& loops,
+                        const std::map<std::string, std::set<std::string>>& shown) {
+    size_t shipped = 0;
+    for (const auto& loop : loops) {
+        bool ship = false;
+        for (const auto& name : loop) {
+            const auto it = outputs.find(name);
+            if (it == outputs.end()) continue;
+            const Verdict v = parse(it->second);
+            if (v == Verdict::Rewrite) return false;
+            if (v == Verdict::Ship && shown_by(loop, shown, name)) ship = true;
+        }
+        if (ship) ++shipped;
     }
-    return ship;
+    return !loops.empty() && shipped == loops.size();
 }
 
 inline std::set<std::string> reachable(const std::map<std::string, std::vector<std::string>>& edges,
@@ -109,24 +134,27 @@ inline std::set<std::string> reachable(const std::map<std::string, std::vector<s
     return seen;
 }
 
-// Every node on a cycle: those on a path from a back-edge's target to its
-// source. `succ` holds all edges, back-edges included, so a loop that crosses
-// two back-edges is covered too.
-inline std::set<std::string> cycle_nodes(
+// The separate loops, each the nodes of one strongly connected component: those
+// on a path from a back-edge's target to its source. `succ` holds all edges,
+// back-edges included, so nested and overlapping loops come out as one, while
+// loops joined by a one-way edge stay two.
+inline std::set<std::set<std::string>> loops(
     const std::map<std::string, std::vector<std::string>>& succ,
     const std::set<std::pair<std::string, std::string>>& back_edges) {
     std::map<std::string, std::vector<std::string>> pred;
     for (const auto& kv : succ)
         for (const auto& to : kv.second) pred[to].push_back(kv.first);
 
-    std::set<std::string> nodes;
+    std::set<std::set<std::string>> found;
     for (const auto& [source, target] : back_edges) {
         const std::set<std::string> down = reachable(succ, target);
         const std::set<std::string> up = reachable(pred, source);
+        std::set<std::string> loop;
         for (const auto& n : down)
-            if (up.count(n)) nodes.insert(n);
+            if (up.count(n)) loop.insert(n);
+        found.insert(loop);
     }
-    return nodes;
+    return found;
 }
 
 }  // namespace graph_verdict

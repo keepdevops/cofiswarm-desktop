@@ -31,7 +31,7 @@ export default function GraphToolbar({
           ↻ Refresh Models</button>
       )}
       {showRounds && (
-        <label className="cf-rounds" title="Bounded-iteration rounds for this cyclic graph (feedback loops replay this many times)">
+        <label className="cf-rounds" title="Bounded-iteration rounds for this cyclic graph (feedback loops replay up to this many times; a critic replying only SHIP ends them early)">
           ↻ Rounds
           <input type="number" min="1" max={MAX_ROUNDS} className="cf-rounds__input"
             value={rounds}

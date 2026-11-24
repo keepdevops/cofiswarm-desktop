@@ -28,8 +28,8 @@ export const MODE_MANIFEST = {
   },
   critic_debate: {
     backend: 'python', enabled: true, ui: true, memoryWeight: 2,
-    description: 'Generator proposes; critic reviews until SHIP or max rounds',
-    note: 'Generator proposes, critic reviews; repeats until SHIP or max rounds',
+    description: 'Generator proposes; critic reviews until it replies only SHIP, or max rounds',
+    note: 'Generator proposes, critic reviews; repeats until it replies only SHIP, or max rounds',
   },
   tree_of_thought: {
     backend: 'python', enabled: true, ui: true, memoryWeight: 3,

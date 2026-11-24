@@ -154,7 +154,7 @@ These run in the orchestrate sidecar (`:3003`). Pick the roles beside the mode s
 
 - `map_reduce` splits the prompt into chunks, maps them across agents and synthesizes the findings.
 - `speculative` has a **Drafter** propose and a **Verifier** confirm or correct.
-- `critic_debate` has a **Generator** propose and a **Critic** review, until SHIP or max rounds.
+- `critic_debate` has a **Generator** propose and a **Critic** review, until the critic replies only SHIP, or max rounds.
 - `tree_of_thought` has a **Generator** branch candidates and a **Scorer** score and prune them.
 
 ### Patterns and saved graphs
@@ -169,6 +169,16 @@ A pattern on **Configure Agents** draws a starting graph and maps to one of the 
 | Router | `router` |
 
 A saved graph runs its own topology and appears in the mode selector.
+
+### Stopping a loop early
+
+A graph with a loop replays up to **↻ Rounds** times. To make it stop early:
+
+- Tell the critic, in its system prompt, to reply with only SHIP when the work is good, or REWRITE and the reasons when it is not.
+- A critic that answers in prose runs every round. So does "SHIP, but fix X".
+- SHIP counts only from an agent that was shown, that round, the work of another agent in the same loop. Work from outside the loop does not count. A critic that runs first in its loop cannot accept anything in round 1, and an empty answer cannot be accepted.
+- Each separate loop needs its own SHIP. A REWRITE in any loop keeps all of them going.
+- An agent after the critic still runs that round, so the final answer can differ from the text the critic accepted.
 
 ---
 
