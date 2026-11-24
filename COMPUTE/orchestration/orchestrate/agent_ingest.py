@@ -11,6 +11,7 @@ from functools import partial
 import aiohttp
 from aiohttp import web
 
+from orchestration.modes._helpers.verdict import is_bare_verdict
 from orchestration.stack_ports import rag_base
 
 logger = logging.getLogger(__name__)
@@ -48,13 +49,13 @@ async def _post_one(session: aiohttp.ClientSession, url: str, payload: dict[str,
 async def ingest_agent_responses(session_id: str, agent_text: dict[str, str]) -> None:
     """Try every answer, then log one error for the run if any failed.
 
-    Blank answers and engine failures are not answers; without a session there is
-    no key to store them under.
+    Blank answers, engine failures and bare verdicts are not answers; without a
+    session there is no key to store them under.
     """
     if not session_id:
         return
     answers = {a: t for a, t in agent_text.items()
-               if t.strip(_WHITESPACE) and not is_failure_text(t, a)}
+               if t.strip(_WHITESPACE) and not is_failure_text(t, a) and not is_bare_verdict(t)}
     if not answers:
         return
     url = f"{rag_base()}/ingest-agent"

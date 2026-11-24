@@ -10,6 +10,7 @@ work, not the codebase.
 - **Live** — the coordinator/orchestrate dispatch paths POST agent responses to
   `/ingest-agent` (sidecar :8001), keyed `agent://<session>/<agent>`. Streamed answers are
   saved by default; clear "Save answers" in the UI, or send `save_to_rag: false`, to turn it off.
+  A reply that is only a verdict (`SHIP` or `REWRITE`) is not saved, live or by backfill.
 - **Backfill** — `ccc_scripts/rag-backfill-sessions.py` replays responses from
   `sessions.json` (sessions that ran before the wiring existed). It skips runs
   marked `save_to_rag: false` ("Save answers" off, or stopped); runs recorded
