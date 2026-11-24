@@ -121,9 +121,10 @@ export default function Workspace({
     }
   }, [draft, awaiting, onSubmit, patternName, agents.length, beginRun, budget, memoryOpts]);
 
-  // Start a fresh session: clear the live coordinator session (so a new
-  // session_id is minted on the next prompt) and reset the transcript.
+  // Start a fresh session: stop a running prompt, clear the live coordinator session
+  // (so a new session_id is minted on the next prompt) and reset the transcript.
   const newSession = useCallback(() => {
+    abandonRun(); // first: stopping flushes what had arrived, and the clear drops it
     stickRef.current = true; // fresh transcript starts pinned to the bottom
     try { onClearSession?.(); }
     catch (err) {
@@ -136,7 +137,7 @@ export default function Workspace({
     setDraft('');
     setAwaiting(false);
     setTab('session');
-  }, [onClearSession, session, patternName, readyCount]);
+  }, [abandonRun, onClearSession, session, patternName, readyCount]);
   const resetRef = useRef(newSession);
   resetRef.current = newSession;
   useCreatedGraphReset(createdGraph, activeMode, resetRef);

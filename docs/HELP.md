@@ -58,7 +58,7 @@ Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage) → `PO
 | **LIVE / OFFLINE** | Coordinator status on Workspace Prompt. OFFLINE means no swarm is deployed — click **🚀 Launch Agent Swarm** first. |
 | **Mode selector** | (Workspace Prompt.) flat / pipeline / cascade / router / map_reduce / speculative / critic_debate / tree_of_thought, plus saved graphs. |
 | **🚀 Launch Agent Swarm** / **⏹ Shutdown Agent Swarm** | Start or stop the swarm. |
-| **+ New Prompt** | Start a new session. |
+| **+ New Prompt** | Start a new session. A running prompt is stopped. |
 | **⟲ Prompt History** | Reopen an earlier session. |
 | **💬 Session** | Tab with Message pathways, the Coordinator Team replies and the composer. |
 | **Send (➤) / Enter** | Send the prompt under the active mode. |

@@ -1,4 +1,5 @@
 import { submitOrchestrateStream, saveOrchestrateHistory } from '../api/client';
+import { createRunGuard } from './runGuard';
 
 /** RAF-throttled per-agent token accumulator for SSE streams. */
 export function createRafResponseAccumulator(setResponses) {
@@ -47,6 +48,7 @@ export function runOrchestrateStream({
   const { assembled, scheduleFlush, flushNow, cancelFlush } =
     createRafResponseAccumulator(setResponses);
   const agentFailures = [];
+  const run = createRunGuard();
 
   return new Promise((resolve, reject) => {
     const abort = submitOrchestrateStream(
@@ -54,7 +56,7 @@ export function runOrchestrateStream({
       prompt,
       orchestrateParams,
       ragOpts,
-      {
+      run.guard({
         onToken(agentId, text) {
           if (assembled[agentId]) assembled[agentId].push(text);
           else assembled[agentId] = [text];
@@ -122,9 +124,9 @@ export function runOrchestrateStream({
             setAgentErrors(prev => ({ ...prev, [agentId]: message }));
           }
         },
-      },
+      }),
     );
     // Stopped or superseded: show what had arrived and settle (see useSwarmSubmit).
-    cancelRef.current = () => { abort(); flushNow(); resolve(null); };
+    cancelRef.current = () => { run.end(); abort(); flushNow(); resolve(null); };
   });
 }

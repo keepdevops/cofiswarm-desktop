@@ -45,14 +45,16 @@ export function useLiveRunCommit({
     }
   }, [onStop]);
 
-  // Leaving the run's transcript (switching session): stop it, mark nothing. A run
-  // left going sends its session id later and would take over the picked session.
+  // Leaving the run's transcript (New Prompt, a created graph's reset, switching
+  // session): stop it, mark nothing. A run left going would show its replies in the
+  // next session and take it over with its session id. `loading`, not `awaiting`:
+  // the run may outlive the transcript that sent it (Configure and back).
   const abandon = useCallback(() => {
-    if (!awaiting || !onStop) return;
+    if (!loading || !onStop) return;
     try { onStop(); } catch (err) {
-      console.error('Workspace: stopping the run before switching session failed:', err);
+      console.error('Workspace: stopping the run before leaving it failed:', err);
     }
-  }, [awaiting, onStop]);
+  }, [loading, onStop]);
 
   return { begin, stop, abandon };
 }
