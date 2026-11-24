@@ -1,5 +1,6 @@
 #include "json_kind.h"
 #include "coordinator_graph_rounds.h"
+#include "graph_verdict.h"
 #include "coordinator_routes_architect_stream_modes.h"
 #include "modes/pipeline_prompts.h"
 #include "recall_cap.h"
@@ -158,6 +159,7 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
     GraphModel g = build_graph(cfg, agents, synth_name);
     const EdgeSet back = find_back_edges(g);
     const auto layers = forward_layers(g, back);
+    const std::set<std::string> in_cycle = graph_verdict::cycle_nodes(g.succ, back);
 
     // Cyclic graphs iterate; acyclic ones run exactly once (Phase B behavior).
     // `rounds` (default 2) is honored only when the graph actually has feedback
@@ -227,6 +229,14 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
                 std::cerr << "[graph] stopped: an engine refused a node" << std::endl;
                 return;
             }
+        }
+        // A critic's SHIP ends the rounds. Every node commits its output (maybe
+        // empty) each round, so `outputs` holds only this round's replies here.
+        if (round + 1 < rounds && !(cancel && cancel->load())
+            && graph_verdict::should_stop(outputs, in_cycle)) {
+            std::cerr << "[graph] stopped after round " << round + 1 << " of " << rounds << ": SHIP" << std::endl;
+            write_event("graph_stop", nlohmann::json({{"round", round + 1}, {"rounds", rounds}}).dump());
+            break;
         }
     }
 
