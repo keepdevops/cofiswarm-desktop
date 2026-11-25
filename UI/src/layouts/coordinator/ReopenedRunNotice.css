@@ -1,0 +1,11 @@
+/* Under the composer. Tokens: styles/tokens.css. The line is reserved while empty. */
+.cf-reopened {
+  --reopened-line: 1.4;
+  flex: 0 0 auto;
+  min-height: calc(var(--font-size-sm) * var(--reopened-line));
+  margin: 0;
+  padding: 0 var(--space-lg) var(--space-sm);
+  font-size: var(--font-size-sm);
+  line-height: var(--reopened-line);
+  color: var(--color-text-body);
+}
