@@ -49,6 +49,9 @@ export function runOrchestrateStream({
     createRafResponseAccumulator(setResponses);
   const agentFailures = [];
   const run = createRunGuard();
+  // The run's record (see useSwarmSubmit): no run id until its save answers with one.
+  const runMark = { runId: null };
+  setLastMeta({ runMark });
 
   return new Promise((resolve, reject) => {
     const abort = submitOrchestrateStream(
@@ -95,7 +98,7 @@ export function runOrchestrateStream({
             ragMeta = { requested: true, used: false, hits: [], reason: data?.meta?.rag_reason };
           }
           setLastMeta({
-            mode: orchestrateMode, ...(data?.meta || {}),
+            mode: orchestrateMode, ...(data?.meta || {}), runMark,
             wall_ms: Date.now() - wallStart,
             ...(ragMeta ? { rag: ragMeta } : {}),
           });
@@ -107,7 +110,8 @@ export function runOrchestrateStream({
             mode: orchestrateMode,
             sessionId: data?.session_id || '',
             saveToRag: ragOpts.saveToRag,
-          }).catch((err) => console.error('[useOrchestrateStream] history save failed:', err))
+          }).then((runId) => { runMark.runId = runId ?? null; })
+            .catch((err) => console.error('[useOrchestrateStream] history save failed:', err))
             // After the save, so the caller's history reload includes this run.
             .finally(() => resolve({ final: resultText, meta: data?.meta }));
         },

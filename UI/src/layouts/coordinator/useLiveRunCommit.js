@@ -6,12 +6,16 @@ import { NO_OUTPUT_TEXT, stoppedReply } from './workspaceSession';
  * result into the transcript and stop showing the streaming block. A run the
  * user stopped keeps what had arrived and says it is incomplete.
  *
- * Returns `begin()` for each send, `stop()` for the Stop button and `abandon()`
+ * `run` is the run's record, whose `runId` says which history entry the reply is
+ * (replyRunLink.js).
+ *
+ * Returns `begin()` for each send (it gives the send time), `stop()` for the Stop button and `abandon()`
  * for leaving the transcript while a run is going.
  */
 export function useLiveRunCommit({
-  hiddenLive, awaiting, loading, error, liveText, sentPromptRef, setMessages, setAwaiting, onStop, runStoppedRef,
+  hiddenLive, awaiting, loading, error, liveText, sentPromptRef, setMessages, setAwaiting, onStop, runStoppedRef, run,
 }) {
+  const sentAtRef = useRef(0);
   const runStartedRef = useRef(false); // `loading` has risen for the pending send
   // The pending send's reply is in the transcript. A session cleared straight after
   // can render before `awaiting` falls, and must not commit a second, empty reply.
@@ -37,14 +41,16 @@ export function useLiveRunCommit({
     stoppedRef.current = false;
     committedRef.current = true;
     setMessages((m) => [...m, { id: `c${m.length}`, from: 'coordinator', text,
-      livePrompt: plain ? sentPromptRef.current : undefined }]);
+      ...(plain ? { livePrompt: sentPromptRef.current, sentAt: sentAtRef.current, run } : {}) }]);
     setAwaiting(false);
-  }, [hiddenLive, awaiting, loading, error, liveText, sentPromptRef, setMessages, setAwaiting, stoppedRef]);
+  }, [hiddenLive, awaiting, loading, error, liveText, sentPromptRef, setMessages, setAwaiting, stoppedRef, run]);
 
   const begin = useCallback(() => {
+    sentAtRef.current = Date.now();
     runStartedRef.current = false;
     stoppedRef.current = false;
     committedRef.current = false;
+    return sentAtRef.current;
   }, [stoppedRef]);
 
   const stop = useCallback(() => {

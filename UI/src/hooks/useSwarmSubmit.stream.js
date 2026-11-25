@@ -79,6 +79,8 @@ export function buildStreamCallbacks({
       setLastMeta(prev => ({ ...(prev || {}), classifier, selected: picked }));
     },
     onSession({ session_id, run_id }) {
+      // Sent after the run was saved, so this id is in history.
+      if (typeof run_id === 'string' && run_id) runMark.runId = run_id;
       if (session_id) setCurrentSession({ sessionId: session_id, runId: run_id });
     },
     onDone() {

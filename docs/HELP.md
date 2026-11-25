@@ -65,6 +65,7 @@ Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage) → `PO
 | **📊 Live Statistics** | Tab with Memory by model group, KV cache by slot and Active Agents (**💾 Save to file**, **🧹 Clear KV cache**). |
 | **🧹 Clear KV cache** | Free KV slots on all servers and restart MLX servers. It does not start a new session; **+ New Prompt** does. |
 | **Code block toolbar** | Edit, copy, open or save a code block in a reply. |
+| **👍 / 👎** | Mark a saved reply as a good or bad answer. Click the marked one again to clear it. |
 | **☾** | Theme. |
 | **?** | In-app help. |
 

@@ -41,8 +41,10 @@ export function useSwarmSubmit({
       requestOpts.parentRunId = currentSession.runId;
 
     // Marks lastMeta as this run's. Leaving the run (New Prompt, another session)
-    // clears lastMeta and the mark with it.
-    const runMark = Symbol('run');
+    // clears lastMeta and the mark with it. It is also the run's record: the stream
+    // fills in runId, and a reply committed from this run keeps the record, so an id
+    // that comes late still reaches its own reply (replyRunLink.js).
+    const runMark = { runId: undefined };
     setLastMeta({ runMark });
 
     const { assembled, scheduleFlush, flushNow, cancelFlush } =

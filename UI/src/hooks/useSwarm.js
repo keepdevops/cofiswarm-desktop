@@ -3,6 +3,7 @@ import { clearMlxSession, fetchHistory, checkHealth } from '../api/client';
 // Orchestrate: saveOrchestrateHistory, rag_chunks→ragMeta, timings — impl in useOrchestrateStream.js
 import { useSwarmSubmit } from './useSwarmSubmit';
 import { useTesHistory } from './useTesHistory';
+import { useHistoryOutcomes } from './useHistoryOutcomes';
 
 export function useSwarm() {
   const [responses, setResponses]         = useState({});
@@ -56,10 +57,13 @@ export function useSwarm() {
     setLoading(false);
   }, []);
 
+  const { noteOutcome, mark, merge } = useHistoryOutcomes(setHistory);
+
   const loadHistory = useCallback(async () => {
+    const since = mark();
     try {
       const data = await fetchHistory();
-      setHistory(Array.isArray(data) ? data : []);
+      setHistory(Array.isArray(data) ? merge(data, since) : []);
       // Online is the health check's call alone (checkStatus). Setting it here
       // too made a failing /api/health and a working /api/history flip it back
       // and forth, and every flip re-ran the pollers.
@@ -68,7 +72,7 @@ export function useSwarm() {
       console.error('[useSwarm] loadHistory failed:', err);
       return [];
     }
-  }, []);
+  }, [mark, merge]);
 
   const checkStatus = useCallback(async () => {
     const isOnline = await checkHealth();
@@ -79,7 +83,7 @@ export function useSwarm() {
 
   return {
     responses, agentErrors, finalAnswer, lastMeta, currentSession,
-    loading, error, history, online, onlineKnown, submit, stop, loadHistory, checkStatus,
+    loading, error, history, online, onlineKnown, submit, stop, loadHistory, noteOutcome, checkStatus,
     setResponses, setFinalAnswer, setLastMeta, setCurrentSession,
     backend, switchBackend,
   };

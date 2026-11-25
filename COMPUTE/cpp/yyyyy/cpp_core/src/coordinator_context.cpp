@@ -30,8 +30,8 @@ void coordinator_load_history(CoordinatorState& st) {
     else st.history.clear();
 }
 
-void coordinator_save_history(CoordinatorState& st) {
-    st.history_repo.save(st.history);  // atomic; logs its own failure
+bool coordinator_save_history(CoordinatorState& st) {
+    return st.history_repo.save(st.history);  // atomic; logs its own failure
 }
 
 void coordinator_load_sessions(CoordinatorState& st) {
