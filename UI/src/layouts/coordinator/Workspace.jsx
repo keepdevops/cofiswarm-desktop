@@ -16,9 +16,11 @@ import { usePreviewOr } from './useConfigurePreview';
 import { withBackend } from './backendModelCheck';
 import BackendMismatchNotice from './BackendMismatchNotice';
 import { useReplyEdits } from './useReplyEdits';
+import { useReplyOutcomes } from './useReplyOutcomes';
 import { useMemoryPrefs } from '../../hooks/useMemoryPrefs';
+import { useStickToBottom } from './useStickToBottom';
 import { useLiveRunCommit } from './useLiveRunCommit';
-import { contextLabel, greeting, joinAgentReplies, useCreatedGraphReset, shortSessionId } from './workspaceSession';
+import { contextLabel, entryVerdict, greeting, joinAgentReplies, useCreatedGraphReset, shortSessionId } from './workspaceSession';
 
 /**
  * Workspace: a live coordinator session. Prompts go through onSubmit.
@@ -28,7 +30,7 @@ export default function Workspace({
   patternName, activeMode = null, modes = [], agents, edges = [], caption = '', online, activeAgents = [],
   kvReadings = [], kvHistory = new Map(),
   responses, finalAnswer, loading, stageOutputs, error, currentSession, lastMeta = null,
-  history = [], onSubmit, onStop, runStoppedRef, onRefreshHistory, onConfigure, onClearSession, onSwitchSession, onModeChange,
+  history = [], onSubmit, onStop, runStoppedRef, onRefreshHistory, onRunOutcome, onConfigure, onClearSession, onSwitchSession, onModeChange,
   pendingEdits = 0, onDiscardEdits, onLaunch, launched = false, launching = false, deployStatus = 'idle', deployMsg = '', launchError = null,
   onShutdown, shuttingDown = false, shutdownError = null,
   autotunePlan = null, models = [], mapReady = false,
@@ -54,10 +56,6 @@ export default function Workspace({
   const sentPromptRef = useRef('');    // the prompt the pending reply answers
   // Drop the previous run's responses until the next send. Parent state can lag.
   const [hiddenLive, setHiddenLive] = useState(false);
-  const bodyRef = useRef(null);
-  // Stick-to-bottom intent: false once the user scrolls up, so live liveText
-  // churn doesn't yank them back down. A ref so scroll ticks don't re-render.
-  const stickRef = useRef(true);
 
   // Aggregate the live streaming answer: the synthesized final if present,
   // otherwise the concatenated per-agent output as it arrives.
@@ -69,22 +67,14 @@ export default function Workspace({
     [viewFinal, viewResponses],
   );
 
-  const onBodyScroll = useCallback(() => {
-    const el = bodyRef.current;
-    if (!el) return;
-    stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-  }, []);
-
-  useEffect(() => {
-    if (stickRef.current && bodyRef.current) {
-      bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
-    }
-  }, [messages, liveText, awaiting]);
+  const { bodyRef, pin, onBodyScroll } = useStickToBottom(messages, liveText, awaiting);
 
   const { begin: beginRun, stop: stopRun, abandon: abandonRun } = useLiveRunCommit({
-    hiddenLive, awaiting, loading, error, liveText, sentPromptRef, setMessages, setAwaiting, onStop, runStoppedRef });
+    hiddenLive, awaiting, loading, error, liveText, sentPromptRef, setMessages, setAwaiting, onStop, runStoppedRef,
+    run: lastMeta?.runMark });
 
   const { editMessage, replyFor } = useReplyEdits({ messagesRef, setMessages, history });
+  const noteOutcome = useReplyOutcomes({ setMessages, history, onRunOutcome });
 
   const { preview, problems: planProblems, budget, offline, unreachable, loading: planLoading, error: planError, unjudged } =
     usePreviewOr(planState, agents, online);
@@ -93,11 +83,11 @@ export default function Workspace({
   const send = useCallback(() => {
     const text = draft.trim();
     if (!text || awaiting) return;
-    stickRef.current = true; // re-pin: the user wants to watch their new reply
+    pin(); // re-pin: the user wants to watch their new reply
     setHiddenLive(false);
     sentPromptRef.current = text;
-    beginRun();
-    setMessages((m) => [...m, { id: `u${m.length}`, from: 'user', text }]);
+    const sentAt = beginRun();
+    setMessages((m) => [...m, { id: `u${m.length}`, from: 'user', text, sentAt }]);
     setDraft('');
     if (typeof onSubmit === 'function') {
       setAwaiting(true);
@@ -119,13 +109,13 @@ export default function Workspace({
         text: `Routing your request through the ${patternName} pattern across ${agents.length} agents… (offline demo)`,
       }]);
     }
-  }, [draft, awaiting, onSubmit, patternName, agents.length, beginRun, budget, memoryOpts]);
+  }, [draft, awaiting, onSubmit, patternName, agents.length, beginRun, budget, memoryOpts, pin]);
 
   // Start a fresh session: stop a running prompt, clear the live coordinator session
   // (so a new session_id is minted on the next prompt) and reset the transcript.
   const newSession = useCallback(() => {
     abandonRun(); // first: stopping flushes what had arrived, and the clear drops it
-    stickRef.current = true; // fresh transcript starts pinned to the bottom
+    pin(); // fresh transcript starts pinned to the bottom
     try { onClearSession?.(); }
     catch (err) {
       console.error('Workspace: New Prompt failed to clear the coordinator session:', err);
@@ -137,7 +127,7 @@ export default function Workspace({
     setDraft('');
     setAwaiting(false);
     setTab('session');
-  }, [abandonRun, onClearSession, session, patternName, readyCount]);
+  }, [abandonRun, onClearSession, session, patternName, readyCount, pin]);
   const resetRef = useRef(newSession);
   resetRef.current = newSession;
   useCreatedGraphReset(createdGraph, activeMode, resetRef);
@@ -149,13 +139,13 @@ export default function Workspace({
     const entries = (history || []).filter((e) => e._session_id === sessionId);
     if (entries.length === 0) return;
     abandonRun();
-    stickRef.current = true; // rebuilt transcript starts pinned to the bottom
+    pin(); // rebuilt transcript starts pinned to the bottom
     const rebuilt = [greeting('history', patternName, readyCount)];
     entries.forEach((e, i) => {
       if (e.prompt) rebuilt.push({ id: `hu${i}`, from: 'user', text: e.prompt });
       const reply = replyFor(e);
-      // Carry the server key so in-editor edits can be saved (useReplyEdits).
-      if (reply) rebuilt.push({ id: `hc${i}`, from: 'coordinator', text: reply, runId: e._run_id });
+      // Carry the server key so in-editor edits and votes can be saved.
+      if (reply) rebuilt.push({ id: `hc${i}`, from: 'coordinator', text: reply, runId: e._run_id, outcome: entryVerdict(e) });
     });
     setHiddenLive(false);
     setMessages(rebuilt);
@@ -163,7 +153,7 @@ export default function Workspace({
     setAwaiting(false);
     setTab('session');
     onSwitchSession?.(sessionId);
-  }, [history, patternName, readyCount, onSwitchSession, replyFor, abandonRun]);
+  }, [history, patternName, readyCount, onSwitchSession, replyFor, abandonRun, pin]);
 
   const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
   const liveLabel = online ? '↻ LIVE' : '○ OFFLINE';
@@ -247,7 +237,7 @@ export default function Workspace({
             graphStop={hiddenLive ? null : lastMeta?.graphStop}
           />
           <WorkspaceMessages messages={messages} awaiting={awaiting} liveText={liveText}
-            onEdit={editMessage} bodyRef={bodyRef} onScroll={onBodyScroll} />
+            onEdit={editMessage} onOutcome={noteOutcome} bodyRef={bodyRef} onScroll={onBodyScroll} />
           <div className="cf-composer">
             <input className="cf-input cf-composer__input" placeholder="Ask the coordinator team anything…"
               value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} />

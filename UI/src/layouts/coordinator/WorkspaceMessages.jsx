@@ -1,9 +1,10 @@
 import React from 'react';
 import CoordinatorBody from './CoordinatorBody';
+import ReplyOutcome from './ReplyOutcome';
 import UserPromptBody from './UserPromptBody';
 
 /** The session transcript, plus the reply still streaming in. */
-export default function WorkspaceMessages({ messages, awaiting, liveText, onEdit, bodyRef, onScroll }) {
+export default function WorkspaceMessages({ messages, awaiting, liveText, onEdit, onOutcome, bodyRef, onScroll }) {
   return (
     <div className="cf-session__body" ref={bodyRef} onScroll={onScroll}>
       {messages.map((m) => (
@@ -15,6 +16,7 @@ export default function WorkspaceMessages({ messages, awaiting, liveText, onEdit
               {m.from === 'coordinator' ? <CoordinatorBody text={m.text} messageId={m.id} onEdit={onEdit} />
                 : <UserPromptBody text={m.text} />}
             </div>
+            {m.from === 'coordinator' && <ReplyOutcome runId={m.runId} verdict={m.outcome} onChange={onOutcome} />}
           </div>
         </div>
       ))}

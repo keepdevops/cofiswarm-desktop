@@ -6,7 +6,7 @@ export function useAppCoreState({ showToast }) {
   const swarm = useSwarm();
   const {
     responses, agentErrors, finalAnswer, loading, error, history, online, onlineKnown,
-    submit, stop, loadHistory, checkStatus,
+    submit, stop, loadHistory, noteOutcome, checkStatus,
     setResponses, setFinalAnswer, lastMeta, setLastMeta,
     currentSession, setCurrentSession, backend, switchBackend,
   } = swarm;
@@ -21,7 +21,7 @@ export function useAppCoreState({ showToast }) {
 
   return {
     responses, agentErrors, finalAnswer, loading, error, history, online, onlineKnown,
-    submit, stop, loadHistory, checkStatus,
+    submit, stop, loadHistory, noteOutcome, checkStatus,
     setResponses, setFinalAnswer, lastMeta, setLastMeta,
     currentSession, setCurrentSession, backend, switchBackend,
     activeAgents, modes, activeMode, kvReadings, kvFetchFailed, kvHistory, hostMemory,

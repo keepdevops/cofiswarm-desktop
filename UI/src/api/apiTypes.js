@@ -90,6 +90,16 @@
  * @property {''|'off'|'nothing to size'|'unknown host'} [reason]  why there is no band (absent on an older proxy)
  */
 
+/** @typedef {'up'|'down'|null} Verdict  the user's vote on a run; null is no vote */
+
+/**
+ * @typedef {Object} RunOutcomeSaved  PUT /api/history/:run_id/outcome
+ * @property {true} ok
+ * @property {string} run_id
+ * @property {Verdict} outcome
+ * @property {Verdict} previous      the verdict this vote replaced
+ */
+
 /** @returns {value is Record<string, unknown>} */
 export function isObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -149,6 +159,17 @@ export function isConfigureBudget(value) {
 export function isGraphStop(value) {
   return isObject(value) && Number.isInteger(value.round) && Number.isInteger(value.rounds)
     && value.round >= 1 && value.round <= value.rounds;
+}
+
+/** @returns {value is Verdict} */
+export function isVerdict(value) {
+  return value === 'up' || value === 'down' || value === null;
+}
+
+/** @returns {value is RunOutcomeSaved} */
+export function isRunOutcomeSaved(value) {
+  return isObject(value) && value.ok === true && typeof value.run_id === 'string'
+    && isVerdict(value.outcome) && isVerdict(value.previous);
 }
 
 /** @returns {value is {tuned: object, landing_gb: number, band: string, reason: string}} */

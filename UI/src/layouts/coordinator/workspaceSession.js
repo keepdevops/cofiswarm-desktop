@@ -57,6 +57,12 @@ export function entryToReply(entry) {
   return entry._stopped ? stoppedReply(text) : text;
 }
 
+/** The stored vote on a run: 'up', 'down', or null. */
+export function entryVerdict(entry) {
+  const verdict = entry?._outcome?.verdict;
+  return verdict === 'up' || verdict === 'down' ? verdict : null;
+}
+
 /**
  * After the first paint, reset the transcript once when the active mode becomes
  * the named graph just created. A later switch to some other graph does not
