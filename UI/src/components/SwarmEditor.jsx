@@ -20,6 +20,7 @@ import { markdown } from '@codemirror/lang-markdown';
 import { xml } from '@codemirror/lang-xml';
 import { parseFenceInfo } from '../utils/codeExtractorFence.parse';
 import { normalizeLanguage } from '../utils/codeExtractorDetect';
+import { useEditorText } from './useEditorText';
 
 /**
  * langMap moved to module scope to avoid re-creation on every render.
@@ -148,10 +149,8 @@ const SwarmEditor = ({
   // Local editing state: the toolbar's Edit button toggles read-only even when
   // the caller mounted us read-only (e.g. rendered coordinator code blocks).
   const [isEditing, setIsEditing] = useState(editable);
-  // Working copy so edits survive without a controlled parent. Re-synced when
-  // the upstream `code` changes (new streamed message / different block).
-  const [draft, setDraft] = useState(code);
-  useEffect(() => { setDraft(code); }, [code]);
+  // Working copy, so edits survive without a controlled parent.
+  const { value, draft, onType, onCreateEditor } = useEditorText(code, onChange);
 
   // Memoize extensions so the editor doesn't flicker/reset unless language changes
   const extensions = useMemo(() => {
@@ -162,11 +161,6 @@ const SwarmEditor = ({
       : (langMap[key] ? langMap[key]() : null);
     return pack ? [...themeExtensions, pack] : [...themeExtensions];
   }, [language]);
-
-  const handleChange = useCallback((val) => {
-    setDraft(val);
-    if (onChange) onChange(val);
-  }, [onChange]);
 
   // The result of the last toolbar action, shown beside the buttons, so a copy or
   // download that silently did nothing (or was refused) is visible.
@@ -261,12 +255,13 @@ const SwarmEditor = ({
         </div>
       </div>
       <CodeMirror
-        value={draft}
+        value={value}
+        onCreateEditor={onCreateEditor}
         height={height}
         width={width}
         extensions={extensions}
         readOnly={!isEditing}
-        onChange={handleChange}
+        onChange={onType}
         basicSetup={{
           lineNumbers: true,
           foldGutter: true,

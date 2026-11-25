@@ -166,6 +166,11 @@ export function isVerdict(value) {
   return value === 'up' || value === 'down' || value === null;
 }
 
+/** @returns {value is {ok: true, run_id: string}} a history entry that was stored */
+export function isHistorySaved(value) {
+  return isObject(value) && value.ok === true && typeof value.run_id === 'string' && value.run_id !== '';
+}
+
 /** @returns {value is RunOutcomeSaved} */
 export function isRunOutcomeSaved(value) {
   return isObject(value) && value.ok === true && typeof value.run_id === 'string'

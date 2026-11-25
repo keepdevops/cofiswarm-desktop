@@ -41,5 +41,5 @@ export {
 // The user's verdict on a run (outcomesApi.js)
 export { setRunOutcome } from './outcomesApi';
 
-// Transport, for wrappers only: ApiError lets callers tell API failures apart.
-export { ApiError } from './httpClient';
+// Transport: ApiError and its status let callers tell API failures apart.
+export { ApiError, isRefusedStatus } from './httpClient';

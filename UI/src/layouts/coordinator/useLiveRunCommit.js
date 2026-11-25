@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { NO_OUTPUT_TEXT, stoppedReply } from './workspaceSession';
+import { messageId, NO_OUTPUT_TEXT, stoppedReply } from './workspaceSession';
 
 /**
  * When a live run settles (loading falls, text or error arrived), commit the
@@ -7,7 +7,8 @@ import { NO_OUTPUT_TEXT, stoppedReply } from './workspaceSession';
  * user stopped keeps what had arrived and says it is incomplete.
  *
  * `run` is the run's record, whose `runId` says which history entry the reply is
- * (replyRunLink.js).
+ * (replyRunLink.js). Every reply also keeps it as `saveRun`, for ReplySaveNotes:
+ * a run that ended in an error is saved too.
  *
  * Returns `begin()` for each send (it gives the send time), `stop()` for the Stop button and `abandon()`
  * for leaving the transcript while a run is going.
@@ -40,7 +41,9 @@ export function useLiveRunCommit({
     const plain = !error && !stoppedRef.current && text !== NO_OUTPUT_TEXT;
     stoppedRef.current = false;
     committedRef.current = true;
-    setMessages((m) => [...m, { id: `c${m.length}`, from: 'coordinator', text,
+    const id = messageId('c');
+    setMessages((m) => [...m, { id, from: 'coordinator', text,
+      saveRun: runStartedRef.current ? run : undefined, // not started: `run` is the previous one
       ...(plain ? { livePrompt: sentPromptRef.current, sentAt: sentAtRef.current, run } : {}) }]);
     setAwaiting(false);
   }, [hiddenLive, awaiting, loading, error, liveText, sentPromptRef, setMessages, setAwaiting, stoppedRef, run]);

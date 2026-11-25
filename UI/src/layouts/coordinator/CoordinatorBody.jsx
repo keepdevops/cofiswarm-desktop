@@ -1,13 +1,11 @@
-import React, { useMemo, useCallback } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import SwarmEditor from '../../components/SwarmEditor';
 import { parseFenceInfo } from '../../utils/codeExtractorFence.parse';
 import { normalizeLanguage } from '../../utils/codeExtractorDetect';
+import { AGENT_HEADING, editReply, parseReply, shownCode } from './replySegments';
 
 // .md / .markdown files open in this editor.
 const MARKDOWN_FILE = /\.(md|markdown)$/i;
-
-// A whole line of **name**: how a multi-agent reply labels each agent's part.
-const AGENT_HEADING = /^\*\*([^*\n]+)\*\*[ \t]*$/gm;
 
 function Prose({ text }) {
   // split() with a capture group puts each heading's name at the odd indexes.
@@ -28,57 +26,11 @@ function editorLanguage(infoLine) {
   return normalized === 'markdown' ? 'markdown' : normalized;
 }
 
-// A well-formed reply has an odd number of ``` segments. An even count is an
-// unterminated fence: keep the tail as prose so a half-open block is not an editor.
-function fenceParts(raw) {
-  const segments = raw.split('```');
-  const closed = segments.length % 2 === 1 && segments.length > 1;
-  if (segments.length % 2 === 0) {
-    const tail = segments.pop();
-    segments[segments.length - 1] += '```' + tail;
-  }
-  const hasComment = closed && segments.some((seg, i) => i % 2 === 0 && seg.trim());
-  return { segments, closed, hasComment };
-}
-
-function agentSections(raw) {
-  const pieces = raw.split(AGENT_HEADING);
-  if (pieces.length === 1) return [{ name: null, body: raw }];
-  const out = [];
-  if (pieces[0]) out.push({ name: null, body: pieces[0] });
-  for (let i = 1; i < pieces.length; i += 2) {
-    const body = pieces[i + 1] ?? '';
-    out.push({ name: pieces[i], body: out.length ? body.replace(/^\n/, '') : body });
-  }
-  return out;
-}
-
-function joinSections(sections) {
-  return sections.map((s) => (s.name ? `**${s.name}**\n${s.body}` : s.body)).join('\n\n');
-}
-
-function writeSegment(segments, idx, value, prose) {
-  const next = segments.slice();
-  if (prose) {
-    const trimmed = value.replace(/^\n+|\n+$/g, '');
-    next[idx] = trimmed ? `${trimmed}\n` : '\n';
-  } else {
-    const seg = segments[idx];
-    const nl = seg.indexOf('\n');
-    const langLine = nl >= 0 ? seg.slice(0, nl) : '';
-    next[idx] = (langLine ? langLine + '\n' : '') + value.replace(/\s+$/, '') + '\n';
-  }
-  return next.join('```');
-}
-
-function FenceEditor({ seg, onChange }) {
-  const nl = seg.indexOf('\n');
-  const info = (nl >= 0 ? seg.slice(0, nl) : '').trim();
-  const code = (nl >= 0 ? seg.slice(nl + 1) : seg).replace(/\s+$/, '');
+function FenceEditor({ segment, onChange }) {
   return (
     <SwarmEditor
-      code={code}
-      language={editorLanguage(info)}
+      code={shownCode(segment)}
+      language={editorLanguage(segment.info)}
       editable={false}
       onChange={onChange}
       height="100%"
@@ -87,43 +39,32 @@ function FenceEditor({ seg, onChange }) {
   );
 }
 
-function SectionBody({ text, onEdit }) {
-  const parts = useMemo(() => fenceParts(text), [text]);
-
-  const write = useCallback((idx, value, prose) => {
-    if (!onEdit) return;
-    onEdit(writeSegment(parts.segments, idx, value, prose));
-  }, [parts, onEdit]);
-
-  if (!text) return null;
-  if (!parts.closed) return <Prose text={text} />;
+// `onEdit(segmentIndex, value)`
+function SectionBody({ section, onEdit }) {
+  const { text, segments } = section;
+  if (!segments) return text ? <Prose text={text} /> : null;
+  const writer = (i) => (onEdit ? (val) => onEdit(i, val) : undefined);
 
   // Commentary gets its own editor so Edit notes changes the markdown and leaves
   // the fenced code in place. Both sit in one pane.
-  if (parts.hasComment) {
+  if (section.hasComment) {
     return (
       <div className="cf-reply-doc">
-        {parts.segments.map((seg, i) => {
-          if (i % 2 === 0) {
-            const note = seg.replace(/^\n+|\n+$/g, '');
-            if (!note) return null;
-            return (
-              <SwarmEditor
-                key={`n${i}`}
-                code={note}
-                language="markdown"
-                editable={false}
-                onChange={onEdit ? (val) => write(i, val, true) : undefined}
-                height="100%"
-                width="100%"
-              />
-            );
+        {segments.map((segment, i) => {
+          if (segment.kind === 'code') {
+            return <FenceEditor key={`c${i}`} segment={segment} onChange={writer(i)} />;
           }
+          // A note cleared here keeps its editor; one that was empty never had one.
+          if (!segment.code) return null;
           return (
-            <FenceEditor
-              key={`c${i}`}
-              seg={seg}
-              onChange={onEdit ? (val) => write(i, val, false) : undefined}
+            <SwarmEditor
+              key={`n${i}`}
+              code={shownCode(segment)}
+              language="markdown"
+              editable={false}
+              onChange={writer(i)}
+              height="100%"
+              width="100%"
             />
           );
         })}
@@ -133,14 +74,10 @@ function SectionBody({ text, onEdit }) {
 
   return (
     <>
-      {parts.segments.map((seg, i) => (
-        i % 2 === 0 ? null : (
-          <FenceEditor
-            key={i}
-            seg={seg}
-            onChange={onEdit ? (val) => write(i, val, false) : undefined}
-          />
-        )
+      {segments.map((segment, i) => (
+        segment.kind === 'code'
+          ? <FenceEditor key={i} segment={segment} onChange={writer(i)} />
+          : null
       ))}
     </>
   );
@@ -153,22 +90,30 @@ function SectionBody({ text, onEdit }) {
  */
 function CoordinatorBody({ text, messageId, onEdit }) {
   const raw = String(text ?? '');
-  const sections = useMemo(() => agentSections(raw), [raw]);
-  const editSection = useCallback((index, body) => {
-    if (!onEdit) return;
-    const next = sections.slice();
-    next[index] = { ...next[index], body };
-    onEdit(messageId, joinSections(next));
-  }, [sections, onEdit, messageId]);
+  // While `text` is what was last edited here, its parts stay as they were opened: typing
+  // a fence or a heading must not take the editor away under the cursor.
+  const [edited, setEdited] = useState(null);
+  const doc = useMemo(() => (edited?.raw === raw ? edited : parseReply(raw)), [edited, raw]);
+  // The newest parts: two changes can come before a render.
+  const docRef = useRef(doc);
+  useLayoutEffect(() => { docRef.current = doc; }, [doc]);
+
+  const edit = useCallback((sectionIndex, segmentIndex, value) => {
+    const next = editReply(docRef.current, sectionIndex, segmentIndex, value);
+    if (next === docRef.current) return;
+    docRef.current = next;
+    setEdited(next);
+    onEdit(messageId, next.raw);
+  }, [onEdit, messageId]);
 
   return (
     <>
-      {sections.map((section, index) => (
+      {doc.sections.map((section, index) => (
         <React.Fragment key={index}>
           {section.name ? <span className="cf-msg__agent">{section.name}</span> : null}
           <SectionBody
-            text={section.body}
-            onEdit={onEdit ? (body) => editSection(index, body) : undefined}
+            section={section}
+            onEdit={onEdit ? (segmentIndex, value) => edit(index, segmentIndex, value) : undefined}
           />
         </React.Fragment>
       ))}

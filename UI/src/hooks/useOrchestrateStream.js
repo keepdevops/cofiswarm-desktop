@@ -1,5 +1,6 @@
 import { submitOrchestrateStream, saveOrchestrateHistory } from '../api/client';
 import { createRunGuard } from './runGuard';
+import { noteRunNotSaved } from './runSave';
 
 /** RAF-throttled per-agent token accumulator for SSE streams. */
 export function createRafResponseAccumulator(setResponses) {
@@ -110,8 +111,14 @@ export function runOrchestrateStream({
             mode: orchestrateMode,
             sessionId: data?.session_id || '',
             saveToRag: ragOpts.saveToRag,
-          }).then((runId) => { runMark.runId = runId ?? null; })
-            .catch((err) => console.error('[useOrchestrateStream] history save failed:', err))
+          }).then(({ runId, status }) => {
+            runMark.runId = runId;
+            if (status !== 'saved') noteRunNotSaved(runMark, status);
+          })
+            .catch((err) => {
+              console.error('[useOrchestrateStream] history save failed:', err);
+              noteRunNotSaved(runMark, 'unknown');
+            })
             // After the save, so the caller's history reload includes this run.
             .finally(() => resolve({ final: resultText, meta: data?.meta }));
         },

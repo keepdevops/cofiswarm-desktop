@@ -20,7 +20,7 @@ import { useReplyOutcomes } from './useReplyOutcomes';
 import { useMemoryPrefs } from '../../hooks/useMemoryPrefs';
 import { useStickToBottom } from './useStickToBottom';
 import { useLiveRunCommit } from './useLiveRunCommit';
-import { contextLabel, entryVerdict, greeting, joinAgentReplies, useCreatedGraphReset, shortSessionId } from './workspaceSession';
+import { contextLabel, entryMessageId, entryVerdict, greeting, joinAgentReplies, messageId, useCreatedGraphReset, shortSessionId } from './workspaceSession';
 
 /**
  * Workspace: a live coordinator session. Prompts go through onSubmit.
@@ -87,7 +87,7 @@ export default function Workspace({
     setHiddenLive(false);
     sentPromptRef.current = text;
     const sentAt = beginRun();
-    setMessages((m) => [...m, { id: `u${m.length}`, from: 'user', text, sentAt }]);
+    setMessages((m) => [...m, { id: messageId('u'), from: 'user', text, sentAt }]);
     setDraft('');
     if (typeof onSubmit === 'function') {
       setAwaiting(true);
@@ -99,13 +99,13 @@ export default function Workspace({
         console.error('Workspace: onSubmit failed:', err);
         setAwaiting(false);
         setMessages((m) => [...m, {
-          id: `e${m.length}`, from: 'coordinator',
+          id: messageId('e'), from: 'coordinator',
           text: `⚠ Failed to reach the coordinator: ${err.message}`,
         }]);
       }
     } else {
       setMessages((m) => [...m, {
-        id: `c${m.length}`, from: 'coordinator',
+        id: messageId('c'), from: 'coordinator',
         text: `Routing your request through the ${patternName} pattern across ${agents.length} agents… (offline demo)`,
       }]);
     }
@@ -142,10 +142,10 @@ export default function Workspace({
     pin(); // rebuilt transcript starts pinned to the bottom
     const rebuilt = [greeting('history', patternName, readyCount)];
     entries.forEach((e, i) => {
-      if (e.prompt) rebuilt.push({ id: `hu${i}`, from: 'user', text: e.prompt });
+      if (e.prompt) rebuilt.push({ id: entryMessageId('hu', e, i), from: 'user', text: e.prompt });
       const reply = replyFor(e);
       // Carry the server key so in-editor edits and votes can be saved.
-      if (reply) rebuilt.push({ id: `hc${i}`, from: 'coordinator', text: reply, runId: e._run_id, outcome: entryVerdict(e) });
+      if (reply) rebuilt.push({ id: entryMessageId('hc', e, i), from: 'coordinator', text: reply, runId: e._run_id, outcome: entryVerdict(e) });
     });
     setHiddenLive(false);
     setMessages(rebuilt);
