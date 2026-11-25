@@ -3,6 +3,7 @@
 #include "session_store_context.h"
 #include "cari_store/sessions_repo.h"
 
+#include <atomic>
 #include <chrono>
 #include <sstream>
 
@@ -25,7 +26,7 @@ const json* latest_run_for_session(const json& sessions, const std::string& sess
 }  // namespace
 
 std::string session_new_id(const std::string& prefix) {
-    static unsigned long counter = 0;
+    static std::atomic<unsigned long> counter{0};  // concurrent requests mint ids
     std::ostringstream os;
     os << prefix << "_" << epoch_ms() << "_" << std::hex << ++counter;
     return os.str();

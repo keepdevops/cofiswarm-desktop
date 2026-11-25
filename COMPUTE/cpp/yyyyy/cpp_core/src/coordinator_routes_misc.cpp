@@ -1,4 +1,5 @@
 #include "kv_slots.h"
+#include "coordinator_history_save.h"
 #include "coordinator_run_record.h"
 #include "coordinator_routes_includes.h"
 #include "coordinator_routes_internal.h"
@@ -88,17 +89,20 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
             const std::string run_id = r.run_id;
             json entry = run_history_entry(r);
             entry["_orchestrate"] = true;
-            {
-                std::lock_guard<std::mutex> lock(st.history_mutex);
-                st.history.push_back(entry);
-                coordinator_save_history(st);
+            if (!history_save::append(st, std::move(entry), "history/entry")) {
+                std::cerr << "❌ [history/entry] " << run_id << " not saved; entry removed" << std::endl;
+                res.status = 500;
+                res.set_content(json{{"error", "run not saved: history could not be written"}}.dump(),
+                                "application/json");
+                return;
             }
             // Return run_id so the client can address this entry for later edits.
             res.set_content(json{{"ok", true}, {"run_id", run_id}}.dump(), "application/json");
         } catch (const std::exception& e) {
-            std::cerr << "[history/entry] " << e.what() << "\n";
+            std::cerr << "❌ [history/entry] " << e.what() << std::endl;
             res.status = 500;
-            res.set_content(json{{"error", e.what()}}.dump(), "application/json");
+            res.set_content(json{{"error", "history entry failed; see the coordinator log"}}.dump(),
+                            "application/json");
         }
     });
 

@@ -1,0 +1,15 @@
+/* A failed save under a coordinator reply. Tokens: styles/tokens.css. */
+/* The negative margin cancels the width, so a note never widens a short reply's
+   bubble (as .cf-outcome does). */
+.cf-save-note {
+  --save-note-width: min(20rem, 50vw);
+  align-self: flex-start;
+  box-sizing: border-box;
+  width: var(--save-note-width);
+  margin-right: calc(-1 * var(--save-note-width));
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-body);
+}

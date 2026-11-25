@@ -7,14 +7,19 @@
 // run_entry_keys.h).
 //
 // run_history_entry / run_session_record are pure (unit-tested); record_run
-// takes the locks and saves.
+// takes the locks and saves. Both records are cleaned to valid UTF-8, so an answer
+// cut mid-character cannot make the saves after it throw.
 
 #include "code_fence_normalize.h"
 #include "coordinator_context.h"
+#include "coordinator_history_save.h"
+#include "json_utf8.h"
 #include "run_entry_keys.h"
 #include "session_store.h"
 
+#include <iostream>
 #include <string>
+#include <utility>
 
 struct RunRecord {
     nlohmann::json agents = nlohmann::json::object();  // agent name -> output
@@ -52,7 +57,7 @@ inline nlohmann::json run_history_entry(const RunRecord& r) {
     entry["_session_id"] = r.session_id;
     entry["_run_id"]     = r.run_id;
     code_fence::normalize_agents_in_entry(entry);
-    return entry;
+    return json_utf8::cleaned(std::move(entry));
 }
 
 /** The session run: agent outputs ONLY under "agents" — never the history entry. */
@@ -70,19 +75,28 @@ inline nlohmann::json run_session_record(const RunRecord& r) {
     for (auto it = r.session_extra.begin(); it != r.session_extra.end(); ++it)
         run[it.key()] = it.value();
     if (run_kept_out_of_rag(r)) run["save_to_rag"] = false;  // the backfill skips it; absent = saved
-    return run;
+    return json_utf8::cleaned(std::move(run));
 }
 
-/** Append to history and to the session, saving both. */
+/**
+ * Append to history and to the session, saving both. The run has already happened,
+ * so a failed save is logged, never thrown, and the run stays in memory.
+ */
 inline void record_run(CoordinatorState& st, const RunRecord& r) {
     {
         std::lock_guard<std::mutex> lock(st.history_mutex);
         st.history.push_back(run_history_entry(r));
-        coordinator_save_history(st);
+        if (!history_save::try_save(st, "record_run"))
+            std::cerr << "❌ [record_run] run " << json_utf8::clean_text(r.run_id)
+                      << " is not on disk; kept in memory" << std::endl;
     }
     {
         std::lock_guard<std::mutex> lock(st.sessions_mutex);
-        session_append_run(st.sessions, r.session_id, run_session_record(r));
-        coordinator_save_sessions(st);
+        session_append_run(st.sessions, json_utf8::clean_text(r.session_id), run_session_record(r));
+        try {
+            coordinator_save_sessions(st);  // the repo logs a failed write
+        } catch (const std::exception& e) {
+            std::cerr << "❌ [record_run] saving sessions failed: " << e.what() << std::endl;
+        }
     }
 }

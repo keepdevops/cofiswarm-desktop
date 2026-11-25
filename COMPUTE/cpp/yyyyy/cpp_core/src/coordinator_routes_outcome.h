@@ -7,7 +7,7 @@
 // `previous` is exactly the verdict this vote replaced: reading it, writing the
 // new one and saving are one critical section, undone if the save fails.
 
-#include "coordinator_context.h"
+#include "coordinator_history_save.h"
 #include "http_body.h"
 #include "httplib.h"
 #include "json.hpp"
@@ -15,40 +15,19 @@
 
 #include <chrono>
 #include <iostream>
-#include <mutex>
 #include <string>
 
 namespace outcome_route {
 
-enum class Result { Saved, UnknownRun, SaveFailed };
-
-inline bool try_save(CoordinatorState& st) {
-    try {
-        return coordinator_save_history(st);
-    } catch (const std::exception& e) {
-        std::cerr << "❌ [history/outcome] saving history failed: " << e.what() << std::endl;
-        return false;
-    }
-}
-
 // `body` has passed run_outcome::check.
-inline Result record(CoordinatorState& st, const std::string& run_id,
-                     const nlohmann::json& body, nlohmann::json& previous) {
-    std::lock_guard<std::mutex> lock(st.history_mutex);
-    for (auto& entry : st.history) {
-        if (!entry.is_object()) continue;
-        const auto id = entry.find("_run_id");
-        if (id == entry.end() || *id != run_id) continue;
+inline history_save::Result record(CoordinatorState& st, const std::string& run_id,
+                                   const nlohmann::json& body, nlohmann::json& previous) {
+    return history_save::change_entry(st, run_id, "history/outcome", [&](nlohmann::json& entry) {
         // Taken under the lock, so `at` follows the order votes were applied in.
         const long long now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::system_clock::now().time_since_epoch()).count();
-        const nlohmann::json before = entry;
         previous = run_outcome::apply(entry, body, now_ms);
-        if (try_save(st)) return Result::Saved;
-        entry = before;
-        return Result::SaveFailed;
-    }
-    return Result::UnknownRun;
+    });
 }
 
 }  // namespace outcome_route
@@ -72,13 +51,13 @@ inline void register_coordinator_routes_outcome(httplib::Server& svr, Coordinato
                 return fail(400, why);
             }
             switch (outcome_route::record(st, run_id, body, previous)) {
-            case outcome_route::Result::UnknownRun:
+            case history_save::Result::UnknownRun:
                 std::cout << "[history/outcome] unknown run_id " << shown << std::endl;
                 return fail(404, "unknown run_id");
-            case outcome_route::Result::SaveFailed:
+            case history_save::Result::SaveFailed:
                 std::cerr << "❌ [history/outcome] " << shown << " not saved; vote undone" << std::endl;
                 return fail(500, "outcome not saved: history could not be written");
-            case outcome_route::Result::Saved:
+            case history_save::Result::Saved:
                 break;
             }
             std::cout << "[history/outcome] " << shown << " " << previous.dump() << " -> "

@@ -76,7 +76,8 @@ struct CoordinatorState {
 };
 
 void coordinator_load_history(CoordinatorState& st);
-/// False when the file was not written (logged); memory is unchanged either way.
+/// False when the file was not written (logged); throws when an entry cannot be
+/// serialised. Memory is unchanged either way (coordinator_history_save.h undoes it).
 bool coordinator_save_history(CoordinatorState& st);
 void coordinator_load_sessions(CoordinatorState& st);
 void coordinator_save_sessions(CoordinatorState& st);

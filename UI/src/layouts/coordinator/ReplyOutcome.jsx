@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { setRunOutcome } from '../../api/client';
+import { isRefusedStatus, setRunOutcome } from '../../api/client';
 import './ReplyOutcome.css';
 
 // Votes being saved, by run id. They outlive their buttons: switching session or
@@ -10,9 +10,10 @@ const inFlight = new Map();
 // Votes that failed, by run id, until their reply shows it or is voted on again.
 const failures = new Map();
 
-// A refusal is definite. After a timeout, a cut-off answer or a gateway error the
-// vote may have been stored.
-const isRefusal = (err) => err?.status >= 400 && err.status <= 501;
+const failureKind = (err) => {
+  if (err?.status === 404) return 'gone'; // the run is not in history: no retry can help
+  return isRefusedStatus(err?.status) ? 'refused' : 'unknown';
+};
 
 function startSave(runId, verdict, before) {
   const save = { verdict, listeners: new Set() };
@@ -28,7 +29,7 @@ function startSave(runId, verdict, before) {
     },
     (err) => {
       console.error(`ReplyOutcome: the vote on ${runId} was not saved:`, err);
-      const note = { kind: isRefusal(err) ? 'refused' : 'unknown', verdict: before };
+      const note = { kind: failureKind(err), verdict: before };
       failures.set(runId, note);
       return note;
     },
@@ -37,7 +38,11 @@ function startSave(runId, verdict, before) {
   return save;
 }
 
-const FAILED_TEXT = { refused: '⚠ Not saved, click again', unknown: '⚠ Unconfirmed, click again' };
+const FAILED_TEXT = {
+  refused: '⚠ Not saved, click again',
+  unknown: '⚠ Unconfirmed, click again',
+  gone: '⚠ This run is no longer in history',
+};
 const BUTTONS = [['up', 'Good answer', '👍'], ['down', 'Bad answer', '👎']];
 
 function Votes({ runId, verdict, onChange }) {

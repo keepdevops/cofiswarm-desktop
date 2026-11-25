@@ -27,6 +27,12 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * True when this HTTP status says a write was refused. After anything else (no answer,
+ * a timeout, a gateway error) it may have been stored.
+ */
+export const isRefusedStatus = (status) => status >= 400 && status <= 501;
+
 /** Absolute URL for an API path ('/models') under `base` (default API_BASE). */
 export function apiUrl(path, base = API_BASE) {
   if (typeof path !== 'string' || !path.startsWith('/')) {
