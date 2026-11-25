@@ -1,20 +1,15 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect } from 'react';
 import { saveEdit, unsavedText } from './replyEditSaves';
 import { linkRuns } from './replyRunLink';
 import { entryToReply } from './workspaceSession';
 
-const MAX_EDITS = 200; // kept here; the oldest is then shown as history has it
-
 /**
  * Keeps in-editor edits of coordinator replies. A reply is saved by its run id:
  * rebuilt replies already carry one, and a reply from the current run (committed
- * with its `livePrompt`) takes it once history has its run (replyRunLink.js). Edits
- * are also kept here, because the `history` prop is not refetched per keystroke and
- * rebuilding from it alone would undo them.
+ * with its `livePrompt`) takes it once history has its run (replyRunLink.js). An edit
+ * not confirmed saved is kept by replyEditSaves.js; a confirmed one is in history.
  */
 export function useReplyEdits({ messagesRef, setMessages, history }) {
-  const editsRef = useRef(new Map());
-
   useEffect(() => {
     if (history?.length) setMessages((list) => linkRuns(list, history));
   }, [history, setMessages]);
@@ -28,14 +23,11 @@ export function useReplyEdits({ messagesRef, setMessages, history }) {
       console.warn(`Workspace: reply ${id} has no run id yet, so this edit stays local.`);
       return;
     }
-    editsRef.current.delete(target.runId); // re-inserted as the newest
-    editsRef.current.set(target.runId, newText);
-    if (editsRef.current.size > MAX_EDITS) editsRef.current.delete(editsRef.current.keys().next().value);
     saveEdit(target.runId, newText);
   }, [messagesRef, setMessages]);
 
   const replyFor = useCallback(
-    (entry) => unsavedText(entry._run_id) ?? editsRef.current.get(entry._run_id) ?? entryToReply(entry),
+    (entry) => unsavedText(entry._run_id) ?? entryToReply(entry),
     [],
   );
 

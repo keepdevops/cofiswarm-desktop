@@ -16,6 +16,18 @@ export function contextLabel(agents) {
   return lo === hi ? shortTokens(lo) : `${shortTokens(lo)}–${shortTokens(hi)}`;
 }
 
+let lastMessage = 0;
+
+/** An id no other message has, in any session: a message's editors are its own. */
+export function messageId(prefix) {
+  lastMessage += 1;
+  return `${prefix}${lastMessage}`;
+}
+
+/** The id of a stored run's message: the same whenever that run is shown, and no other's. */
+export const entryMessageId = (prefix, entry, index) => (
+  `${prefix}${index}-${entry._run_id ?? `${entry._session_id}-${entry.timestamp}`}`);
+
 export const NO_OUTPUT_TEXT = '⚠ The run finished without any output. Try again, or pick different agents for this mode.';
 
 export function greeting(session, patternName, count) {
@@ -51,10 +63,18 @@ export const STOPPED_EMPTY_TEXT = 'Stopped before any agent replied.';
 /** A stopped run's reply: what had arrived, marked incomplete. */
 export const stoppedReply = (text) => (text ? `${text}\n\n${STOPPED_NOTE}` : STOPPED_EMPTY_TEXT);
 
+const countNotes = (text) => text.split(`\n${STOPPED_NOTE}`).length - 1;
+
+// An edit saves the reply as shown, note included, and the user may type after it. The
+// agents' own words may hold the sentence too, so it counts only beyond what they wrote.
+function hasStoppedNote(entry, text) {
+  return text === entry._final && countNotes(`\n${text}`) > countNotes(`\n${joinAgentReplies(entry)}`);
+}
+
 export function entryToReply(entry) {
   if (!entry) return '';
   const text = entry._final || joinAgentReplies(entry);
-  return entry._stopped ? stoppedReply(text) : text;
+  return entry._stopped && !hasStoppedNote(entry, text) ? stoppedReply(text) : text;
 }
 
 /** The stored vote on a run: 'up', 'down', or null. */

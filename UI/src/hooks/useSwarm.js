@@ -4,6 +4,7 @@ import { clearMlxSession, fetchHistory, checkHealth } from '../api/client';
 import { useSwarmSubmit } from './useSwarmSubmit';
 import { useTesHistory } from './useTesHistory';
 import { useHistoryOutcomes } from './useHistoryOutcomes';
+import { onSavedEdit } from './savedEdits';
 
 export function useSwarm() {
   const [responses, setResponses]         = useState({});
@@ -57,13 +58,15 @@ export function useSwarm() {
     setLoading(false);
   }, []);
 
-  const { noteOutcome, mark, merge } = useHistoryOutcomes(setHistory);
+  const { noteOutcome, noteEdit, mark, merge } = useHistoryOutcomes(setHistory);
+  useEffect(() => onSavedEdit(noteEdit), [noteEdit]);
 
   const loadHistory = useCallback(async () => {
     const since = mark();
     try {
       const data = await fetchHistory();
-      setHistory(Array.isArray(data) ? merge(data, since) : []);
+      const entries = Array.isArray(data) ? merge(data, since) : [];
+      if (entries) setHistory(entries);
       // Online is the health check's call alone (checkStatus). Setting it here
       // too made a failing /api/health and a working /api/history flip it back
       // and forth, and every flip re-ran the pollers.

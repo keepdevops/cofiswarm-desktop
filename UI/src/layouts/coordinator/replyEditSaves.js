@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { updateOrchestrateHistory } from '../../api/client';
+import { publishSavedEdit } from '../../hooks/savedEdits';
 
 // Saves of edited replies, by run id. They outlive the Workspace: switching session or
 // screen must not lose a queued edit, or the alert of one that failed.
@@ -7,8 +8,9 @@ import { updateOrchestrateHistory } from '../../api/client';
 /** Failed edits kept, with their text; past this the oldest is dropped (logged). */
 export const MAX_UNSAVED = 200;
 
-// One PUT per run at a time: { sending, queued }, where `queued` is the latest text not
-// sent yet. So the newest text is always the last one sent.
+// One PUT per run at a time: { sending, queued, saved }, where `queued` is the latest text not
+// sent yet, and `saved` the latest the server confirmed. So the newest text is always the
+// last one sent.
 const inFlight = new Map();
 // Runs whose newest edit was not saved: { status: 'failed' | 'unknown', text }.
 const failures = new Map();
@@ -32,12 +34,14 @@ async function drain(runId, save) {
       console.error(`replyEditSaves: saving the edit of ${runId} failed:`, err);
       status = 'unknown';
     }
+    if (status === 'saved') save.saved = save.sending;
     const { queued } = save;
     // After a failure the queued text goes out even if unchanged: the user asked again.
     if (queued === undefined || (status === 'saved' && queued === save.sending)) {
       inFlight.delete(runId);
       if (status === 'saved') failures.delete(runId);
       else noteFailure(runId, status, save.sending);
+      if (save.saved !== undefined) publishSavedEdit(runId, save.saved);
       listeners.forEach((listener) => listener());
       return;
     }

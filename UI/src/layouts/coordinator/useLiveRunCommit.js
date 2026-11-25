@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { NO_OUTPUT_TEXT, stoppedReply } from './workspaceSession';
+import { messageId, NO_OUTPUT_TEXT, stoppedReply } from './workspaceSession';
 
 /**
  * When a live run settles (loading falls, text or error arrived), commit the
@@ -41,7 +41,8 @@ export function useLiveRunCommit({
     const plain = !error && !stoppedRef.current && text !== NO_OUTPUT_TEXT;
     stoppedRef.current = false;
     committedRef.current = true;
-    setMessages((m) => [...m, { id: `c${m.length}`, from: 'coordinator', text,
+    const id = messageId('c');
+    setMessages((m) => [...m, { id, from: 'coordinator', text,
       saveRun: runStartedRef.current ? run : undefined, // not started: `run` is the previous one
       ...(plain ? { livePrompt: sentPromptRef.current, sentAt: sentAtRef.current, run } : {}) }]);
     setAwaiting(false);
