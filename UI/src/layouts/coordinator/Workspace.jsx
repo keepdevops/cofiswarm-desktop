@@ -17,6 +17,8 @@ import { withBackend } from './backendModelCheck';
 import BackendMismatchNotice from './BackendMismatchNotice';
 import { useReplyEdits } from './useReplyEdits';
 import { useReplyOutcomes } from './useReplyOutcomes';
+import { useReopenedRun } from './reopenedRun';
+import ReopenedRunNotice from './ReopenedRunNotice';
 import { useMemoryPrefs } from '../../hooks/useMemoryPrefs';
 import { useStickToBottom } from './useStickToBottom';
 import { useLiveRunCommit } from './useLiveRunCommit';
@@ -53,6 +55,8 @@ export default function Workspace({
   const [draft, setDraft] = useState('');
   const [awaiting, setAwaiting] = useState(false);
   const { prefs: memoryPrefs, setPref: setMemoryPref, submitOpts: memoryOpts, unsaved } = useMemoryPrefs();
+  const { show: notCarried, reopen, leave, noteSend } = useReopenedRun({
+    history, currentSessionId: currentSession?.sessionId, running: awaiting || loading });
   const sentPromptRef = useRef('');    // the prompt the pending reply answers
   // Drop the previous run's responses until the next send. Parent state can lag.
   const [hiddenLive, setHiddenLive] = useState(false);
@@ -86,6 +90,7 @@ export default function Workspace({
     pin(); // re-pin: the user wants to watch their new reply
     setHiddenLive(false);
     sentPromptRef.current = text;
+    noteSend(activeMode);
     const sentAt = beginRun();
     setMessages((m) => [...m, { id: messageId('u'), from: 'user', text, sentAt }]);
     setDraft('');
@@ -109,7 +114,7 @@ export default function Workspace({
         text: `Routing your request through the ${patternName} pattern across ${agents.length} agents… (offline demo)`,
       }]);
     }
-  }, [draft, awaiting, onSubmit, patternName, agents.length, beginRun, budget, memoryOpts, pin]);
+  }, [draft, awaiting, onSubmit, patternName, agents.length, beginRun, budget, memoryOpts, pin, noteSend, activeMode]);
 
   // Start a fresh session: stop a running prompt, clear the live coordinator session
   // (so a new session_id is minted on the next prompt) and reset the transcript.
@@ -120,6 +125,7 @@ export default function Workspace({
     catch (err) {
       console.error('Workspace: New Prompt failed to clear the coordinator session:', err);
     }
+    leave();
     setHiddenLive(true);
     const next = session + 1;
     setSession(next);
@@ -127,7 +133,7 @@ export default function Workspace({
     setDraft('');
     setAwaiting(false);
     setTab('session');
-  }, [abandonRun, onClearSession, session, patternName, readyCount, pin]);
+  }, [abandonRun, onClearSession, session, patternName, readyCount, pin, leave]);
   const resetRef = useRef(newSession);
   resetRef.current = newSession;
   useCreatedGraphReset(createdGraph, activeMode, resetRef);
@@ -152,8 +158,9 @@ export default function Workspace({
     setDraft('');
     setAwaiting(false);
     setTab('session');
+    reopen(sessionId);
     onSwitchSession?.(sessionId);
-  }, [history, patternName, readyCount, onSwitchSession, replyFor, abandonRun, pin]);
+  }, [history, patternName, readyCount, onSwitchSession, replyFor, abandonRun, pin, reopen]);
 
   const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
   const liveLabel = online ? '↻ LIVE' : '○ OFFLINE';
@@ -249,6 +256,7 @@ export default function Workspace({
                 onClick={send}>➤</button>
             )}
           </div>
+          <ReopenedRunNotice show={notCarried} recall={memoryPrefs.recall} />
           <MemoryControl prefs={memoryPrefs} setPref={setMemoryPref} unsaved={unsaved}
             rag={hiddenLive ? null : lastMeta?.rag} />
         </div>
