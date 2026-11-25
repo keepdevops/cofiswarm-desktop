@@ -17,17 +17,10 @@ using json = nlohmann::json;
 
 namespace mlx_routes {
 
-std::string agent_prompt(CoordinatorState& st, const stream_parse::StreamRequest& in,
-                         const std::string& session_id, const std::string& prompt) {
-    if (!in.followup) return prompt;
-    std::lock_guard<std::mutex> lock(st.sessions_mutex);
-    return session_build_continuation(st.sessions, session_id, prompt, in.context_policy).prompt;
-}
-
 bool stream_dispatch(httplib::DataSink& sink, const std::vector<Agent>& mlx_agents,
                      const std::string& prompt, const std::string& sent,
                      const std::string& session_id, const std::string& mode,
-                     double temperature, const std::string& run_id, bool save_to_rag,
+                     double temperature, const std::string& run_id, bool save_to_rag, bool followup,
                      const json& rag_meta, CoordinatorState& st) {
     std::mutex sink_mu;
     auto emit = [&](const std::string& event, const json& data) {
@@ -163,7 +156,7 @@ bool stream_dispatch(httplib::DataSink& sink, const std::vector<Agent>& mlx_agen
     }
     if (stopped) std::cerr << "[mlx/stream] client gone; run recorded as stopped" << std::endl;
     persist_stream_run(prompt, temperature, mode, session_id, run_id, "",
-                       outputs, st, emit, json::object(), "", stopped, save_to_rag);
+                       outputs, st, emit, json::object(), "", stopped, save_to_rag, followup);
 
     emit("done", {{"session_id", session_id}});
     std::lock_guard<std::mutex> lk(sink_mu);

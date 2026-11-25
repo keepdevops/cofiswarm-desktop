@@ -13,6 +13,7 @@ struct StreamRequest {
     std::string parent_run_id;
     double temperature = 0.7;
     bool followup = false;
+    bool quality_pass = false;
     bool use_rag = false;
     bool save_to_rag = true;  // per-session opt-out of RAG ingest
     double kv_pressure = 0.0;
@@ -69,6 +70,7 @@ inline StreamRequest parse(const std::string& body) {
     r.session_id    = str("session_id");
     r.parent_run_id = str("parent_run_id");
     r.followup      = j.contains("followup") && j["followup"].is_boolean() && j["followup"].get<bool>();
+    r.quality_pass  = j.contains("quality_pass") && j["quality_pass"].is_boolean() && j["quality_pass"].get<bool>();
     r.use_rag       = j.contains("use_rag") && j["use_rag"].is_boolean() && j["use_rag"].get<bool>();
     r.save_to_rag   = !(j.contains("save_to_rag") && j["save_to_rag"].is_boolean() && !j["save_to_rag"].get<bool>());
     r.kv_pressure   = num("kv_pressure", 0.0);

@@ -166,7 +166,7 @@ export function isVerdict(value) {
   return value === 'up' || value === 'down' || value === null;
 }
 
-/** @returns {value is {ok: true, run_id: string}} a history entry that was stored */
+/** @returns {value is {ok: true, run_id: string, session_id?: string}} a history entry that was stored (session_id: on a new entry only) */
 export function isHistorySaved(value) {
   return isObject(value) && value.ok === true && typeof value.run_id === 'string' && value.run_id !== '';
 }

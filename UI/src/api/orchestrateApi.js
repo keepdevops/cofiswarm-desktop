@@ -9,7 +9,8 @@ const SAVE_TIMEOUT_MS = 15000;
  * so it appears in the conversation thread alongside streaming runs.
  * Never throws: failures are logged. `status` is 'failed' when the coordinator refused
  * it, and 'unknown' when its answer was lost or unreadable, so it may have been saved.
- * @returns {Promise<{runId: string|null, status: 'saved'|'failed'|'unknown'}>}
+ * `sessionId` is the run's own session, to reopen it by; null when the answer names none.
+ * @returns {Promise<{runId: string|null, sessionId: string|null, status: 'saved'|'failed'|'unknown'}>}
  */
 export async function saveOrchestrateHistory({ prompt, result, mode, sessionId, temperature = 0.2, saveToRag }) {
   try {
@@ -24,15 +25,19 @@ export async function saveOrchestrateHistory({ prompt, result, mode, sessionId, 
     });
     if (!res.ok) {
       console.error('[orchestrate] history save failed:', res.status);
-      return { runId: null, status: isRefusedStatus(res.status) ? 'failed' : 'unknown' };
+      return { runId: null, sessionId: null, status: isRefusedStatus(res.status) ? 'failed' : 'unknown' };
     }
     const data = await res.json();
-    if (isHistorySaved(data)) return { runId: data.run_id, status: 'saved' };
+    if (isHistorySaved(data)) {
+      const named = typeof data.session_id === 'string' && data.session_id !== '';
+      if (!named) console.error('[orchestrate] history save: the answer has no session id:', data);
+      return { runId: data.run_id, sessionId: named ? data.session_id : null, status: 'saved' };
+    }
     console.error('[orchestrate] history save: the answer has no run id:', data);
   } catch (err) {
     console.error('[orchestrate] history save network error or unreadable answer:', err);
   }
-  return { runId: null, status: 'unknown' };
+  return { runId: null, sessionId: null, status: 'unknown' };
 }
 
 /**

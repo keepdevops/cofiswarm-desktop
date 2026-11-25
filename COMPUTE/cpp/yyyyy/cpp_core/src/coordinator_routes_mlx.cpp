@@ -11,6 +11,7 @@
 #include "mlx_memory_guard.h"  // MS-171: unified-memory pre-flight guard
 #include "mlx_session_store.h"
 #include "model_registry.h"   // MS-68 Phase 2a: unified registry (accounting + inproc)
+#include "run_continuation.h"
 #include "session_store.h"
 #include "synthesis_budget.h"
 #include "json.hpp"
@@ -90,11 +91,12 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
         // the model-evicted RSS event and sweeps idle prompt caches).
         model_mem::ModelRegistry::instance().evict_idle(model_mem::model_idle_secs());
 #endif
-        const std::string sent = mlx_routes::agent_prompt(st, in, session_id, prompt);
+        const SessionContinuation cont = continue_session(
+            st, in.followup, session_id, prompt, in.context_policy);
         mlx_sessions().append_message(session_id, "user", prompt);
 
         std::map<std::string, std::string> outputs;
-        const std::string result = mlx_routes::broadcast(mlx_agents, sent, outputs);
+        const std::string result = mlx_routes::broadcast(mlx_agents, cont.prompt, outputs);
         mlx_sessions().append_message(session_id, "assistant", result);
 
         // MS-149: persist to global history + sessions (same path as architect routes)
@@ -102,7 +104,8 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
         persist_stream_run(prompt, temperature, read_mode(), session_id, run_id, "",
                            outputs, st,
                            [](const std::string&, const std::string&) {},
-                           json::object(), "", /*stopped=*/false, in.save_to_rag);
+                           json::object(), "", /*stopped=*/false, in.save_to_rag,
+                           is_followup_run(cont, in.quality_pass));
 
         cors(res);
         json out = {{"result", result}, {"session_id", session_id}};
@@ -149,7 +152,8 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
         // the model-evicted RSS event and sweeps idle prompt caches).
         model_mem::ModelRegistry::instance().evict_idle(model_mem::model_idle_secs());
 #endif
-        const std::string sent = mlx_routes::agent_prompt(st, in, session_id, prompt);
+        const SessionContinuation cont = continue_session(
+            st, in.followup, session_id, prompt, in.context_policy);
         mlx_sessions().append_message(session_id, "user", prompt);
 
         const std::string mode = read_mode();  // snapshot before entering the stream
@@ -158,12 +162,13 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
         res.set_header("Cache-Control", "no-cache");
 
         res.set_chunked_content_provider("text/event-stream",
-            [mlx_agents, prompt, sent, session_id, mode, temperature, run_id,
-             save_to_rag = in.save_to_rag, rag_meta = mlx_routes::recall_meta(in), &st]
+            [mlx_agents, prompt, sent = cont.prompt, session_id, mode, temperature, run_id,
+             save_to_rag = in.save_to_rag,
+             followup = is_followup_run(cont, in.quality_pass), rag_meta = mlx_routes::recall_meta(in), &st]
             (size_t, httplib::DataSink& sink) -> bool {
 
             return mlx_routes::stream_dispatch(sink, mlx_agents, prompt, sent, session_id,
-                                               mode, temperature, run_id, save_to_rag, rag_meta, st);
+                                               mode, temperature, run_id, save_to_rag, followup, rag_meta, st);
         });
     });
 

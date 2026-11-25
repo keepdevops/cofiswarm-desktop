@@ -54,7 +54,9 @@ SessionContinuation session_build_continuation(
         out.compaction = {{"used", false}, {"reason", "session_not_found"}};
         return out;
     }
-    return session_ctx::build(sessions, session_id, followup, context_policy, prev);
+    SessionContinuation out = session_ctx::build(sessions, session_id, followup, context_policy, prev);
+    out.continued = true;
+    return out;
 }
 
 void session_append_run(json& sessions,

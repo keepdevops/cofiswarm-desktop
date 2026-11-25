@@ -7,6 +7,7 @@
 
 struct SessionContinuation {
     std::string prompt;
+    bool continued = false;  // the session had a run to continue from
     nlohmann::json compaction = nlohmann::json::object();
 };
 

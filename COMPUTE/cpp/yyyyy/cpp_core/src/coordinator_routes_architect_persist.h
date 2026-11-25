@@ -22,4 +22,5 @@ void persist_stream_run(
     const nlohmann::json& shown = nlohmann::json::object(),
     const std::string& final_text = "",
     bool stopped = false,  // the client went away mid-run (Stop, reload, closed tab)
-    bool save_to_rag = true);  // post the answers to RAG; a stopped run never does
+    bool save_to_rag = true,  // post the answers to RAG; a stopped run never does
+    bool followup = false);  // is_followup_run()

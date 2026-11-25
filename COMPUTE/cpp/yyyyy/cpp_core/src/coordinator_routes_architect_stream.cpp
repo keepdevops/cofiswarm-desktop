@@ -5,6 +5,7 @@
 #include "coordinator_routes_architect_stream_parse.h"
 #include "coordinator_routes_dispatch_prepare.h"
 #include "recall_cap.h"
+#include "run_continuation.h"
 #include "session_context.h"
 #include "stream_shown.h"
 #include "token_ledger.h"
@@ -35,13 +36,9 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
         if (sreq.session_id.empty()) sreq.session_id = session_new_id("sess");
         const std::string run_id = session_new_id("run");
 
-        std::string effective_prompt = sreq.user_prompt;
-        if (sreq.followup && !sreq.session_id.empty()) {
-            std::lock_guard<std::mutex> lock(st.sessions_mutex);
-            SessionContinuation cont = session_build_continuation(
-                st.sessions, sreq.session_id, sreq.user_prompt, sreq.context_policy);
-            effective_prompt = cont.prompt;
-        }
+        const SessionContinuation cont = continue_session(
+            st, sreq.followup, sreq.session_id, sreq.user_prompt, sreq.context_policy);
+        const std::string& effective_prompt = cont.prompt;
 
         const std::string mode_name = modes::active();
         json cfg_for_mode;
@@ -110,7 +107,8 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
         res.set_chunked_content_provider("text/event-stream",
             [agents_snap, prompt_snap, user_prompt_snap, cfg_snap, mode_snap, cancel,
              session_id_snap, run_id_snap, parent_run_id_snap, temperature_snap,
-             kv_pressure_snap, rag_meta_snap, save_to_rag = sreq.save_to_rag, &st]
+             kv_pressure_snap, rag_meta_snap, save_to_rag = sreq.save_to_rag,
+             followup = is_followup_run(cont, sreq.quality_pass), &st]
             (size_t /*offset*/, httplib::DataSink& sink) -> bool {
                 session_context::set(*session_id_snap);
 
@@ -259,7 +257,7 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
                     outputs, st, write_event, shown.differing(outputs),
                     merged != outputs.end() ? merged->second : std::string(),
                     cancel->load(),  // only a client that went away sets the run's cancel
-                    save_to_rag);
+                    save_to_rag, followup);
 
                 session_context::clear();
 

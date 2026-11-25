@@ -111,8 +111,10 @@ export function runOrchestrateStream({
             mode: orchestrateMode,
             sessionId: data?.session_id || '',
             saveToRag: ragOpts.saveToRag,
-          }).then(({ runId, status }) => {
+          }).then(({ runId, sessionId, status }) => {
             runMark.runId = runId;
+            // On this run only, never the current session: the next prompt does not follow it.
+            runMark.sessionId = sessionId;
             if (status !== 'saved') noteRunNotSaved(runMark, status);
           })
             .catch((err) => {
