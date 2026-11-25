@@ -16,11 +16,13 @@ void persist_stream_run(
     const nlohmann::json& shown,
     const std::string& final_text,
     bool stopped,
-    bool save_to_rag)
+    bool save_to_rag,
+    bool followup)
 {
     RunRecord r;
     r.stopped = stopped;
     r.save_to_rag = save_to_rag;
+    r.followup = followup;
     for (const auto& [name, text] : outputs) r.agents[name] = text;
     r.shown = shown;
     if (!final_text.empty()) {

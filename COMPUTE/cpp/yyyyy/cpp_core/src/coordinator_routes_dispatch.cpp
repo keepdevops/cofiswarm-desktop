@@ -6,6 +6,7 @@
 #include "coordinator_routes_dispatch_meta.h"
 #include "coordinator_routes_dispatch_history.h"
 #include "coordinator_routes_dispatch_post.h"
+#include "run_continuation.h"
 #include "session_context.h"
 #include "token_ledger.h"
 #include "token_budget_hierarchy.h"
@@ -43,14 +44,10 @@ void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState
             // Set thread-local session for token ledger recording in call_agent
             session_context::set(dreq.session_id);
 
-            dreq.effective_prompt = dreq.prompt;
-            if (dreq.followup) {
-                std::lock_guard<std::mutex> lock(st.sessions_mutex);
-                SessionContinuation cont = session_build_continuation(
-                    st.sessions, dreq.session_id, dreq.prompt, dreq.context_policy);
-                dreq.effective_prompt = cont.prompt;
-                dreq.compaction       = cont.compaction;
-            }
+            const SessionContinuation cont = continue_session(
+                st, dreq.followup, dreq.session_id, dreq.prompt, dreq.context_policy);
+            dreq.effective_prompt = cont.prompt;
+            dreq.compaction       = cont.compaction;
 
             // Summarization gate: compress prompt if it exceeds max_input_chars
             nlohmann::json gate_meta;
@@ -231,7 +228,7 @@ void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState
                                    (dreq.rag_agents.empty() ? rag.rag_block : std::string())
                                        + dreq.effective_prompt, dreq.followup,
                                    dreq.quality_pass, mode_name, dreq.compaction,
-                                   dreq.save_to_rag);
+                                   dreq.save_to_rag, is_followup_run(cont, dreq.quality_pass));
 
             // Auto KV clear: fire after dispatch if pressure + query divergence threshold met
             dispatch_post::maybe_auto_clear_kv(st, envelope, dreq);

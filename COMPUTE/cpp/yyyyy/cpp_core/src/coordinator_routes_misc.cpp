@@ -71,7 +71,7 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
         if (prompt.find_first_not_of(" \t\r\n") == std::string::npos)
             return refuse("'prompt' must be a non-empty string");
         try {
-            const std::string result = str("result"), mode = str("mode"), session_id = str("session_id");
+            const std::string result = str("result"), mode = str("mode");
             auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::system_clock::now().time_since_epoch()).count();
             // Same entry shape as streaming/dispatch runs (coordinator_run_record.h);
@@ -83,7 +83,9 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
             r.timestamp_ms = now_ms;
             r.final        = result;
             r.entry_mode   = mode;
-            r.session_id   = session_id;
+            // Without one it could not be reopened from Prompt History.
+            r.session_id   = str("session_id");
+            if (r.session_id.empty()) r.session_id = session_new_id("sess");
             r.save_to_rag  = !(body.contains("save_to_rag") && body["save_to_rag"] == false);
             r.run_id       = session_new_id("run");
             const std::string run_id = r.run_id;
@@ -96,8 +98,8 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
                                 "application/json");
                 return;
             }
-            // Return run_id so the client can address this entry for later edits.
-            res.set_content(json{{"ok", true}, {"run_id", run_id}}.dump(), "application/json");
+            // run_id addresses this entry for later edits and votes.
+            res.set_content(json{{"ok", true}, {"run_id", run_id}, {"session_id", r.session_id}}.dump(), "application/json");
         } catch (const std::exception& e) {
             std::cerr << "❌ [history/entry] " << e.what() << std::endl;
             res.status = 500;

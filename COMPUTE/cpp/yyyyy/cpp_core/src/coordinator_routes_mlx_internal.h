@@ -40,11 +40,6 @@ inline std::string dispatch_route(const Agent& agent) {
 #endif
 }
 
-/** The prompt the agents get: PROMPT, or for a follow-up, PROMPT with the session's
- *  earlier context (the same continuation /api/architect/stream sends). */
-std::string agent_prompt(CoordinatorState& st, const stream_parse::StreamRequest& in,
-                         const std::string& session_id, const std::string& prompt);
-
 /** The recall meta for a run that asked for recall, which these routes do not do;
  *  null when it did not ask. */
 inline nlohmann::json recall_meta(const stream_parse::StreamRequest& in) {
@@ -54,12 +49,12 @@ inline nlohmann::json recall_meta(const stream_parse::StreamRequest& in) {
 }
 
 /** SSE body of POST /api/mlx/stream: run the agents for MODE on SENT, persist the run
- *  under PROMPT (what the user typed), emit done.
+ *  under PROMPT (what the user typed), marked by FOLLOWUP, emit done.
  *  RAG_META, unless null, is emitted first as a `rag` event. */
 bool stream_dispatch(httplib::DataSink& sink, const std::vector<Agent>& mlx_agents,
                      const std::string& prompt, const std::string& sent,
                      const std::string& session_id, const std::string& mode,
-                     double temperature, const std::string& run_id, bool save_to_rag,
+                     double temperature, const std::string& run_id, bool save_to_rag, bool followup,
                      const nlohmann::json& rag_meta, CoordinatorState& st);
 
 /** Flat broadcast for POST /api/mlx/submit. Fills OUTPUTS by agent name and
