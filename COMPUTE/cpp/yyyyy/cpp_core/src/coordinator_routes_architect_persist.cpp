@@ -17,12 +17,14 @@ void persist_stream_run(
     const std::string& final_text,
     bool stopped,
     bool save_to_rag,
-    bool followup)
+    bool followup,
+    const std::vector<std::string>& lessons)
 {
     RunRecord r;
     r.stopped = stopped;
     r.save_to_rag = save_to_rag;
     r.followup = followup;
+    r.lessons = lessons;
     for (const auto& [name, text] : outputs) r.agents[name] = text;
     r.shown = shown;
     if (!final_text.empty()) {

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 
 const STORAGE_KEY = 'cofiswarm-memory';
-const DEFAULTS = { save: true, recall: false };
+const DEFAULTS = { save: true, recall: false, lessons: false };
 const RECALL_TOP_K = 3;
 // Maximum cosine distance of a recalled answer, measured with the Mac bge-base embedder.
 const RECALL_MAX_DISTANCE = 0.4;
@@ -24,7 +24,8 @@ function readPrefs() {
   }
 }
 
-/** Whether answers are saved to and recalled from RAG, remembered in this browser. */
+/** Whether answers are saved to and recalled from RAG, and lessons from earlier
+ *  accepted runs are used, remembered in this browser. */
 export function useMemoryPrefs() {
   const [prefs, setPrefs] = useState(readPrefs);
   const [unsaved, setUnsaved] = useState(false);
@@ -50,6 +51,7 @@ export function useMemoryPrefs() {
     () => ({
       saveToRag: prefs.save, useRag: prefs.recall,
       ragTopK: RECALL_TOP_K, ragMinScore: RECALL_MAX_DISTANCE,
+      ...(prefs.lessons ? { useLessons: true } : {}), // sent only when on
     }), [prefs]);
 
   return { prefs, setPref, submitOpts, unsaved };

@@ -169,3 +169,12 @@ def rag_xml(chunks: list) -> str:
         for c in chunks
     ]
     return "<retrieved>\n" + "\n".join(parts) + "\n</retrieved>\n"
+
+
+def recalled_block(params: dict) -> str:
+    """What a mode puts in front of its prompt: the lessons block, then the RAG block.
+
+    Both come from orchestrate/recall.py, sized together to the agents that get them.
+    """
+    lessons = params.get("lessons_context") or ""
+    return (lessons if isinstance(lessons, str) else "") + rag_xml(params.get("rag_context") or [])

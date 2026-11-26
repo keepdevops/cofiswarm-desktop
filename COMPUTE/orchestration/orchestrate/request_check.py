@@ -28,6 +28,7 @@ class _Body(BaseModel):
     session_id: Optional[StrictStr] = None
     save_to_rag: StrictBool = True
     use_rag: StrictBool = False
+    use_lessons: StrictBool = False
     rag_top_k: Optional[int] = Field(None, ge=1, le=20, strict=True)
     rag_min_score: Optional[float] = Field(None, ge=0.0, le=2.0)
     rag_sources: Optional[list[StrictStr]] = None
@@ -77,6 +78,7 @@ class OrchestrateRequest(BaseModel):
     session_id: Optional[str]
     save_to_rag: bool
     use_rag: bool
+    use_lessons: bool
     rag_top_k: Optional[int]
     rag_min_score: Optional[float]
     rag_sources: Optional[list[str]]
@@ -118,6 +120,6 @@ def read_request(body: Any) -> OrchestrateRequest:
 
     return OrchestrateRequest(
         mode=mode, prompt=prompt, session_id=b.session_id, save_to_rag=b.save_to_rag,
-        use_rag=b.use_rag, rag_top_k=b.rag_top_k, rag_min_score=b.rag_min_score,
+        use_rag=b.use_rag, use_lessons=b.use_lessons, rag_top_k=b.rag_top_k, rag_min_score=b.rag_min_score,
         rag_sources=b.rag_sources, params=p.model_dump(exclude_none=True),
     )

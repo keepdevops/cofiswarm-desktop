@@ -12,7 +12,7 @@ from typing import AsyncIterator
 
 from backends.base import GenerateRequest
 from .base import Event, ModeContext, OrchestrationMode
-from ._helpers import clamp_text, estimate_tokens, prompt_room, rag_xml, render_prompt
+from ._helpers import clamp_text, estimate_tokens, prompt_room, recalled_block, render_prompt
 from ._helpers.roles import pick_roles
 
 logger = logging.getLogger(__name__)
@@ -57,7 +57,7 @@ class SpeculativeMode(OrchestrationMode):
         verifier = ctx.backend_for(verifier_id)
 
         block_size = int(ctx.params.get("block_size", 32))
-        rag_block = rag_xml(ctx.params.get("rag_context") or [])
+        rag_block = recalled_block(ctx.params)
         prompt = render_prompt(query, rag=rag_block)
         emitted: list[str] = []
         max_total = verifier_cfg.max_tokens

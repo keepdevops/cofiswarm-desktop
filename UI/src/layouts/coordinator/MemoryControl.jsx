@@ -1,7 +1,7 @@
 import React from 'react';
 
 function recallNotice(rag) {
-  if (!rag) return '';
+  if (!rag || rag.requested === false) return '';  // lessons only: recall was not asked for
   const hits = Array.isArray(rag.hits) ? rag.hits : [];
   // in_prompt: the hits left after the coordinator's cap on recalled text.
   const used = Number.isInteger(rag.in_prompt) ? rag.in_prompt : hits.length;
@@ -15,8 +15,17 @@ function recallNotice(rag) {
   return typeof rag.reason === 'string' && rag.reason ? rag.reason : 'No past answers matched';
 }
 
-/** Save and recall choices for the next prompt, and what the last run recalled. */
+// rag.lessons is present only when the run asked for lessons: the run ids it was given.
+function lessonsNotice(rag) {
+  if (!rag || !Array.isArray(rag.lessons)) return '';
+  const n = rag.lessons.filter((id) => typeof id === 'string' && id).length;
+  if (n > 0) return `Used ${n} lesson${n === 1 ? '' : 's'}`;
+  return typeof rag.lessons_reason === 'string' && rag.lessons_reason ? rag.lessons_reason : 'No lessons matched';
+}
+
+/** Save, recall and lessons choices for the next prompt, and what the last run used. */
 export default function MemoryControl({ prefs, setPref, unsaved = false, rag = null }) {
+  const notice = [recallNotice(rag), lessonsNotice(rag)].filter(Boolean).join(' · ');
   return (
     <div className="cf-memory">
       <label className="cf-memory__option" title="Save each answer so later prompts can recall it">
@@ -27,8 +36,12 @@ export default function MemoryControl({ prefs, setPref, unsaved = false, rag = n
         <input type="checkbox" checked={prefs.recall} onChange={(e) => setPref('recall', e.target.checked)} />
         Recall past answers
       </label>
+      <label className="cf-memory__option" title="Add matching lessons from earlier accepted runs to the prompt">
+        <input type="checkbox" checked={prefs.lessons} onChange={(e) => setPref('lessons', e.target.checked)} />
+        Use lessons
+      </label>
       {unsaved && <span className="cf-memory__unsaved" role="alert">This choice will not be remembered</span>}
-      <span className="cf-memory__notice" role="status">{recallNotice(rag)}</span>
+      <span className="cf-memory__notice" role="status">{notice}</span>
     </div>
   );
 }

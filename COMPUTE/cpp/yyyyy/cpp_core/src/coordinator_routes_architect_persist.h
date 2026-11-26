@@ -3,6 +3,7 @@
 #include "coordinator_routes_architect_synthesis.h"
 #include <map>
 #include <string>
+#include <vector>
 
 /** Persist a streaming run to history + sessions and emit the session SSE event.
  *  `shown` (agent -> screen text, where it differs from the agent's work) goes to
@@ -23,4 +24,5 @@ void persist_stream_run(
     const std::string& final_text = "",
     bool stopped = false,  // the client went away mid-run (Stop, reload, closed tab)
     bool save_to_rag = true,  // post the answers to RAG; a stopped run never does
-    bool followup = false);  // is_followup_run()
+    bool followup = false,  // is_followup_run()
+    const std::vector<std::string>& lessons = {});  // run ids given as lessons: history "_meta" only

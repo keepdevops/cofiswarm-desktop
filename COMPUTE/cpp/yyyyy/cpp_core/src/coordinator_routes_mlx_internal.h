@@ -40,12 +40,17 @@ inline std::string dispatch_route(const Agent& agent) {
 #endif
 }
 
-/** The recall meta for a run that asked for recall, which these routes do not do;
- *  null when it did not ask. */
+/** The recall meta for a run that asked for recall or lessons, which these routes
+ *  do not do; null when it asked for neither. */
 inline nlohmann::json recall_meta(const stream_parse::StreamRequest& in) {
-    if (!in.use_rag) return nullptr;
-    return {{"requested", true}, {"used", false}, {"hits", nlohmann::json::array()},
-            {"reason", "Recall is not supported on this route"}};
+    if (!in.use_rag && !in.use_lessons) return nullptr;
+    nlohmann::json meta = {{"requested", in.use_rag}, {"used", false}, {"hits", nlohmann::json::array()}};
+    if (in.use_rag) meta["reason"] = "Recall is not supported on this route";
+    if (in.use_lessons) {
+        meta["lessons"] = nlohmann::json::array();
+        meta["lessons_reason"] = "Lessons are not supported on this route";
+    }
+    return meta;
 }
 
 /** SSE body of POST /api/mlx/stream: run the agents for MODE on SENT, persist the run

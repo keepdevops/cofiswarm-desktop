@@ -10,9 +10,10 @@ const SAVE_TIMEOUT_MS = 15000;
  * Never throws: failures are logged. `status` is 'failed' when the coordinator refused
  * it, and 'unknown' when its answer was lost or unreadable, so it may have been saved.
  * `sessionId` is the run's own session, to reopen it by; null when the answer names none.
+ * `lessons` are the run ids of the lessons the run was given, sent only when there are any.
  * @returns {Promise<{runId: string|null, sessionId: string|null, status: 'saved'|'failed'|'unknown'}>}
  */
-export async function saveOrchestrateHistory({ prompt, result, mode, sessionId, temperature = 0.2, saveToRag }) {
+export async function saveOrchestrateHistory({ prompt, result, mode, sessionId, temperature = 0.2, saveToRag, lessons }) {
   try {
     const res = await send(`/history/entry`, {
       method: 'POST',
@@ -20,6 +21,7 @@ export async function saveOrchestrateHistory({ prompt, result, mode, sessionId, 
       body: JSON.stringify({
         prompt, result, mode, session_id: sessionId, temperature,
         ...(saveToRag === false ? { save_to_rag: false } : {}),
+        ...(Array.isArray(lessons) && lessons.length > 0 ? { lessons } : {}),
       }),
       signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
     });

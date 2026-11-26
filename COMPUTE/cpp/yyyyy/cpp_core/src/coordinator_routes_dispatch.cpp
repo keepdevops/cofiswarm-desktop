@@ -48,6 +48,7 @@ void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState
                 st, dreq.followup, dreq.session_id, dreq.prompt, dreq.context_policy);
             dreq.effective_prompt = cont.prompt;
             dreq.compaction       = cont.compaction;
+            dreq.followup_run     = is_followup_run(cont, dreq.quality_pass);
 
             // Summarization gate: compress prompt if it exceeds max_input_chars
             nlohmann::json gate_meta;
@@ -165,7 +166,7 @@ void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState
             ModeContext ctx{mode_agents, dreq.effective_prompt, dreq.temperature,
                             cfg_for_mode, dreq.quality_pass, qp_target,
                             ledger.remaining(), dreq.kv_pressure,
-                            rag.rag_block, dreq.rag_agents};
+                            rag.agent_block(), dreq.rag_agents};
 
             agent_metrics::reset();
             RoutingContext rctx;
@@ -225,6 +226,7 @@ void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState
 
             dispatch_write_history(st, envelope, dreq.prompt, dreq.temperature, ms,
                                    dreq.session_id, dreq.run_id, dreq.parent_run_id,
+                                   // recalled answers, never the lessons: they stay out of follow-ups
                                    (dreq.rag_agents.empty() ? rag.rag_block : std::string())
                                        + dreq.effective_prompt, dreq.followup,
                                    dreq.quality_pass, mode_name, dreq.compaction,

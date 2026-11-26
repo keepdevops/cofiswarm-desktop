@@ -15,6 +15,7 @@ struct StreamRequest {
     bool followup = false;
     bool quality_pass = false;
     bool use_rag = false;
+    bool use_lessons = false;  // lessons from earlier accepted runs; not on /api/mlx/*
     bool save_to_rag = true;  // per-session opt-out of RAG ingest
     double kv_pressure = 0.0;
     json context_policy = json::object();
@@ -35,6 +36,7 @@ inline std::string check_fields(const json& j) {
         {"rag_min_score", Kind::Number}, {"rag_rerank", Kind::Bool},
         {"rag_agents", Kind::Array}, {"rag_sources", Kind::Array},
         {"save_to_rag", Kind::Bool}, {"kv_pressure", Kind::Number},
+        {"use_lessons", Kind::Bool},
     };
     for (const auto& [name, kind] : fields) {
         if (!j.contains(name) || j[name].is_null()) continue;
@@ -72,6 +74,7 @@ inline StreamRequest parse(const std::string& body) {
     r.followup      = j.contains("followup") && j["followup"].is_boolean() && j["followup"].get<bool>();
     r.quality_pass  = j.contains("quality_pass") && j["quality_pass"].is_boolean() && j["quality_pass"].get<bool>();
     r.use_rag       = j.contains("use_rag") && j["use_rag"].is_boolean() && j["use_rag"].get<bool>();
+    r.use_lessons   = j.contains("use_lessons") && j["use_lessons"].is_boolean() && j["use_lessons"].get<bool>();
     r.save_to_rag   = !(j.contains("save_to_rag") && j["save_to_rag"].is_boolean() && !j["save_to_rag"].get<bool>());
     r.kv_pressure   = num("kv_pressure", 0.0);
     if (j.contains("context_policy") && j["context_policy"].is_object())

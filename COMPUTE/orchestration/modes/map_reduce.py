@@ -13,7 +13,7 @@ from typing import AsyncIterator
 from backends.base import GenerateRequest
 from .base import Event, ModeContext, OrchestrationMode
 from ._helpers import (
-    clamp_text, estimate_tokens, fit_sections, prompt_budget, prompt_room, rag_xml,
+    clamp_text, estimate_tokens, fit_sections, prompt_budget, prompt_room, recalled_block,
     render_prompt,
 )
 
@@ -51,7 +51,7 @@ class MapReduceMode(OrchestrationMode):
             raise ValueError("map_reduce: empty agents list")
         synthesizer = ctx.params.get("synthesizer") or _widest_agent(ctx, ctx.agents)
         workers = [a for a in ctx.agents if a != synthesizer] or ctx.agents
-        rag_block = rag_xml(ctx.params.get("rag_context") or [])
+        rag_block = recalled_block(ctx.params)
 
         async def map_one(idx: int, chunk: str) -> tuple[int, str, str | None]:
             agent_id = workers[idx % len(workers)]

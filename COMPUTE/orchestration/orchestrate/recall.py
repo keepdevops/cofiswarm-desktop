@@ -10,6 +10,7 @@ from orchestration.modes._helpers import CHARS_PER_TOKEN, estimate_tokens, promp
 from orchestration.modes._helpers.roles import pick_roles
 from orchestration.modes.base import ModeContext
 from orchestration.modes.map_reduce import _widest_agent
+from orchestration.orchestrate import lessons_recall
 from orchestration.orchestrate.request_check import OrchestrateRequest
 from orchestration.stack_ports import rag_base
 
@@ -98,31 +99,84 @@ def room_chars(mode_id: str, ctx: ModeContext, prompt: str) -> int:
     return 0
 
 
-async def recall_for(req: OrchestrateRequest, ctx: ModeContext) -> dict[str, Any]:
-    """Put the recalled chunks that fit in ctx.params["rag_context"]; return the meta.
+async def _recall_lessons(req: OrchestrateRequest, room: int) -> tuple[str, dict[str, Any]]:
+    """The lessons block, sized to the whole room, and its meta: the run ids rendered,
+    and lessons_reason when none could be used for a reason other than no match."""
+    if not req.use_lessons:
+        return "", {}
+    if room < MIN_CHARS:
+        return "", {"lessons": [], "lessons_reason": NO_ROOM}
+    found = await lessons_recall.fetch_lessons(req.prompt)
+    if found is None:
+        return "", {"lessons": [], "lessons_reason": lessons_recall.UNAVAILABLE}
+    block, ids, too_big, malformed = lessons_recall.render_counted(found, min(room, lessons_recall.MAX_CHARS))
+    meta: dict[str, Any] = {"lessons": ids}
+    if not ids and too_big:
+        meta["lessons_reason"] = NO_ROOM
+    elif not ids and malformed and malformed == len(found):
+        meta["lessons_reason"] = lessons_recall.UNAVAILABLE
+    # else nothing usable matched (none, or blank only): not a reason
+    if "lessons_reason" in meta:
+        logger.warning("lessons: none used: %s", meta["lessons_reason"])
+    return block, meta
 
-    ``min_score`` is the maximum cosine distance to accept (1.0 = no filter),
-    matching the C++ coordinator (rag_client.cpp) and the UI tooltip. The meta has
-    rag_chunks (what was used), or rag_reason when recall could not be used.
-    """
-    if not req.use_rag:
-        return {}
+
+async def _recall_chunks(req: OrchestrateRequest, ctx: ModeContext,
+                         room: int | None) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """The RAG chunks that fit in ROOM, and their meta (rag_chunks or rag_reason).
+
+    ROOM None: worked out only once some chunk matched, as before lessons, so a plain
+    miss never depends on the roster."""
     k = req.rag_top_k or 3
     min_score = 1.0 if req.rag_min_score is None else req.rag_min_score
     sources = [s for s in (req.rag_sources or []) if s.strip()]
     chunks = await fetch_chunks(req.prompt, k=k, sources=sources or None)
     if chunks is None:
-        return {"rag_reason": UNAVAILABLE}
+        return [], {"rag_reason": UNAVAILABLE}
     try:
         chunks = [c for c in chunks if float(c.get("distance", 0.0)) <= min_score]
         if not chunks:
-            return {}
-        room = room_chars(req.mode, ctx, req.prompt)
+            return [], {}
+        if room is None:
+            room = room_chars(req.mode, ctx, req.prompt)
         chunks = fit_chunks(chunks, room) if room else []
     except Exception as exc:
         logger.error("rag recall skipped (non-fatal): %s", exc)
-        return {"rag_reason": UNAVAILABLE}
+        return [], {"rag_reason": UNAVAILABLE}
     if not chunks:
-        return {"rag_reason": NO_ROOM}
-    ctx.params = {**ctx.params, "rag_context": chunks}
-    return {"rag_chunks": chunks}
+        return [], {"rag_reason": NO_ROOM}
+    return chunks, {"rag_chunks": chunks}
+
+
+async def recall_for(req: OrchestrateRequest, ctx: ModeContext) -> dict[str, Any]:
+    """Put the lessons and recalled chunks that fit in ctx.params; return the meta.
+
+    Lessons (use_lessons) go first, in ctx.params["lessons_context"], and the chunks
+    (use_rag) get the room they leave, in ctx.params["rag_context"]. ``min_score`` is
+    the maximum cosine distance to accept (1.0 = no filter), matching the C++
+    coordinator (rag_client.cpp) and the UI tooltip. The meta has rag_chunks (what
+    was used) or rag_reason, and lessons (the run ids used) and lessons_reason.
+    """
+    if not (req.use_rag or req.use_lessons):
+        return {}
+    room: int | None = None  # without lessons, recall works it out lazily, as it always has
+    block, meta = "", {}
+    if req.use_lessons:
+        try:
+            room = room_chars(req.mode, ctx, req.prompt)
+        except Exception as exc:
+            logger.error("recall skipped (non-fatal): %s", exc)
+            failed: dict[str, Any] = {"rag_reason": UNAVAILABLE} if req.use_rag else {}
+            return {**failed, "lessons": [], "lessons_reason": lessons_recall.UNAVAILABLE}
+        block, meta = await _recall_lessons(req, room)
+    if block:
+        ctx.params = {**ctx.params, "lessons_context": block}
+    if req.use_rag:
+        left = None if room is None else room - len(block)
+        if left is not None and left < MIN_CHARS:
+            left = 0
+        chunks, rag_meta = await _recall_chunks(req, ctx, left)
+        if chunks:
+            ctx.params = {**ctx.params, "rag_context": chunks}
+        meta.update(rag_meta)
+    return meta

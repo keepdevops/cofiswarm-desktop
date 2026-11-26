@@ -4,6 +4,8 @@
 #include "coordinator_routes_architect_persist.h"
 #include "coordinator_routes_architect_stream_parse.h"
 #include "coordinator_routes_dispatch_prepare.h"
+#include "coordinator_run_record.h"
+#include "lesson_recall.h"
 #include "recall_cap.h"
 #include "run_continuation.h"
 #include "session_context.h"
@@ -61,14 +63,21 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
         try {
             DispatchRequest rreq = dispatch_parse_request(json::parse(req.body));
             rreq.effective_prompt = effective_prompt;
+            rreq.followup_run     = is_followup_run(cont, sreq.quality_pass);
             RagResult rr = dispatch_build_rag(rreq, st, filtered, mode_name, cfg_for_mode);
-            recall   = RecallPrompt(effective_prompt, rr.rag_block, rreq.rag_agents);
+            // Lessons, then recalled answers, then the whole prompt (lesson_recall.h).
+            recall   = RecallPrompt(effective_prompt, rr.agent_block(), rreq.rag_agents);
             rag_meta = rr.rag_meta;
         } catch (const std::exception& e) {
             std::cerr << "⚠️ [stream] RAG retrieval skipped: " << e.what() << std::endl;
             if (sreq.use_rag)
                 rag_meta = {{"requested", true}, {"used", false}, {"reason", recall_cap::kUnavailable}};
+            else if (sreq.use_lessons)
+                rag_meta = {{"requested", false}, {"used", false}};
+            if (sreq.use_lessons)
+                rag_meta.update({{"lessons", json::array()}, {"lessons_reason", lesson_recall::kUnavailable}});
         }
+        auto lessons_snap = std::make_shared<std::vector<std::string>>(lessons_in_meta({{"rag", rag_meta}}));
 
         auto agents_snap        = std::make_shared<std::vector<Agent>>(std::move(filtered));
         auto prompt_snap        = std::make_shared<RecallPrompt>(std::move(recall));
@@ -107,7 +116,7 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
         res.set_chunked_content_provider("text/event-stream",
             [agents_snap, prompt_snap, user_prompt_snap, cfg_snap, mode_snap, cancel,
              session_id_snap, run_id_snap, parent_run_id_snap, temperature_snap,
-             kv_pressure_snap, rag_meta_snap, save_to_rag = sreq.save_to_rag,
+             kv_pressure_snap, rag_meta_snap, lessons_snap, save_to_rag = sreq.save_to_rag,
              followup = is_followup_run(cont, sreq.quality_pass), &st]
             (size_t /*offset*/, httplib::DataSink& sink) -> bool {
                 session_context::set(*session_id_snap);
@@ -257,7 +266,7 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
                     outputs, st, write_event, shown.differing(outputs),
                     merged != outputs.end() ? merged->second : std::string(),
                     cancel->load(),  // only a client that went away sets the run's cancel
-                    save_to_rag, followup);
+                    save_to_rag, followup, *lessons_snap);
 
                 session_context::clear();
 
