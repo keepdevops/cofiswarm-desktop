@@ -23,7 +23,6 @@ for f in bin/coordinator bin/proxy \
          web/index.html config/default.json \
          config/stack-defaults.json python/requirements.txt \
          python/scripts/rag-ingest-server.py python/cari_store/__init__.py \
-         python/migrations/rag/001_init.sql \
          cofiswarm-desktop.mjs stack-ports.mjs cofiswarm-desktop-uninstall.mjs \
          cli-args.mjs models.mjs models-cmd.mjs models-fit.mjs embed-server.mjs \
          coordinator-watch.mjs \
@@ -33,6 +32,10 @@ for f in bin/coordinator bin/proxy \
          docker/pgvector/Dockerfile docker/pgvector/docker-compose.yml \
          install.sh INSTALL.md LICENSE.md NOTICE BUILD_INFO.json; do
   [ -e "$DIST/$f" ] || bad "missing $f"
+done
+for m in "$ROOT"/DATA/migrations/rag/*.sql; do
+  [ -e "$DIST/python/migrations/rag/$(basename "$m")" ] \
+    || bad "missing python/migrations/rag/$(basename "$m")"
 done
 for b in coordinator proxy; do
   [ -x "$DIST/bin/$b" ] || bad "bin/$b is not executable"

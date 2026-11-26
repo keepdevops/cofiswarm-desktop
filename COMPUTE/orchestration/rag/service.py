@@ -6,6 +6,7 @@ Endpoints (all return JSON, all allow CORS *):
     GET    /documents[?limit=&offset=&source=] — list source_paths
                                         (paged newest-first; source= substring filter)
     DELETE /documents?source=...      — remove all chunks for one source
+    /lessons, /lessons/…              — lessons and their votes (lessons_service.py)
 
 The store is fed *only* by in-session agent responses (no file uploads). Each
 response is keyed `agent://<session_id>/<agent_id>` so the existing content-hash
@@ -30,6 +31,7 @@ from orchestration.rag.migrate import apply_migrations
 from orchestration.rag.retrieve import retrieve
 from orchestration.rag.store import PgVectorStore, masked_dsn
 
+from .lessons_service import register_lessons
 from .service_helpers import (  # noqa: F401  (re-exported: callers import these from service)
     MAX_BODY_BYTES, SAFE_SEG_RE, _embed_and_upsert, _parse_int, _pick_embedder, _safe_segment,
 )
@@ -207,7 +209,7 @@ async def handle_documents_batch_delete(request: web.Request) -> web.Response:
 
 
 def make_app(embedder_name: str = "hash") -> web.Application:
-    app = web.Application(middlewares=[cors_middleware("GET, POST, DELETE, OPTIONS", service="RAG")], client_max_size=MAX_BODY_BYTES)
+    app = web.Application(middlewares=[cors_middleware("GET, POST, PUT, DELETE, OPTIONS", service="RAG")], client_max_size=MAX_BODY_BYTES)
     app["store"] = PgVectorStore()
     app["embedder"] = _pick_embedder(embedder_name)
     app["embedder_name"] = embedder_name
@@ -218,6 +220,7 @@ def make_app(embedder_name: str = "hash") -> web.Application:
     app.router.add_delete("/documents", handle_documents)
     app.router.add_post("/documents/batch-delete", handle_documents_batch_delete)
     app.router.add_post("/retrieve", handle_retrieve)
+    register_lessons(app)
 
     async def _migrate(app_: web.Application) -> None:
         # Connect first: a database that is not running is an expected state

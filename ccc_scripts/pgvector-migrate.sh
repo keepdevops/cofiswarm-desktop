@@ -84,6 +84,23 @@ RAG_PG_MIGRATING=1 bash "$REPO/ccc_scripts/rag-docker-compose.sh" up || die "com
 bash "$REPO/ccc_scripts/rag-docker-compose.sh" wait || die "new store not ready"
 
 log "3/3 restoring"
+# The new store was seeded with every migration, so it can hold tables the old one
+# predates (003: lessons, lesson_votes). pg_restore --clean cannot drop the vector
+# extension under them, and the row counts would differ. They are empty: drop them,
+# and the sidecar's start-up migrations recreate them.
+fresh="$(row_counts "$CONTAINER")" || die "cannot count rows in the new store"
+extra=""
+while read -r table count; do
+    [ -n "$table" ] || continue
+    echo "$before" | cut -d' ' -f1 | grep -Fxq "$table" && continue
+    [ "$count" = 0 ] || die "new store's $table is not in the old store but has $count rows - refusing to drop it"
+    extra="${extra:+$extra, }$table"
+done <<< "$fresh"
+if [ -n "$extra" ]; then
+    log "    newer than the old store, recreated at the next start: $extra"
+    docker exec "$CONTAINER" psql -U "$PGUSER_" -d "$PGDB" -v ON_ERROR_STOP=1 -Atqc "DROP TABLE $extra" \
+      || die "cannot drop $extra from the new store"
+fi
 docker exec -i "$CONTAINER" pg_restore -U "$PGUSER_" -d "$PGDB" \
     --clean --if-exists --no-owner --single-transaction --exit-on-error < "$dump" \
   || die "pg_restore failed - the new store was left as initialised; the dump is at $dump"
