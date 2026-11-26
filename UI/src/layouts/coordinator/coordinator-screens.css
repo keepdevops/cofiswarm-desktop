@@ -189,7 +189,7 @@ body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
 .cf-graph-pan .cf-node { cursor: move; }
 /* Detached Message pathways (FloatingPanel): a movable, corner-resizable window. */
 .cf-float {
-  position: fixed; z-index: 900; display: flex; flex-direction: column;
+  position: fixed; z-index: 900; display: flex; flex-direction: column; box-sizing: border-box;
   resize: both; overflow: hidden; min-width: 320px; min-height: 220px;
   background: var(--cf-card); border: 1px solid var(--cf-card-border); border-radius: var(--radius-md);
   box-shadow: 0 12px 40px var(--color-overlay-modal);
@@ -204,6 +204,13 @@ body[data-theme="light"] .cf-graph__title { color: var(--color-text-body); }
 .cf-float__body .cf-graph-pan { flex: 1 1 auto; min-height: 0; }
 .cf-float__body .cf-graph-area { height: 100%; }
 .cf-float__body .cf-graph__legend { margin: 0; }
+/* Detached conversation (SessionChat): the transcript scrolls inside the window. */
+.cf-float__body .cf-session__body { padding: var(--space-sm); gap: var(--space-md); }
+.cf-float__body .cf-composer { padding: var(--space-sm) 0 0; }
+.cf-float__body .cf-memory { padding: 0; }
+.cf-chat--detached { flex: 0 0 auto; padding: var(--space-md) var(--space-lg); }
+.cf-chat--detached .cf-graph__legend { margin: 0; }
+.cf-session__tools { display: flex; align-items: center; gap: var(--space-sm); }
 .cf-graph-zoom { position: absolute; top: var(--space-sm); right: var(--space-sm); z-index: 2; display: flex; gap: var(--space-xs); }
 .cf-graph-zoom__btn {
   min-width: 28px; height: 28px; padding: 0 var(--space-sm); border-radius: 6px; cursor: pointer;

@@ -56,6 +56,7 @@ export default function FloatingPanel({ title, onDock, storageKey, children }) {
   }, [storageKey]);
 
   // Native corner resize (CSS `resize: both`) changes the box, not our state.
+  // The window is drawn once `host` is known, so observe it from then on.
   useEffect(() => {
     const el = panelRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return undefined;
@@ -71,7 +72,7 @@ export default function FloatingPanel({ title, onDock, storageKey, children }) {
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [persist]);
+  }, [persist, host]);
 
   useEffect(() => {
     const fit = () => setRect((r) => keepOnScreen(r, window.innerWidth, window.innerHeight));
