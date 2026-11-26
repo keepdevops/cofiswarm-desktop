@@ -4,12 +4,14 @@
 // in-editor edits from the coordinator UI survive reload and session-switch.
 // The entry is addressed by its stable _run_id (stamped on append, backfilled
 // on load). Answers { ok, run_id }, 404 for an unknown run_id, or 500 when history
-// could not be written; the edit is then undone.
+// could not be written; the edit is then undone. A saved edit deletes the run's
+// lesson off the request (lesson_sync.h, D9); its vote stays.
 
 #include "coordinator_history_save.h"
 #include "http_body.h"
 #include "httplib.h"
 #include "json.hpp"
+#include "lesson_sync.h"
 #include <iostream>
 #include <string>
 
@@ -43,6 +45,7 @@ inline void register_coordinator_routes_history_update(httplib::Server& svr,
                 return fail(500, "edit not saved: history could not be written");
             }
             std::cout << "✎ [history/update] " << run_id << std::endl;
+            lesson_sync::after_edit(st, run_id);
             res.set_content(nlohmann::json({{"ok", true}, {"run_id", run_id}}).dump(),
                             "application/json");
         } catch (const std::exception& e) {

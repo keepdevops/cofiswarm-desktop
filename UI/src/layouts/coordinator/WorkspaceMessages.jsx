@@ -5,7 +5,7 @@ import ReplySaveNotes from './ReplySaveNotes';
 import UserPromptBody from './UserPromptBody';
 
 /** The session transcript, plus the reply still streaming in. */
-export default function WorkspaceMessages({ messages, awaiting, liveText, onEdit, onOutcome, bodyRef, onScroll }) {
+export default function WorkspaceMessages({ messages, awaiting, liveText, onEdit, onOutcome, lessons, bodyRef, onScroll }) {
   return (
     <div className="cf-session__body" ref={bodyRef} onScroll={onScroll}>
       {messages.map((m) => (
@@ -18,7 +18,7 @@ export default function WorkspaceMessages({ messages, awaiting, liveText, onEdit
                 : <UserPromptBody text={m.text} />}
             </div>
             {m.from === 'coordinator' && <ReplySaveNotes run={m.saveRun} runId={m.runId} />}
-            {m.from === 'coordinator' && <ReplyOutcome runId={m.runId} verdict={m.outcome} onChange={onOutcome} />}
+            {m.from === 'coordinator' && <ReplyOutcome runId={m.runId} verdict={m.outcome} lessons={lessons} onChange={onOutcome} />}
           </div>
         </div>
       ))}

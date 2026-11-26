@@ -2,6 +2,7 @@
 #include "coordinator_context.h"
 #include "coordinator_routes.h"
 #include "coordinator_setup.h"
+#include "lesson_sync.h"
 #include "telemetry.h"
 
 #include "httplib.h"
@@ -57,6 +58,7 @@ int main(int argc, char* argv[]) {
     coordinator_load_history(state);
     std::cout << "📜 Loaded " << state.history.size() << " history entries from "
               << state.history_repo.path() << std::endl;
+    lesson_sync::repair(state);  // queued: never waits on the sidecar
     coordinator_load_sessions(state);
     std::cout << "🧵 Loaded " << state.sessions.size() << " session(s) from "
               << state.sessions_repo.path() << std::endl;

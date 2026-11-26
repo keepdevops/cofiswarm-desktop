@@ -1,17 +1,19 @@
 #pragma once
 // Changes to the run log that must be on disk before they are answered: the change
 // and its save are one critical section, undone when the change throws or the save fails or throws.
+// A change that returns bool may refuse (false): nothing is changed or saved.
 
 #include "coordinator_context.h"
 
 #include <iostream>
 #include <mutex>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 namespace history_save {
 
-enum class Result { Saved, UnknownRun, SaveFailed };
+enum class Result { Saved, UnknownRun, SaveFailed, Refused };
 
 /** Save, logging a throw under `where`. The caller holds st.history_mutex. */
 inline bool try_save(CoordinatorState& st, const char* where) {
@@ -33,7 +35,14 @@ Result change_entry(CoordinatorState& st, const std::string& run_id, const char*
         if (id == entry.end() || *id != run_id) continue;
         json before = entry;
         try {
-            change(entry);
+            if constexpr (std::is_same_v<decltype(change(entry)), bool>) {
+                if (!change(entry)) {
+                    entry = std::move(before);
+                    return Result::Refused;
+                }
+            } else {
+                change(entry);
+            }
         } catch (...) {
             entry = std::move(before);
             std::cerr << "❌ [" << where << "] changing the entry threw; undone" << std::endl;

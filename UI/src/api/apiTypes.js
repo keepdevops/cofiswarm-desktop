@@ -177,6 +177,12 @@ export function isRunOutcomeSaved(value) {
     && isVerdict(value.outcome) && isVerdict(value.previous);
 }
 
+/** @returns {value is {lesson: string|null, agent: string}} a lesson written (null: nothing reusable) */
+export function isLessonWritten(value) {
+  return isObject(value) && typeof value.agent === 'string'
+    && (value.lesson === null || (typeof value.lesson === 'string' && value.lesson !== ''));
+}
+
 /** @returns {value is {tuned: object, landing_gb: number, band: string, reason: string}} */
 export function isAutotunePlan(value) {
   return isObject(value) && isObject(value.tuned) && finite(value.landing_gb)

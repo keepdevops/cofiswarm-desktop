@@ -5,7 +5,7 @@
  * httpClient.js, the one module that calls fetch.
  *
  * Wrappers live in per-domain modules (config, configure, graphs, modes,
- * orchestrate, outcomes, stream); this file is their public surface. Each name is
+ * orchestrate, outcomes, lessons, stream); this file is their public surface. Each name is
  * re-exported from the module it is defined in or from the swarmApi barrel,
  * so a test that mocks either path still intercepts it.
  *
@@ -40,6 +40,9 @@ export {
 
 // The user's verdict on a run (outcomesApi.js)
 export { setRunOutcome } from './outcomesApi';
+
+// A lesson from a run the user upvoted (lessonsApi.js)
+export { writeLesson } from './lessonsApi';
 
 // Transport: ApiError and its status let callers tell API failures apart.
 export { ApiError, isRefusedStatus } from './httpClient';

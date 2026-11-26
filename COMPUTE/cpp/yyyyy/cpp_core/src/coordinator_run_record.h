@@ -37,7 +37,7 @@ struct RunRecord {
     nlohmann::json shown = nullptr;
     bool stopped = false;  // the user stopped it: history "_stopped", never session context
     // A follow-up of a session with a run, its context dropped for lack of room or not, or a
-    // quality pass (is_followup_run): history "_followup" only.
+    // quality pass (is_followup_run): history "_followup" only, true or false.
     bool followup = false;
     bool save_to_rag = true;  // false: the user turned "Save answers" off for this run
     nlohmann::json session_extra = nlohmann::json::object();  // merged into the session run
@@ -75,7 +75,8 @@ inline nlohmann::json run_history_entry(const RunRecord& r) {
     }
     if (r.shown.is_object() && !r.shown.empty()) entry["_shown"] = r.shown;
     if (r.stopped)               entry["_stopped"] = true;
-    if (r.followup)              entry["_followup"] = true;  // absent = not one
+    // Always written: an entry without it was made before lessons existed (they refuse it).
+    entry["_followup"] = r.followup;
     if (run_kept_out_of_rag(r))  entry["_save_to_rag"] = false;  // absent = saved
     entry["_session_id"] = r.session_id;
     entry["_run_id"]     = r.run_id;

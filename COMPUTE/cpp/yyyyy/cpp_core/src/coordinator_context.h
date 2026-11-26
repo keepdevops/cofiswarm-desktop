@@ -7,6 +7,7 @@
 #include "agent_contract.h"
 #include "context_gate.h"
 #include "kv_auto_clear.h"
+#include "lesson_state.h"
 #include "mlx_memory_guard.h"
 #include "token_budget_hierarchy.h"
 #include "json.hpp"
@@ -69,6 +70,10 @@ struct CoordinatorState {
     kv_auto_clear::State  kv_auto_clear_state;
     std::mutex            kv_auto_clear_mutex;
     mlx_mem_guard::Config mlx_memory_guard_config;
+
+    /// Lesson writes, epochs and the sidecar worker. Declared last, so the worker
+    /// stops before the history its jobs read is destroyed.
+    lesson_sync::State lessons;
 
     SwarmStores swarm_stores() const {
         return SwarmStores{active_config_repo, source_config_repo, presets_repo};
