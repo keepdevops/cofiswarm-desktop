@@ -3,8 +3,7 @@ import WorkspaceAgents from './WorkspaceAgents';
 import WorkspaceAutotuneTable from './WorkspaceAutotuneTable';
 import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
 import KvSlotsPanel from './KvSlotsPanel';
-import WorkspaceMessages from './WorkspaceMessages';
-import MemoryControl from './MemoryControl';
+import SessionChat from './SessionChat';
 import SessionSwitcher from './SessionSwitcher';
 import DeployProgress from './DeployProgress';
 import PendingEditsNotice from './PendingEditsNotice';
@@ -18,7 +17,6 @@ import BackendMismatchNotice from './BackendMismatchNotice';
 import { useReplyEdits } from './useReplyEdits';
 import { useReplyOutcomes } from './useReplyOutcomes';
 import { useReopenedRun } from './reopenedRun';
-import ReopenedRunNotice from './ReopenedRunNotice';
 import { useMemoryPrefs } from '../../hooks/useMemoryPrefs';
 import { useStickToBottom } from './useStickToBottom';
 import { useLiveRunCommit } from './useLiveRunCommit';
@@ -53,6 +51,7 @@ export default function Workspace({
   const [roleParams, setRoleParams] = useState({}); // the same roles, drawn on the DAG
   const setModeParams = useCallback((p) => { modeParamsRef.current = p; setRoleParams(p || {}); }, []);
   const [draft, setDraft] = useState('');
+  const [chatOut, setChatOut] = useState(false); // conversation floats in its own window
   const [awaiting, setAwaiting] = useState(false);
   const { prefs: memoryPrefs, setPref: setMemoryPref, submitOpts: memoryOpts, unsaved } = useMemoryPrefs();
   const { show: notCarried, reopen, leave, noteSend } = useReopenedRun({
@@ -236,28 +235,24 @@ export default function Workspace({
                 {currentSession?.sessionId ? ` · ${shortSessionId(currentSession.sessionId)}` : ''}
               </p>
             </div>
-            {contextLabel(agents) && <span className="cf-context" title="Context window per agent">🧠 Context: {contextLabel(agents)}</span>}
+            <div className="cf-session__tools">
+              {contextLabel(agents) && <span className="cf-context" title="Context window per agent">🧠 Context: {contextLabel(agents)}</span>}
+              {!chatOut && (
+                <button type="button" className="cf-graph-zoom__btn" aria-label="Detach conversation"
+                  title="Pop out into a movable window" onClick={() => setChatOut(true)}>⧉</button>
+              )}
+            </div>
           </div>
           <LivePathways
             agents={graph.agents} edges={graph.edges} loading={hiddenLive ? false : loading}
             responses={viewResponses} stageOutputs={viewStages} caption={graph.caption}
             graphStop={hiddenLive ? null : lastMeta?.graphStop}
           />
-          <WorkspaceMessages messages={messages} awaiting={awaiting} liveText={liveText}
-            onEdit={editMessage} onOutcome={noteOutcome} bodyRef={bodyRef} onScroll={onBodyScroll} />
-          <div className="cf-composer">
-            <input className="cf-input cf-composer__input" placeholder="Ask the coordinator team anything…"
-              value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} />
-            {awaiting && onStop ? (
-              <button type="button" className="cf-send cf-send--stop" aria-label="Stop"
-                title="Stop this run and keep what has arrived" onClick={stopRun}>■</button>
-            ) : (
-              <button type="button" className="cf-send" aria-label="Send" disabled={!draft.trim() || awaiting}
-                onClick={send}>➤</button>
-            )}
-          </div>
-          <ReopenedRunNotice show={notCarried} recall={memoryPrefs.recall} />
-          <MemoryControl prefs={memoryPrefs} setPref={setMemoryPref} unsaved={unsaved}
+          <SessionChat detached={chatOut} onDock={() => setChatOut(false)}
+            messages={messages} awaiting={awaiting} liveText={liveText}
+            onEdit={editMessage} onOutcome={noteOutcome} bodyRef={bodyRef} onScroll={onBodyScroll}
+            draft={draft} setDraft={setDraft} onKey={onKey} onSend={send} onStop={onStop ? stopRun : null}
+            notCarried={notCarried} memoryPrefs={memoryPrefs} setMemoryPref={setMemoryPref} unsaved={unsaved}
             rag={hiddenLive ? null : lastMeta?.rag} />
         </div>
       ) : (
