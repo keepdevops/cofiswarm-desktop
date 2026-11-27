@@ -50,7 +50,8 @@ void run_stream_pipeline_mode(const std::vector<Agent>& agents,
         const std::string staged = recall_cap::wrap_fitting(
             *a, prompt.for_agent(a->name), prompt.text, [&](const std::string& p) {
                 return prev_agent.empty() ? p : build_pipeline_staged_user_prompt(
-                    p, prev_agent, prev_output, verdict_agent, verdict);
+                    p, prev_agent, prev_output, verdict_agent, verdict,
+                    asks_for_verdict(a->system_prompt));
             });
         std::string assembled;
         auto on_chunk = [&](const std::string& delta) {
