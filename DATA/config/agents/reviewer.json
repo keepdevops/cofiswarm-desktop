@@ -15,6 +15,7 @@
   "read_timeout_secs": 120,
   "server_group": "utility",
   "system_prompt_file": "reviewer.md",
+  "temperature": 0.2,
   "tags": [
     "review"
   ]
