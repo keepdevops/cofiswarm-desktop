@@ -179,12 +179,9 @@ void handle(CoordinatorState& st, const std::string& run_id, httplib::Response& 
         return fail(504, "the lesson may still be saved");
     };
     if (!done) {
-        st.lessons.worker.post([run_id] {  // in case it lands late
-            const auto r = lesson_sidecar::remove(run_id);
-            if (!r.ok())
-                std::cerr << "❌ [lessons] run " << shown(run_id) << ": the cleanup delete after a timed-out"
-                          << " write failed (" << r.error << "); a late lesson may stay" << std::endl;
-        });
+        // No cleanup delete: the job may still land, and the answer says so. Its own
+        // after-check (the run is still an eligible upvote, text and mark unchanged)
+        // is what discards a late write the run no longer deserves.
         return maybe();
     }
     if (out->what == Write::Failed) {

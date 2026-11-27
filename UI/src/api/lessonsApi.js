@@ -1,8 +1,9 @@
 import { ApiError, send } from './httpClient';
-import { isLessonWritten, isLessonPage, isLessonDeleted } from './apiTypes';
+import { isLessonWritten, isLessonPage, isLessonDeleted, count } from './apiTypes';
 
-// The writer agent answers first, then the lessons store: give it time.
-const WRITE_TIMEOUT_MS = 180000;
+// The writer agent answers first, then the lessons store: give it time (the proxy's read timeout).
+const WRITE_TIMEOUT_MS = 300000;
+const READ_TIMEOUT_MS = 35000;  // the coordinator gives the store 5 s, or 30 s behind a queued write
 
 function fail(message, detail) {
   const err = new ApiError(message, detail);
@@ -21,57 +22,16 @@ function reasonIn(text) {
   }
 }
 
-/**
- * Ask the coordinator to write a lesson from a run the user upvoted. Logs and throws
- * ApiError (status: the HTTP status, 0 for none) whose message says why, unless a
- * lesson was saved or the writer found nothing reusable (lesson null).
- * @param {string} runId
- * @returns {Promise<{lesson: string|null, agent: string}>}
- */
-export async function writeLesson(runId) {
-  if (typeof runId !== 'string' || !runId) throw fail('Lesson not saved: missing run id');
-  const url = `/lessons/${encodeURIComponent(runId)}`;
-  let response;
-  try {
-    response = await send(url, { method: 'POST', signal: AbortSignal.timeout(WRITE_TIMEOUT_MS) });
-  } catch (cause) {
-    const why = cause?.name === 'TimeoutError' ? 'it timed out' : 'the coordinator did not answer';
-    throw fail(`Lesson not saved: ${why}`, { url, cause });
-  }
-  let text;
-  try {
-    text = await response.text();
-  } catch (cause) {
-    throw fail('Lesson not saved: the answer was cut off', { status: response.status, url, cause });
-  }
-  if (!response.ok) {
-    const reason = reasonIn(text) || `HTTP ${response.status}`;
-    // 504: the store may still keep the lesson. Say that, and do not call it unsaved.
-    const message = response.status === 504 ? reason : `Lesson not saved: ${reason}`;
-    throw fail(message, { status: response.status, url, cause: text });
-  }
-  let data;
-  try {
-    data = JSON.parse(text);
-  } catch (cause) {
-    throw fail('Lesson not saved: the answer is not JSON', { status: response.status, url, cause });
-  }
-  if (!isLessonWritten(data)) throw fail('Lesson not saved: unexpected answer', { status: response.status, url, cause: data });
-  return { lesson: data.lesson, agent: data.agent };
-}
-
-const READ_TIMEOUT_MS = 35000;  // the coordinator gives the store 5 s, or 30 s behind a queued write
-
-const isCount = (n) => Number.isInteger(n) && n >= 0;
-
 // One request, read as JSON. Logs and throws ApiError whose message says why (`what`
 // names the action) and whose status is the HTTP status, 0 for none.
-async function exchange(what, url, init, { keepReason = [] } = {}) {
+// `maybe` is for a write or delete that may still land: with no answer, a timeout or a
+// 504 the message is that sentence or the coordinator's own reason, never "<what>: ...".
+async function exchange(what, url, init, { timeoutMs = READ_TIMEOUT_MS, maybe = '' } = {}) {
   let response;
   try {
-    response = await send(url, { ...init, signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+    response = await send(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   } catch (cause) {
-    throw fail(`${what}: the coordinator did not answer`, { url, cause });
+    throw fail(maybe || `${what}: the coordinator did not answer`, { url, cause });
   }
   let text;
   try {
@@ -81,8 +41,7 @@ async function exchange(what, url, init, { keepReason = [] } = {}) {
   }
   if (!response.ok) {
     const reason = reasonIn(text) || `HTTP ${response.status}`;
-    // A status in keepReason says the call may still have landed: the reason alone, not "<what>: ".
-    const message = keepReason.includes(response.status) ? reason : `${what}: ${reason}`;
+    const message = maybe && response.status === 504 ? reason : `${what}: ${reason}`;
     throw fail(message, { status: response.status, url, cause: text });
   }
   try {
@@ -93,13 +52,30 @@ async function exchange(what, url, init, { keepReason = [] } = {}) {
 }
 
 /**
+ * Ask the coordinator to write a lesson from a run the user upvoted. Logs and throws
+ * ApiError (status: the HTTP status, 0 for none) whose message says why, unless a
+ * lesson was saved or the writer found nothing reusable (lesson null). With no answer,
+ * a timeout or a 504 the lesson may still be saved, and the message says so.
+ * @param {string} runId
+ * @returns {Promise<{lesson: string|null, agent: string}>}
+ */
+export async function writeLesson(runId) {
+  if (typeof runId !== 'string' || !runId) throw fail('Lesson not saved: missing run id');
+  const url = `/lessons/${encodeURIComponent(runId)}`;
+  const { data, status } = await exchange('Lesson not saved', url, { method: 'POST' },
+    { timeoutMs: WRITE_TIMEOUT_MS, maybe: 'the lesson may still be saved' });
+  if (!isLessonWritten(data)) throw fail('Lesson not saved: unexpected answer', { status, url, cause: data });
+  return { lesson: data.lesson, agent: data.agent };
+}
+
+/**
  * One page of the saved lessons, newest first.
  * @param {{limit?: number, offset?: number}} [paging] limit >= 1, offset >= 0; the store bounds them
  * @returns {Promise<{lessons: object[], total: number, limit: number, offset: number}>}
  */
 export async function listLessons({ limit, offset } = {}) {
   for (const [name, value] of [['limit', limit], ['offset', offset]]) {
-    if (value !== undefined && !(isCount(value) && (name !== 'limit' || value >= 1))) {
+    if (value !== undefined && !(count(value) && (name !== 'limit' || value >= 1))) {
       throw fail(`Lessons not loaded: ${name} must be an integer of at least ${name === 'limit' ? 1 : 0}`);
     }
   }
@@ -120,7 +96,7 @@ export async function listLessons({ limit, offset } = {}) {
 export async function deleteLesson(runId) {
   if (typeof runId !== 'string' || !runId) throw fail('Lesson not deleted: missing run id');
   const url = `/lessons/${encodeURIComponent(runId)}`;
-  const { data, status } = await exchange('Lesson not deleted', url, { method: 'DELETE' }, { keepReason: [504] });
+  const { data, status } = await exchange('Lesson not deleted', url, { method: 'DELETE' }, { maybe: 'the lesson may still be deleted' });
   if (!isLessonDeleted(data)) throw fail('Lesson not deleted: unexpected answer', { status, url, cause: data });
   return { deleted: data.deleted };
 }

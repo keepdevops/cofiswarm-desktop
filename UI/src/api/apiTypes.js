@@ -183,7 +183,8 @@ export function isLessonWritten(value) {
     && (value.lesson === null || (typeof value.lesson === 'string' && value.lesson !== ''));
 }
 
-const count = (n) => Number.isInteger(n) && n >= 0;
+/** A non-negative integer. */
+export const count = (n) => Number.isInteger(n) && n >= 0;
 
 /** @returns {value is {run_id: string, prompt: string, lesson: string, ups: number, downs: number, created_at: string}} */
 export function isLessonRow(value) {

@@ -2,7 +2,7 @@
 // The lessons list, fronting the RAG sidecar so the UI talks to one origin (D11):
 //   GET    /api/lessons?limit=&offset=   the sidecar's page, as it sends it:
 //                                        {lessons, total, limit, offset}
-//   DELETE /api/lessons/:run_id          {deleted}  (a count; 0 when there was none)
+//   DELETE /api/lessons/:run_id          {deleted}  (a boolean; false when there was none)
 // limit must be an integer >= 1 and offset >= 0 (400, before any sidecar call); the
 // sidecar enforces the upper bound. A sidecar that is down or fails answers 502 {error}; no answer in time, 504.
 //

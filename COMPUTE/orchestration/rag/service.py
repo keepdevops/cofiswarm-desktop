@@ -1,6 +1,7 @@
 """HTTP sidecar exposing the existing RAG ingest stack to the React UI.
 
-Endpoints (all return JSON, all allow CORS *):
+Endpoints (all return JSON; a request from another origin is refused with a logged 403
+by the origin gate, orchestration/http_cors.py):
     GET    /health                    — pgvector reachability + embedder name
     POST   /ingest-agent              — embed one agent's session response
     GET    /documents[?limit=&offset=&source=] — list source_paths

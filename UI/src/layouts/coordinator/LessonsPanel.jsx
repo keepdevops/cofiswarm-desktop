@@ -35,6 +35,7 @@ export default function LessonsPanel({ onClose }) {
   const [load, setLoad] = useState({ status: 'loading' });
   const [rows, setRows] = useState({});  // run_id -> { status: 'deleting' | 'failed', error }
   const alive = useRef(false);
+  const refetched = useRef(false);  // one refetch per empty page: a store that keeps saying so must not loop
   // Set on every mount: StrictMode mounts, unmounts and remounts in dev.
   useEffect(() => {
     alive.current = true;
@@ -45,6 +46,7 @@ export default function LessonsPanel({ onClose }) {
     setLoad({ status: 'loading' });
     try {
       const page = await listLessons();
+      if (page.lessons.length > 0) refetched.current = false;
       if (alive.current) setLoad({ status: 'ready', lessons: page.lessons, total: page.total });
     } catch (err) {
       console.error('[LessonsPanel] the lessons were not loaded:', err);
@@ -52,9 +54,11 @@ export default function LessonsPanel({ onClose }) {
     }
   }, []);
   useEffect(() => { reload(); }, [reload]);
+  const retry = () => { refetched.current = false; reload(); };
 
   const remove = useCallback(async (runId) => {
     const mark = (state) => alive.current && setRows((r) => ({ ...r, [runId]: state }));
+    refetched.current = false;  // a user action: an emptied page may fetch the next ones
     mark({ status: 'deleting' });
     try {
       await deleteLesson(runId);
@@ -74,7 +78,11 @@ export default function LessonsPanel({ onClose }) {
   const ready = load.status === 'ready';
   // The page is empty but more remain: fetch the next ones.
   const needMore = ready && load.lessons.length === 0 && load.total > 0;
-  useEffect(() => { if (needMore) reload(); }, [needMore, reload]);
+  useEffect(() => {
+    if (!needMore || refetched.current) return;
+    refetched.current = true;
+    reload();
+  }, [needMore, reload]);
   return (
     <section className="cf-lessons" aria-label="Lessons">
       <header className="cf-lessons__head">
@@ -87,7 +95,7 @@ export default function LessonsPanel({ onClose }) {
       {load.status === 'loading' && <p role="status">Loading lessons…</p>}
       {load.status === 'error' && (
         <p className="cf-lessons__error" role="alert">
-          {load.error} <button type="button" onClick={reload}>Retry</button>
+          {load.error} <button type="button" onClick={retry}>Retry</button>
         </p>
       )}
       {ready && load.lessons.length === 0 && <p className="cf-lessons__empty">No lessons yet</p>}

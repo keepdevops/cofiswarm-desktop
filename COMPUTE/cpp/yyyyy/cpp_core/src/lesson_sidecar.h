@@ -6,8 +6,9 @@
 //   GET    /lessons?limit=&offset=  -> {lessons, total, limit, offset}  (the UI's list)
 //   PUT    /lessons/votes  {voter_run_id, lesson_run_ids, verdict}  (D7: idempotent)
 // Never throws. A failure is a Reply with ok() false and `error` saying why; the
-// caller logs it, once, with its own context. Call these only from the lesson
-// worker (lesson_worker.h), with no lock held.
+// caller logs it, once, with its own context. Call the writes (add, remove, votes) only
+// from the lesson worker (lesson_worker.h), with no lock held. list() is a read: the
+// route handler calls it directly, also with no lock held.
 
 #include "json.hpp"
 
