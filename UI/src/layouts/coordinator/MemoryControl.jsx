@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import LessonsPanel from './LessonsPanel';
 
 function recallNotice(rag) {
   if (!rag || rag.requested === false) return '';  // lessons only: recall was not asked for
@@ -25,6 +26,7 @@ function lessonsNotice(rag) {
 
 /** Save, recall and lessons choices for the next prompt, and what the last run used. */
 export default function MemoryControl({ prefs, setPref, unsaved = false, rag = null }) {
+  const [showLessons, setShowLessons] = useState(false);
   const notice = [recallNotice(rag), lessonsNotice(rag)].filter(Boolean).join(' · ');
   return (
     <div className="cf-memory">
@@ -40,8 +42,11 @@ export default function MemoryControl({ prefs, setPref, unsaved = false, rag = n
         <input type="checkbox" checked={prefs.lessons} onChange={(e) => setPref('lessons', e.target.checked)} />
         Use lessons
       </label>
+      <button type="button" className="cf-memory__lessons" aria-expanded={showLessons}
+        onClick={() => setShowLessons((open) => !open)}>Lessons…</button>
       {unsaved && <span className="cf-memory__unsaved" role="alert">This choice will not be remembered</span>}
       <span className="cf-memory__notice" role="status">{notice}</span>
+      {showLessons && <LessonsPanel onClose={() => setShowLessons(false)} />}
     </div>
   );
 }

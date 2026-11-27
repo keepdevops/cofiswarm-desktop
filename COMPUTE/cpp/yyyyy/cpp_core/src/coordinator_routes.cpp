@@ -7,6 +7,7 @@
 #include "coordinator_routes_history_fork.h"
 #include "coordinator_routes_history_update.h"
 #include "coordinator_routes_lessons.h"
+#include "coordinator_routes_lessons_list.h"
 #include "coordinator_routes_outcome.h"
 #include "coordinator_routes_session_export.h"
 
@@ -26,6 +27,7 @@ void register_coordinator_routes(httplib::Server& svr, CoordinatorState& st) {
     register_coordinator_routes_history_update(svr, st);
     register_coordinator_routes_outcome(svr, st);
     register_coordinator_routes_lessons(svr, st);
+    register_coordinator_routes_lessons_list(svr, st);
     register_coordinator_routes_session_export(svr, st);
 #ifdef MATRIX_MLX_NATIVE_COORD
     register_coordinator_routes_mlx(svr, st);

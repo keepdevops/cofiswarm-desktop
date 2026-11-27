@@ -41,8 +41,8 @@ export {
 // The user's verdict on a run (outcomesApi.js)
 export { setRunOutcome } from './outcomesApi';
 
-// A lesson from a run the user upvoted (lessonsApi.js)
-export { writeLesson } from './lessonsApi';
+// Lessons from runs the user upvoted: write, list, delete (lessonsApi.js)
+export { writeLesson, listLessons, deleteLesson } from './lessonsApi';
 
 // Transport: ApiError and its status let callers tell API failures apart.
 export { ApiError, isRefusedStatus } from './httpClient';
