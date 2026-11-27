@@ -177,6 +177,33 @@ export function isRunOutcomeSaved(value) {
     && isVerdict(value.outcome) && isVerdict(value.previous);
 }
 
+/** @returns {value is {lesson: string|null, agent: string}} a lesson written (null: nothing reusable) */
+export function isLessonWritten(value) {
+  return isObject(value) && typeof value.agent === 'string'
+    && (value.lesson === null || (typeof value.lesson === 'string' && value.lesson !== ''));
+}
+
+/** A non-negative integer. */
+export const count = (n) => Number.isInteger(n) && n >= 0;
+
+/** @returns {value is {run_id: string, prompt: string, lesson: string, ups: number, downs: number, created_at: string}} */
+export function isLessonRow(value) {
+  return isObject(value) && typeof value.run_id === 'string' && value.run_id !== ''
+    && typeof value.prompt === 'string' && typeof value.lesson === 'string' && value.lesson !== ''
+    && count(value.ups) && count(value.downs) && typeof value.created_at === 'string';
+}
+
+/** @returns {value is {lessons: object[], total: number, limit: number, offset: number}} one page of lessons */
+export function isLessonPage(value) {
+  return isObject(value) && Array.isArray(value.lessons) && value.lessons.every(isLessonRow)
+    && count(value.total) && count(value.limit) && count(value.offset);
+}
+
+/** @returns {value is {deleted: boolean}} the store says whether a lesson was removed */
+export function isLessonDeleted(value) {
+  return isObject(value) && typeof value.deleted === 'boolean';
+}
+
 /** @returns {value is {tuned: object, landing_gb: number, band: string, reason: string}} */
 export function isAutotunePlan(value) {
   return isObject(value) && isObject(value.tuned) && finite(value.landing_gb)

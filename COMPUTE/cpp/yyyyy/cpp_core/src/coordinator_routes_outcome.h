@@ -4,13 +4,17 @@
 // Records a thumbs up or down on a run; null clears it. Answers
 //   200 { ok, run_id, outcome, previous }  (verdicts, or null)
 //   400 naming the field, 404 for an unknown run_id, 500 if it was not saved.
+//   409 when a test verdict would replace or clear the user's (D10).
 // `previous` is exactly the verdict this vote replaced: reading it, writing the
 // new one and saving are one critical section, undone if the save fails.
+// Once saved, the run's lesson and the credit of the lessons it used are updated
+// off the request (lesson_sync.h): a slow or down sidecar never delays the answer.
 
 #include "coordinator_history_save.h"
 #include "http_body.h"
 #include "httplib.h"
 #include "json.hpp"
+#include "lesson_sync.h"
 #include "run_outcome.h"
 
 #include <chrono>
@@ -23,10 +27,12 @@ namespace outcome_route {
 inline history_save::Result record(CoordinatorState& st, const std::string& run_id,
                                    const nlohmann::json& body, nlohmann::json& previous) {
     return history_save::change_entry(st, run_id, "history/outcome", [&](nlohmann::json& entry) {
+        if (run_outcome::overrides_user(entry, body)) return false;  // D10
         // Taken under the lock, so `at` follows the order votes were applied in.
         const long long now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::system_clock::now().time_since_epoch()).count();
         previous = run_outcome::apply(entry, body, now_ms);
+        return true;
     });
 }
 
@@ -57,9 +63,14 @@ inline void register_coordinator_routes_outcome(httplib::Server& svr, Coordinato
             case history_save::Result::SaveFailed:
                 std::cerr << "❌ [history/outcome] " << shown << " not saved; vote undone" << std::endl;
                 return fail(500, "outcome not saved: history could not be written");
+            case history_save::Result::Refused:
+                std::cout << "[history/outcome] " << shown << " refused: a test verdict never replaces the user's"
+                          << std::endl;
+                return fail(409, "a test verdict never replaces or clears the user's");
             case history_save::Result::Saved:
                 break;
             }
+            lesson_sync::after_vote(st, run_id, body["verdict"]);
             std::cout << "[history/outcome] " << shown << " " << previous.dump() << " -> "
                       << body["verdict"].dump() << std::endl;
             res.set_content(nlohmann::json{{"ok", true}, {"run_id", run_id},

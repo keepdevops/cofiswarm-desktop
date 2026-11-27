@@ -26,6 +26,13 @@ std::vector<const Agent*> recipients(const std::vector<Agent>& agents, const std
  *  prompt, at most rag::kContextBlockChars. 0 when that is too little to be useful. */
 size_t max_chars(const std::vector<const Agent*>& recipients, const std::string& prompt);
 
+/** The room the RAG block gets after the lessons block, which goes first: 0 when
+ *  what is left is too little to be useful. */
+inline size_t after_lessons(size_t room, size_t lessons_chars) {
+    const size_t left = room > lessons_chars ? room - lessons_chars : 0;
+    return left >= kMinUsefulChars ? left : 0;
+}
+
 /** wrap(with_block), or wrap(prompt) (logged) when the agent's role and the wrapped
  *  prompt together would overflow its slot or be cut by its max_input_tokens. The cap
  *  above cannot know what a stage adds: earlier output and scaffolding. */

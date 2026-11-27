@@ -13,7 +13,7 @@ from typing import AsyncIterator
 
 from backends.base import GenerateRequest
 from .base import Event, ModeContext, OrchestrationMode
-from ._helpers import clamp_text, prompt_room, rag_xml, render_prompt
+from ._helpers import clamp_text, prompt_room, recalled_block, render_prompt
 from ._helpers.roles import pick_roles
 
 logger = logging.getLogger(__name__)
@@ -38,7 +38,7 @@ class TreeOfThoughtMode(OrchestrationMode):
         scorer_cfg = ctx.agent(scorer_id)
         gen_backend = ctx.backend_for(gen_id)
         scorer_backend = ctx.backend_for(scorer_id)
-        rag_block = rag_xml(ctx.params.get("rag_context") or [])
+        rag_block = recalled_block(ctx.params)
 
         # `prefix` is the winning branch so far and grows at every level, so the
         # prompt is unbounded in `depth`. Keep the TAIL: the most recent

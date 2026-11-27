@@ -26,17 +26,26 @@ struct DispatchRequest {
     double      kv_pressure      = 0.0;  // 0–1; sent by frontend from kvReadings
     bool        rag_rerank       = false;
     bool        save_to_rag      = true;  // per-session opt-out of RAG ingest
+    bool        use_lessons      = false; // lessons from earlier accepted runs
+    // Answered with earlier context or as a quality pass (is_followup_run), set by the
+    // route after continue_session; not the request's followup flag. Gets no lessons.
+    bool        followup_run     = false;
 };
 
 struct RagResult {
-    std::string rag_block;  // recalled text for the agents, never part of the prompt
-    json        rag_meta = json::object();
+    std::string rag_block;      // recalled text for the agents, never part of the prompt
+    std::string lessons_block;  // lessons for the same agents; goes before rag_block
+    json        rag_meta = json::object();  // "lessons": [run_id] when lessons were asked for
+
+    /** What the agents get in front of the prompt: lessons, then recalled answers. */
+    std::string agent_block() const { return lessons_block + rag_block; }
 };
 
 DispatchRequest dispatch_parse_request(const json& body);
 
 // Retrieves for req.prompt and renders what fits beside req.effective_prompt in the
-// smallest of `agents` that will get it. Never throws: a failure is logged and
+// smallest of `agents` that will get it: lessons first (use_lessons), then RAG hits
+// (use_rag) in the room the lessons leave. Never throws: a failure is logged and
 // reported in rag_meta, and the run goes on without recall.
 RagResult dispatch_build_rag(const DispatchRequest& req, CoordinatorState& st,
                              const std::vector<Agent>& agents, const std::string& mode,

@@ -9,6 +9,7 @@ export function buildStreamBody(prompt, temperature, opts = {}, extra = {}) {
   if (opts.qualityPass) body.quality_pass = true;
   if (opts.contextPolicy) body.context_policy = opts.contextPolicy;
   if (opts.useRag) body.use_rag = true;
+  if (opts.useLessons) body.use_lessons = true;
   if (opts.ragTopK) body.rag_top_k = opts.ragTopK;
   if (typeof opts.ragMinScore === 'number' && Number.isFinite(opts.ragMinScore))
     body.rag_min_score = opts.ragMinScore;

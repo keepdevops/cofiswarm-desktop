@@ -6,7 +6,7 @@ from typing import AsyncIterator
 
 from backends.base import GenerateRequest
 from .base import Event, ModeContext, OrchestrationMode
-from ._helpers import clamp_text, fit_sections, prompt_room, rag_xml, render_prompt
+from ._helpers import clamp_text, fit_sections, prompt_room, recalled_block, render_prompt
 from ._helpers.roles import pick_roles
 from ._helpers.verdict import is_ship
 
@@ -32,7 +32,7 @@ class CriticDebateMode(OrchestrationMode):
         gen_backend = ctx.backend_for(gen_id)
         critic_backend = ctx.backend_for(critic_id)
 
-        rag_block = rag_xml(ctx.params.get("rag_context") or [])
+        rag_block = recalled_block(ctx.params)
         current: str = ""
         critique: str = ""
         for round_idx in range(1, max_rounds + 1):

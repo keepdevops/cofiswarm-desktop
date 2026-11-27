@@ -48,6 +48,16 @@ inline nlohmann::json verdict_of(const nlohmann::json& entry) {
     return *v;
 }
 
+// D10: whether a checked body is a test verdict that would replace or clear the
+// user's. A clear without a source is the user's own.
+inline bool overrides_user(const nlohmann::json& entry, const nlohmann::json& body) {
+    const auto source = body.find("source");
+    if (source == body.end() || *source != "test" || verdict_of(entry).is_null()) return false;
+    const auto& outcome = entry.at(kKey);
+    const auto by = outcome.find("source");
+    return by != outcome.end() && *by == "user";
+}
+
 // Apply a checked body to a history entry; returns the verdict it replaced.
 inline nlohmann::json apply(nlohmann::json& entry, const nlohmann::json& body, long long now_ms) {
     nlohmann::json previous = verdict_of(entry);

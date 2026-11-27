@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { isRefusedStatus, setRunOutcome } from '../../api/client';
+import { dropLesson, startLesson, useLessonNote } from './replyLessons';
 import './ReplyOutcome.css';
 
 // Votes being saved, by run id. They outlive their buttons: switching session or
@@ -15,7 +16,8 @@ const failureKind = (err) => {
   return isRefusedStatus(err?.status) ? 'refused' : 'unknown';
 };
 
-function startSave(runId, verdict, before) {
+// withLesson: write a lesson once this upvote is stored (Lessons on).
+function startSave(runId, verdict, before, withLesson) {
   const save = { verdict, listeners: new Set() };
   failures.delete(runId);
   save.done = setRunOutcome(runId, verdict).then(
@@ -25,6 +27,7 @@ function startSave(runId, verdict, before) {
           console.error(`ReplyOutcome: reporting the vote on ${runId} failed:`, err);
         }
       });
+      if (withLesson && outcome === 'up') startLesson(runId);
       return { kind: 'saved', verdict };
     },
     (err) => {
@@ -43,15 +46,17 @@ const FAILED_TEXT = {
   unknown: '⚠ Unconfirmed, click again',
   gone: '⚠ This run is no longer in history',
 };
+const LESSON_TEXT = { saving: 'Saving lesson…', saved: 'Lesson saved', none: 'Nothing reusable' };
 const BUTTONS = [['up', 'Good answer', '👍'], ['down', 'Bad answer', '👎']];
 
-function Votes({ runId, verdict, onChange }) {
+function Votes({ runId, verdict, lessons, onChange }) {
   const [save, setSave] = useState(() => inFlight.get(runId) ?? null);
   // How the last save ended: { kind, verdict }. It holds only while the stored verdict
   // is the one it left, so it is never shown beside a vote that changed since, and a
   // retry always sends the verdict that failed.
   const [result, setResult] = useState(() => failures.get(runId) ?? null);
   const clickedRef = useRef(null);
+  const lesson = useLessonNote(runId);
 
   useEffect(() => {
     if (!save) return undefined;
@@ -70,7 +75,8 @@ function Votes({ runId, verdict, onChange }) {
 
   useEffect(() => {
     setResult((note) => (note && note.verdict !== verdict ? null : note));
-  }, [verdict]);
+    if (verdict !== 'up') dropLesson(runId); // a lesson note belongs to the upvote it followed
+  }, [verdict, runId]);
 
   // Disabling the focused button drops keyboard focus; give it back.
   useEffect(() => {
@@ -82,11 +88,13 @@ function Votes({ runId, verdict, onChange }) {
   const vote = (next, button) => {
     clickedRef.current = document.activeElement === button ? button : null;
     setResult(null);
-    setSave(inFlight.get(runId) ?? startSave(runId, next, verdict));
+    setSave(inFlight.get(runId) ?? startSave(runId, next, verdict, Boolean(lessons) && next === 'up'));
   };
 
   const note = !save && result?.verdict === verdict ? result.kind : null;
   const shown = save ? save.verdict : verdict;
+  const lessonNote = !save && verdict === 'up' ? lesson : null;
+  const status = save ? 'Saving…' : LESSON_TEXT[lessonNote?.kind] ?? (note === 'saved' ? 'Saved' : '');
   return (
     <div className="cf-outcome">
       {BUTTONS.map(([value, name, icon]) => (
@@ -96,11 +104,12 @@ function Votes({ runId, verdict, onChange }) {
           <span aria-hidden="true">{icon}</span>
         </button>
       ))}
-      <span className="cf-outcome__note" role="status">
-        {save ? 'Saving…' : note === 'saved' ? 'Saved' : ''}
-      </span>
+      <span className="cf-outcome__note" role="status">{status}</span>
       {FAILED_TEXT[note] && (
         <span className="cf-outcome__note cf-outcome__note--error" role="alert">{FAILED_TEXT[note]}</span>
+      )}
+      {lessonNote?.kind === 'error' && (
+        <span className="cf-outcome__note cf-outcome__note--error" role="alert">⚠ {lessonNote.message}</span>
       )}
     </div>
   );
@@ -108,12 +117,13 @@ function Votes({ runId, verdict, onChange }) {
 
 /**
  * Thumbs for one stored run. `onChange(runId, verdict)` is called once the vote
- * is stored, even if the reply is no longer shown. Keyed by run, because a
- * message slot can be reused for another session's run.
+ * is stored, even if the reply is no longer shown. With `lessons` (the Lessons
+ * toggle), a stored upvote also writes a lesson and says how that went. Keyed by
+ * run, because a message slot can be reused for another session's run.
  */
-function ReplyOutcome({ runId, verdict = null, onChange }) {
+function ReplyOutcome({ runId, verdict = null, lessons = false, onChange }) {
   if (!runId) return null;
-  return <Votes key={runId} runId={runId} verdict={verdict} onChange={onChange} />;
+  return <Votes key={runId} runId={runId} verdict={verdict} lessons={lessons} onChange={onChange} />;
 }
 
 export default React.memo(ReplyOutcome);

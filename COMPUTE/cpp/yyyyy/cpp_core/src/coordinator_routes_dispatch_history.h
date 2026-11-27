@@ -34,6 +34,7 @@ inline void dispatch_write_history(
     if (envelope.contains("mode")) r.entry_mode = envelope["mode"];
     if (!envelope.value("final", json()).is_null()) r.final = envelope["final"];
     if (envelope.contains("meta")) r.meta = envelope["meta"];
+    r.lessons = lessons_in_meta(r.meta);  // "_meta.lessons": the ids only, as rendered
     r.session_extra = {
         {"effective_prompt", effective_prompt},
         {"followup",         followup},

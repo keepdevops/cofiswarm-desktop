@@ -64,6 +64,16 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
             return refuse("'temperature' must be a number");
         if (body.contains("save_to_rag") && !body["save_to_rag"].is_null() && !body["save_to_rag"].is_boolean())
             return refuse("'save_to_rag' must be a boolean");
+        // The run ids of the lessons a Python-mode run was given (history "_meta.lessons").
+        std::vector<std::string> lessons;
+        if (body.contains("lessons") && !body["lessons"].is_null()) {
+            if (!body["lessons"].is_array()) return refuse("'lessons' must be a list of run ids");
+            for (const auto& id : body["lessons"]) {
+                if (!id.is_string() || id.get<std::string>().empty())
+                    return refuse("'lessons' must be a list of non-empty run ids");
+                lessons.push_back(id.get<std::string>());
+            }
+        }
         auto str = [&body](const char* k) {
             return body.contains(k) && body[k].is_string() ? body[k].get<std::string>() : std::string();
         };
@@ -88,6 +98,7 @@ void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st
             if (r.session_id.empty()) r.session_id = session_new_id("sess");
             r.save_to_rag  = !(body.contains("save_to_rag") && body["save_to_rag"] == false);
             r.run_id       = session_new_id("run");
+            r.lessons      = std::move(lessons);  // empty: no "_meta.lessons"
             const std::string run_id = r.run_id;
             json entry = run_history_entry(r);
             entry["_orchestrate"] = true;

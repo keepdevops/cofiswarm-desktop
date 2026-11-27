@@ -97,6 +97,13 @@ export function runOrchestrateStream({
           } else if (ragOpts.useRag) {
             // Asked for and not used; rag_reason says why, when it was not a plain miss.
             ragMeta = { requested: true, used: false, hits: [], reason: data?.meta?.rag_reason };
+          } else if (ragOpts.useLessons) {
+            ragMeta = { requested: false, used: false, hits: [] };
+          }
+          if (ragMeta && ragOpts.useLessons) {
+            const lessons = data?.meta?.lessons;
+            ragMeta.lessons = Array.isArray(lessons) ? lessons : [];
+            if (typeof data?.meta?.lessons_reason === 'string') ragMeta.lessons_reason = data.meta.lessons_reason;
           }
           setLastMeta({
             mode: orchestrateMode, ...(data?.meta || {}), runMark,
@@ -105,12 +112,16 @@ export function runOrchestrateStream({
           });
           setLoading(false);
           cancelRef.current = null;
+          const lessonIds = (ragMeta?.lessons || []).filter((id) => typeof id === 'string' && id);
           saveOrchestrateHistory({
             prompt,
             result: resultText || '',
             mode: orchestrateMode,
             sessionId: data?.session_id || '',
             saveToRag: ragOpts.saveToRag,
+            // History "_meta.lessons", as the coordinator's own routes record it. Only
+            // well-formed ids: the coordinator refuses the whole save for a bad one.
+            ...(lessonIds.length ? { lessons: lessonIds } : {}),
           }).then(({ runId, sessionId, status }) => {
             runMark.runId = runId;
             // On this run only, never the current session: the next prompt does not follow it.

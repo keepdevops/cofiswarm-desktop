@@ -244,7 +244,8 @@ export default function Workspace({
             graphStop={hiddenLive ? null : lastMeta?.graphStop}
           />
           <WorkspaceMessages messages={messages} awaiting={awaiting} liveText={liveText}
-            onEdit={editMessage} onOutcome={noteOutcome} bodyRef={bodyRef} onScroll={onBodyScroll} />
+            onEdit={editMessage} onOutcome={noteOutcome} lessons={memoryPrefs.lessons}
+            bodyRef={bodyRef} onScroll={onBodyScroll} />
           <div className="cf-composer">
             <input className="cf-input cf-composer__input" placeholder="Ask the coordinator team anything…"
               value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} />

@@ -20,6 +20,7 @@
 #include <iostream>
 #include <string>
 #include <utility>
+#include <vector>
 
 struct RunRecord {
     nlohmann::json agents = nlohmann::json::object();  // agent name -> output
@@ -36,11 +37,25 @@ struct RunRecord {
     nlohmann::json shown = nullptr;
     bool stopped = false;  // the user stopped it: history "_stopped", never session context
     // A follow-up of a session with a run, its context dropped for lack of room or not, or a
-    // quality pass (is_followup_run): history "_followup" only.
+    // quality pass (is_followup_run): history "_followup" only, true or false.
     bool followup = false;
     bool save_to_rag = true;  // false: the user turned "Save answers" off for this run
     nlohmann::json session_extra = nlohmann::json::object();  // merged into the session run
+    // The run ids of the lessons the agents were given: history "_meta.lessons" only,
+    // never the lesson text and never the session run.
+    std::vector<std::string> lessons;
 };
+
+/** The lesson ids a run's rag meta says were rendered ("rag": {"lessons": [...]}). */
+inline std::vector<std::string> lessons_in_meta(const nlohmann::json& meta) {
+    std::vector<std::string> out;
+    if (!meta.is_object() || !meta.contains("rag") || !meta["rag"].is_object()) return out;
+    const auto& rag = meta["rag"];
+    if (!rag.contains("lessons") || !rag["lessons"].is_array()) return out;
+    for (const auto& id : rag["lessons"])
+        if (id.is_string()) out.push_back(id.get<std::string>());
+    return out;
+}
 
 /** Answers the user opted out of saving, or of a run they stopped: never in RAG. */
 inline bool run_kept_out_of_rag(const RunRecord& r) { return !r.save_to_rag || r.stopped; }
@@ -54,9 +69,14 @@ inline nlohmann::json run_history_entry(const RunRecord& r) {
     if (!r.final.is_null())      entry["_final"] = r.final;
     if (!r.entry_mode.is_null()) entry["_mode"]  = r.entry_mode;
     if (!r.meta.is_null())       entry["_meta"]  = r.meta;
+    if (!r.lessons.empty()) {  // streamed runs have no _meta: it holds the lessons alone
+        if (!entry.contains("_meta") || !entry["_meta"].is_object()) entry["_meta"] = nlohmann::json::object();
+        entry["_meta"]["lessons"] = r.lessons;
+    }
     if (r.shown.is_object() && !r.shown.empty()) entry["_shown"] = r.shown;
     if (r.stopped)               entry["_stopped"] = true;
-    if (r.followup)              entry["_followup"] = true;  // absent = not one
+    // Always written: an entry without it was made before lessons existed (they refuse it).
+    entry["_followup"] = r.followup;
     if (run_kept_out_of_rag(r))  entry["_save_to_rag"] = false;  // absent = saved
     entry["_session_id"] = r.session_id;
     entry["_run_id"]     = r.run_id;
