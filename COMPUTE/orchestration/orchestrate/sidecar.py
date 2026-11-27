@@ -103,7 +103,14 @@ def load_startup_roster() -> Roster:
         except (OSError, ValueError, RuntimeError) as exc:
             logger.error("orch-sidecar: unusable %s: %s", path, exc)
     swarm = load_deployed_swarm()
-    return Roster(swarm, _build_backends(swarm))
+    try:
+        return Roster(swarm, _build_backends(swarm))
+    except RuntimeError as exc:
+        # swarm-config.json carries no ports; only the proxy's active config
+        # does. Stay up and refuse requests: refresh_roster loads the active
+        # config (and clears the error) as soon as the proxy writes it.
+        logger.error("orch-sidecar: %s; waiting for the proxy to write %s", exc, path)
+        return Roster(swarm, {}, error=f"{exc}; waiting for the proxy to write {path}")
 
 
 async def refresh_roster(app) -> None:
