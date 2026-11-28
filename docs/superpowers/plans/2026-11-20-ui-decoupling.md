@@ -10,6 +10,8 @@
 
 **Spec:** this conversation (2026-11-20): "the presentation layer is supposed to not be tightly coupled to anything". Evidence: 20 UI files carry engine knowledge; risk, auto-tune and backend/model rules exist in JS and again in the proxy, and the two disagreed live (UI 31.5 GB vs proxy 8.9 GB weights + 1.6 GB KV of a 28.1 GB pool).
 
+**Status: done** (2026-11-27). On `main-1` at `39384bf`, the squash of PR #229. Phases 1–3 were already on `main-1`. The full suite passed on this tree. The two items under "Out of scope" are still open.
+
 ## Global Constraints
 
 - One PR per phase, branch off `main-1`; each phase ships working software on its own.
@@ -33,6 +35,8 @@
 
 ## Phase 1 — Backend/model rule lives in the proxy (PR 1)
 
+Landed: PR #212, merge `67bb840`.
+
 ### Task 1: Pure backend/model check
 
 **Files:**
@@ -45,10 +49,10 @@
   - `problem`: `""` unless `model` contains `/`; `mlx`/`vllm` + `.gguf` (case-insensitive) → `"MLX loads a model directory, not a .gguf file."` / `"vLLM loads a model directory, not a .gguf file."`; `llama` + not `.gguf` → `"llama.cpp loads a .gguf file, not a model directory."`
   - `roster_problems`: array of `{"agent": <name>, "field": "model", "message": <problem>}`, one per failing agent, roster order.
 
-- [ ] **Step 1: Write the failing test** — `// SOURCES:` none. CHECKs: the three messages above; `problem("mlx","Phi-4-mini")==""`; `problem("llama","/m/x.GGUF")==""`; `effective_backend({{"backend","llama"},{"engine","mlx"}})=="llama"`; `effective_backend({})=="llama"`; `roster_problems` on 3 agents (one mlx+gguf) returns exactly one entry with `agent`, `field`, `message`.
-- [ ] **Step 2:** `bash TESTS/compute/cpp/one.sh test_backend_model_check` → BUILD FAILED (header missing).
-- [ ] **Step 3:** Implement the header.
-- [ ] **Step 4:** Same command → `test_backend_model_check: N passed, 0 failed`.
+- [x] **Step 1: Write the failing test** — `// SOURCES:` none. CHECKs: the three messages above; `problem("mlx","Phi-4-mini")==""`; `problem("llama","/m/x.GGUF")==""`; `effective_backend({{"backend","llama"},{"engine","mlx"}})=="llama"`; `effective_backend({})=="llama"`; `roster_problems` on 3 agents (one mlx+gguf) returns exactly one entry with `agent`, `field`, `message`.
+- [x] **Step 2:** `bash TESTS/compute/cpp/one.sh test_backend_model_check` → BUILD FAILED (header missing).
+- [x] **Step 3:** Implement the header.
+- [x] **Step 4:** Same command → `test_backend_model_check: N passed, 0 failed`.
 
 ### Task 2: Plan reports problems, configure enforces them
 
@@ -61,10 +65,10 @@
 - Consumes: `backend_model_check::roster_problems`.
 - Produces: plan body `{"status":"plan","servers":[…],"stop":[…],"problems":[…]}` (`problems` always present, `[]` when clean). `/api/configure` with problems → HTTP 422 `{"error": "<agent>: <message>; …", "problems": […]}`, logged `[Configure] refused: …`, nothing killed or spawned.
 
-- [ ] **Step 1: Write the failing tests** — `test_plan_lists_problems`: roster with `foreman` `backend:"mlx"`, model `/m/x.gguf` → 200, `problems == [{"agent":"foreman","field":"model","message":"MLX loads a model directory, not a .gguf file."}]`. `test_configure_refuses_problems`: same roster to `/api/configure` → 422, `problems` equal, and `/api/configure/status` unchanged. `test_plan_on_dead_ports_is_fast`: clean roster on ports 13990–13992 → answers in < 3 s.
-- [ ] **Step 2:** `conda run -n vllm-env python -m pytest -q TESTS/contract/python/test_configure_problems.py` → FAIL (`problems` key missing).
-- [ ] **Step 3:** In `proxy_configure_plan`, compute `roster_problems(agents)` after `check_and_normalize`, include it in the 200 body. In `proxy_configure`, call it at the same point and return 422 before `compute_diff`.
-- [ ] **Step 4:** Same command → 3 passed; full `TESTS/run.sh` green.
+- [x] **Step 1: Write the failing tests** — `test_plan_lists_problems`: roster with `foreman` `backend:"mlx"`, model `/m/x.gguf` → 200, `problems == [{"agent":"foreman","field":"model","message":"MLX loads a model directory, not a .gguf file."}]`. `test_configure_refuses_problems`: same roster to `/api/configure` → 422, `problems` equal, and `/api/configure/status` unchanged. `test_plan_on_dead_ports_is_fast`: clean roster on ports 13990–13992 → answers in < 3 s.
+- [x] **Step 2:** `conda run -n vllm-env python -m pytest -q TESTS/contract/python/test_configure_problems.py` → FAIL (`problems` key missing).
+- [x] **Step 3:** In `proxy_configure_plan`, compute `roster_problems(agents)` after `check_and_normalize`, include it in the 200 body. In `proxy_configure`, call it at the same point and return 422 before `compute_diff`.
+- [x] **Step 4:** Same command → 3 passed; full `TESTS/run.sh` green.
 
 ### Task 3: UI renders the proxy's problems; JS rule deleted
 
@@ -79,15 +83,17 @@
 - Consumes: `planConfigure(agents) -> Promise<{servers, stop, problems}>` from `api/client.js`.
 - Produces: `BackendMismatchNotice` props unchanged (`problems: {agent, message}[]`), so its markup does not move.
 
-- [ ] **Step 1:** Rewrite the four tests: fake plan returns one `problems` entry → modal shows its `message` and disables Save; Launch shows the notice and posts nothing to `/api/configure`; fake plan with `problems: []` → no notice. Plus `isConfigurePlan` rejects `problems: [{agent: 1}]`.
-- [ ] **Step 2:** `npx vitest run --project presentation TESTS/presentation` → the rewritten tests FAIL.
-- [ ] **Step 3:** Wire problems from `planConfigure`; delete the JS rule functions; `grep -rn "\.gguf" UI/src` returns no decision logic (labels only).
-- [ ] **Step 4:** vitest green, `npm run lint` clean, `python3 TESTS/contract/python/test_ui_answer_shapes.py` path via `TESTS/run.sh contract` green (fake and real plan shapes match).
-- [ ] **Step 5: Commit + PR** — branch `refactor/ui-backend-check-server`; commit only `COMPUTE/…/backend_model_check.h`, the two proxy files and the `UI/src` files; message "Move the backend/model check to the proxy". Live check per the `verify` skill: in the Configure page switch the engine to MLX, confirm the refusal text comes from the proxy (network tab: `/api/configure/plan` → `problems`).
+- [x] **Step 1:** Rewrite the four tests: fake plan returns one `problems` entry → modal shows its `message` and disables Save; Launch shows the notice and posts nothing to `/api/configure`; fake plan with `problems: []` → no notice. Plus `isConfigurePlan` rejects `problems: [{agent: 1}]`.
+- [x] **Step 2:** `npx vitest run --project presentation TESTS/presentation` → the rewritten tests FAIL.
+- [x] **Step 3:** Wire problems from `planConfigure`; delete the JS rule functions; `grep -rn "\.gguf" UI/src` returns no decision logic (labels only).
+- [x] **Step 4:** vitest green, `npm run lint` clean, `python3 TESTS/contract/python/test_ui_answer_shapes.py` path via `TESTS/run.sh contract` green (fake and real plan shapes match).
+- [x] **Step 5: Commit + PR** — branch `refactor/ui-backend-check-server`; commit only `COMPUTE/…/backend_model_check.h`, the two proxy files and the `UI/src` files; message "Move the backend/model check to the proxy". Live check per the `verify` skill: in the Configure page switch the engine to MLX, confirm the refusal text comes from the proxy (network tab: `/api/configure/plan` → `problems`).
 
 ---
 
 ## Phase 2 — Memory risk comes from the proxy's budget (PR 2)
+
+Landed: PR #213, merge `f48350a`.
 
 ### Task 4: Plan returns a `budget` block
 
@@ -102,10 +108,10 @@
   `{"band":"low"|"medium"|"high","host_known":bool,"tight_pool":"vram"|"ram","projected_gb":double,"budget_gb":double,"pools":{<name>:{"usable_gb","weights_gb","kv_gb"}},"groups":[{"port","pool","weights_gb","kv_gb","ctx","requested_ctx","shrunk","note"}]}`.
   Band on the tightest known pool: `projected = weights + kv + reserved`, `ratio = projected / usable`; `high` if > 0.92, `medium` if > 0.78, else `low` (the UI's `RAM_BLOCK_RATIO` / `RAM_WARN_RATIO`). No known pool → `host_known:false`, band `low`.
 
-- [ ] **Step 1:** C++ test: pools vram usable 28.1 GB; groups summing 8.9 GB weights + 1.6 GB KV → band `low`, `projected_gb` 10.5 (±0.05); 22 GB + 2 GB → `medium`; 26.5 GB → `high`; unknown pools → `host_known` false. Contract test: plan for the stock roster carries `budget.band` in {low, medium, high} and one `groups` entry per server port.
-- [ ] **Step 2:** Run both → FAIL.
-- [ ] **Step 3:** Implement `report`; keep `proxy_memory_budget_apply.cpp` under 300 LOC (split the new accessor into `proxy_memory_budget_plan.cpp` if needed, adding it to `ccc_scripts/yyyyy/native-sources.list`).
-- [ ] **Step 4:** Both green; full suite green.
+- [x] **Step 1:** C++ test: pools vram usable 28.1 GB; groups summing 8.9 GB weights + 1.6 GB KV → band `low`, `projected_gb` 10.5 (±0.05); 22 GB + 2 GB → `medium`; 26.5 GB → `high`; unknown pools → `host_known` false. Contract test: plan for the stock roster carries `budget.band` in {low, medium, high} and one `groups` entry per server port.
+- [x] **Step 2:** Run both → FAIL.
+- [x] **Step 3:** Implement `report`; keep `proxy_memory_budget_apply.cpp` under 300 LOC (split the new accessor into `proxy_memory_budget_plan.cpp` if needed, adding it to `ccc_scripts/yyyyy/native-sources.list`).
+- [x] **Step 4:** Both green; full suite green.
 
 ### Task 5: UI preview hook and panels render `budget`
 
@@ -121,15 +127,17 @@
 - Consumes: `planConfigure(agents)`; Task 4's `budget` shape.
 - Produces: `useConfigurePreview` (Phase 1's modal/Launch problems switch to it here).
 
-- [ ] **Step 1:** Tests: two edits within 300 ms → one request; a slow first answer arriving after the second is ignored; proxy unreachable → `{error:"Cannot reach the proxy…", preview:null}` and Launch disabled; 422 with `budget` → panel shows `HIGH` and the group rows; `band:"medium"` → `MEDIUM` label and hint.
-- [ ] **Step 2:** vitest → FAIL.
-- [ ] **Step 3:** Implement; `grep -rn "computeRiskEstimate\|kvGbPer1kTokens\|RAM_WARN_RATIO" UI/src` → no hits.
-- [ ] **Step 4:** vitest, lint, contract suite green.
-- [ ] **Step 5: Commit + PR** — branch `refactor/ui-risk-from-proxy`; "Show the proxy's memory budget instead of a UI estimate". Live check: Configure page band and GB match the proxy's `[Budget]` log lines for the same roster.
+- [x] **Step 1:** Tests: two edits within 300 ms → one request; a slow first answer arriving after the second is ignored; proxy unreachable → `{error:"Cannot reach the proxy…", preview:null}` and Launch disabled; 422 with `budget` → panel shows `HIGH` and the group rows; `band:"medium"` → `MEDIUM` label and hint.
+- [x] **Step 2:** vitest → FAIL.
+- [x] **Step 3:** Implement; `grep -rn "computeRiskEstimate\|kvGbPer1kTokens\|RAM_WARN_RATIO" UI/src` → no hits.
+- [x] **Step 4:** vitest, lint, contract suite green.
+- [x] **Step 5: Commit + PR** — branch `refactor/ui-risk-from-proxy`; "Show the proxy's memory budget instead of a UI estimate". Live check: Configure page band and GB match the proxy's `[Budget]` log lines for the same roster.
 
 ---
 
 ## Phase 3 — Auto-tune runs in the proxy (PR 3)
+
+Landed: `7d7e004`, included in PR #213.
 
 ### Task 6: Pure auto-tune on the memory budget
 
@@ -143,10 +151,10 @@
   `{"tuned": {<agent>: {"context"?: int, "model"?: string}}, "landing_gb": double, "band": string, "reason": string}`.
   `fit`: lower contexts first (never below 1024, round down to 256, skip `context_pinned` agents), then swap a group to the next smaller model of the same backend (skip embedding models: same regex as `coordinatorAutotuneModels.js` `EMBEDDING_MODEL_RE`) until band ≤ `medium` threshold (0.78). `fill`: give agents with no context the largest context that keeps the band `low`. `reason` is `""` or one of `"already within budget"`, `"no smaller model"`, `"no agents left in the plan"`, `"map not in yet"` (the UI's existing strings).
 
-- [ ] **Step 1:** Tests port the cases in `TESTS/presentation/coordinatorAutotune*.test.js` to C++ (same rosters, same expected `tuned` maps), plus: pinned agent untouched; already-low roster → `reason` "already within budget" and empty `tuned`; only-embedding smaller models → "no smaller model".
-- [ ] **Step 2:** `one.sh test_proxy_autotune` → FAIL.
-- [ ] **Step 3:** Implement (split context pass and model pass into two functions to stay under 300 LOC).
-- [ ] **Step 4:** Green.
+- [x] **Step 1:** Tests port the cases in `TESTS/presentation/coordinatorAutotune*.test.js` to C++ (same rosters, same expected `tuned` maps), plus: pinned agent untouched; already-low roster → `reason` "already within budget" and empty `tuned`; only-embedding smaller models → "no smaller model".
+- [x] **Step 2:** `one.sh test_proxy_autotune` → FAIL.
+- [x] **Step 3:** Implement (split context pass and model pass into two functions to stay under 300 LOC).
+- [x] **Step 4:** Green.
 
 ### Task 7: Endpoint and UI switch
 
@@ -157,12 +165,14 @@
 - Delete: `coordinatorAutotune.js`, `coordinatorAutotuneModels.js`, `coordinatorAutotuneKeys.js` (keep only what `useAutotune` needs to detect a stale plan: a signature of the draft it was requested for)
 - Modify: `TESTS/presentation/fakes/stack.js`; Test: rewrite `useAutotune` tests; contract test `test_autotune_endpoint.py` (stock roster → 200 with `tuned` object and `band`)
 
-- [ ] **Step 1–4:** failing tests → implement → green (as in Tasks 2 and 5).
-- [ ] **Step 5: Commit + PR** — branch `refactor/autotune-in-proxy`; "Run auto-tune in the proxy". Live check: Auto-tune button proposes the same swap the old UI did for today's roster (qwen group → Phi-4-mini), with landing GB from the proxy.
+- [x] **Step 1–4:** failing tests → implement → green (as in Tasks 2 and 5).
+- [x] **Step 5: Commit + PR** — branch `refactor/autotune-in-proxy`; "Run auto-tune in the proxy". Live check: Auto-tune button proposes the same swap the old UI did for today's roster (qwen group → Phi-4-mini), with landing GB from the proxy.
 
 ---
 
 ## Phase 4 — One route family, one port in the UI (PR 4)
+
+Landed: PR #229, squash `39384bf`. Live check on 2026-11-27: a Workspace prompt with foreman on the MLX 1B model called only `:3002/api/architect/stream` (no `/api/mlx`); `POST /api/session/clear` returned 200 `{"cleared":[]}`, an empty body returned `{"cleared_count":0}`, and a non-string `session_id` returned 400. The roster was restored to llama afterwards.
 
 Why: the UI still picks a coordinator path by engine. `hooks/useSwarm.js:20` keeps a `swarm.backend` switch in `localStorage` (default `llama`; no control renders it any more — `switchBackend` has no caller outside the hooks), and `hooks/useSwarmSubmit.js:45` sends `mlx` to `/api/mlx/stream`, everything else to `/api/architect/stream`. The MLX route streams only the roster's `engine == "mlx"` agents and emits its own field names (`agent_id`, `text`, `agent_end`), which `dispatchMlxEvent` in `api/streamApi.stream.js` translates. `/api/architect/stream` already streams MLX agents (`agent_stream_mlx.h`, `has_mlx` session seeding in `coordinator_routes_architect_stream.cpp:207-214`). The UI also ships every stack port in `api/stackDefaults.gen.js` though it reads only `MATRIX_PROXY_PORT`.
 
@@ -179,7 +189,7 @@ Decision: `/api/architect/stream` is the one stream route for every engine; whic
 **Interfaces:**
 - Produces: `POST /api/session/clear` as above; `/api/architect/stream` event names unchanged (`token {agent, delta}`, `agent_done {agent}`, `selected`, `stage`, `synthesis_start {agent}`, `session`, `metrics`, `routing`, `rag`, `error {agent, error}`).
 
-- [ ] **Step 1:** failing C++ and contract tests. **Step 2:** run → FAIL. **Step 3:** implement; keep every file ≤ 300 LOC. **Step 4:** green; full `TESTS/run.sh` green.
+- [x] **Step 1:** failing C++ and contract tests. **Step 2:** run → FAIL. **Step 3:** implement; keep every file ≤ 300 LOC. **Step 4:** green; full `TESTS/run.sh` green.
 
 ### Task 9: UI drops the engine switch and the MLX route family
 
@@ -190,7 +200,7 @@ Decision: `/api/architect/stream` is the one stream route for every engine; whic
 - Modify: `TESTS/presentation/fakes/*` and the stream/session tests that used the MLX path
 - Test: `useSwarmSubmit` with any roster calls `/api/architect/stream`; `clearSession` posts `/api/session/clear`; a stale `swarm.backend` key is removed; a `check_layers` tooling test that a UI file containing `/api/mlx` fails
 
-- [ ] **Step 1–4:** failing tests → implement → green; `grep -rn "api/mlx\|MLX_API_BASE\|submitPromptStreamMlx" UI/src` → nothing.
+- [x] **Step 1–4:** failing tests → implement → green; `grep -rn "api/mlx\|MLX_API_BASE\|submitPromptStreamMlx" UI/src` → nothing.
 
 ### Task 10: The UI bundle carries only the ports it uses
 
@@ -198,10 +208,22 @@ Decision: `/api/architect/stream` is the one stream route for every engine; whic
 - Modify: `ccc_scripts/gen_stack_defaults.py` — the UI copy `UI/src/api/stackDefaults.gen.js` gets only `MATRIX_PROXY_PORT` and `MATRIX_UI_PORT` (other generated copies unchanged); regenerate
 - Test: `TESTS/tooling/` — the generated UI file exports exactly those two keys, values equal to `DATA/config/stack-defaults.json`
 
-- [ ] **Step 1–4:** failing test → implement + regenerate → green.
-- [ ] **Step 5: Commit + PR** — branch `refactor/ui-one-route-family` (stacked on Phase 3); "One stream route and one port in the UI". `/architecture-audit`. Live check: a prompt in the Workspace streams for a roster with an MLX agent through `/api/architect/stream`; session clear works; the browser's network log shows only `:3002/api/…` (no `/api/mlx`).
+- [x] **Step 1–4:** failing test → implement + regenerate → green.
+- [x] **Step 5: Commit + PR** — branch `refactor/ui-one-route-family` (stacked on Phase 3); "One stream route and one port in the UI". `/architecture-audit`. Live check: a prompt in the Workspace streams for a roster with an MLX agent through `/api/architect/stream`; session clear works; the browser's network log shows only `:3002/api/…` (no `/api/mlx`).
 
 ---
+
+## Architecture audit (2026-11-27)
+
+`npm run lint` passed: oxlint clean, and `check_layers.py` reports the presentation, compute and data layers separated, with no tests in git.
+
+Hand scan, which the linter does not treat as imports:
+
+- `UI/src` names `DATA/` only in comments (`stackDefaults.gen.js`, `stackPorts.js`, `configApi.js`, `PromptField.jsx`). No import of `COMPUTE/` or `DATA/`. `sessions.json` and `swarm-config.json` appear only in comments (`useBrewConfig.js`, `configApi.js`). The only `fetch` is in `UI/src/api/httpClient.js`.
+- `COMPUTE/` has no import of `UI/`.
+- `DATA/` has no import of `UI/` or `COMPUTE/`.
+
+No violations.
 
 ## Out of scope (needs its own spec)
 
