@@ -25,7 +25,7 @@ export function routingFields({ pattern, agents = [], edges = [], runAll = false
 }
 
 /** A loaded preset's routing, after the toggle and a loop drawn on top of it. */
-function loadedRoute(loaded, { runAll = false, cyclic = false } = {}) {
+function loadedRoute(loaded, { agents = [], edges = [], runAll = false, cyclic = false } = {}) {
   if (!loaded || !loaded.route) return {};
   if (cyclic && loaded.route === 'select') {
     const { route, router, ...rest } = loaded;
@@ -34,6 +34,14 @@ function loadedRoute(loaded, { runAll = false, cyclic = false } = {}) {
   if (runAll && loaded.route === 'select') {
     const { router, ...rest } = loaded;
     return { ...rest, route: 'all' };
+  }
+  // route "all" stores no router. The hub is read from the canvas, and a loop
+  // or a graph with no hub cannot be select, so route is omitted.
+  if (!runAll && loaded.route === 'all') {
+    const { route, router, ...rest } = loaded;
+    if (cyclic) return rest;
+    const hub = hubName(agents, edges);
+    return hub ? { ...rest, route: 'select', router: hub } : rest;
   }
   return { ...loaded };
 }
@@ -45,7 +53,7 @@ function loadedRoute(loaded, { runAll = false, cyclic = false } = {}) {
 export function presetRouting({ pattern, agents, edges, runAll, loaded = null, cyclic = false }) {
   return pattern
     ? routingFields({ pattern, agents, edges, runAll, cyclic })
-    : loadedRoute(loaded, { runAll, cyclic });
+    : loadedRoute(loaded, { agents, edges, runAll, cyclic });
 }
 
 /**
