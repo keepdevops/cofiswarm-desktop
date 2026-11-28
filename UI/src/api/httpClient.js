@@ -1,6 +1,6 @@
 /**
  * The UI's one HTTP transport. Every request to the proxy, the coordinator or
- * the MLX routes goes through `send` (or `sendUrl` for a full URL), and this is
+ * the coordinator goes through `send` (or `sendUrl` for a full URL), and this is
  * the only file that calls `fetch` (oxlint enforces it: .oxlintrc.json).
  *
  * `send` returns the Response unchanged, so each endpoint wrapper keeps its own
@@ -55,8 +55,8 @@ export function sendUrl(url, init) {
 }
 
 /**
- * Fetch an API path. `base` picks the route family (API_BASE or MLX_API_BASE);
- * everything else is passed to fetch unchanged.
+ * Fetch an API path. `base` overrides API_BASE; everything else is passed to
+ * fetch unchanged.
  * @param {string} path
  * @param {RequestOptions} [options]
  * @returns {Promise<Response>}

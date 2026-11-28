@@ -138,6 +138,8 @@ def check_ui(path: Path, rel: str, out: list[str]) -> None:
         m = UI_CROSS.search(line)
         if m:
             out.append(f"{rel}:{n}: ui-imports-layer: {m.group(1)}")
+        if "/api/mlx" in line:
+            out.append(f"{rel}:{n}: ui-mlx-route: /api/mlx is not a UI route")
 
 
 def check_tests_untracked(out: list[str]) -> None:

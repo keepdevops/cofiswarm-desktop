@@ -8,7 +8,7 @@ export function useAppCoreState({ showToast }) {
     responses, agentErrors, finalAnswer, loading, error, history, online, onlineKnown,
     submit, stop, loadHistory, noteOutcome, checkStatus,
     setResponses, setFinalAnswer, lastMeta, setLastMeta,
-    currentSession, setCurrentSession, backend, switchBackend,
+    currentSession, setCurrentSession,
   } = swarm;
 
   const coordinator = useCoordinatorState(online);
@@ -23,7 +23,7 @@ export function useAppCoreState({ showToast }) {
     responses, agentErrors, finalAnswer, loading, error, history, online, onlineKnown,
     submit, stop, loadHistory, noteOutcome, checkStatus,
     setResponses, setFinalAnswer, lastMeta, setLastMeta,
-    currentSession, setCurrentSession, backend, switchBackend,
+    currentSession, setCurrentSession,
     activeAgents, modes, activeMode, kvReadings, kvFetchFailed, kvHistory, hostMemory,
     modeWarnings, refreshModes, refreshAgents, handleModeChange,
     ...appState,

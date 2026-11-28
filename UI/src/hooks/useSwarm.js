@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { clearMlxSession, fetchHistory, checkHealth } from '../api/client';
+import { fetchHistory, checkHealth } from '../api/client';
 // Orchestrate: saveOrchestrateHistory, rag_chunks→ragMeta, timings — impl in useOrchestrateStream.js
 import { useSwarmSubmit } from './useSwarmSubmit';
 import { useTesHistory } from './useTesHistory';
@@ -19,30 +19,20 @@ export function useSwarm() {
   // False until the first status answer. `online` starts false too, so without
   // this a consumer cannot tell "offline" from "not checked yet".
   const [onlineKnown, setOnlineKnown]     = useState(false);
-  const [backend, setBackend]             = useState(() =>
-    (typeof window !== 'undefined' && localStorage.getItem('swarm.backend')) || 'llama'
-  );
 
   const cancelRef = useRef(null);
   useEffect(() => () => { cancelRef.current?.(); }, []);
+  // A stored engine switch used to send the run to a different route. Drop it
+  // once; the roster decides which agents run.
+  useEffect(() => {
+    try { localStorage.removeItem('swarm.backend'); }
+    catch (err) { console.error('[useSwarm] drop stale backend key failed:', err); }
+  }, []);
 
   const { record: recordTes } = useTesHistory();
 
-  const switchBackend = useCallback((next) => {
-    if (next !== 'llama' && next !== 'mlx') return;
-    setBackend(next);
-    try { localStorage.setItem('swarm.backend', next); } catch (err) {
-      console.error('[useSwarm] persist backend failed:', err);
-    }
-    if (next === 'llama' && currentSession?.sessionId) {
-      clearMlxSession(currentSession.sessionId).catch(err =>
-        console.error('[useSwarm] mlx session clear failed:', err)
-      );
-    }
-  }, [currentSession]);
-
   const { submit } = useSwarmSubmit({
-    currentSession, backend, cancelRef,
+    currentSession, cancelRef,
     setLoading, setError, setResponses, setAgentErrors,
     setFinalAnswer, setLastMeta, setCurrentSession,
     onTes: recordTes,
@@ -88,7 +78,6 @@ export function useSwarm() {
     responses, agentErrors, finalAnswer, lastMeta, currentSession,
     loading, error, history, online, onlineKnown, submit, stop, loadHistory, noteOutcome, checkStatus,
     setResponses, setFinalAnswer, setLastMeta, setCurrentSession,
-    backend, switchBackend,
   };
 }
 
