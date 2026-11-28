@@ -9,7 +9,11 @@
 // self-loops are dropped, and they are counted so the route can log them.
 #include "coordinator_graph_rounds.h"
 #include "json.hpp"
+#include <functional>
+#include <map>
+#include <set>
 #include <string>
+#include <vector>
 
 namespace graph_sanitize {
 
@@ -39,6 +43,58 @@ inline std::string check_node(const nlohmann::json& n, nlohmann::json& out) {
         if (!n[k].is_number()) return std::string("'") + k + "' must be a number";
         out[k] = n[k];
     }
+    return "";
+}
+
+// True when the edges contain a directed cycle (self-loops are already dropped).
+inline bool has_cycle(const nlohmann::json& edges) {
+    std::map<std::string, std::vector<std::string>> succ;
+    for (const auto& e : edges) succ[e["from"].get<std::string>()].push_back(e["to"].get<std::string>());
+    std::map<std::string, int> color;  // 0 new, 1 on the stack, 2 done
+    std::function<bool(const std::string&)> dfs = [&](const std::string& u) {
+        color[u] = 1;
+        for (const auto& v : succ[u]) {
+            if (color[v] == 1) return true;
+            if (color[v] == 0 && dfs(v)) return true;
+        }
+        color[u] = 2;
+        return false;
+    };
+    for (const auto& kv : succ) if (color[kv.first] == 0 && dfs(kv.first)) return true;
+    return false;
+}
+
+// route / router / max_select. "select" runs only what the router picks; it needs a
+// router with a forward successor and an acyclic graph (cyclic routing is out of scope).
+inline std::string check_route(const nlohmann::json& body, const nlohmann::json& nodes,
+                               const nlohmann::json& edges, nlohmann::json& preset) {
+    if (!absent(body, "max_select")) {
+        const auto& m = body["max_select"];
+        if (!m.is_number_integer() || m.get<long long>() < 1)
+            return "'max_select' must be a positive whole number";
+        preset["max_select"] = m;
+    }
+    if (absent(body, "route")) return "";
+    if (!body["route"].is_string()) return "'route' must be \"select\" or \"all\"";
+    const std::string route = body["route"].get<std::string>();
+    if (route != "select" && route != "all") return "'route' must be \"select\" or \"all\"";
+    preset["route"] = route;
+    if (route == "all") return "";
+    if (absent(body, "router") || !body["router"].is_string() || body["router"].get<std::string>().empty())
+        return "'router' must name the routing node when 'route' is \"select\"";
+    const std::string router = body["router"].get<std::string>();
+    std::set<std::string> known;
+    for (const auto& n : nodes) known.insert(n["name"].get<std::string>());
+    bool has_successor = false;
+    for (const auto& e : edges) {
+        known.insert(e["from"].get<std::string>());
+        known.insert(e["to"].get<std::string>());
+        if (e["from"] == router) has_successor = true;
+    }
+    if (!known.count(router)) return "'router' " + router + " is not a node of this graph";
+    if (!has_successor) return "'router' " + router + " has no edge to a candidate it could choose";
+    if (has_cycle(edges)) return "'route' \"select\" is not supported on a cyclic graph";
+    preset["router"] = router;
     return "";
 }
 
@@ -90,6 +146,7 @@ inline Result sanitize(const nlohmann::json& body) {
         if (!body["rounds"].is_number_integer()) { r.error = "'rounds' must be a whole number"; return r; }
         r.preset["rounds"] = json_kind::clamped(body["rounds"], 1, kMaxGraphRounds);
     }
+    r.error = check_route(body, nodes, edges, r.preset);
     return r;
 }
 

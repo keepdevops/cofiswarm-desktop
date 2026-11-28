@@ -9,6 +9,7 @@ import { clampRounds, MAX_ROUNDS } from './coordinatorTopology';
 export default function GraphToolbar({
   addEdgeMode, onToggleAddEdge, onAddNode, onResetGraph, canReset,
   onRestoreDefaults, onReloadModels, showRounds, rounds, onRoundsChange,
+  showRouting = false, routingBlocked = false, runAll = false, onRunAllChange,
 }) {
   return (
     <div className="cf-graph__tools">
@@ -29,6 +30,17 @@ export default function GraphToolbar({
           onClick={onReloadModels}
           title="Re-scan the models directory. The catalogue also refreshes when this window regains focus.">
           ↻ Refresh Models</button>
+      )}
+      {showRouting && routingBlocked && (
+        <span className="cf-rounds">Routing needs an acyclic graph</span>
+      )}
+      {showRouting && !routingBlocked && (
+        <label className="cf-rounds"
+          title="Off: the router's classifier picks which candidates run. On: every candidate runs.">
+          <input type="checkbox" checked={runAll}
+            onChange={(e) => onRunAllChange?.(e.target.checked)} />
+          Run all candidates
+        </label>
       )}
       {showRounds && (
         <label className="cf-rounds" title="Bounded-iteration rounds for this cyclic graph (feedback loops replay up to this many times; a critic replying only SHIP ends them early)">

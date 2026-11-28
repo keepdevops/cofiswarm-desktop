@@ -194,6 +194,7 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
 
                 std::map<std::string, std::string> outputs;
                 std::vector<std::string> participants;
+                nlohmann::json route_meta;  // set when a routed graph chose its candidates
 
                 // MS-161 Phase C: activate backend routing for sequential stream
                 // modes (pipeline/cascade/router). Flat stays legacy because
@@ -231,7 +232,7 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
                 if (graph_mode_active(*cfg_snap, *agents_snap, synth_name, *mode_snap)) {
                     run_stream_graph_mode(*agents_snap, *cfg_snap, synth_name,
                         synth_agent, *prompt_snap, cancel.get(), write_event,
-                        outputs, participants, *session_id_snap);
+                        outputs, participants, *session_id_snap, &route_meta);
                 } else if (*mode_snap == "pipeline") {
                     run_stream_pipeline_mode(*agents_snap, *cfg_snap, synth_name,
                         synth_agent, *prompt_snap, *mode_snap, cancel.get(),
@@ -266,7 +267,7 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
                     outputs, st, write_event, shown.differing(outputs),
                     merged != outputs.end() ? merged->second : std::string(),
                     cancel->load(),  // only a client that went away sets the run's cancel
-                    save_to_rag, followup, *lessons_snap);
+                    save_to_rag, followup, *lessons_snap, route_meta);
 
                 session_context::clear();
 

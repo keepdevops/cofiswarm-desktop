@@ -161,6 +161,18 @@ export function isGraphStop(value) {
     && value.round >= 1 && value.round <= value.rounds;
 }
 
+/**
+ * A `route` event: a routed graph's router chose which candidates run. `fallback` means
+ * it chose none it could use, so every candidate ran; `reason` says why.
+ * @returns {value is {router: string, selected: string[], skipped: string[], fallback: boolean, reason?: string}}
+ */
+export function isRouteEvent(value) {
+  const names = (list) => Array.isArray(list) && list.every((n) => typeof n === 'string');
+  return isObject(value) && typeof value.router === 'string' && value.router !== ''
+    && names(value.selected) && names(value.skipped) && typeof value.fallback === 'boolean'
+    && (value.reason === undefined || typeof value.reason === 'string');
+}
+
 /** @returns {value is Verdict} */
 export function isVerdict(value) {
   return value === 'up' || value === 'down' || value === null;

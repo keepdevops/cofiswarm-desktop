@@ -69,7 +69,7 @@ inline nlohmann::json run_history_entry(const RunRecord& r) {
     if (!r.final.is_null())      entry["_final"] = r.final;
     if (!r.entry_mode.is_null()) entry["_mode"]  = r.entry_mode;
     if (!r.meta.is_null())       entry["_meta"]  = r.meta;
-    if (!r.lessons.empty()) {  // streamed runs have no _meta: it holds the lessons alone
+    if (!r.lessons.empty()) {  // lessons share _meta with the route and other run notes
         if (!entry.contains("_meta") || !entry["_meta"].is_object()) entry["_meta"] = nlohmann::json::object();
         entry["_meta"]["lessons"] = r.lessons;
     }

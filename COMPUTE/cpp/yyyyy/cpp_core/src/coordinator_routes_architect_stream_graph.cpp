@@ -5,6 +5,7 @@
 #include "modes/pipeline_prompts.h"
 #include "recall_cap.h"
 #include "coordinator_custom_modes.h"
+#include "graph_route_run.h"
 
 #include <algorithm>
 #include <functional>
@@ -156,7 +157,8 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
                            const WriteEventFn& write_event,
                            std::map<std::string, std::string>& outputs,
                            std::vector<std::string>& participants,
-                           const std::string& session_id) {
+                           const std::string& session_id,
+                           nlohmann::json* route_meta) {
     GraphModel g = build_graph(cfg, agents, synth_name);
     const EdgeSet back = find_back_edges(g);
     const auto layers = forward_layers(g, back);
@@ -181,8 +183,25 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
     if (cfg.contains("stage_context_chars") && cfg["stage_context_chars"].is_number_integer())
         per_source_cap = cfg["stage_context_chars"].get<int>();
 
-    const int total = static_cast<int>(g.nodes.size()) * rounds;
+    int total = static_cast<int>(g.nodes.size()) * rounds;
     int step = 0;
+
+    // route "select": the router classifies instead of answering (graph_route.h).
+    graph_route::Config rc = graph_route::config_from(cfg);
+    std::set<std::string> skipped;
+    std::vector<std::string> order;
+    for (const auto& layer : layers) order.insert(order.end(), layer.begin(), layer.end());
+    std::vector<std::string> route_succ;
+    if (rc.select) {
+        const auto it = g.succ.find(rc.router);
+        if (it != g.succ.end()) route_succ = it->second;
+    }
+    const auto gate = graph_route::begin(
+        rc, !back.empty(), g.by_name.count(rc.router) > 0, route_succ);
+    if (gate.blocked) {
+        graph_route::announce(rc.router, gate.blocked_sel, write_event, route_meta);
+        rc.select = false;
+    }
     for (int round = 0; round < rounds; ++round) {
         if (cancel && cancel->load()) break;
         // Snapshot the prior round so back-edges (feedback) read last round's
@@ -194,11 +213,26 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
             std::vector<std::pair<const Agent*, std::string>> work;
             work.reserve(layers[li].size());
             for (const auto& name : layers[li]) {
+                if (skipped.count(name)) continue;  // its predecessors were not routed to
                 ++step;
                 write_event("stage", nlohmann::json({
                     {"step", step}, {"total", total}, {"agent", name},
                     {"layer", static_cast<int>(li)}, {"round", round}
                 }).dump());
+                if (rc.select && name == rc.router) {  // classifies instead of answering
+                    auto sel = graph_route::classify(*g.by_name[name], g.succ[name],
+                        agents, prompt.text, rc.max_select, cancel);
+                    if (graph_route::take(cancel && cancel->load(), sel, order, g.preds, rc.router)
+                        == graph_route::AfterClassify::Stopped) {
+                        std::cerr << "[graph] stopped during routing" << std::endl;
+                        return;
+                    }
+                    skipped = std::set<std::string>(sel.skipped.begin(), sel.skipped.end());
+                    total -= static_cast<int>(skipped.size());
+                    graph_route::announce(rc.router, sel, write_event, route_meta);
+                    write_event("agent_done", nlohmann::json({{"agent", name}}).dump());
+                    continue;
+                }
                 // Fan-in: forward predecessors from THIS round (already committed
                 // by an earlier layer); back-edge predecessors from the PREVIOUS
                 // round's snapshot (absent in round 0 → skipped, node runs on the
@@ -207,6 +241,8 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
                 auto pit = g.preds.find(name);
                 if (pit != g.preds.end()) {
                     for (const auto& p : pit->second) {
+                        // The router's selection is not upstream work; skipped nodes did none.
+                        if ((rc.select && p == rc.router) || skipped.count(p)) continue;
                         if (back.count({p, name})) {
                             auto it = prev_outputs.find(p);
                             if (it != prev_outputs.end() && !it->second.empty())

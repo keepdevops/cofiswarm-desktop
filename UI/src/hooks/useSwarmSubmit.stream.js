@@ -19,6 +19,10 @@ export function buildStreamCallbacks({
     onGraphStop({ round, rounds }) {
       setLastMeta(prev => (prev?.runMark === runMark ? { ...prev, graphStop: { round, rounds } } : prev));
     },
+    // A routed graph's router chose which candidates run (or fell back to all of them).
+    onRoute(route) {
+      setLastMeta(prev => (prev?.runMark === runMark ? { ...prev, route } : prev));
+    },
     onToken(agent, delta) {
       if (assembled[agent]) assembled[agent].push(delta);
       else assembled[agent] = [delta];

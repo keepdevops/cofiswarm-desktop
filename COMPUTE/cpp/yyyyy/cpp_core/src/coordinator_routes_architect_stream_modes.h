@@ -44,7 +44,8 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
                            const WriteEventFn& write_event,
                            std::map<std::string, std::string>& outputs,
                            std::vector<std::string>& participants,
-                           const std::string& session_id = "");
+                           const std::string& session_id = "",
+                           nlohmann::json* route_meta = nullptr);  // the route event, for history
 
 // True when cfg carries at least one edge whose endpoints are both non-synth
 // roster agents AND the mode is a graph mode. Acyclicity is NOT required: an

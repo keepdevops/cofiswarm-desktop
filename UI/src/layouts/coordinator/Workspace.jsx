@@ -242,6 +242,7 @@ export default function Workspace({
             agents={graph.agents} edges={graph.edges} loading={hiddenLive ? false : loading}
             responses={viewResponses} stageOutputs={viewStages} caption={graph.caption}
             graphStop={hiddenLive ? null : lastMeta?.graphStop}
+            route={hiddenLive ? null : lastMeta?.route}
           />
           <WorkspaceMessages messages={messages} awaiting={awaiting} liveText={liveText}
             onEdit={editMessage} onOutcome={noteOutcome} lessons={memoryPrefs.lessons}

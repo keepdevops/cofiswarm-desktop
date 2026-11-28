@@ -1,5 +1,5 @@
 import { API_BASE, MLX_API_BASE } from './base';
-import { isGraphStop } from './apiTypes';
+import { isGraphStop, isRouteEvent } from './apiTypes';
 import { buildStreamBody, eventJson, fetchSseStream, readSseStream } from './sseStreamReader';
 
 // The JSON of an event, or null (logged). A plain-text error event still reaches onError.
@@ -14,8 +14,13 @@ function graphStop(data, onGraphStop, logPrefix) {
   else console.error(`${logPrefix} malformed graph_stop event, ignored:`, data);
 }
 
+function routeEvent(data, onRoute) {
+  if (isRouteEvent(data)) onRoute?.(data);
+  else console.error('[stream] malformed route event, ignored:', data);
+}
+
 function dispatchStreamEvent(eventName, dataStr, callbacks) {
-  const { onToken, onAgentDone, onSelected, onStage, onSynthesisStart, onGraphStop, onMetrics, onRouting, onRag, onError, onSession } = callbacks;
+  const { onToken, onAgentDone, onSelected, onStage, onSynthesisStart, onGraphStop, onRoute, onMetrics, onRouting, onRag, onError, onSession } = callbacks;
   const data = eventData(eventName, dataStr, onError, '[stream]');
   if (data === null) return;
   if (eventName === 'token') onToken?.(data.agent, data.delta);
@@ -24,6 +29,7 @@ function dispatchStreamEvent(eventName, dataStr, callbacks) {
   else if (eventName === 'stage') onStage?.(data);
   else if (eventName === 'synthesis_start') onSynthesisStart?.(data.agent);
   else if (eventName === 'graph_stop') graphStop(data, onGraphStop, '[stream]');
+  else if (eventName === 'route') routeEvent(data, onRoute);
   else if (eventName === 'session') onSession?.(data);
   else if (eventName === 'metrics') onMetrics?.(data);
   else if (eventName === 'routing') onRouting?.(data);  // MS-161 Phase C
@@ -50,7 +56,7 @@ function dispatchMlxEvent(eventName, dataStr, callbacks) {
 
 /**
  * Submit a prompt via SSE streaming. Calls back on each event as agents respond.
- * callbacks: { onToken, onAgentDone, onSelected, onStage, onSynthesisStart, onGraphStop, onMetrics, onDone, onError, onSession }
+ * callbacks: { onToken, onAgentDone, onSelected, onStage, onSynthesisStart, onGraphStop, onRoute, onMetrics, onDone, onError, onSession }
  * Returns a cancel function.
  */
 export function submitPromptStream(prompt, temperature = 0.2, opts = {}, callbacks = {}) {

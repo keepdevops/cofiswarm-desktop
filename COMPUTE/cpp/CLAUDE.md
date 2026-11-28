@@ -86,4 +86,23 @@ Valid ids are `llama` · `mlx` · `vllm` (+ `docker`, `docker-vllm`), never `lla
 - A drawn topology runs as its own graph mode: a named `/api/graphs` preset, or the scratch `graph-<pattern>`
   the UI saves on Launch. `/api/modes` reports `kind: builtin|graph` and `base_mode`.
 - Every wizard card except Swarm draws default edges, so those cards launch as `graph-<pattern>` (Router runs
-  as a DAG, not the classifier). Pick Swarm or clear the edges to run a built-in mode.
+  as a DAG, and its preset saves `route: "select"` so the hub classifies instead of answering: see below). Pick Swarm or clear the edges to run a built-in mode.
+
+## Routed graphs (`route: "select"`)
+
+- A graph preset may carry `route` (`"select"` | `"all"`), `router` (the routing node) and `max_select` (default 3).
+  Absent `route` is `"all"`: every node runs, as before. The UI's Router pattern saves `select` with its hub node;
+  its "Run all candidates" toggle saves `all`. `custom_modes::apply` mirrors the three keys into the mode's config.
+- With `select`, the router node does not answer. `graph_route_run.cpp` asks its engine the built-in router's
+  classifier prompt (`router_classifier::build_classifier_prompt`, its own system prompt ignored) over its forward
+  successors only. Only the picked ones run, on the original prompt, plus whatever sits downstream; a node whose
+  predecessors were all skipped is skipped. `skipped` in the route event is that full set, so the UI greys
+  every node that will not run. Selection and skip logic is pure, in `graph_route.{h,cpp}`.
+- **No valid pick is a visible fallback, never a silent one.** No SELECTED line, only unknown names, a blank reply or
+  a failed call runs every successor. A `route` SSE event `{router, selected, skipped, fallback, reason?}` goes out
+  before the candidates run, the same object is stored as the history entry's `_meta.route`, and the log has a line
+  for a selection and a louder `FELL BACK` line for a fallback (the classifier's reply, clipped to 200 characters).
+  A stop during the classifier is not a fallback: the run ends with `[graph] stopped during routing` and no route event.
+- `PUT /api/graphs` refuses (400, naming the field) a bad `route`, a `select` with no `router` or a `router` that is
+  not a node with an outgoing edge, a non-positive `max_select`, and `select` on a cyclic graph. If a cyclic graph
+  still reaches the executor with `select`, it runs everything and says so in the `route` event.

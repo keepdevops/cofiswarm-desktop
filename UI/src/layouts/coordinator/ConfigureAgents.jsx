@@ -32,7 +32,7 @@ export default function ConfigureAgents({
   models, launching = false, deployStatus = 'idle', deployMsg = '',
   launchError = null, caption = '', onResetGraph, onRestoreDefaults, pendingEdits = 0, onDiscardEdits,
   autotune = null, tunedPlan = null, onAutotune, onReloadModels, kvReadings = [],
-  showRounds = false, rounds = 2, onRoundsChange,
+  showRounds = false, rounds = 2, onRoundsChange, showRouting = false, routingBlocked = false, runAll = false, onRunAllChange,
   savedGraphs = [], loadedGraphName = null, onSaveGraph, onLoadGraph, onDeleteGraph,
   launchTarget = null, presetsFetched = true, online = true, planState = null,
 }) {
@@ -252,6 +252,7 @@ export default function ConfigureAgents({
               onResetGraph={resetGraph} canReset={!!patternId}
               onRestoreDefaults={restoreDefaults} onReloadModels={onReloadModels}
               showRounds={showRounds} rounds={rounds} onRoundsChange={onRoundsChange}
+              showRouting={showRouting} routingBlocked={routingBlocked} runAll={runAll} onRunAllChange={onRunAllChange}
             />
           </div>
           {onSaveGraph && (

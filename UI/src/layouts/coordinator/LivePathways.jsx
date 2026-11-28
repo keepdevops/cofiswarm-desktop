@@ -3,6 +3,7 @@ import AgentGraph from './AgentGraph';
 import ResizableGraph from './ResizableGraph';
 import { useGraphViewport } from './useGraphViewport';
 import FloatingPanel from './FloatingPanel';
+import { routeView } from './coordinatorRouting';
 
 const CLIP = 72;
 
@@ -139,8 +140,9 @@ export function pathwayState({ agents = [], edges = [], loading = false, respons
  */
 export default function LivePathways({
   agents = [], edges = [], loading = false, responses, stageOutputs, caption = '',
-  graphStop = null,
+  graphStop = null, route = null,
 }) {
+  const routed = useMemo(() => routeView(route), [route]);
   const { speaking, edgeNotes, nodeNotes } = useMemo(
     () => pathwayState({
       agents,
@@ -183,6 +185,7 @@ export default function LivePathways({
             agents={placed}
             edges={edges}
             activeNames={speaking}
+            skippedNames={routed.skipped}
             edgeNotes={edgeNotes}
             nodeNotes={nodeNotes}
             view={view}
@@ -205,6 +208,12 @@ export default function LivePathways({
       {graphStop && (
         <p className="cf-graph__legend" role="status">
           {`Accepted in round ${graphStop.round} of ${graphStop.rounds}`}
+        </p>
+      )}
+      {routed.notice && (
+        <p className={`cf-graph__legend${routed.fallback ? ' cf-graph__legend--warn' : ''}`}
+          role={routed.fallback ? 'alert' : 'status'}>
+          {routed.notice}
         </p>
       )}
       <p className="cf-graph__legend">

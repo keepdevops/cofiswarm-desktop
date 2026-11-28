@@ -25,4 +25,5 @@ void persist_stream_run(
     bool stopped = false,  // the client went away mid-run (Stop, reload, closed tab)
     bool save_to_rag = true,  // post the answers to RAG; a stopped run never does
     bool followup = false,  // is_followup_run()
-    const std::vector<std::string>& lessons = {});  // run ids given as lessons: history "_meta" only
+    const std::vector<std::string>& lessons = {},  // run ids given as lessons: history "_meta" only
+    const nlohmann::json& route = nullptr);  // a routed graph's selection: history "_meta.route"

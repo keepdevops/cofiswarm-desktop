@@ -26,8 +26,7 @@ export async function persistLaunchGraph({
   const label = describeLaunchTarget(target);
 
   if (pattern && !graphPresets.loadedName) {
-    await graphPresets.autosave(
-      pattern, graphPresets.payload(pattern, agents, edges, rounds, graphHasCycle));
+    await graphPresets.autosave(pattern, payloadFor(`pattern:${pattern}`));
   }
 
   if (target.kind === 'graph') {

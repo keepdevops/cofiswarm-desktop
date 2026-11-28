@@ -12,6 +12,7 @@ import { useCoordinatorWiring } from './useCoordinatorWiring';
 import { useGraphPresets } from './useGraphPresets';
 import { PATTERNS, rolesToAgents } from './coordinatorData';
 import { isNewNamedGraph, launchTarget } from './coordinatorLaunchTarget';
+import { graphSavePayload } from './coordinatorRouting';
 import { PATTERN_CAPTIONS, graphHasCycle as hasCycle } from './coordinatorTopology';
 import { useLiveRoster } from './useLiveRoster';
 import { useSwarmLaunch } from './useSwarmLaunch';
@@ -40,6 +41,7 @@ export default function CoordinatorLayout(props) {
   const [step, setStep] = useState(STEPS.CONFIGURE);
   const [pattern, setPattern] = useState('orchestrator');
   const [rounds, setRounds] = useState(2);
+  const [runAll, setRunAll] = useState(false);  // Router pattern: run every candidate, not the picked ones
   // The named graph created this visit: opening that mode starts a clear prompt.
   const [createdGraph, setCreatedGraph] = useState(null);
 
@@ -71,11 +73,12 @@ export default function CoordinatorLayout(props) {
   // saves IN PLACE while a name is loaded) silently overwrites it with the reset
   // topology. Stable useState setter, so callbacks that depend on it keep their
   // identity.
-  const { setLoadedName, refresh: refreshGraphs } = graphPresets;
+  const { setLoadedName, setLoadedRouting, refresh: refreshGraphs } = graphPresets;
 
   const clearLoadedGraph = useCallback(() => {
     setLoadedName(null);
-  }, [setLoadedName]);
+    setLoadedRouting(null);
+  }, [setLoadedName, setLoadedRouting]);
 
   // One plan for the panels and for auto-tune. Children render this instead of
   // asking again. Auto-tune proposes the proxy's contexts, not a local estimate.
@@ -110,20 +113,12 @@ export default function CoordinatorLayout(props) {
   }, [baseAgents, brewConfig.roles, brewConfig.roleModels, applyTopology, pattern, clearLoadedGraph,
     clearTunedPlan, bumpGraphEpoch, setAgents, setEdges]);
 
-  // Save the current graph as a named preset (Save As with an explicit name, or
-  // Save-in-place under the loaded preset when name is omitted). Returns the
-  // save promise so the toolbar can reflect success/failure.
-  // Payload for `target`. Saving IN PLACE over a loaded preset keeps that
-  // preset's original base_mode: custom_modes::apply only honours base_mode at
-  // FIRST registration, so rewriting it to whatever pattern card happens to be
-  // selected drifts the stored value away from the mode the graph was built for.
-  // Save As under a new name takes the current pattern's mode.
-  const payloadFor = useCallback((target) => {
-    const p = graphPresets.payload(pattern, agents, edges, rounds, graphHasCycle);
-    return (target === graphPresets.loadedName && graphPresets.loadedBase)
-      ? { ...p, base_mode: graphPresets.loadedBase }
-      : p;
-  }, [graphPresets, pattern, agents, edges, rounds, graphHasCycle]);
+  const payloadFor = useCallback((target) => graphSavePayload({
+    target, loadedName: graphPresets.loadedName, pattern, agents, edges, runAll,
+    cyclic: graphHasCycle, loadedRouting: graphPresets.loadedRouting,
+    base: graphPresets.payload(pattern, agents, edges, rounds, graphHasCycle),
+    loadedBase: graphPresets.loadedBase,
+  }), [graphPresets, pattern, agents, edges, rounds, graphHasCycle, runAll]);
 
   const saveGraphAs = useCallback((name) => {
     const target = name || graphPresets.loadedName;
@@ -158,8 +153,7 @@ export default function CoordinatorLayout(props) {
     return graphPresets.remove(name);
   }, [graphPresets]);
 
-  // Built-in mode for an edge-less canvas; a graph mode otherwise.
-  // What Launch will run — the same answer the Configure label shows.
+  // What Launch will run (a built-in mode for an edge-less canvas, else a graph mode), as the Configure label shows.
   const target = launchTarget({
     namedGraph: graphPresets.loadedName, pattern,
     edgeCount: edges.length, loadedBase: graphPresets.loadedBase,
@@ -172,17 +166,23 @@ export default function CoordinatorLayout(props) {
     if (!id) return;
     setPattern(id);
     if (appliedPatternRef.current === id) return;
+    setRunAll(false);
     const epoch = bumpGraphEpoch();
     clearLoadedGraph();
     applyTopology(id);
-    await graphPresets.restore(id, agents,
-      () => graphEpochNow() === epoch);
+    const route = await graphPresets.restore(id, agents, () => graphEpochNow() === epoch);
+    if (route === 'all' && graphEpochNow() === epoch) setRunAll(true);
   }, [clearLoadedGraph, applyTopology, graphPresets, agents,
     bumpGraphEpoch, graphEpochNow, appliedPatternRef]);
 
   useEffect(() => {
     if (online) refreshGraphs();
   }, [online, refreshGraphs]);
+
+  useEffect(() => {
+    if (pattern) return;
+    setRunAll(graphPresets.loadedRouting?.route === 'all');
+  }, [pattern, graphPresets.loadedRouting]);
 
   const {
     launching, launchError, launched, shuttingDown, shutdownError,
@@ -234,6 +234,8 @@ export default function CoordinatorLayout(props) {
           showRounds={graphHasCycle}
           rounds={rounds}
           onRoundsChange={setRounds}
+          showRouting={pattern === 'router' || (!pattern && !!graphPresets.loadedRouting?.route)}
+          routingBlocked={graphHasCycle} runAll={runAll} onRunAllChange={setRunAll}
           savedGraphs={graphPresets.presets}
           presetsFetched={!online || graphPresets.presetsFetched}
           loadedGraphName={graphPresets.loadedName}

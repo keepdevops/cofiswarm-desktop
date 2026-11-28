@@ -13,7 +13,7 @@ export { computeFit, nodeAt, clampToPack };
 export default function AgentGraph({
   agents, edges, selectedId, onSelect, onMove, onDeleteEdge, onDeleteNode,
   addEdgeMode, pendingEdgeFrom, onNodeEdgeClick, onAreaClick, onConnect,
-  readOnly = false, activeNames = [], edgeNotes = {}, nodeNotes = {}, view = null, movable = false,
+  readOnly = false, activeNames = [], skippedNames = [], edgeNotes = {}, nodeNotes = {}, view = null, movable = false,
 }) {
   const areaRef = useRef(null);
   const drag = useRef(null);
@@ -24,6 +24,7 @@ export default function AgentGraph({
   const [connecting, setConnecting] = useState(null);
   const byId = useMemo(() => Object.fromEntries(agents.map((a) => [a.id, a])), [agents]);
   const speaking = useMemo(() => new Set(activeNames), [activeNames]);
+  const skipped = useMemo(() => new Set(skippedNames), [skippedNames]);
   const dimIdle = speaking.size > 0;
 
   // Content bounding box anchored to the actual node extent (min→max, not 0→max)
@@ -241,7 +242,7 @@ export default function AgentGraph({
           return (
             <div
               key={agent.id}
-              className={`cf-node${active ? ' cf-node--active' : ''}${hot ? ' cf-node--speaking' : ''}${dimIdle && !hot ? ' cf-node--dim' : ''}${linkSource ? ' cf-node--linking' : ''}`}
+              className={`cf-node${active ? ' cf-node--active' : ''}${hot ? ' cf-node--speaking' : ''}${skipped.has(agent.name) ? ' cf-node--skipped' : ''}${dimIdle && !hot ? ' cf-node--dim' : ''}${linkSource ? ' cf-node--linking' : ''}`}
               style={{ left: (Number.isFinite(agent.x) ? agent.x : 0) - content.originX, top: (Number.isFinite(agent.y) ? agent.y : 0) - content.originY, width: NODE_W, height: NODE_H }}
               onPointerDown={(e) => onPointerDown(e, agent)}
               onClick={(e) => e.stopPropagation()}

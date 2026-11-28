@@ -44,6 +44,11 @@ void apply(CoordinatorState& st, const std::string& name, const nlohmann::json& 
             cfg["rounds"] = preset["rounds"];
         else
             cfg.erase("rounds");
+        // Routing: absent keeps "all" (every saved graph runs as before).
+        for (const char* k : {"route", "router", "max_select"}) {
+            if (preset.contains(k)) cfg[k] = preset[k];
+            else cfg.erase(k);
+        }
     }
 
     // Register (idempotent — duplicate names are ignored by the registry).

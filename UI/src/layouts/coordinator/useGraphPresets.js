@@ -32,6 +32,11 @@ function savedPositions(preset) {
 const withPositions = (agents, positions) => agents.map((a) => (
   positions.has(a.name) ? { ...a, ...positions.get(a.name) } : a));
 
+function routingOf(preset) {
+  return ['route', 'router', 'max_select'].reduce(
+    (acc, k) => (preset?.[k] === undefined ? acc : { ...acc, [k]: preset[k] }), {});
+}
+
 /**
  * Named execution-graph presets for the Coordinator wizard. Backs both the
  * per-pattern auto-restore (keyed by pattern id) and the explicit Save / Save As
@@ -43,6 +48,8 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
   // The loaded preset's OWN base_mode, so an in-place save doesn't rewrite it to
   // whatever pattern card happens to be selected (see payloadFor in the layout).
   const [loadedBase, setLoadedBase] = useState(null);
+  // The loaded preset's route / router / max_select, so saving it again keeps them.
+  const [loadedRouting, setLoadedRouting] = useState(null);
   const [presets, setPresets] = useState([]);
   // False until the first list attempt settles, so the picker does not claim
   // "No saved graphs" while the request is still in flight.
@@ -77,11 +84,11 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
   // edges. Does NOT change loadedName (an implicit pattern graph, not a named
   // preset). Best-effort.
   const restore = useCallback(async (patternId, roster, stillCurrent = () => true) => {
-    if (!online) return;
+    if (!online) return null;
     try {
       const preset = await fetchGraphPreset(patternKey(patternId));
-      if (!stillCurrent()) return;
-      if (!preset) return;
+      if (!stillCurrent()) return null;
+      if (!preset) return null;
       // Layout only: the user's agents and their settings are left alone, so an
       // edit survives a pattern switch. `load` is what replaces a roster.
       const positions = savedPositions(preset);
@@ -89,8 +96,10 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
       const edges = presetEdges(preset, roster);
       if (edges.length) setEdges(edges);
       if (Number.isInteger(preset.rounds) && preset.rounds >= 1) setRounds(clampRounds(preset.rounds));
+      return preset.route || null;
     } catch (err) {
       console.error('useGraphPresets: restore failed:', err);
+      return null;
     }
   }, [online, setAgents, setEdges, setRounds]);
 
@@ -121,6 +130,7 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
       if (Number.isInteger(preset.rounds) && preset.rounds >= 1) setRounds(clampRounds(preset.rounds));
       setLoadedName(name);
       setLoadedBase(preset.base_mode || null);
+      setLoadedRouting(routingOf(preset));
       return true;
     } catch (err) {
       console.error('useGraphPresets: load failed:', err);
@@ -155,7 +165,10 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
       if (load) setLoadedName(name);
       // Save As under a NEW name re-bases: the payload just written becomes this
       // preset's base, so a later in-place save can't carry the old one over.
-      if (load) setLoadedBase(graphPayload?.base_mode || null);
+      if (load) {
+        setLoadedBase(graphPayload?.base_mode || null);
+        setLoadedRouting(routingOf(graphPayload));
+      }
       await refresh();
       return true;
     } catch (err) {
@@ -178,6 +191,7 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
       if (loadedName === name) {
         setLoadedName(null);
         setLoadedBase(null);
+        setLoadedRouting(null);
       }
       await refresh();
       return true;
@@ -195,7 +209,7 @@ export function useGraphPresets({ online, setAgents, setEdges, setRounds }) {
   }, []);
 
   return {
-    loadedName, setLoadedName, loadedBase, presets, presetsFetched, refresh,
+    loadedName, setLoadedName, setLoadedRouting, loadedBase, loadedRouting, presets, presetsFetched, refresh,
     payload, restore, load, saveAs, remove, autosave,
   };
 }
