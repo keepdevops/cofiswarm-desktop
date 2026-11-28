@@ -18,24 +18,6 @@ function normalizeApiBase() {
 
 export const API_BASE = normalizeApiBase();
 
-/**
- * Base URL for the native C++ MLX coordinator routes on :3002.
- * MS-143: dev default moved from :3003 (Python) to :3002 (C++ coordinator).
- * Production: same-origin /api/mlx via nginx → :3002. Override with VITE_MLX_API_BASE.
- */
-function normalizeMlxApiBase() {
-  const raw = import.meta.env.VITE_MLX_API_BASE;
-  if (raw !== undefined && raw !== '') {
-    return raw.trim().replace(/\/+$/, '');
-  }
-  if (import.meta.env.DEV) {
-    return devProxyUrl('/api/mlx');
-  }
-  return '/api/mlx';
-}
-
-export const MLX_API_BASE = normalizeMlxApiBase();
-
 /** Concurrent callers await one in-flight request (App + CONFIGURE + panels). */
 const inflight = new Map();
 export function coalesce(key, fn) {

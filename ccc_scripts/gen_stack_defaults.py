@@ -149,8 +149,13 @@ def render_shell(data: dict) -> str:
     return "\n".join(lines)
 
 
+# The bundle reads the proxy port (stackPorts.js). The UI port is the other one
+# it is served on. Every other port stays in the C++ and shell copies.
+UI_PORTS = ("MATRIX_UI_PORT", "MATRIX_PROXY_PORT")
+
+
 def render_ui(data: dict) -> str:
-    """Only what the UI bundle uses: the port defaults."""
+    """Only the ports the UI bundle uses."""
     lines = [
         "// Generated from DATA/config/stack-defaults.json by ccc_scripts/gen_stack_defaults.py.",
         "// Do not edit. The UI reads these instead of importing DATA/config/.",
@@ -158,6 +163,8 @@ def render_ui(data: dict) -> str:
         "export const PORT_DEFAULTS = Object.freeze({",
     ]
     for entry in data["ports"]:
+        if entry["name"] not in UI_PORTS:
+            continue
         lines.append(f"  {entry['name']}: {int(entry['default'])},")
     lines.append("});")
     lines.append("")

@@ -1,5 +1,5 @@
 import { sendUrl } from './httpClient';
-/** Shared SSE body builder and stream reader for architect + MLX endpoints. */
+/** Shared SSE body builder and stream reader. */
 
 export function buildStreamBody(prompt, temperature, opts = {}, extra = {}) {
   const body = { prompt, temperature, ...extra };

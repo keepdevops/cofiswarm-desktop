@@ -173,6 +173,7 @@ void register_proxy_system_routes(httplib::Server& svr, const std::string& proj_
                 "application/json");
         }
     };
+    svr.Post("/api/session/clear", fwd);
     svr.Get   (R"(.*)", fwd);
     svr.Post  (R"(.*)", fwd);
     svr.Put   (R"(.*)", fwd);

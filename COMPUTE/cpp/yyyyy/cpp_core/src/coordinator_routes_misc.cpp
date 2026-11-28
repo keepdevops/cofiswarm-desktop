@@ -8,8 +8,13 @@
 #include "host_memory.h"
 #include "agent_health.h"
 #include "session_store.h"  // session_new_id — stamp _run_id on history entries
+#include "session_clear.h"
 
 void register_coordinator_routes_misc(httplib::Server& svr, CoordinatorState& st) {
+    svr.Post("/api/session/clear", [](const httplib::Request& req, httplib::Response& res) {
+        session_clear::answer(req, res, "session/clear");
+    });
+
     svr.Post("/api/clear-cache", [&st](const httplib::Request&, httplib::Response& res) {
         std::cout << "\n🗑️  [Cofiswarm] Clearing KV cache on all agents..." << std::endl;
 

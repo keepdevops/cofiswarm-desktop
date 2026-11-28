@@ -33,7 +33,7 @@ export { fetchModeAgents } from './modesApi';
 export { fetchGraphPresets, fetchGraphPreset, saveGraphPreset, deleteGraphPreset } from './graphsApi';
 
 // Streaming runs (streamApi*.js, orchestrateApi*.js)
-export { submitPromptStream, submitPromptStreamMlx, clearMlxSession } from './swarmApi';
+export { submitPromptStream, clearSession } from './swarmApi';
 export {
   submitOrchestrateStream, splitIntoChunks, saveOrchestrateHistory, updateOrchestrateHistory,
 } from './orchestrateApi';

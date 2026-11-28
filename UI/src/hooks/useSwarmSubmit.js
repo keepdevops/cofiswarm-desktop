@@ -1,11 +1,11 @@
 import { useCallback } from 'react';
-import { submitPromptStream, submitPromptStreamMlx } from '../api/client';
+import { submitPromptStream } from '../api/client';
 import { createRafResponseAccumulator, runOrchestrateStream } from './useOrchestrateStream';
 import { buildStreamCallbacks } from './useSwarmSubmit.stream';
 import { createRunGuard } from './runGuard';
 
 export function useSwarmSubmit({
-  currentSession, backend, cancelRef,
+  currentSession, cancelRef,
   setLoading, setError, setResponses, setAgentErrors,
   setFinalAnswer, setLastMeta, setCurrentSession,
   onTes,
@@ -51,10 +51,8 @@ export function useSwarmSubmit({
       createRafResponseAccumulator(setResponses);
     const run = createRunGuard();
 
-    const streamFn = backend === 'mlx' ? submitPromptStreamMlx : submitPromptStream;
-
     return new Promise((resolve, reject) => {
-      const abort = streamFn(prompt, temperature, requestOpts,
+      const abort = submitPromptStream(prompt, temperature, requestOpts,
         run.guard(buildStreamCallbacks({
           assembled, scheduleFlush, flushNow, cancelFlush,
           cancelRef, wallStart, runMark,
@@ -68,7 +66,7 @@ export function useSwarmSubmit({
       // moves on instead of waiting on a stream that will never finish.
       cancelRef.current = () => { run.end(); abort(); flushNow(); resolve(null); };
     });
-  }, [currentSession, backend, cancelRef,
+  }, [currentSession, cancelRef,
       setLoading, setError, setResponses, setAgentErrors,
       setFinalAnswer, setLastMeta, setCurrentSession, onTes]);
 
