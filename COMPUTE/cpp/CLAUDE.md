@@ -98,6 +98,15 @@ The RAG sidecar owns the store (`GET /lessons`, `POST /lessons`, `POST /lessons/
   and a reset alike, so both are 504.
 - On start the coordinator re-sends the votes of runs that have lessons (restart repair, 5 tries).
 
+## One stream route
+
+- `/api/architect/stream` runs MLX agents through the same pre-run guard as `/api/mlx/stream`
+  (`mlx_prerun::guard`: idle-model eviction, then the unified-memory refusal). A refusal is HTTP 503.
+- `POST /api/session/clear` clears the MLX session store. A string `session_id` clears that one
+  (`{"cleared":[id]|[]}`); omitted or null clears all (`{"cleared_count":n}`); any other type is 400.
+  The proxy forwards it with the other coordinator posts. `/api/mlx/stream` and `/api/mlx/session/clear`
+  stay, and each logs its replacement once per process.
+
 ## Built-in modes never run as graphs
 
 - `flat`/`pipeline`/`cascade`/`router` reject `edges`/`rounds` on `PUT /api/modes/<m>/agents` (HTTP 400;

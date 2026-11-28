@@ -6,6 +6,8 @@
 #include "host_memory.h"
 #include "json.hpp"
 
+#include <string>
+
 using json = nlohmann::json;
 
 namespace mlx_mem_guard {
@@ -26,6 +28,16 @@ inline Config load(const nlohmann::json& coordinator_block) {
     return c;
 }
 
+// "" when the run may proceed: guard off, memory unreadable, or free memory
+// at or above min_free_gb. The refusal text when free memory is below it.
+// `snap` is a host_memory_snapshot() reading, so a test can supply one.
+inline std::string refusal(const Config& cfg, const json& snap) {
+    if (!cfg.enabled || !snap.value("ok", false)) return "";
+    const double free_gb = snap.value("free_gb", 999.0);
+    if (free_gb >= cfg.min_free_gb) return "";
+    return "Insufficient unified memory — try again when pressure drops";
+}
+
 // Returns {ok:true} when guard is disabled or memory is sufficient.
 // Returns {ok:false, error, free_gb, threshold_gb} when rejected.
 inline json check(const Config& cfg) {
@@ -33,19 +45,14 @@ inline json check(const Config& cfg) {
         return {{"ok", true}};
 
     const json snap = host_memory_snapshot();
-    if (!snap.value("ok", false)) {
-        // Can't read memory — fail open (don't block when telemetry is unavailable).
-        return {{"ok", true}};
-    }
-
-    const double free_gb = snap.value("free_gb", 999.0);
-    if (free_gb >= cfg.min_free_gb)
-        return {{"ok", true}};
+    const std::string why = refusal(cfg, snap);
+    if (why.empty())
+        return {{"ok", true}};  // unreadable memory fails open
 
     return {
         {"ok",           false},
-        {"error",        "Insufficient unified memory — try again when pressure drops"},
-        {"free_gb",      free_gb},
+        {"error",        why},
+        {"free_gb",      snap.value("free_gb", 0.0)},
         {"threshold_gb", cfg.min_free_gb},
     };
 }

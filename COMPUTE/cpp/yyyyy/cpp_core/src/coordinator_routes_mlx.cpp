@@ -9,7 +9,9 @@
 #include "http_body.h"
 #include "agent_inflight.h"
 #include "mlx_memory_guard.h"  // MS-171: unified-memory pre-flight guard
+#include "mlx_prerun_apply.h"
 #include "mlx_session_store.h"
+#include "session_clear.h"
 #include "model_registry.h"   // MS-68 Phase 2a: unified registry (accounting + inproc)
 #include "run_continuation.h"
 #include "session_store.h"
@@ -17,6 +19,7 @@
 #include "json.hpp"
 
 #include <future>
+#include <mutex>
 #include <set>
 #include <string>
 #include <vector>
@@ -30,6 +33,20 @@ namespace {
 const std::set<std::string> VALID_MLX_MODES = {"flat", "pipeline", "cascade"};
 
 std::string read_mode() { return "flat"; }
+
+void note_stream_deprecated() {
+    static std::once_flag once;
+    std::call_once(once, [] {
+        std::cerr << "deprecated: use /api/architect/stream" << std::endl;
+    });
+}
+
+void note_clear_deprecated() {
+    static std::once_flag once;
+    std::call_once(once, [] {
+        std::cerr << "deprecated: use /api/session/clear" << std::endl;
+    });
+}
 
 // ── Response helpers ─────────────────────────────────────────────────────────
 // Origin is set once on the server (coordinator.cpp set_default_headers).
@@ -74,23 +91,10 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
             if (a.engine == "mlx") mlx_agents.push_back(a);
         if (mlx_agents.empty()) { err(res, 503, "no MLX agents configured"); return; }
 
-#ifdef MATRIX_MLX_INPROC
-        // MS-171 Phase B: reclaim idle resident models under high pressure
-        // before the hard guard rejects (auto-publishes eviction RSS events).
-        if (mlx_mem_guard::pressure_exceeds(st.mlx_memory_guard_config))
-            model_mem::ModelRegistry::instance().evict_idle(60);
-#endif
-        // MS-171: reject early if unified memory is below guard threshold.
-        { const json mc = mlx_mem_guard::check(st.mlx_memory_guard_config);
-          if (!mc.value("ok", true)) { err(res, 503, mc.value("error", "low memory")); return; } }
-
-        // Track user message; evict stale sessions opportunistically
-        mlx_sessions().cleanup_idle();
-#ifdef MATRIX_MLX_INPROC
-        // #297: reclaim resident in-process models idle past the cap (also fires
-        // the model-evicted RSS event and sweeps idle prompt caches).
-        model_mem::ModelRegistry::instance().evict_idle(model_mem::model_idle_secs());
-#endif
+        if (const std::string why = mlx_prerun::guard(st, mlx_agents); !why.empty()) {
+            err(res, 503, why);
+            return;
+        }
         const SessionContinuation cont = continue_session(
             st, in.followup, session_id, prompt, in.context_policy);
         mlx_sessions().append_message(session_id, "user", prompt);
@@ -116,6 +120,7 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
     // ── POST /api/mlx/stream — SSE, mode-aware dispatch (MS-136 / MS-137) ────
     svr.Post("/api/mlx/stream", [&st](const httplib::Request& req,
                                       httplib::Response& res) {
+        note_stream_deprecated();
         // Same checked read as /api/architect/stream: a wrong-typed field is a
         // 400 naming it, not an uncaught type_error (HTTP 500).
         const stream_parse::StreamRequest in = stream_parse::parse(req.body);
@@ -135,23 +140,10 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
             if (a.engine == "mlx") mlx_agents.push_back(a);
         if (mlx_agents.empty()) { err(res, 503, "no MLX agents configured"); return; }
 
-#ifdef MATRIX_MLX_INPROC
-        // MS-171 Phase B: reclaim idle resident models under high pressure
-        // before the hard guard rejects (auto-publishes eviction RSS events).
-        if (mlx_mem_guard::pressure_exceeds(st.mlx_memory_guard_config))
-            model_mem::ModelRegistry::instance().evict_idle(60);
-#endif
-        // MS-171: reject early if unified memory is below guard threshold.
-        { const json mc = mlx_mem_guard::check(st.mlx_memory_guard_config);
-          if (!mc.value("ok", true)) { err(res, 503, mc.value("error", "low memory")); return; } }
-
-        // Track user message; evict stale sessions opportunistically
-        mlx_sessions().cleanup_idle();
-#ifdef MATRIX_MLX_INPROC
-        // #297: reclaim resident in-process models idle past the cap (also fires
-        // the model-evicted RSS event and sweeps idle prompt caches).
-        model_mem::ModelRegistry::instance().evict_idle(model_mem::model_idle_secs());
-#endif
+        if (const std::string why = mlx_prerun::guard(st, mlx_agents); !why.empty()) {
+            err(res, 503, why);
+            return;
+        }
         const SessionContinuation cont = continue_session(
             st, in.followup, session_id, prompt, in.context_policy);
         mlx_sessions().append_message(session_id, "user", prompt);
@@ -244,27 +236,9 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
     // ── POST /api/mlx/session/clear — explicit session flush (MS-140) ────────
     svr.Post("/api/mlx/session/clear", [](const httplib::Request& req,
                                           httplib::Response& res) {
-        json body;
-        if (!http_body::parse_object(req, res, body, "mlx/session/clear")) return;
-
-        // session_id must be a string; non-string type (e.g. integer) → 400
-        if (body.contains("session_id") && !body["session_id"].is_string()
-                                       && !body["session_id"].is_null()) {
-            err(res, 400, "'session_id' must be a string");
-            return;
-        }
-        const std::string session_id = trim(body.value("session_id", std::string("")));
+        note_clear_deprecated();
+        if (!session_clear::answer(req, res, "mlx/session/clear")) return;
         cors(res);
-        if (!session_id.empty()) {
-            const bool cleared = mlx_sessions().clear(session_id);
-            res.set_content(
-                json{{"cleared", cleared ? json::array({session_id})
-                                         : json::array()}}.dump(),
-                "application/json");
-        } else {
-            const int count = mlx_sessions().clear_all();
-            res.set_content(json{{"cleared_count", count}}.dump(), "application/json");
-        }
     });
 }
 

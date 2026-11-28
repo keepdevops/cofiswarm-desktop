@@ -6,6 +6,7 @@
 #include "coordinator_routes_dispatch_prepare.h"
 #include "coordinator_run_record.h"
 #include "lesson_recall.h"
+#include "mlx_prerun_apply.h"
 #include "recall_cap.h"
 #include "run_continuation.h"
 #include "session_context.h"
@@ -53,6 +54,11 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
         filtered.erase(std::remove_if(filtered.begin(), filtered.end(),
             [](const Agent& a){ return agent_health::is_open(a.name); }),
             filtered.end());
+        if (const std::string why = mlx_prerun::guard(st, filtered); !why.empty()) {
+            res.status = 503;
+            res.set_content(json({{"error", why}}).dump(), "application/json");
+            return;
+        }
 
         // RAG retrieval parity with /api/architect: when use_rag is set, retrieve
         // context (honoring rag_top_k/rag_min_score and rag_sources scoping) and
