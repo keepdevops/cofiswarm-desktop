@@ -56,6 +56,22 @@ did not happen here.** Do not "fix" this repo to sqlite-vec.
 Embedders are `mlx` on macOS and `llama` on Linux (**not** `nomic` — that is the Go lineage's embedder);
 `hash` is for tests only. The sidecar, the coordinator and `brewctl` resolve it the same way.
 
+**Lessons** live in the same pgvector database (`DATA/migrations/rag/003_lessons.sql`). A lesson is one short
+note written from a run the user upvoted, and is recalled into later prompts that are close to it.
+- Defaults: Save answers on, Recall off, Lessons off (request field `use_lessons`). A test verdict never
+  writes a lesson; follow-ups, stopped runs, runs with Save off and bare verdicts never become one.
+- Credit is a row per lesson and the run that used it. A lesson is no longer recalled once its
+  downs − ups ≥ 2 (`lessons_store.py`). Clearing the upvote or editing the answer deletes the run's lesson.
+- Recall: at most 3 lessons, 1200 chars, cosine distance ≤ 0.25, 2 s for the whole search. The constants
+  are in `lesson_recall.h` and mirrored in `orchestrate/lessons_recall.py`; keep them in step. Not on
+  `/api/mlx/*`.
+- **Lessons stay off by default; they did not measurably help** (2026-11-26: qwen2.5-coder-7B at
+  temperature 0, 20 similar-but-different checkable prompts: 16/20 off, 17/20 on, at about 2× the prompt
+  tokens; one answer fixed, one broken). Lessons mostly restate the old answer. Same-area questions reach
+  distance 0.18, so the 0.25 cutoff also lets in unrelated lessons; 0.17 gave the same score.
+- A cold `mlx` embedder takes over 2 s on its first search, so the first recall after the sidecar starts
+  reports "Lessons are unavailable".
+
 ## Running it
 
 Use `ccc_scripts/brewctl` or the `matrix-up` skill. Before changing how the stack builds, launches or

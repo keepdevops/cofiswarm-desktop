@@ -261,7 +261,8 @@ void run_stream_graph_mode(const std::vector<Agent>& agents,
                 std::string node_prompt = recall_cap::wrap_fitting(
                     *g.by_name[name], prompt.for_agent(name), prompt.text, [&](const std::string& p) {
                         // no upstream: a source (or round-0 node with only back-edges)
-                        return upstream.empty() ? p : build_graph_fanin_prompt(p, upstream, per_source_cap);
+                        return upstream.empty() ? p : build_graph_fanin_prompt(
+                            p, upstream, per_source_cap, asks_for_verdict(g.by_name[name]->system_prompt));
                     });
                 work.emplace_back(g.by_name[name], std::move(node_prompt));
                 if (round == 0) participants.push_back(name); // unique contributors

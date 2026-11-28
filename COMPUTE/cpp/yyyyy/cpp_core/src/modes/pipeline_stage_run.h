@@ -57,7 +57,8 @@ inline void run_stage_loop(
             *it->second, ctx.prompt_for(name), ctx.user_prompt, [&](const std::string& p) {
                 return mode_module::pipeline_stage_prompt(
                     prev_agent.empty() ? p : build_pipeline_staged_user_prompt(
-                        p, prev_agent, prev_for_prompt, verdict_agent, verdict),
+                        p, prev_agent, prev_for_prompt, verdict_agent, verdict,
+                        asks_for_verdict(it->second->system_prompt)),
                     name, preset);
             });
         std::string result = call_agent(*it->second, staged);

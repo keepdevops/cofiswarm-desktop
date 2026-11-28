@@ -78,6 +78,26 @@ Valid ids are `llama` · `mlx` · `vllm` (+ `docker`, `docker-vllm`), never `lla
 - `normalizeBackend()` in `coordinatorData.jsx` maps legacy spellings on the UI side, so saved graphs migrate
   instead of returning 400.
 
+## Lessons routes
+
+The RAG sidecar owns the store (`GET /lessons`, `POST /lessons`, `POST /lessons/search`, `PUT /lessons/votes`,
+`DELETE /lessons/{run_id}`); the coordinator fronts it, so the UI talks to one origin.
+- `PUT /api/history/:run_id/outcome` `{verdict: up|down|null, source: user|test}` sets the vote; a test verdict
+  never replaces or clears the user's (409). The run's lesson and the credit of the lessons it used follow off
+  the request (`lesson_sync.h`).
+- `POST /api/lessons/:run_id` writes the lesson of an eligible upvoted run, else 409 with the reason. The writer
+  is `lessons.agent`, else the synthesizer, else the first agent that ran, else the first live answering agent,
+  with a neutral system prompt (`lesson_prompt.h`).
+- `GET /api/lessons?limit=&offset=` (limit ≥ 1, offset ≥ 0, else 400) and `DELETE /api/lessons/:run_id`
+  (`{deleted: bool}`; the upvote stays) back the UI's Lessons list.
+- One FIFO worker (`lesson_worker.h`) carries every sidecar write, so a delete never overtakes the write it
+  cancels. A per-run epoch, bumped by clear, down, edit and delete, discards a write that started earlier.
+  Never call the sidecar or an engine under `history_mutex` or `lessons.mu`.
+- 504 means the store did not answer in time and the action **may still land**: "the lesson may still be
+  saved" / "may still be deleted". 502 means the store answered with a failure. httplib reports a read timeout
+  and a reset alike, so both are 504.
+- On start the coordinator re-sends the votes of runs that have lessons (restart repair, 5 tries).
+
 ## Built-in modes never run as graphs
 
 - `flat`/`pipeline`/`cascade`/`router` reject `edges`/`rounds` on `PUT /api/modes/<m>/agents` (HTTP 400;
