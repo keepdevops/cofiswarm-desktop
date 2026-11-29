@@ -30,7 +30,7 @@ Operator path on `?layout=coordinator` (header **?**). Do not prompt until **LIV
 ```
 Pattern → Configure Agents → Workspace Prompt → Launch Agent Swarm
   → wait for toasts → intelligent prompt → Coordinator Team (SSE)
-  → Live Statistics (KV, 250ms)
+  → Live Statistics (KV, every 1s)
 ```
 
 ```mermaid
@@ -41,7 +41,7 @@ flowchart LR
   M --> A["llama / MLX / vLLM"]
 ```
 
-Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage) → `POST /api/architect/stream` → C++ stream route → agents. KV **> 0.70** shrinks `max_select` by 1; **> 0.85** by 2.
+Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage, `temperature` 0.7) → `POST /api/architect/stream` → C++ stream route → agents. The 0.7 applies to every agent for that run. A request that omits `temperature`, or sends null, leaves each agent's own (**✎ Edit → Temperature**, blank is 0.8). KV **> 0.70** shrinks `max_select` by 1; **> 0.85** by 2.
 
 ---
 
@@ -61,7 +61,8 @@ Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage) → `PO
 | **+ New Prompt** | Start a new session. A running prompt is stopped. |
 | **⟲ Prompt History** | Reopen an earlier session. |
 | **💬 Session** | Tab with Message pathways, the Coordinator Team replies and the composer. |
-| **Send (➤) / Enter** | Send the prompt under the active mode. |
+| **Send (➤) / Enter** | Send the prompt under the active mode. The Workspace sends temperature 0.7. |
+| **Save answers** / **Recall past answers** / **Use lessons** | Under the composer. Save is on; recall and lessons are off. **Lessons…** lists saved lessons. |
 | **📊 Live Statistics** | Tab with Memory by model group, KV cache by slot and Active Agents (**💾 Save to file**, **🧹 Clear KV cache**). |
 | **🧹 Clear KV cache** | Free KV slots on all servers and restart MLX servers. It does not start a new session; **+ New Prompt** does. |
 | **Code block toolbar** | Edit, copy, open or save a code block in a reply. |
@@ -125,7 +126,7 @@ A graph with a loop replays up to **↻ Rounds** times. To make it stop early:
 | **llama.cpp (llama-server)** | Loads `.gguf` files. `--parallel N` shares one process across same-model agents. |
 | **MLX** | `mlx_lm.server` on Apple Silicon (Metal). Loads model directories. Requests serialise per server. |
 | **vLLM** | Linux/CUDA, from the `matrix-vllm` conda env. Loads directories of safetensors, not `.gguf`. Cannot share a GPU with llama.cpp. |
-| **Mixed** | Set **Inference Backend** per agent under **✎ Edit**. llama.cpp and MLX agents can coexist in one swarm. MLX agents are served by the coordinator's native MLX routes. |
+| **Mixed** | Set **Inference Backend** per agent under **✎ Edit**. llama.cpp and MLX agents can coexist in one swarm. Every engine, including MLX, is reached through `POST /api/architect/stream`. |
 
 ---
 

@@ -157,8 +157,10 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   on router quality is the classifier agent's system prompt (the configured
   `classifier`, else the first `planning`-tagged agent — often `foreman` or
   `architect`).
-- **Streaming SSE dispatch** — `/api/architect/stream {prompt, session_id?}`
-  honours the active mode. The proxy registers that path (and `/api/mlx/stream`)
+- **Streaming SSE dispatch** — `/api/architect/stream {prompt, temperature?, session_id?}`
+  honours the active mode. A `temperature` from 0 to 2 is applied to every agent
+  for that run; omitted or null leaves each agent's own. Workspace Prompt sends
+  0.7. The proxy registers that path (and `/api/mlx/stream`)
   as chunked `text/event-stream` so tokens are not held until the coordinator
   finishes. The first event is always `session {session_id}`, used by the UI
   to wire follow-ups. Pipeline emits `stage` events; router emits `selected`;
@@ -502,7 +504,7 @@ C++ coordinator on `:8000`. See [docs/CAPABILITIES.md](docs/CAPABILITIES.md) for
 | `GET  /api/health/agents` | Per-agent circuit-breaker snapshot. |
 | `GET  /api/pressure` | Per-port KV / queue pressure. |
 | `POST /api/architect {prompt, temperature?, use_rag?, rag_top_k?, session_id?}` | Dispatch under active mode → `{mode, agents, final, meta}`. |
-| `POST /api/architect/stream {prompt, session_id?}` | SSE dispatch. Events: `session`, `token`, `agent_done`, `stage` (pipeline), `selected` (router), `synthesis_start` (cascade/pipeline), `metrics`, `done`. |
+| `POST /api/architect/stream {prompt, temperature?, session_id?}` | SSE dispatch. `temperature` is 0–2 and applies to every agent in the run; omitted or null leaves each agent's own. Events: `session`, `token`, `agent_done`, `stage` (pipeline), `selected` (router), `synthesis_start` (cascade/pipeline), `metrics`, `done`. |
 | `POST /api/clear-cache` | Clear all KV slots and reset MLX session state. |
 
 ### Persistence model

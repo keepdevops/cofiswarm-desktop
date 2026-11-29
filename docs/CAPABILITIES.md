@@ -290,8 +290,9 @@ manual launches but per-mode edits will vanish on the next UI redeploy.
 | `PUT  /api/agents/<name>/prompt {system_prompt}` | Live system-prompt edit; clears response cache; persists to active + source config. |
 | `GET  /api/health/agents` | Per-agent circuit-breaker snapshot. |
 | `GET  /api/pressure` | Per-port KV / queue pressure. |
-| `POST /api/architect {prompt, temperature?, use_rag?, rag_top_k?, rag_min_score?, save_to_rag?, session_id?}` | Non-streaming dispatch → `{mode, agents, final, meta}`. |
-| `POST /api/architect/stream {prompt, use_rag?, rag_top_k?, rag_min_score?, save_to_rag?, session_id?}` | Streaming SSE dispatch. First event is always `session {session_id}`. |
+| `POST /api/architect {prompt, temperature?, use_rag?, rag_top_k?, rag_min_score?, save_to_rag?, session_id?}` | Non-streaming dispatch → `{mode, agents, final, meta}`. A named `temperature` is copied onto every agent for that run. Omitted or null leaves each agent's own. |
+| `POST /api/architect/stream {prompt, temperature?, use_rag?, rag_top_k?, rag_min_score?, save_to_rag?, session_id?}` | Streaming SSE dispatch. `temperature` must be a number from 0 to 2 when present; otherwise the body is refused. Omitted or null leaves each agent's own. History stores the named value, or 0.7 when the field was omitted. First event is always `session {session_id}`. |
+| `POST /api/session/clear {session_id?}` | Clear the MLX session store. A string id clears that session; omitted or null clears all. |
 | `POST /api/clear-cache` | Clear all KV slots and reset MLX session state. |
 
 Coordinator port defaults to 8000; override with `MATRIX_COORDINATOR_PORT`.
@@ -356,7 +357,7 @@ Coordinator files below are in `TESTS/contract/python/coordinator/`.
 
 ## 11. MLX native C++ coordinator (MS-130)
 
-As of MS-130 (ship gate MS-146) the MLX inference path is served by the **native C++ coordinator** (`:8000`) alongside llama/vLLM agents. Clients reach it through the proxy on `:3002`, which forwards `/api/mlx/*`.
+As of MS-130 (ship gate MS-146) the MLX inference path is served by the **native C++ coordinator** (`:8000`) alongside llama/vLLM agents. The Workspace reaches every engine, including MLX, through `POST /api/architect/stream` on the proxy (`:3002`). `POST /api/session/clear` clears an MLX session. The `/api/mlx/*` routes below remain on the coordinator.
 
 > **MVP scope:** macOS Apple Silicon only. Linux production inference uses the llama.cpp / vLLM path unchanged. CUDA/CPU native support is deferred to epic MS-170.
 
@@ -447,6 +448,5 @@ The **📊 Live Statistics** tab on Workspace Prompt surfaces live runtime healt
 | **Active Agents** | Real-time cache usage per agent. **💾 Save to file** downloads a JSON snapshot. |
 | **🧹 Clear KV cache** | `POST /api/clear-cache`. Frees KV slots and restarts MLX servers. It does not end the session. |
 
-Telemetry endpoints: `/api/kv-pressure`, `/api/mlx/pressure` (falls back to `/api/memory`
-for host memory on plain builds).
+The Workspace polls `GET /api/pressure` and `GET /api/orchestrate/pressure` every second while the swarm is online. Host memory comes from `GET /api/memory`.
 

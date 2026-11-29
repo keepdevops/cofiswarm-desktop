@@ -12,10 +12,10 @@ const STEPS = [
 ];
 
 const HOPS = [
-  ['Composer', 'Workspace.js', 'Append user bubble; onSubmit(text, 0.7)'],
+  ['Composer', 'Workspace.jsx', 'Append user bubble; onSubmit(text, 0.7) is the sampling temperature for this run'],
   ['Submit', 'useSubmitHandlers.js', 'Attach max KV as kv_pressure'],
   ['Stream', 'POST :3002/api/architect/stream', 'Proxy → coordinator :8000'],
-  ['Dispatch', 'architect_stream.cpp', 'RAG, roster, adaptive max_select'],
+  ['Dispatch', 'architect_stream.cpp', 'Named temperature, then RAG, roster, adaptive max_select'],
   ['Agents', 'llama / MLX / vLLM', 'token · agent_done · metrics · rag'],
 ];
 

@@ -8,6 +8,11 @@ This section records the move to three standalone layers. Other changes since
 2.1.0 are in the git history and have not been written up here yet.
 
 ### Changed
+- **A Workspace prompt samples at 0.7.** That value is sent on
+  `POST /api/architect/stream` and applied to every agent for the run. A
+  request that omits `temperature`, or sends null, leaves each agent's own
+  (**Edit, Temperature**; blank is 0.8). A named temperature must be from
+  0 to 2. History stores the named value, or 0.7 when the field was omitted.
 - **Three standalone layers: presentation, compute and data.** The `ccc_*`
   buckets are replaced: `ccc_ui` → `UI/` (presentation), `ccc_code` + `ccc_inf`
   → `COMPUTE/`, `ccc_data` → `DATA/`, `ccc_config` → `DATA/config/`, and the

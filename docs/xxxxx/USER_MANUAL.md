@@ -74,15 +74,28 @@ Click **Workspace Prompt →**, then **🚀 Launch Agent Swarm**. The proxy star
 
 Use the mode selector on **Workspace Prompt**. See [section 5](#5-orchestration-modes) for mode details.
 
-### 3.2 Set temperature
+### 3.2 Temperature
 
-Temperature is per agent: **✎ Edit → Temperature**. Leave it blank for 0.8 (0.2 in Python modes). For engineering work stay in `0.10–0.25`. Use `0.40–0.70` only for open-ended brainstorming. Higher values cause agents to contradict each other across a large swarm.
+A prompt from Workspace Prompt samples at **0.7**. That value goes out with the prompt and applies to every agent for that run.
+
+**✎ Edit → Temperature** is each agent's own setting. It is used when a request leaves `temperature` out, or sends null. Leave it blank for 0.8 (0.2 in Python modes). Zero is a real setting.
+
+The stream accepts `temperature` from 0 to 2. A number outside that range is refused. History stores the temperature the request named, and stores 0.7 when the field was left out.
 
 ### 3.3 Send
 
 Type in the composer ("Ask the coordinator team anything…") and press `Enter` or click Send (➤). The prompt is dispatched according to the active mode.
 
-### 3.4 Clear KV cache
+### 3.4 Save, recall and lessons
+
+Under the composer:
+
+- **Save answers** is on. Each answer can be recalled later.
+- **Recall past answers** is off. Turn it on to add matching saved answers to the next prompt.
+- **Use lessons** is off. A lesson is a short note from a run you marked 👍. Turn it on to add matching lessons.
+- **Lessons…** lists the saved lessons.
+
+### 3.5 Clear KV cache
 
 On **📊 Live Statistics**, click **🧹 Clear KV cache** before a new major topic. The first prompt fills each agent's KV cache with context; a second unrelated prompt without clearing can leave agents reading contradictory instructions.
 
@@ -245,7 +258,7 @@ The UI has one layout and two screens. `?layout=coordinator` and `?layout=defaul
 | Title row | **LIVE / OFFLINE** · **← Configure Agents** |
 | Mode | Mode selector, with role pickers for Python modes |
 | Actions | **⟲ Prompt History** · **🚀 Launch Agent Swarm** · **⏹ Shutdown Agent Swarm** · **+ New Prompt** |
-| 💬 Session tab | **Prompt Session** · **Message pathways** (`−` `+` `Fit` `⟲` `⧉`) · **Coordinator Team** replies · composer with Send (➤) |
+| 💬 Session tab | **Prompt Session** · **Message pathways** (`−` `+` `Fit` `⟲` `⧉`) · **Coordinator Team** replies · composer with Send (➤) · **Save answers** · **Recall past answers** · **Use lessons** · **Lessons…** |
 | 📊 Live Statistics tab | Auto-tune table · **Memory by model group** · **KV cache by slot** · **Active Agents** (**💾 Save to file**, **🧹 Clear KV cache**) |
 
 The header has **?** for help and **☾** for the theme. Dialogs close on Escape.
