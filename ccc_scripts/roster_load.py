@@ -11,7 +11,7 @@ import os
 import sys
 from pathlib import Path
 
-from cari_store import AgentsRepo
+from cari_store import AgentsRepo, SwarmConfigRepo
 from swarm_profiles import ROSTERS_SUBDIR, STOCK_SUBDIR, list_profiles, roster_agents
 
 log = logging.getLogger("build_swarm_config")
@@ -19,6 +19,10 @@ log = logging.getLogger("build_swarm_config")
 # Keys stripped from per-agent files when assembling the monolith.
 # (They exist for the per-agent loader, not the flat schema.)
 AGENT_INTERNAL_KEYS = {"agent_id"}
+
+# Filled from the stock agent only when the live roster left them out.
+# A value the live file set, including "", is kept.
+_DIST_FILL = ("description", "system_prompt", "tags", "max_tokens", "read_timeout_secs")
 
 
 def agents_dir_for(root: Path, profile: str | None) -> Path:
@@ -98,3 +102,45 @@ def load_roster(root: Path, profile: str | None) -> list[dict]:
         log.error("cannot assemble roster %s: %s", profile or "(stock)", exc)
         sys.exit(1)
     return _finish([clean_agent(p, d) for p, d in entries], root / STOCK_SUBDIR)
+
+
+def agents_for_dist(root: Path, stock: list[dict]) -> list[dict]:
+    """Agents for dist/config/default.json.
+
+    A live swarm-config.json's agents are what ships: their descriptions,
+    prompts and the rest of each record. A field the live agent left out is
+    filled from the stock agent of the same name. No live file means the stock
+    roster. The caller keeps coordinator/ui/rag from tracked config.
+    """
+    repo = SwarmConfigRepo.in_project(root)
+    if not repo.exists():
+        log.info("no swarm-config.json — dist roster is the stock agents")
+        return stock
+    try:
+        live = repo.load()
+    except (OSError, ValueError):
+        log.error("swarm-config.json exists but is unreadable — refusing to "
+                  "build a dist roster without its agent descriptions")
+        sys.exit(1)
+    agents = live.get("agents")
+    if not isinstance(agents, list) or not agents:
+        log.error("swarm-config.json has no agents — refusing to build a dist "
+                  "roster without them")
+        sys.exit(1)
+    stock_by = {a.get("name"): a for a in stock}
+    kept: list[dict] = []
+    for agent in agents:
+        if not isinstance(agent, dict) or not isinstance(agent.get("name"), str) or not agent["name"]:
+            log.error("swarm-config.json has an agent with no name — refusing to build dist")
+            sys.exit(1)
+        merged = dict(agent)
+        base = stock_by.get(agent["name"])
+        if base:
+            for key in _DIST_FILL:
+                if merged.get(key) is None and key in base:
+                    merged[key] = base[key]
+        kept.append(merged)
+    kept.sort(key=lambda a: a["name"])
+    log.info("kept %d agents from swarm-config.json (descriptions, prompts, and the rest)",
+             len(kept))
+    return kept

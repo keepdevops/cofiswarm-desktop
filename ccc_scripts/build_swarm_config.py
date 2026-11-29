@@ -43,7 +43,7 @@ from cari_store import SwarmConfigRepo  # noqa: E402
 from cari_store.coord_config_repo import CoordConfigRepo  # noqa: E402
 from orchestration.model_dir import default_model_dir as _default_model_dir  # noqa: E402
 from roster_load import (  # noqa: E402,F401  (re-exported: callers and tests use them here)
-    AGENT_INTERNAL_KEYS, agents_dir_for, clean_agent, load_agents, load_roster,
+    AGENT_INTERNAL_KEYS, agents_dir_for, agents_for_dist, clean_agent, load_agents, load_roster,
 )
 from swarm_profiles import (  # noqa: E402
     ENGINES, MIXED, ROSTERS_SUBDIR, list_profiles, profile_engine,
@@ -162,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         profile = safe_profile(args.profile) if args.profile else None
         config = build(root, profile)
+        config["agents"] = agents_for_dist(root, config["agents"])
         SwarmConfigRepo(args.output).save(config)  # validated, atomic
         log.info("wrote %s: %d agents (%s)", args.output, len(config["agents"]),
                  f"profile {profile}" if profile else "stock")

@@ -57,8 +57,10 @@ npm run build:bin                              # C++ binaries
 - `SOURCE_DATE_EPOCH` is the commit time, so binaries are byte-identical per commit.
 - `bundle_native_libs.sh` bundles Homebrew dylibs into `dist/bin/lib` (`@rpath`), so dist runs on a Mac
   without Homebrew.
-- `dist/config/default.json` is a fresh `build_swarm_config.py --stock --output`, never the live
-  `swarm-config.json` with its saved modes and presets.
+- `dist/config/default.json` is `build_swarm_config.py --stock --output`. Its agents are the
+  live `swarm-config.json` roster when that file exists (descriptions, prompts, and the rest);
+  coordinator/ui/rag stay the tracked stock, so saved modes and presets do not ship. With no
+  live roster, the agents are the stock build.
 - `dist/docker/pgvector/` is the RAG image: `ccc_docker/pgvector/Dockerfile` plus the compose file,
   with its initdb mount pointed at `python/migrations/rag`. `install.sh` builds that image when Docker
   is up (`--no-docker` skips). It does not start the container.

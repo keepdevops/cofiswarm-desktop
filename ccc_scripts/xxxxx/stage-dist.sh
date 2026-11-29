@@ -21,9 +21,9 @@ mkdir -p "$DIST/web" "$DIST/config"
 
 cp -R "$ROOT/build"/* "$DIST/web/"
 
-# The shipped default roster: a fresh stock build from tracked config only. Not
-# the live ./swarm-config.json — that carries this machine's default profile and
-# every mode/preset saved at runtime, so dist/ would differ per builder.
+# Agents are the live ./swarm-config.json roster when that file exists
+# (descriptions, prompts, and the rest of each agent). coordinator/ui/rag stay
+# the tracked stock, so saved modes and presets do not ship.
 python3 "$ROOT/ccc_scripts/build_swarm_config.py" --stock --output "$DIST/config/default.json"
 
 # Remove source maps — they expose original source code in the published package.
