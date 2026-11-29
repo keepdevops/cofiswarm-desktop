@@ -50,19 +50,53 @@ export function barColor(pct) {
  * (always all three, so the visual stays put even when a family is idle).
  * @returns {Array<{ backend, label, count, avgPct, maxPct, live }>}
  */
+// The embedder is MLX even when every agent is llama. Its reading is this
+// process's allocator, not a queue, so it only fills the card when no MLX
+// agent has a live number of its own.
+function embedderReading(kvReadings) {
+  return (kvReadings || []).find((r) => r
+    && r.source === 'embedder'
+    && r.backend === 'mlx'
+    && r.ok !== false
+    && Number.isFinite(r.usage)) || null;
+}
+
+// Bytes the card can show. Under a megabyte the weights are not resident.
+export function formatMlxBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes < 1e6) return '0 MB';
+  if (bytes >= 1e9) {
+    const gb = bytes / 1e9;
+    return `${gb >= 10 ? Math.round(gb) : gb.toFixed(1)} GB`;
+  }
+  return `${Math.round(bytes / 1e6)} MB`;
+}
+
 export function summarizeCaches(roster, kvReadings) {
   const buckets = { kv: [], mlx: [], vllm: [] };
   roster.forEach((a) => {
     const info = cacheInfo(a, kvReadings);
     buckets[info.backend].push(info);
   });
+  const embedder = embedderReading(kvReadings);
   return CACHE_KINDS.map(({ backend, label }) => {
     const items = buckets[backend];
     const live = items.filter((i) => i.live);
     const pcts = live.map((i) => i.pct);
     const avgPct = pcts.length ? Math.round(pcts.reduce((s, p) => s + p, 0) / pcts.length) : 0;
     const maxPct = pcts.length ? Math.max(...pcts) : 0;
-    return { backend, label, count: items.length, avgPct, maxPct, live: live.length > 0 };
+    const row = {
+      backend, label, count: items.length, avgPct, maxPct,
+      live: live.length > 0, embedder: false,
+      figure: live.length ? `${avgPct}%` : '—',
+    };
+    if (backend === 'mlx' && !row.live && embedder) {
+      const pct = Math.round(Math.max(0, Math.min(1, embedder.usage)) * 100);
+      const figure = formatMlxBytes(Number(embedder.active_bytes));
+      return {
+        ...row, avgPct: pct, maxPct: pct, live: true, embedder: true, figure,
+      };
+    }
+    return row;
   });
 }
 

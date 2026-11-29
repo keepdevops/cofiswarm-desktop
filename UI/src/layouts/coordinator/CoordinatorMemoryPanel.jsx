@@ -1,5 +1,6 @@
 import React from 'react';
 import { usagePct } from './metricHistory';
+import MemRollup from './MemRollup';
 
 /**
  * Per-server memory panel for the Choose Coordinator Agents step. Always on
@@ -94,14 +95,18 @@ export default function CoordinatorMemoryPanel({
 
   return (
     <section className="cf-mem" aria-label="Per-model memory cost and reclaim">
-      <div className={`cf-mem__head${loading ? ' cf-mem--stale' : ''}`} aria-busy={loading ? 'true' : undefined}>
-        <h3 className="cf-mem__title">Memory by model group</h3>
-        <span className="cf-mem__proj">
-          ~{budget.projected_gb.toFixed(1)} GB projected · budget {budget.budget_gb.toFixed(0)} GB
-          {' '}· ~{headroom.toFixed(1)} GB headroom
-          {loading && <span className="cf-mem__updating"> · updating…</span>}
-        </span>
-      </div>
+      <MemRollup
+        title="Memory by model group"
+        stale={loading}
+        busy={loading}
+        summary={(
+          <>
+            ~{budget.projected_gb.toFixed(1)} GB projected · budget {budget.budget_gb.toFixed(0)} GB
+            {' '}· ~{headroom.toFixed(1)} GB headroom
+            {loading && <span className="cf-mem__updating"> · updating…</span>}
+          </>
+        )}
+      >
       <Pools pools={budget.pools} />
 
       <div className="cf-risk__tablewrap">
@@ -150,6 +155,7 @@ export default function CoordinatorMemoryPanel({
         context. “Drop frees” = the group’s weight file + its KV. Live KV is the running cache
         fill (n/a for MLX).
       </p>
+      </MemRollup>
     </section>
   );
 }

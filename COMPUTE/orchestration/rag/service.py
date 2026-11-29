@@ -3,6 +3,7 @@
 Endpoints (all return JSON; a request from another origin is refused with a logged 403
 by the origin gate, orchestration/http_cors.py):
     GET    /health                    — pgvector reachability + embedder name
+    GET    /mlx                       — this process's MLX memory (embedder only)
     POST   /ingest-agent              — embed one agent's session response
     GET    /documents[?limit=&offset=&source=] — list source_paths
                                         (paged newest-first; source= substring filter)
@@ -33,6 +34,7 @@ from orchestration.rag.retrieve import retrieve
 from orchestration.rag.store import PgVectorStore, masked_dsn
 
 from .lessons_service import register_lessons
+from .mlx_memory import handle_mlx
 from .service_helpers import (  # noqa: F401  (re-exported: callers import these from service)
     MAX_BODY_BYTES, SAFE_SEG_RE, _embed_and_upsert, _parse_int, _pick_embedder, _safe_segment,
 )
@@ -215,6 +217,7 @@ def make_app(embedder_name: str = "hash") -> web.Application:
     app["embedder"] = _pick_embedder(embedder_name)
     app["embedder_name"] = embedder_name
     app.router.add_get("/health", handle_health)
+    app.router.add_get("/mlx", handle_mlx)
     app.router.add_post("/embed", handle_embed)
     app.router.add_post("/ingest-agent", handle_ingest_agent)
     app.router.add_get("/documents", handle_documents)

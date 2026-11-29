@@ -6,81 +6,94 @@ import {
   historyForAgent, mergePortHistories, portsForBackend, throughputLabel,
 } from './metricHistory';
 import MetricChart from './MetricChart';
+import MemRollup from './MemRollup';
 
 const CLEAR_LABEL = {
   idle: '🧹 Clear KV cache', clearing: 'Clearing…', cleared: 'Cleared ✓', failed: 'Failed — retry',
 };
 
-// A small chevron button that toggles a chart open/closed. Keyboard-accessible
-// and labelled so the running-history graph is never a silent affordance.
-function ExpandBtn({ open, onClick, controls, label }) {
+// One line per cache family, the same shape as the memory and KV rollups:
+// name on the left, the reading on the right. The bar and history stay inside.
+function cacheLine(s) {
+  if (s.embedder) {
+    return s.figure === '0 MB'
+      ? `${s.figure} · embedder · not loaded`
+      : `${s.figure} · embedder · ${s.avgPct}% of GPU`;
+  }
+  const agents = `${s.count} agent${s.count === 1 ? '' : 's'}`;
+  if (!s.live) return s.count > 0 ? `${s.figure} · ${agents} · no live reading` : `${s.figure} · ${agents}`;
+  return `${s.figure} · ${agents} · peak ${s.maxPct}%`;
+}
+
+function CacheSummary({ summary, kvReadings, kvHistory }) {
   return (
-    <button
-      type="button"
-      className="cf-chart-toggle"
-      aria-expanded={open}
-      aria-controls={controls}
-      onClick={onClick}
-      title={open ? 'Hide history graph' : 'Show history graph'}
-    >
-      <span aria-hidden="true">{open ? '▾' : '▸'}</span> {label}
-    </button>
+    <div className="cf-cachesum" role="group" aria-label="Cache usage by backend">
+      {summary.map((s) => (
+        <MemRollup key={s.backend} className="cf-cachesum__roll" title={s.label}
+          titleAs="span" summary={cacheLine(s)}>
+          <div className="cf-bar">
+            <span className="cf-bar__fill" style={{ width: `${s.avgPct}%`, background: barColor(s.maxPct) }} />
+          </div>
+          <div className="cf-chart-wrap" id={`engine-${s.backend}`}>
+            <MetricChart
+              samples={mergePortHistories(kvHistory, portsForBackend(kvReadings, s.backend))}
+              tpsLabel={throughputLabel(s.backend)}
+            />
+          </div>
+        </MemRollup>
+      ))}
+    </div>
   );
 }
 
-// Persistent per-backend cache visual (KV / MLX / vLLM) kept up above the list,
-// so the three cache families are always in view even when a family is idle.
-// Each card expands to a per-engine running-history chart (cache % + throughput).
-function CacheSummary({ summary, kvReadings, kvHistory, isOpen, onToggle }) {
+function AgentRow({ agent, rowId, open, onToggle, kvReadings, kvHistory }) {
+  const { label, pct, backend, live } = cacheInfo(agent, kvReadings);
+  const desc = agent.description || agent.role || '';
   return (
-    <div className="cf-cachesum" role="group" aria-label="Cache usage by backend">
-      {summary.map((s) => {
-        const id = `engine-${s.backend}`;
-        const open = isOpen(id);
-        return (
-          <div className="cf-cachesum__card" key={s.backend}>
-            <div className="cf-cachesum__top">
-              <span className="cf-cachesum__label">{s.label}</span>
-              <span className="cf-cachesum__pct">{s.live ? `${s.avgPct}%` : '—'}</span>
-            </div>
-            <div className="cf-bar">
-              <span className="cf-bar__fill" style={{ width: `${s.avgPct}%`, background: barColor(s.maxPct) }} />
-            </div>
-            <div className="cf-cachesum__meta">
-              {s.count} agent{s.count === 1 ? '' : 's'}
-              {s.live && ` · peak ${s.maxPct}%`}
-              {s.count > 0 && !s.live && ' · no live reading'}
-            </div>
-            <ExpandBtn open={open} onClick={() => onToggle(id)} controls={id} label="History" />
-            {open && (
-              <div className="cf-chart-wrap" id={id}>
-                <MetricChart
-                  samples={mergePortHistories(kvHistory, portsForBackend(kvReadings, s.backend))}
-                  tpsLabel={throughputLabel(s.backend)}
-                />
-              </div>
-            )}
+    <details className="cf-agentrow" open={open}>
+      <summary className="cf-agentrow__summary" onClick={(e) => { e.preventDefault(); onToggle(rowId); }}>
+        <span className="cf-agentrow__line">
+          <span className="cf-agentrow__name">{agent.name}</span>
+          <span className="cf-agentrow__modelname">{agent.model || agent.engine || '—'}</span>
+          <span className="cf-agentrow__cache">
+            <span className="cf-agentrow__cache-top">
+              <span className="cf-agentrow__key">{label}</span>
+              <span className="cf-agentrow__pct">{live ? `${pct}%` : '—'}</span>
+            </span>
+            <span className="cf-bar" aria-hidden="true">
+              <span className="cf-bar__fill" style={{ width: `${pct}%`, background: barColor(pct) }} />
+            </span>
+          </span>
+        </span>
+      </summary>
+      {open && (
+        <div className="cf-agentrow__body" id={rowId}>
+          {desc && <p className="cf-agentrow__desc">{desc}</p>}
+          <div className="cf-chart-wrap cf-agentrow__chart">
+            <MetricChart
+              samples={historyForAgent(kvHistory, agent, kvReadings)}
+              tpsLabel={throughputLabel(backend)}
+            />
           </div>
-        );
-      })}
-    </div>
+        </div>
+      )}
+    </details>
   );
 }
 
 /**
  * Workspace "Agents" tab — Active Agents with per-agent, real-time cache usage.
- * A pinned CacheSummary keeps a KV / MLX / vLLM visual up top; each row shows an
- * agent, its model, and a colored cache bar. The toolbar lets the user save a
+ * A pinned CacheSummary keeps a KV / MLX / vLLM visual up top. Each agent is a
+ * closed line (name, model, cache). Opening it shows the note and history.
+ * The toolbar lets the user save a
  * snapshot to file or clear the KV cache. Fed live activeAgents + kvReadings.
  */
 export default function WorkspaceAgents({ roster, kvReadings = [], kvHistory = new Map() }) {
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
 
-  // Which per-agent / per-engine history charts are expanded (ids in a Set).
-  // Engine history charts start open — they are the tab's graphs; per-agent
-  // charts stay behind their toggle so a long roster is not a wall of charts.
-  const [openIds, setOpenIds] = useState(() => new Set(['engine-kv', 'engine-mlx', 'engine-vllm']));
+  // Which agent rows are open. Cache lines keep their own closed state.
+  const [openIds, setOpenIds] = useState(() => new Set());
   const toggleOpen = useCallback((id) => setOpenIds((prev) => {
     const next = new Set(prev);
     if (next.has(id)) next.delete(id); else next.add(id);
@@ -163,48 +176,14 @@ export default function WorkspaceAgents({ roster, kvReadings = [], kvHistory = n
         </div>
       </div>
 
-      <CacheSummary
-        summary={summary}
-        kvReadings={kvReadings}
-        kvHistory={kvHistory}
-        isOpen={isOpen}
-        onToggle={toggleOpen}
-      />
+      <CacheSummary summary={summary} kvReadings={kvReadings} kvHistory={kvHistory} />
 
       <div className="cf-agents__list">
         {filtered.map((a) => {
-          const { label, pct, backend, live } = cacheInfo(a, kvReadings);
           const id = `agent-${a.id || a.name}`;
-          const open = isOpen(id);
           return (
-            <div className="cf-agentrow" key={a.id || a.name}>
-              <div className="cf-agentrow__id">
-                <span className="cf-agentrow__name">{a.name}</span>
-                <span className="cf-agentrow__desc">{a.description || a.role || ''}</span>
-                <ExpandBtn open={open} onClick={() => toggleOpen(id)} controls={id} label="History" />
-              </div>
-              <div className="cf-agentrow__model">
-                <span className="cf-agentrow__key">MODEL</span>
-                <span className="cf-agentrow__modelname">{a.model || a.engine || '—'}</span>
-              </div>
-              <div className="cf-agentrow__cache">
-                <div className="cf-agentrow__cache-top">
-                  <span className="cf-agentrow__key">{label}</span>
-                  <span className="cf-agentrow__pct">{live ? `${pct}%` : '—'}</span>
-                </div>
-                <div className="cf-bar">
-                  <span className="cf-bar__fill" style={{ width: `${pct}%`, background: barColor(pct) }} />
-                </div>
-              </div>
-              {open && (
-                <div className="cf-chart-wrap cf-agentrow__chart" id={id}>
-                  <MetricChart
-                    samples={historyForAgent(kvHistory, a, kvReadings)}
-                    tpsLabel={throughputLabel(backend)}
-                  />
-                </div>
-              )}
-            </div>
+            <AgentRow key={a.id || a.name} agent={a} rowId={id} open={isOpen(id)}
+              onToggle={toggleOpen} kvReadings={kvReadings} kvHistory={kvHistory} />
           );
         })}
         {filtered.length === 0 && (

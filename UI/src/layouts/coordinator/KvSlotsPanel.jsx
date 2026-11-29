@@ -1,5 +1,6 @@
 import React from 'react';
 import { useKvSlots } from '../../hooks/useKvSlots';
+import MemRollup from './MemRollup';
 
 /**
  * KV cache per server: llama per slot, MLX per cached session, each with the
@@ -76,13 +77,9 @@ function MlxServer({ p }) {
   const sessions = p.sessions || [];
   const nAgents = (p.names || []).length;
   return (
-    <div className="cf-kvslots__server">
-      <div className="cf-mem__head">
-        <span className="cf-mem__title">:{p.port} MLX · {nAgents} agent{nAgents === 1 ? '' : 's'}</span>
-        <span className="cf-mem__proj">
-          active {fmtBytes(p.active_bytes)} · peak {fmtBytes(p.peak_bytes)} · prompt cache {fmtBytes(p.prompt_cache_bytes)}
-        </span>
-      </div>
+    <MemRollup className="cf-kvslots__server" titleAs="span"
+      title={`:${p.port} MLX · ${nAgents} agent${nAgents === 1 ? '' : 's'}`}
+      summary={`active ${fmtBytes(p.active_bytes)} · peak ${fmtBytes(p.peak_bytes)} · prompt cache ${fmtBytes(p.prompt_cache_bytes)}`}>
       {sessions.length === 0 ? (
         <p className="cf-mem__note">No cached sessions yet.</p>
       ) : (
@@ -114,7 +111,7 @@ function MlxServer({ p }) {
       {Object.keys(p.agents || {}).length > 0 && (
         <p className="cf-mem__note">Per agent: {perAgentLine(p.agents, p.agent_bytes)}</p>
       )}
-    </div>
+    </MemRollup>
   );
 }
 
@@ -130,15 +127,15 @@ function Server({ p }) {
   const share = p.capacity > 0 ? p.kv_tokens / p.capacity : null;
   const nAgents = (p.names || []).length;
   return (
-    <div className="cf-kvslots__server">
-      <div className="cf-mem__head">
-        <span className="cf-mem__title">:{p.port} · {nAgents} agent{nAgents === 1 ? '' : 's'}</span>
-        <span className="cf-mem__proj">
+    <MemRollup className="cf-kvslots__server" titleAs="span"
+      title={`:${p.port} · ${nAgents} agent${nAgents === 1 ? '' : 's'}`}
+      summary={(
+        <>
           {fmt(p.kv_tokens)} / {fmt(p.capacity)} tokens
           {share != null && <> ({(share * 100).toFixed(1)}%)</>}
           {Number.isFinite(p.kv_bytes) && <> · {fmtBytes(p.kv_bytes)}</>}
-        </span>
-      </div>
+        </>
+      )}>
       <div className="cf-risk__tablewrap">
         <table className="cf-risk__table cf-mem__table">
           <thead>
@@ -162,27 +159,37 @@ function Server({ p }) {
       {Object.keys(p.agents || {}).length > 0 && (
         <p className="cf-mem__note">Per agent: {perAgentLine(p.agents, p.agent_bytes)}</p>
       )}
-    </div>
+    </MemRollup>
   );
 }
+
+const KV_SUMMARY = 'llama: last agent per slot · MLX: cached sessions · live';
 
 export default function KvSlotsPanel({ active }) {
   const { servers, loading, error } = useKvSlots(active);
   if (!active) return null;
+  const up = servers.filter((p) => p.ok);
+  const down = servers.filter((p) => !p.ok);
   return (
     <section className="cf-mem" aria-label="KV cache by slot and agent">
-      <div className="cf-mem__head">
-        <h3 className="cf-mem__title">KV cache by slot</h3>
-        <span className="cf-mem__proj">llama: last agent per slot · MLX: cached sessions · live</span>
-      </div>
+      {up.length > 0 ? (
+        <MemRollup title="KV cache by slot" summary={KV_SUMMARY}>
+          {up.map((p) => <Server key={p.port} p={p} />)}
+        </MemRollup>
+      ) : (
+        <div className="cf-mem__head">
+          <h3 className="cf-mem__title">KV cache by slot</h3>
+          <span className="cf-mem__proj">{KV_SUMMARY}</span>
+        </div>
+      )}
       {loading && servers.length === 0 && !error && (
         <p className="cf-mem__note" role="status">Reading slots…</p>
       )}
       {error && <p className="cf-mem__note" role="alert">Could not read KV slots: {error}</p>}
+      {down.map((p) => <Server key={p.port} p={p} />)}
       {!loading && !error && servers.length === 0 && (
         <p className="cf-mem__note">No llama or MLX servers in this roster.</p>
       )}
-      {servers.map((p) => <Server key={p.port} p={p} />)}
     </section>
   );
 }
