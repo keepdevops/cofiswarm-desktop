@@ -163,6 +163,7 @@ RagResult build_rag(const DispatchRequest& req, CoordinatorState& st,
 DispatchRequest dispatch_parse_request(const json& body) {
     DispatchRequest r;
     r.prompt          = body.value("prompt", "");
+    r.has_temperature = body.contains("temperature") && body["temperature"].is_number();
     r.temperature     = optional_field(body, "temperature", 0.7);
     r.followup        = optional_field(body, "followup", false);
     r.quality_pass    = optional_field(body, "quality_pass", false);

@@ -54,6 +54,7 @@ void register_coordinator_routes_architect_stream(httplib::Server& svr, Coordina
         filtered.erase(std::remove_if(filtered.begin(), filtered.end(),
             [](const Agent& a){ return agent_health::is_open(a.name); }),
             filtered.end());
+        apply_request_temperature(filtered, sreq.has_temperature, sreq.temperature);
         if (const std::string why = mlx_prerun::guard(st, filtered); !why.empty()) {
             res.status = 503;
             res.set_content(json({{"error", why}}).dump(), "application/json");

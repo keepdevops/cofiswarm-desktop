@@ -98,6 +98,14 @@ The RAG sidecar owns the store (`GET /lessons`, `POST /lessons`, `POST /lessons/
   and a reset alike, so both are 504.
 - On start the coordinator re-sends the votes of runs that have lessons (restart repair, 5 tries).
 
+## Request temperature
+
+- The stream and `/api/architect` bodies may name `temperature` (0–2 on the stream; the field
+  omitted or null leaves each agent's own). That value is stamped onto the run's agent copies
+  (`apply_request_temperature`) so llama, MLX and vLLM all sample at it. History still records
+  the request's temperature (default 0.7 when omitted). The lesson writer is not a user run and
+  keeps the writer's own temperature.
+
 ## One stream route
 
 - `/api/architect/stream` runs MLX agents through the same pre-run guard as `/api/mlx/stream`

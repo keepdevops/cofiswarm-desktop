@@ -89,6 +89,7 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
         std::vector<Agent> mlx_agents;
         for (const auto& a : st.agents)
             if (a.engine == "mlx") mlx_agents.push_back(a);
+        apply_request_temperature(mlx_agents, in.has_temperature, in.temperature);
         if (mlx_agents.empty()) { err(res, 503, "no MLX agents configured"); return; }
 
         if (const std::string why = mlx_prerun::guard(st, mlx_agents); !why.empty()) {
@@ -138,6 +139,7 @@ void register_coordinator_routes_mlx(httplib::Server& svr, CoordinatorState& st)
         std::vector<Agent> mlx_agents;
         for (const auto& a : st.agents)
             if (a.engine == "mlx") mlx_agents.push_back(a);
+        apply_request_temperature(mlx_agents, in.has_temperature, in.temperature);
         if (mlx_agents.empty()) { err(res, 503, "no MLX agents configured"); return; }
 
         if (const std::string why = mlx_prerun::guard(st, mlx_agents); !why.empty()) {

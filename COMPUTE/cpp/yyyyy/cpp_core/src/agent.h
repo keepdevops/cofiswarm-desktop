@@ -62,6 +62,8 @@ struct Agent {
     /// Set via agents[].temperature in swarm-config. 0.8 matches llama.cpp's own
     /// native default, so an unset agent behaves exactly as it did pre-feature
     /// (when temperature was never sent and the server used its own default).
+    /// A request that names `temperature` overrides this for that run only
+    /// (`apply_request_temperature`).
     double temperature = 0.8;
 
     /// false = server-only: the proxy still spawns this agent's server, but no
@@ -69,3 +71,11 @@ struct Agent {
     /// external tool calls directly, e.g. OpenHands. Set via agents[].swarm.
     bool swarm = true;
 };
+
+/// Stamp the request's temperature onto every agent that will run. `named` is
+/// whether the body included the field: omitted and null leave each agent's own
+/// value. 0 is a real sampling value, so it cannot be the "absent" sentinel.
+inline void apply_request_temperature(std::vector<Agent>& agents, bool named, double t) {
+    if (!named) return;
+    for (Agent& a : agents) a.temperature = t;
+}

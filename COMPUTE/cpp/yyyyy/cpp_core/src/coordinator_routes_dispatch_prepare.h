@@ -10,6 +10,7 @@
 struct DispatchRequest {
     std::string prompt;
     double      temperature      = 0.7;
+    bool        has_temperature  = false;  // body named the field; 0 is a real value
     bool        followup         = false;
     bool        quality_pass     = false;
     std::string session_id;

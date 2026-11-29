@@ -12,6 +12,7 @@ struct StreamRequest {
     std::string session_id;
     std::string parent_run_id;
     double temperature = 0.7;
+    bool has_temperature = false;  // the body named the field (0 is a real value)
     bool followup = false;
     bool quality_pass = false;
     bool use_rag = false;
@@ -63,8 +64,9 @@ inline StreamRequest parse(const std::string& body) {
 
     auto str = [&](const char* k) { return j.contains(k) && j[k].is_string() ? j[k].get<std::string>() : std::string(); };
     auto num = [&](const char* k, double d) { return j.contains(k) && j[k].is_number() ? j[k].get<double>() : d; };
+    r.has_temperature = j.contains("temperature") && j["temperature"].is_number();
     r.temperature = num("temperature", 0.7);
-    if (!(r.temperature >= 0.0 && r.temperature <= 2.0)) {
+    if (r.has_temperature && !(r.temperature >= 0.0 && r.temperature <= 2.0)) {
         r.error = "'temperature' must be between 0 and 2";
         return r;
     }

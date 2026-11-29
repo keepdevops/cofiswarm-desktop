@@ -155,6 +155,7 @@ void register_coordinator_routes_dispatch(httplib::Server& svr, CoordinatorState
                 }
                 supervisor_meta = supv.audit_entry;
             }
+            apply_request_temperature(mode_agents, dreq.has_temperature, dreq.temperature);
 
             // After the gate and the roster are settled: recall is sized to both.
             // A custom mode runs its base here, which may be flat: count everyone.
