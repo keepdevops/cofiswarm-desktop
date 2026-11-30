@@ -3,7 +3,7 @@ import useDialogDismiss from '../../hooks/useDialogDismiss';
 
 const STEPS = [
   ['1. Coordinator graph', 'pattern template draws directed pathways on the canvas'],
-  ['2. Workspace Prompt', 'same pathways stay up; the speaking agent lights'],
+  ['2. Workspace Prompt', 'Messages tab keeps the pathways; the speaking agent lights'],
   ['3. Launch Agent Swarm', 'POST /api/configure via proxy :3002'],
   ['4. Wait for toasts', 'launching → Swarm online (2s poll, 90s cap)'],
   ['5. Intelligent prompt', 'composer → onSubmit (disabled while awaiting)'],

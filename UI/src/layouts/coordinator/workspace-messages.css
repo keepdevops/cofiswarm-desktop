@@ -1,0 +1,37 @@
+/* Messages tab: the pathway graph fills the column under the workspace tabs.
+   The panel stays mounted (hidden) on the other tabs so a live run keeps drawing. */
+.cf-pathways {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cf-pathways[hidden] { display: none; }
+
+.cf-live-graph--fill {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cf-graph-fill {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cf-graph-fill .cf-graph-pan {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cf-live-graph--fill .cf-graph-fill .cf-graph-area {
+  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.cf-live-graph--fill .cf-graph__title,
+.cf-live-graph--fill .cf-graph__legend { flex: 0 0 auto; }

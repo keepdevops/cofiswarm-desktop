@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import './workspace-messages.css';
 import WorkspaceAgents from './WorkspaceAgents';
 import WorkspaceAutotuneTable from './WorkspaceAutotuneTable';
 import CoordinatorMemoryPanel from './CoordinatorMemoryPanel';
@@ -219,9 +220,26 @@ export default function Workspace({
         <button type="button" role="tab" aria-selected={tab === 'session'}
           className={`cf-tab${tab === 'session' ? ' cf-tab--active' : ''}`}
           onClick={() => setTab('session')}>💬 Session</button>
+        <button type="button" role="tab" aria-selected={tab === 'messages'}
+          className={`cf-tab${tab === 'messages' ? ' cf-tab--active' : ''}`}
+          onClick={() => setTab('messages')}>Messages</button>
         <button type="button" role="tab" aria-selected={tab === 'agents'}
           className={`cf-tab${tab === 'agents' ? ' cf-tab--active' : ''}`}
           onClick={() => setTab('agents')}>📊 Live Statistics <span className="cf-count">{roster.length}</span></button>
+      </div>
+
+      <div className="cf-pathways" hidden={tab !== 'messages'}>
+        {graph.agents.length > 0 ? (
+          <LivePathways
+            fill
+            agents={graph.agents} edges={graph.edges} loading={hiddenLive ? false : loading}
+            responses={viewResponses} stageOutputs={viewStages} caption={graph.caption}
+            graphStop={hiddenLive ? null : lastMeta?.graphStop}
+            route={hiddenLive ? null : lastMeta?.route}
+          />
+        ) : (
+          <p className="cf-graph__legend">No message pathways yet.</p>
+        )}
       </div>
 
       {tab === 'session' ? (
@@ -238,12 +256,6 @@ export default function Workspace({
             </div>
             {contextLabel(agents) && <span className="cf-context" title="Context window per agent">🧠 Context: {contextLabel(agents)}</span>}
           </div>
-          <LivePathways
-            agents={graph.agents} edges={graph.edges} loading={hiddenLive ? false : loading}
-            responses={viewResponses} stageOutputs={viewStages} caption={graph.caption}
-            graphStop={hiddenLive ? null : lastMeta?.graphStop}
-            route={hiddenLive ? null : lastMeta?.route}
-          />
           <WorkspaceMessages messages={messages} awaiting={awaiting} liveText={liveText}
             onEdit={editMessage} onOutcome={noteOutcome} lessons={memoryPrefs.lessons}
             bodyRef={bodyRef} onScroll={onBodyScroll} />
@@ -262,7 +274,7 @@ export default function Workspace({
           <MemoryControl prefs={memoryPrefs} setPref={setMemoryPref} unsaved={unsaved}
             rag={hiddenLive ? null : lastMeta?.rag} />
         </div>
-      ) : (
+      ) : tab === 'agents' ? (
         <div className="cf-stats">
           <WorkspaceAutotuneTable
             agents={agents} plan={autotunePlan} models={models} mapReady={mapReady}
@@ -275,7 +287,7 @@ export default function Workspace({
           <KvSlotsPanel active={kvReadings.length > 0} />
           <WorkspaceAgents roster={roster} kvReadings={kvReadings} kvHistory={kvHistory} />
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

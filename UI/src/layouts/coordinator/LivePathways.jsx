@@ -140,7 +140,7 @@ export function pathwayState({ agents = [], edges = [], loading = false, respons
  */
 export default function LivePathways({
   agents = [], edges = [], loading = false, responses, stageOutputs, caption = '',
-  graphStop = null, route = null,
+  graphStop = null, route = null, fill = false,
 }) {
   const routed = useMemo(() => routeView(route), [route]);
   const { speaking, edgeNotes, nodeNotes } = useMemo(
@@ -172,7 +172,7 @@ export default function LivePathways({
     fit();
   }, [nodeKey, fit]);
   // Detached: the graph floats over the page in a movable window; a stub
-  // holds its place in the session column.
+  // holds its place on the Messages tab.
   const [detached, setDetached] = useState(false);
   if (!agents.length) return null;
   const graph = (
@@ -238,17 +238,22 @@ export default function LivePathways({
       </section>
     );
   }
+  const canvas = fill ? (
+    <div className="cf-graph-fill">{graph}</div>
+  ) : (
+    <ResizableGraph
+      initial={240}
+      min={160}
+      storageKey="cf-live-graph-height"
+      label="Resize message pathways"
+    >
+      {graph}
+    </ResizableGraph>
+  );
   return (
-    <section className="cf-live-graph" aria-label="Message pathways">
+    <section className={`cf-live-graph${fill ? ' cf-live-graph--fill' : ''}`} aria-label="Message pathways">
       <h2 className="cf-graph__title">Message pathways</h2>
-      <ResizableGraph
-        initial={240}
-        min={160}
-        storageKey="cf-live-graph-height"
-        label="Resize message pathways"
-      >
-        {graph}
-      </ResizableGraph>
+      {canvas}
       {legend}
     </section>
   );
