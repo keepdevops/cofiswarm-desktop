@@ -1,4 +1,4 @@
-# Matrix Licensing Server
+#Cofiswarm-desktop
 
 Stripe-driven backend that sells the executable and issues signed license keys.
 **Private/internal — never ship this or the signing private key to customers.**
