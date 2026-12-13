@@ -10,6 +10,7 @@ import { parseArgs, pickRagEmbedder, printHelp, runRosterPath, startRoster } fro
 import { startupModelLine } from './models.mjs';
 import { startEmbedServer } from './embed-server.mjs';
 import { coordinatorExitAction } from './coordinator-watch.mjs';
+import { macosUpgradeNeeded } from './macos-floor.mjs';
 
 const SUPPORTED = { darwin: ['arm64'], linux: ['arm64', 'x64'] };
 const { platform, arch } = process;
@@ -20,6 +21,9 @@ if (!SUPPORTED[platform]?.includes(arch)) {
   );
   process.exit(1);
 }
+
+const upgrade = macosUpgradeNeeded();
+if (upgrade) { console.error(upgrade); process.exit(1); }
 
 const here = dirname(fileURLToPath(import.meta.url));
 // Two shipped layouts: the dist tarball puts this file at <root>/dist/ (root is one

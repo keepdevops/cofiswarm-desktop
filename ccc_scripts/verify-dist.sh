@@ -29,7 +29,7 @@ for f in bin/coordinator bin/proxy \
          python/scripts/rag-ingest-server.py python/cari_store/__init__.py \
          cofiswarm-desktop.mjs stack-ports.mjs cofiswarm-desktop-uninstall.mjs \
          cli-args.mjs models.mjs models-cmd.mjs models-fit.mjs embed-server.mjs \
-         coordinator-watch.mjs \
+         coordinator-watch.mjs macos-floor.mjs \
          python/config/model-catalog.json \
          scripts/models_hf.sh scripts/model_catalog.py scripts/model-dir.sh scripts/stack-defaults.sh \
          scripts/gguf-to-mlx.py scripts/gguf_mlx_map.py \
@@ -49,6 +49,11 @@ for j in "$DIST"/config/*.json "$DIST/BUILD_INFO.json"; do
   python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$j" 2>/dev/null \
     || bad "invalid JSON: ${j#$DIST/}"
 done
+
+# The CLI's "please upgrade" floor must be the one the binaries are built for.
+cli_min="$(sed -nE "s/^export const MIN_MACOS = '([^']+)';/\1/p" "$DIST/macos-floor.mjs" 2>/dev/null || true)"
+[ "$cli_min" = "$MATRIX_MACOS_MIN" ] \
+  || bad "macos-floor.mjs says macOS ${cli_min:-?}; the build floor is $MATRIX_MACOS_MIN"
 
 # ── forbidden ────────────────────────────────────────────────────────────────
 forbidden="$(cd "$DIST" && find . -path ./python/.venv -prune -o \( \

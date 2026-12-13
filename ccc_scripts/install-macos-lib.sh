@@ -37,7 +37,12 @@ check_platform() {
   fi
   [ "$(uname -m)" = "arm64" ] \
     || warn "this shell runs under Rosetta (x86_64). Open a native arm64 terminal before building."
-  log "platform macOS $(sw_vers -productVersion) / Apple Silicon ✓"
+  # shellcheck source=yyyyy/macos_target.sh
+  . "$(dirname "${BASH_SOURCE[0]}")/yyyyy/macos_target.sh"
+  local ver; ver="$(sw_vers -productVersion)"
+  [ "$(printf '%s\n%s\n' "$ver" "$MATRIX_MACOS_MIN" | sort -V | head -n 1)" = "$MATRIX_MACOS_MIN" ] \
+    || { err "You need to upgrade to macOS ${MATRIX_MACOS_MIN%.0} or newer to run Cofiswarm Desktop (this Mac has $ver)."; return 1; }
+  log "platform macOS $ver / Apple Silicon ✓"
 }
 
 check_clt() {

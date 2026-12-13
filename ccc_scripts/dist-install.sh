@@ -45,6 +45,7 @@ esac
 command -v node >/dev/null 2>&1 || fail "Node not found on PATH — install Node ≥ 18."
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
 [ "$NODE_MAJOR" -ge 18 ] || fail "Node ≥ 18 required (found $(node -v))."
+node "$DIST/macos-floor.mjs" || exit 1   # prints the upgrade message itself
 echo "[install]   node $(node -v) ✓   platform $OS/$ARCH ✓"
 
 # Soft check: llama-server is needed for GGUF agents but not for startup.
