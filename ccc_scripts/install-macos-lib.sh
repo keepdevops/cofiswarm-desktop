@@ -12,7 +12,7 @@ err()  { echo "[install-macos] ❌ $*" >&2; }
 NODE_MAJOR_MIN="${NODE_MAJOR_MIN:-22}"
 # Homebrew formulae the native build links or drives (git and clang come with
 # the Command Line Tools). ninja is optional: CMake falls back to Make without it.
-BREW_REQUIRED=(cmake libpq prometheus-cpp)
+BREW_REQUIRED=(cmake pkg-config)
 BREW_OPTIONAL=(ninja)
 
 # run_or_report CMD... — run it under --yes, otherwise print it and fail.

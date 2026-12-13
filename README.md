@@ -209,11 +209,11 @@ Full table with install commands: [INSTALL.md](INSTALL.md#prerequisites). On a M
 `bash ccc_scripts/install-macos.sh --check-only` reports what is missing and
 `--yes` installs and builds it; on Linux use `ccc_scripts/install-linux.sh`.
 
-- **macOS Apple Silicon, or Linux x64/arm64.** Intel macOS is unsupported —
+- **macOS 14 or newer on Apple Silicon, or Linux x64/arm64.** Intel macOS is unsupported —
   `cofiswarm-desktop` refuses to run.
 - **Node ≥ 22, npm ≥ 10** — React UI and the npm CLI.
 - **conda env `vllm-env`** (Python 3.11, from `environment.yml`) — `brewctl`, orchestration layer, and RAG pipeline. The tarball (Path A) needs only Python ≥ 3.10 for its venv.
-- **C++17 toolchain (clang)** — `xcode-select --install` builds `coordinator` and `proxy`; Homebrew `cmake`, `libpq`, `prometheus-cpp`.
+- **C++17 toolchain (clang)** — `xcode-select --install` builds `coordinator` and `proxy`; Homebrew `cmake`, `pkg-config`; conda (the build fetches `libpq` from conda-forge and compiles `prometheus-cpp`, for macOS 14).
 - **For llama.cpp**: a static `llama-server` at `/opt/cofiswarm-desktop/llama.cpp/build/bin/` — `bash ccc_scripts/llama.sh` builds it on macOS; `MATRIX_LLAMA_SERVER` overrides.
 - **For MLX**: included in `environment.yml` (Apple Silicon only). MLX routes are handled natively by the C++ coordinator — no separate Python process required.
 - **For vLLM**: optional conda env `matrix-vllm` and weights under

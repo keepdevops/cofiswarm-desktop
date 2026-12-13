@@ -140,6 +140,16 @@ PY
   [ "$fail" -eq 0 ] || { echo "❌ compile failed in $out — see the errors above" >&2; exit 1; }
 }
 
+uname_s="$(uname -s)"
+MIN_FLAGS=()
+if [ "$uname_s" = "Darwin" ]; then
+  # shellcheck source=macos_target.sh
+  . "$_repo/ccc_scripts/yyyyy/macos_target.sh"
+  MACOS_DEPS="$(bash "$_repo/ccc_scripts/yyyyy/macos_deps.sh")"
+  export MACOSX_DEPLOYMENT_TARGET="$MATRIX_MACOS_MIN"
+  MIN_FLAGS=(-mmacosx-version-min="$MATRIX_MACOS_MIN")
+  echo "macOS floor: $MATRIX_MACOS_MIN — libraries from $MACOS_DEPS"
+fi
 echo "Building libmatrix_modes.a (orchestration modes)..."
 shopt -s nullglob
 SRCS=("$CPP_SRC/modes"/*.cpp)
@@ -148,12 +158,11 @@ if [ "${#SRCS[@]}" -eq 0 ]; then
   echo "❌ No sources under cpp_core/src/modes/*.cpp" >&2
   exit 1
 fi
-CXX_FLAGS=(-std=c++17 -O2 -I"$CPP_SRC" -I"$DATA_INC" -I"$TP_INC")
+CXX_FLAGS=(-std=c++17 -O2 "${MIN_FLAGS[@]}" -I"$CPP_SRC" -I"$DATA_INC" -I"$TP_INC")
 compile_all "$ROOT/build/modes"
 rm -f "$ROOT/build/libmatrix_modes.a"
 ar rcs "$ROOT/build/libmatrix_modes.a" "${OBJS[@]}"
 
-uname_s="$(uname -s)"
 MOD_LINK=()
 if [ "$uname_s" = "Darwin" ]; then
   MOD_LINK+=( -Wl,-force_load,"$ROOT/build/libmatrix_modes.a" )
@@ -229,7 +238,7 @@ fi
 echo "Building coordinator..."
 # prometheus-cpp (header + core lib, required for /metrics) and libpq (optional
 # RAG retrieval path) are resolved per platform:
-#   macOS  → Homebrew (`brew install prometheus-cpp libpq`); libpq is keg-only.
+#   macOS  → the macos_deps.sh prefix (Homebrew's libraries need a newer macOS).
 #   Linux  → pkg-config (`apt install libpq-dev` ships libpq.pc; prometheus-cpp
 #            built from source installs prometheus-cpp-core.pc). Falls back to
 #            bare -l flags + default search paths if a .pc file isn't found.
@@ -240,11 +249,13 @@ PQ_LIB_FLAGS=()
 PROM_LINK=(-lprometheus-cpp-core)
 PQ_LINK=(-lpq)
 if [ "$uname_s" = "Darwin" ]; then
-  BREW_PREFIX="$( (command -v brew >/dev/null 2>&1 && brew --prefix) || echo /opt/homebrew )"
-  PROM_INC_FLAGS=(-I"$BREW_PREFIX/include")
-  PROM_LIB_FLAGS=(-L"$BREW_PREFIX/lib")
-  PQ_INC_FLAGS=(-I"$BREW_PREFIX/opt/libpq/include")
-  PQ_LIB_FLAGS=(-L"$BREW_PREFIX/opt/libpq/lib")
+  PROM_INC_FLAGS=(-I"$MACOS_DEPS/include")
+  # Full paths, never -L: the prefix also holds a libc++ that -lc++ would pick.
+  PROM_LINK=("$MACOS_DEPS/lib/libprometheus-cpp-core.a")
+  PQ_LINK=("$MACOS_DEPS/lib/libpq.dylib")
+  PQ_INC_FLAGS=()
+  # This rpath lets bundle_native_libs.sh resolve the dylibs before rewriting it.
+  PQ_LIB_FLAGS=(-Wl,-rpath,"$MACOS_DEPS/lib")
 else
   if command -v pkg-config >/dev/null 2>&1; then
     for mod in prometheus-cpp-core libprometheus-cpp-core; do
@@ -262,10 +273,10 @@ else
 fi
 
 # Compile vendored BLAKE2b as C (header uses extern "C" for C++ callers).
-"$CC_BIN" -std=c99 -O2 -c -o "$ROOT/build/blake2b.o" "$CPP_SRC/blake2b.c"
+"$CC_BIN" -std=c99 -O2 "${MIN_FLAGS[@]}" -c -o "$ROOT/build/blake2b.o" "$CPP_SRC/blake2b.c"
 
 SRCS=("${COORDINATOR_SRCS[@]}" "${MLX_SOURCES[@]}" "${INPROC_SOURCES[@]}")
-CXX_FLAGS=(-std=c++17 -O2 -pthread "${VERSION_FLAG[@]}" "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}"
+CXX_FLAGS=(-std=c++17 -O2 -pthread "${MIN_FLAGS[@]}" "${VERSION_FLAG[@]}" "${MLX_FLAGS[@]}" "${SANITIZE_FLAGS[@]}"
            "${INPROC_FLAGS[@]}" "${INPROC_INCLUDES[@]}" "${PROM_INC_FLAGS[@]}" "${PQ_INC_FLAGS[@]}"
            -I"$CPP_SRC" -I"$DATA_INC" -I"$TP_INC")
 compile_all "$ROOT/build/obj/coordinator"
@@ -276,7 +287,7 @@ compile_all "$ROOT/build/obj/coordinator"
 
 echo "Building proxy..."
 SRCS=("${PROXY_SRCS[@]}")
-CXX_FLAGS=(-std=c++17 -O2 -pthread -I"$CPP_SRC" -I"$DATA_INC" -I"$TP_INC")
+CXX_FLAGS=(-std=c++17 -O2 -pthread "${MIN_FLAGS[@]}" -I"$CPP_SRC" -I"$DATA_INC" -I"$TP_INC")
 compile_all "$ROOT/build/obj/proxy"
 "$CXX_BIN" -std=c++17 -O2 -pthread -o "$ROOT/proxy" "${OBJS[@]}"
 

@@ -15,7 +15,7 @@ whole stack from it: proxy, coordinator, web UI and the Python sidecars. It cove
 
 | Need | Why | Install |
 |---|---|---|
-| Apple Silicon Mac | the shipped binaries are `darwin-arm64` | — |
+| Apple Silicon Mac, macOS 14+ | the shipped binaries are `darwin-arm64`, built for macOS 14 | — |
 | **Node.js ≥ 22.12**, npm ≥ 10 | the CLI and UI server | `brew install node` |
 | **Python ≥ 3.11** on `PATH` | orchestrate modes + RAG sidecars | `brew install python@3.12` |
 | `llama-server` (llama.cpp) | serves GGUF model agents | see [step 4](#4-models-and-llama-server) |
@@ -26,8 +26,8 @@ Stock macOS `python3` is the Command Line Tools **3.9**, which is too old. If no
 Python ≥ 3.11 is found, the install still succeeds but the stack runs
 **C++-only**: the Python orchestrate modes and RAG are disabled.
 
-The C++ binaries bring their own Homebrew libraries (`dist/bin/lib`), so you do
-**not** need `brew install libpq prometheus-cpp` for the npm install.
+The C++ binaries bring their own libraries (`dist/bin/lib`), so you do **not**
+need `brew install libpq prometheus-cpp` for the npm install.
 
 ```bash
 node -v             # v22.12+

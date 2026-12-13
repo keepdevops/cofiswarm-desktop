@@ -34,7 +34,7 @@ Install these first. The exact versions matter for the binaries to load.
 
 | Tool | Version | Why | Install |
 |---|---|---|---|
-| **macOS** | Apple Silicon | Intel Macs are refused. Tested on macOS 26–27 | — |
+| **macOS** | 14 or newer, Apple Silicon | Intel Macs are refused. Built for macOS 14; tested on 26–27 | — |
 | **Command Line Tools** | — | macOS: clang (C++17), git, SDK | `xcode-select --install` |
 | **Homebrew** | — | macOS: installs the libraries below | [brew.sh](https://brew.sh) |
 | **Node.js** | ≥ 22 | CLI launcher, React UI (`package.json` `engines`) | `brew install node` / [nodejs.org](https://nodejs.org) |
@@ -45,8 +45,8 @@ Install these first. The exact versions matter for the binaries to load.
 | **C++17 toolchain** | — | **Path B only** — builds `coordinator` + `proxy` | Command Line Tools (macOS) / `apt install build-essential` (Linux) |
 | **CMake** | ≥ 3.20 | **Path B only** — the native build is CMake-driven | `brew install cmake` / `apt install cmake` |
 | **Ninja** | any | **Path B only**, optional — much faster builds (falls back to Make) | `brew install ninja` / `apt install ninja-build` |
-| **libpq** | — | **Path B only** — the coordinator links it (RAG retrieval) | macOS: `brew install libpq`<br>Linux: `apt install libpq-dev` |
-| **prometheus-cpp** | — | **Path B only** — coordinator `/metrics`; built in-tree if absent | macOS: `brew install prometheus-cpp`<br>Linux: `apt install prometheus-cpp-dev` (optional) |
+| **libpq** | — | **Path B only** — the coordinator links it (RAG retrieval) | macOS: fetched from conda-forge by the build (first run downloads; `brew install pkg-config`)<br>Linux: `apt install libpq-dev` |
+| **prometheus-cpp** | — | **Path B only** — coordinator `/metrics`; built in-tree if absent | macOS: compiled by the build<br>Linux: `apt install prometheus-cpp-dev` (optional) |
 | **MLX** (`mlx-lm`) | — | **Apple Silicon only** — MLX backends + embedder | included in `environment.yml` |
 | **llama.cpp** | — | The model server (`llama-server`), built static with Metal | `bash ccc_scripts/llama.sh` (macOS) / `install-linux.sh` (Linux) |
 

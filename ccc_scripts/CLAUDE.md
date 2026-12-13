@@ -54,9 +54,13 @@ npm run build:bin                              # C++ binaries
 - `build-dist.sh` wipes `dist/`, builds the UI, runs `build-dist-bin.sh` (clean CMake rebuild, `--bash-build`
   for the shell build), stages, writes `BUILD_INFO.json` + `SHA256SUMS`, and gates on `verify-dist.sh`
   (no tests, maps, `.default*` markers, host paths or absolute dylib links).
-- `SOURCE_DATE_EPOCH` is the commit time, so binaries are byte-identical per commit.
-- `bundle_native_libs.sh` bundles Homebrew dylibs into `dist/bin/lib` (`@rpath`), so dist runs on a Mac
-  without Homebrew.
+- `SOURCE_DATE_EPOCH` is the commit time, so our binaries are byte-identical per commit (the conda-forge
+  dylibs are pinned only by libpq major).
+- The macOS build targets `MATRIX_MACOS_MIN` (14.0, `yyyyy/macos_target.sh`); `verify-dist.sh` fails anything
+  that needs newer. Homebrew libraries need a recent macOS, so `yyyyy/macos_deps.sh` supplies libpq from
+  conda-forge and a static prometheus-cpp, under `$MATRIX_PREFIX/build-deps` (first run downloads).
+- `bundle_native_libs.sh` bundles those dylibs into `dist/bin/lib` (`@rpath`), so dist runs on a Mac
+  without them.
 - `dist/config/default.json` is `build_swarm_config.py --stock --output`. Its agents are the
   live `swarm-config.json` roster when that file exists (descriptions, prompts, and the rest);
   coordinator/ui/rag stay the tracked stock, so saved modes and presets do not ship. With no

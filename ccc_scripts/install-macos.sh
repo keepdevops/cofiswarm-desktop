@@ -104,13 +104,13 @@ if [ "$DO_BUILD" -eq 1 ]; then
     || { err "npm ci failed — see the output above."; exit 1; }
 
   log "building C++ coordinator + proxy into dist/bin (npm run build:bin)…"
-  ( cd "$ROOT" && npm run build:bin ) \
-    || { err "C++ build failed. Check: brew list libpq prometheus-cpp; xcode-select -p"; exit 1; }
+  ( cd "$ROOT" && CONDA_EXE="${CONDA_BIN:-}" npm run build:bin ) \
+    || { err "C++ build failed. Check: the macos-deps lines above (needs conda + network); xcode-select -p"; exit 1; }
 
   for b in proxy coordinator; do
     check_macho_arm64 "$ROOT/dist/bin/$b" || exit 1
   done
-  log "native binaries built ✓ (dist/bin, Homebrew dylibs bundled into dist/bin/lib)"
+  log "native binaries built ✓ (dist/bin, libraries bundled into dist/bin/lib)"
 else
   log "--no-build: skipping npm ci + build:bin."
 fi
