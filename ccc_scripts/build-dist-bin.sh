@@ -71,6 +71,15 @@ fi
 rm -rf "$DEST"
 MATRIX_BIN_DIR="$DEST" bash "$ROOT/ccc_scripts/yyyyy/install_cpp_binaries.sh"
 
+# macOS ships its model server too, so nobody has to compile llama.cpp.
+if [ "$(uname -s)" = Darwin ]; then
+  LLAMA="$(bash "$ROOT/ccc_scripts/yyyyy/macos_llama.sh")" || { err "llama-server build failed"; exit 1; }
+  cp "$LLAMA" "$DEST/llama-server"
+  codesign --force --sign - "$DEST/llama-server"
+  mkdir -p "$DEST/lib/licenses/llama.cpp"
+  cp "$(dirname "$LLAMA")/licenses/"* "$DEST/lib/licenses/llama.cpp/"
+fi
+
 # ── verify ───────────────────────────────────────────────────────────────────
 case "$(uname -m)" in x86_64) want=x86-64 ;; arm64|aarch64) want='arm64|aarch64' ;; esac
 bad=0

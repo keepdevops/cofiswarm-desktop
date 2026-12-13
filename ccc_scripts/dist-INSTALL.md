@@ -23,7 +23,7 @@ dist/
 | **Node ≥ 18** | running `cofiswarm-desktop.mjs` + serving the UI | required |
 | **C++ binaries** | coordinator + proxy | shipped in `dist/bin/` — macOS **14+ arm64** or Linux **x64/arm64** |
 | **`libpq`, `prometheus-cpp`** | the coordinator needs both | macOS: nothing to install, they ship with the binaries. **Linux (Debian/Ubuntu):** `sudo apt install libpq5 libprometheus-cpp-core1.0`, or the Fedora/RHEL equivalents (`libpq`, `prometheus-cpp`). These are the **runtime** libs, not the `-dev` packages. All required at coordinator **load time** even if RAG/metrics are unused — a missing one fails with *"error while loading shared libraries"* (Linux). (`proxy` links only system libs.) |
-| **`llama-server`** (llama.cpp) on `PATH` | LLAMA agents | required for GGUF model agents |
+| **`llama-server`** (llama.cpp) | LLAMA agents | macOS: included in `bin/`. Linux: build it and set `MATRIX_LLAMA_SERVER` |
 | **GGUF / MLX model files** on disk | the agents | `node cofiswarm-desktop.mjs models` fetches the roster's (see [Models](#models)); set `MATRIX_MODEL_DIR` (default `/opt/cofiswarm-desktop/models` on every OS) |
 | **Python ≥ 3.10** | orchestrate modes (map_reduce/speculative/critic_debate/tree_of_thought) + RAG | optional; `mlx` requires macOS/arm64 |
 | **pgvector** (Postgres) | RAG retrieval/indexing | optional; reachable via `RAG_DSN` |
@@ -37,6 +37,7 @@ embedding are simply disabled.
 ```bash
 node cofiswarm-desktop.mjs models              # download the roster's missing GGUF files
 node cofiswarm-desktop.mjs models --list       # the catalogue
+node cofiswarm-desktop.mjs models --profile mac-16gb   # macOS starter setups: mac-16gb, mac-mlx
 node cofiswarm-desktop.mjs models --model ID   # one entry; --defaults for the default set
 ```
 

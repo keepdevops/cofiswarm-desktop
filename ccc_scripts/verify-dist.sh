@@ -29,7 +29,8 @@ for f in bin/coordinator bin/proxy \
          python/scripts/rag-ingest-server.py python/cari_store/__init__.py \
          cofiswarm-desktop.mjs stack-ports.mjs cofiswarm-desktop-uninstall.mjs \
          cli-args.mjs models.mjs models-cmd.mjs models-fit.mjs embed-server.mjs \
-         coordinator-watch.mjs macos-floor.mjs \
+         coordinator-watch.mjs macos-floor.mjs engine-env.mjs models-mlx.mjs \
+         scripts/mlx-models.sh scripts/mlx-env.sh \
          python/config/model-catalog.json \
          scripts/models_hf.sh scripts/model_catalog.py scripts/model-dir.sh scripts/stack-defaults.sh \
          scripts/gguf-to-mlx.py scripts/gguf_mlx_map.py \
@@ -75,7 +76,9 @@ if [ -n "$leaks" ]; then
 fi
 
 if [ "$(uname -s)" = Darwin ]; then
-  for f in "$DIST"/bin/coordinator "$DIST"/bin/proxy "$DIST"/bin/lib/*.dylib; do
+  [ -x "$DIST/bin/llama-server" ] || bad "missing bin/llama-server"
+  for j in mac-16gb mac-mlx; do [ -f "$DIST/config/$j.json" ] || bad "missing config/$j.json"; done
+  for f in "$DIST"/bin/coordinator "$DIST"/bin/proxy "$DIST"/bin/llama-server "$DIST"/bin/lib/*.dylib; do
     [ -f "$f" ] || continue
     abs="$(otool -L "$f" | tail -n +2 | awk '{print $1}' | grep -Ev '^(@|/usr/lib/|/System/)' || true)"
     [ -z "$abs" ] || bad "${f#$DIST/} links absolute path(s): $abs"

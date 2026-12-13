@@ -59,6 +59,10 @@ npm run build:bin                              # C++ binaries
 - The macOS build targets `MATRIX_MACOS_MIN` (14.0, `yyyyy/macos_target.sh`); `verify-dist.sh` fails anything
   that needs newer. Homebrew libraries need a recent macOS, so `yyyyy/macos_deps.sh` supplies libpq from
   conda-forge and a static prometheus-cpp, under `$MATRIX_PREFIX/build-deps` (first run downloads).
+- The macOS dist also ships `bin/llama-server` (`yyyyy/macos_llama.sh`: the pinned llama.cpp, static, not tuned to
+  the build CPU); `bin/engine-env.mjs` points the CLI at it and at the venv's Python for MLX.
+- Mac starter setups (`dist/config/mac-*.json`) come from `DATA/config/mac-starters.json` via
+  `build_starters.py`. They are not roster profiles, so `brewctl --engine` never picks one.
 - `bundle_native_libs.sh` bundles those dylibs into `dist/bin/lib` (`@rpath`), so dist runs on a Mac
   without them.
 - `dist/config/default.json` is `build_swarm_config.py --stock --output`. Its agents are the

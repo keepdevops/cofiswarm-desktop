@@ -1,0 +1,25 @@
+{
+  "_doc": "Starter setups for Macs, built into dist/config/<name>.json by ccc_scripts/build_starters.py. Each group replaces the placement of its agents; \"*\" means every agent no other group names; agents in no group keep the default placement. Each model belongs to one engine, so nothing is loaded twice.",
+  "setups": {
+    "mac-16gb": {
+      "groups": [
+        {"agents": ["architect", "debugger", "optimizer", "programmer"],
+         "placement": {"engine": "llama", "model": "${MATRIX_MODEL_DIR}/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+                       "port": 8086, "server_group": "coder7b", "context": 4096, "ctx_cap": 8192, "parallel": 2,
+                       "gpu_layers": 99, "flash_attn": true, "read_timeout_secs": 510}},
+        {"agents": ["*"],
+         "placement": {"engine": "llama", "model": "${MATRIX_MODEL_DIR}/small/Phi-4-mini-instruct-Q4_K_M.gguf",
+                       "port": 8084, "server_group": "phi4mini", "context": 4096, "ctx_cap": 8192, "parallel": 2,
+                       "gpu_layers": 99, "flash_attn": true, "read_timeout_secs": 600}}
+      ]
+    },
+    "mac-mlx": {
+      "groups": [
+        {"agents": ["architect", "debugger", "optimizer", "programmer"],
+         "placement": {"backend": "mlx", "engine": "mlx", "model": "${MATRIX_MODEL_DIR}/MLX/MLX/Qwen2.5-Coder-7B-Instruct-4bit",
+                       "port": 8087, "server_group": "coder7b-mlx", "context": 4096, "ctx_cap": 16384,
+                       "read_timeout_secs": 510}}
+      ]
+    }
+  }
+}

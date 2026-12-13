@@ -35,6 +35,8 @@
     "ccc_scripts/models_hf.sh",
     "ccc_scripts/model_catalog.py",
     "ccc_scripts/model-dir.sh",
+    "ccc_scripts/mlx-models.sh",
+    "ccc_scripts/mlx-env.sh",
     "ccc_scripts/stack-defaults.sh",
     "README.md",
     "LICENSE.md",

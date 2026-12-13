@@ -19,3 +19,5 @@ license files in bin/lib/licenses:
 - OpenLDAP: OpenLDAP Public License
 - Cyrus SASL: BSD-style (Carnegie Mellon University)
 - prometheus-cpp: MIT (linked statically into the coordinator)
+- llama.cpp (bin/llama-server): MIT, with the patches in this project's
+  llama-patches applied
