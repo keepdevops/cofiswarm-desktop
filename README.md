@@ -125,7 +125,8 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   successors and only those run (a router that picks nothing usable runs them
   all). Save a graph under a name and it becomes its own mode in the selector.
   Graphs drive the streaming path only; non-streaming `/api/architect` runs
-  the saved graph's base mode (cascade by default). Edges saved on a built-in
+  the saved graph's base mode (cascade by default) over that mode's own
+  roster, not the graph's nodes. Edges saved on a built-in
   mode are ignored. K rounds means K× the fan-out, and a layer is only truly
   parallel when its nodes sit on different model servers.
 - **⚡ Auto-tune to fit budget** — on Configure Agents: projects model weights + KV
@@ -142,8 +143,8 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   for that run; omitted or null leaves each agent's own. Workspace Prompt sends
   0.7. The proxy registers that path (and `/api/mlx/stream`)
   as chunked `text/event-stream` so tokens are not held until the coordinator
-  finishes. The first event is always `session {session_id}`, used by the UI
-  to wire follow-ups. Pipeline emits `stage` events; router emits `selected`;
+  finishes. A `session {session_id, run_id}` event arrives last, just before
+  `done`, and the UI uses it to wire follow-ups. Pipeline emits `stage` events; router emits `selected`;
   cascade and pipeline emit `synthesis_start` when the reducer kicks in. A
   graph run emits `stage` (with `layer` and `round`), `route` when a router
   picks, and `graph_stop` when SHIP ends the rounds early.

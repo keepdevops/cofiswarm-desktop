@@ -85,7 +85,7 @@ Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage, `temper
 | `critic_debate` | Generator proposes; critic reviews until it replies only SHIP, or max rounds. Pick both roles beside the mode selector. | Iterative refinement. |
 | `tree_of_thought` | Branches candidates per depth, scores and prunes, returns the best path. Pick generator and scorer. | Open design questions. |
 
-A graph you save on Configure Agents also appears in the mode selector (for example `graph-orchestrator`).
+A graph you save on Configure Agents also appears in the mode selector (for example `graph-orchestrator`). Every pattern except Swarm launches as its own `graph-<pattern>` mode, so even the Router pattern runs as a graph. Pick Swarm, or clear the edges, to run a built-in mode.
 
 ### Stopping a loop early
 

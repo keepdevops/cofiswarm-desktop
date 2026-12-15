@@ -166,13 +166,23 @@ A graph drawn on Configure Agents runs as drawn. It is stored under
   forward successors and only the ones it picks run, with whatever sits
   downstream of them. If it picks nothing usable, every successor runs and the
   `route` event says so (`fallback`, `reason`). Needs a router with a forward
-  successor and an acyclic graph.
+  successor and an acyclic graph; `PUT /api/graphs` refuses anything else. If a
+  cyclic graph with `select` still reaches the executor, it runs everything and
+  says so in the `route` event. The `route` payload is also stored as the
+  history entry's `_meta.route`. A stop during the classifier ends the run with
+  no `route` event.
 - **Named graphs are modes.** A user-named graph registers as its own mode.
   Built-in mode names and `pattern:<id>` auto-saves are never promoted. Edges
-  saved on a built-in mode are ignored with a logged warning.
+  saved on a built-in mode are ignored with a logged warning, and
+  `PUT /api/modes/<m>/agents` rejects `edges` and `rounds` on `flat`,
+  `pipeline`, `cascade` and `router` (HTTP 400). `GET /api/modes` reports
+  `kind: builtin|graph` and `base_mode`. Every wizard pattern except Swarm
+  launches as a `graph-<pattern>` mode, so the Router pattern runs as a DAG.
+  Pick Swarm or clear the edges to run a built-in mode.
 - **Streaming only.** The graph drives `/api/architect/stream`. The
   non-streaming `/api/architect` runs the graph's `base_mode` (default
-  `cascade`).
+  `cascade`) with that mode's own roster (the whole swarm when it has none),
+  not the graph's nodes or edges.
 - **Load.** K rounds is K× the fan-out. A layer is concurrent only when its
   nodes sit on distinct model servers.
 
@@ -206,19 +216,19 @@ the active mode:
 
 | Mode | Event sequence |
 |---|---|
-| all | `session` (first) … |
-| flat | `session` `token*` `agent_done*` `metrics` `done` |
-| cascade | `session` `token*` `agent_done*` `synthesis_start` `token*` `agent_done` `metrics` `done` |
-| pipeline | `session` (`stage` `token*` `agent_done`)<sup>×N</sup> [`synthesis_start` `token*` `agent_done`] `metrics` `done` |
-| router | `session` `selected` `token*` `agent_done*` `metrics` `done` |
-| graph | `session` (`stage` `token*` `agent_done`)<sup>×N</sup> [`route`] [`graph_stop`] [`synthesis_start` `token*` `agent_done`] `metrics` `done` |
+| all | … `metrics` `session` `done` (`session` comes after the run is recorded, just before `done`) |
+| flat | `token*` `agent_done*` `metrics` `session` `done` |
+| cascade | `token*` `agent_done*` `synthesis_start` `token*` `agent_done` `metrics` `session` `done` |
+| pipeline | (`stage` `token*` `agent_done`)<sup>×N</sup> [`synthesis_start` `token*` `agent_done`] `metrics` `session` `done` |
+| router | `selected` `token*` `agent_done*` `metrics` `session` `done` |
+| graph | (`stage` `token*` `agent_done`)<sup>×N</sup> [`route`] [`graph_stop`] [`synthesis_start` `token*` `agent_done`] `metrics` `session` `done` |
 
 Event payloads:
 
-- `session` — `{session_id}` — fires before the first token; the UI uses this to wire follow-up prompts to the correct session.
+- `session` — `{session_id, run_id}` — fires once the run is recorded, after `metrics` and just before `done`, not before the first token. The UI uses it to wire follow-up prompts to the correct session.
 - `token` — `{agent, delta}`
 - `agent_done` — `{agent}`
-- `stage` — `{step, total, agent}` (pipeline); a graph adds `layer` and `round`
+- `stage` — `{step, total, agent}` (pipeline); a graph adds `layer` and `round`. In a routed graph `total` is lowered once the router has chosen, so a later `stage` can report a smaller `total` than the first.
 - `route` — `{router, selected[], skipped[], fallback, reason?}` (graph with `route: "select"`)
 - `graph_stop` — `{round, rounds}` (graph; SHIP ended the loops early)
 - `selected` — `{classifier, agents[]}` (router only)
@@ -331,7 +341,7 @@ manual launches but per-mode edits will vanish on the next UI redeploy.
 | `GET  /api/health/agents` | Per-agent circuit-breaker snapshot. |
 | `GET  /api/pressure` | Per-port KV / queue pressure. |
 | `POST /api/architect {prompt, temperature?, use_rag?, rag_top_k?, rag_min_score?, save_to_rag?, session_id?}` | Non-streaming dispatch → `{mode, agents, final, meta}`. A named `temperature` is copied onto every agent for that run. Omitted or null leaves each agent's own. |
-| `POST /api/architect/stream {prompt, temperature?, use_rag?, rag_top_k?, rag_min_score?, save_to_rag?, session_id?}` | Streaming SSE dispatch. `temperature` must be a number from 0 to 2 when present; otherwise the body is refused. Omitted or null leaves each agent's own. History stores the named value, or 0.7 when the field was omitted. First event is always `session {session_id}`. |
+| `POST /api/architect/stream {prompt, temperature?, use_rag?, rag_top_k?, rag_min_score?, save_to_rag?, session_id?}` | Streaming SSE dispatch. `temperature` must be a number from 0 to 2 when present; otherwise the body is refused. Omitted or null leaves each agent's own. History stores the named value, or 0.7 when the field was omitted. The last event before `done` is `session {session_id, run_id}`. |
 | `POST /api/session/clear {session_id?}` | Clear the MLX session store. A string id clears that session; omitted or null clears all. |
 | `POST /api/clear-cache` | Clear all KV slots and reset MLX session state. |
 
