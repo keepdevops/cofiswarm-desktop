@@ -114,7 +114,20 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   mode falls back to the full deployed swarm. Persists across coordinator
   restarts and (with `MATRIX_SOURCE_CONFIG` set) across UI redeploys.
 - **Mode presets** — `/api/presets` saves the current mode + roster + synthesizer
-  + max_select under a name. API only; the UI saves drawn graphs instead.
+  + max_select under a name. API only; the UI saves drawn graphs instead
+  (`/api/graphs`, below).
+- **Execution graphs (DAGs)** — a graph you draw on Configure Agents runs as
+  drawn. Nodes with no unmet dependency run in parallel, layer by layer; each
+  node receives its predecessors' outputs, and an optional synthesizer reduces
+  the last round. A graph with a loop replays up to **Rounds** times (default
+  2, at most 10; an acyclic graph runs once) and stops early when every loop
+  ends in SHIP. A graph can also route: the **router** node picks among its
+  successors and only those run (a router that picks nothing usable runs them
+  all). Save a graph under a name and it becomes its own mode in the selector.
+  Graphs drive the streaming path only; non-streaming `/api/architect` runs
+  the saved graph's base mode (cascade by default). Edges saved on a built-in
+  mode are ignored. K rounds means K× the fan-out, and a layer is only truly
+  parallel when its nodes sit on different model servers.
 - **⚡ Auto-tune to fit budget** — on Configure Agents: projects model weights + KV
   against this machine's memory and proposes context and model changes so launching
   won't run out of memory. **↺ Restore defaults** undoes it.
@@ -131,7 +144,9 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   as chunked `text/event-stream` so tokens are not held until the coordinator
   finishes. The first event is always `session {session_id}`, used by the UI
   to wire follow-ups. Pipeline emits `stage` events; router emits `selected`;
-  cascade and pipeline emit `synthesis_start` when the reducer kicks in.
+  cascade and pipeline emit `synthesis_start` when the reducer kicks in. A
+  graph run emits `stage` (with `layer` and `round`), `route` when a router
+  picks, and `graph_stop` when SHIP ends the rounds early.
   Token events light the speaking agent on Message pathways. A final
   `metrics` event carries per-agent timings.
 - **Per-agent circuit breaker** — three failures in 60s open the breaker for
@@ -480,11 +495,12 @@ C++ coordinator on `:8000`. See [docs/CAPABILITIES.md](docs/CAPABILITIES.md) for
 | `GET  /api/modes/<name>/agents` | Per-mode roster + synthesizer + max_select. |
 | `PUT  /api/modes/<name>/agents {agents, synthesizer?, max_select?}` | Edit roster. |
 | `GET  /api/presets` · `PUT /api/presets/<name>` · `DELETE /api/presets/<name>` · `POST /api/presets/<name>/apply` | Preset CRUD + apply. |
+| `GET  /api/graphs` · `GET/PUT/DELETE /api/graphs/<name>` | Saved execution graphs. Body `{base_mode?, nodes, edges, rounds?, route?, router?, max_select?}`; a bad body is a 400 naming the problem. A named graph registers as its own mode. |
 | `PUT  /api/agents/<name>/prompt {system_prompt}` | Live system-prompt edit; clears response cache; persists to active + source config. |
 | `GET  /api/health/agents` | Per-agent circuit-breaker snapshot. |
 | `GET  /api/pressure` | Per-port KV / queue pressure. |
 | `POST /api/architect {prompt, temperature?, use_rag?, rag_top_k?, session_id?}` | Dispatch under active mode → `{mode, agents, final, meta}`. |
-| `POST /api/architect/stream {prompt, temperature?, session_id?}` | SSE dispatch. `temperature` is 0–2 and applies to every agent in the run; omitted or null leaves each agent's own. Events: `session`, `token`, `agent_done`, `stage` (pipeline), `selected` (router), `synthesis_start` (cascade/pipeline), `metrics`, `done`. |
+| `POST /api/architect/stream {prompt, temperature?, session_id?}` | SSE dispatch. `temperature` is 0–2 and applies to every agent in the run; omitted or null leaves each agent's own. Events: `session`, `token`, `agent_done`, `stage` (pipeline, graph), `selected` (router), `route` and `graph_stop` (graph), `synthesis_start` (cascade/pipeline/graph), `metrics`, `done`. |
 | `POST /api/clear-cache` | Clear all KV slots and reset MLX session state. |
 
 ### Persistence model

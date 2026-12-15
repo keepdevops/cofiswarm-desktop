@@ -145,7 +145,43 @@ Named bundles of `(mode, agents, synthesizer?, max_select?)`. Saved under
 | `POST /api/presets/<name>/apply` | Copy bundle into `modes_config[mode]`, set that mode active. Unknown agents are dropped and reported in `unknown[]`. |
 
 UI: none for these bundles. On Configure Agents, **Load graph… / 💾 Save… /
-Save As… / Delete** manage saved graphs, which is a separate feature.
+Save As… / Delete** manage saved graphs, which is a separate feature
+(next section).
+
+### Execution graphs
+
+A graph drawn on Configure Agents runs as drawn. It is stored under
+`/api/graphs`, not `/api/presets`.
+
+- **DAG.** Nodes with no unmet dependency run in parallel, layer by layer.
+  Each node receives its predecessors' outputs as context. An optional
+  synthesizer reduces the last round.
+- **Loops.** Back-edges are removed to leave a DAG, which is replayed up to
+  `rounds` times; a back-edge reads the previous round's output. `rounds`
+  defaults to 2 and applies only when the graph has a cycle (an acyclic graph
+  runs once). The cap is 10; out-of-range values are clamped and logged. A SHIP
+  from a node in every loop ends the rounds early (`graph_stop`); a REWRITE in
+  any loop keeps them going.
+- **Routing.** With `route: "select"` the `router` node classifies over its
+  forward successors and only the ones it picks run, with whatever sits
+  downstream of them. If it picks nothing usable, every successor runs and the
+  `route` event says so (`fallback`, `reason`). Needs a router with a forward
+  successor and an acyclic graph.
+- **Named graphs are modes.** A user-named graph registers as its own mode.
+  Built-in mode names and `pattern:<id>` auto-saves are never promoted. Edges
+  saved on a built-in mode are ignored with a logged warning.
+- **Streaming only.** The graph drives `/api/architect/stream`. The
+  non-streaming `/api/architect` runs the graph's `base_mode` (default
+  `cascade`).
+- **Load.** K rounds is K× the fan-out. A layer is concurrent only when its
+  nodes sit on distinct model servers.
+
+| Endpoint | Effect |
+|---|---|
+| `GET /api/graphs` | List saved graphs (name, `base_mode`, node and edge counts). |
+| `GET /api/graphs/<name>` | One graph; 404 if unknown. |
+| `PUT /api/graphs/<name>` body `{base_mode?, nodes, edges, rounds?, route?, router?, max_select?}` | Create or overwrite. Malformed bodies are a 400 naming the problem; self-loop edges are dropped and logged. Nodes and edges are not checked against the live roster. |
+| `DELETE /api/graphs/<name>` | Remove and unregister its mode. |
 
 ---
 
@@ -175,13 +211,16 @@ the active mode:
 | cascade | `session` `token*` `agent_done*` `synthesis_start` `token*` `agent_done` `metrics` `done` |
 | pipeline | `session` (`stage` `token*` `agent_done`)<sup>×N</sup> [`synthesis_start` `token*` `agent_done`] `metrics` `done` |
 | router | `session` `selected` `token*` `agent_done*` `metrics` `done` |
+| graph | `session` (`stage` `token*` `agent_done`)<sup>×N</sup> [`route`] [`graph_stop`] [`synthesis_start` `token*` `agent_done`] `metrics` `done` |
 
 Event payloads:
 
 - `session` — `{session_id}` — fires before the first token; the UI uses this to wire follow-up prompts to the correct session.
 - `token` — `{agent, delta}`
 - `agent_done` — `{agent}`
-- `stage` — `{step, total, agent}` (pipeline only)
+- `stage` — `{step, total, agent}` (pipeline); a graph adds `layer` and `round`
+- `route` — `{router, selected[], skipped[], fallback, reason?}` (graph with `route: "select"`)
+- `graph_stop` — `{round, rounds}` (graph; SHIP ended the loops early)
 - `selected` — `{classifier, agents[]}` (router only)
 - `synthesis_start` — `{agent}` (pipeline + cascade)
 - `metrics` — `{agent: {calls, total_ms, completion_tokens, ...}}` (final)
@@ -287,6 +326,7 @@ manual launches but per-mode edits will vanish on the next UI redeploy.
 | `GET  /api/modes` · `GET /api/modes/active` · `POST /api/modes/active` | List / read / set active mode. |
 | `GET  /api/modes/<name>/agents` · `PUT /api/modes/<name>/agents` | Per-mode roster + synthesizer + max_select. |
 | `GET  /api/presets` · `PUT /api/presets/<name>` · `DELETE /api/presets/<name>` · `POST /api/presets/<name>/apply` | Preset CRUD + apply. |
+| `GET  /api/graphs` · `GET/PUT/DELETE /api/graphs/<name>` | Saved execution graphs (see "Execution graphs"). A named graph registers as its own mode. |
 | `PUT  /api/agents/<name>/prompt {system_prompt}` | Live system-prompt edit; clears response cache; persists to active + source config. |
 | `GET  /api/health/agents` | Per-agent circuit-breaker snapshot. |
 | `GET  /api/pressure` | Per-port KV / queue pressure. |
