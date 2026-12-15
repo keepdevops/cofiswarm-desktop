@@ -16,40 +16,6 @@ Multi-turn threads, pgvector RAG, per-agent circuit breakers, and a metrics
 dashboard run in the React UI with no cloud dependency. Streaming is HTTP/SSE
 only (no message bus). The proxy forwards `/api/architect/stream` as it arrives.
 
-## Comparisons
-
-### Cofiswarm Desktop vs. AI coding IDEs
-
-| | Cofiswarm Desktop | Cursor | Aider | Cline |
-|---|---|---|---|---|
-| Runs fully local | **Yes** | No | Optional | Optional |
-| Mix backends per agent | **MLX + llama.cpp + vLLM** | No | No | No |
-| Coordinator modes | **Flat · Pipeline · Cascade · Router** | — | — | — |
-| Multi-turn conversation | **Yes (per-session threads)** | Yes | Yes | Yes |
-| RAG / codebase context | **Yes (pgvector, per-agent)** | Yes | Yes | Partial |
-
-### Cofiswarm Desktop vs. MCP / agent frameworks
-
-| | Cofiswarm Desktop | CrewAI | LangGraph | AutoGen | OpenDevin | MetaGPT |
-|---|---|---|---|---|---|---|
-| Core focus | **Local coding swarm** | Role-based crews | Stateful graph workflows | Conversational multi-agent | Autonomous coding agent | Software-company sim |
-| Local-first / air-gapped | **Yes (default)** | Optional | Optional | Optional | Strong | Optional |
-| Backends | **MLX + llama.cpp + vLLM mixable per agent** | Any | LangChain ecosystem | Multiple + local | Ollama / local | Any |
-| Pre-built agents | **13 (12 specialised + synthesis)** | User-defined | Graph nodes | Dynamic | Single + tools | Fixed dev team |
-| Orchestration | **Flat · Pipeline · Cascade · Router** | Sequential / hierarchical | Graph (loops, branches) | Message-based | Tool-loop | Pipeline |
-| Multi-turn sessions | **Yes (Prompt Session)** | Yes | Yes | Yes | Yes | Limited |
-| RAG | **Yes (pgvector, per-agent targeting)** | Optional | Optional | Optional | Yes | Optional |
-| UI | **Real-time React + layouts + code editor** | CLI | Visualisation tools | AutoGen Studio | VS Code-like | CLI |
-| Hardware tuning | **Apple Silicon (MLX) + CUDA presets** | Neutral | Neutral | Neutral | Good | Neutral |
-| Time to first prompt | **`npm i -g`, then `cofiswarm-desktop`** | Python crew kickoff | Graph definition | Convo setup | Docker + web UI | Python setup |
-
-**Pick Cofiswarm Desktop** when you want privacy, multi-backend mixing, multi-turn
-conversation threads, and instant specialised coding agents on local hardware —
-with no cloud dependency and no API keys. **Pick CrewAI / LangGraph / AutoGen**
-when you need a programmable framework for non-coding workflows or custom agent
-logic. **Pick OpenDevin** for deep terminal-driven autonomous coding — or combine
-it with Cofiswarm Desktop for parallel planning + deep execution.
-
 ```
 ┌──────────┐    ┌──────────┐    ┌─────────────────────────┐
 │ React UI │───▶│  proxy   │───▶│  coordinator (C++)      │
