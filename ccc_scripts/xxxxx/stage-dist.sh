@@ -25,6 +25,12 @@ cp -R "$ROOT/build"/* "$DIST/web/"
 # (descriptions, prompts, and the rest of each agent). coordinator/ui/rag stay
 # the tracked stock, so saved modes and presets do not ship.
 python3 "$ROOT/ccc_scripts/build_swarm_config.py" --stock --output "$DIST/config/default.json"
+# Mac starter setups (--profile mac-16gb / mac-mlx): the same agents, placed for the machine.
+if [[ "$(uname -s)" == Darwin ]]; then
+  python3 "$ROOT/ccc_scripts/build_starters.py" "$DIST/config"
+fi
+# Writer locks, not part of the package.
+rm -f "$DIST/config/"*.lock
 
 # Remove source maps — they expose original source code in the published package.
 find "$DIST/web" -name '*.map' -delete
@@ -66,10 +72,14 @@ cp "$ROOT/ccc_scripts/bin/models-cmd.mjs"                  "$DIST/models-cmd.mjs
 cp "$ROOT/ccc_scripts/bin/models-fit.mjs"                  "$DIST/models-fit.mjs"
 cp "$ROOT/ccc_scripts/bin/embed-server.mjs"                "$DIST/embed-server.mjs"
 cp "$ROOT/ccc_scripts/bin/coordinator-watch.mjs"           "$DIST/coordinator-watch.mjs"
+cp "$ROOT/ccc_scripts/bin/macos-floor.mjs"                 "$DIST/macos-floor.mjs"
+cp "$ROOT/ccc_scripts/bin/engine-env.mjs"                  "$DIST/engine-env.mjs"
+cp "$ROOT/ccc_scripts/bin/models-mlx.mjs"                  "$DIST/models-mlx.mjs"
 # `cofiswarm-desktop models` runs the catalogue downloader; a tarball has no ccc_scripts/.
 mkdir -p "$DIST/scripts"
 # gguf-to-mlx.py + gguf_mlx_map.py: the GGUF -> MLX converter (run with python/.venv).
-for f in models_hf.sh model_catalog.py model-dir.sh stack-defaults.sh gguf-to-mlx.py gguf_mlx_map.py; do
+for f in models_hf.sh model_catalog.py model-dir.sh stack-defaults.sh gguf-to-mlx.py gguf_mlx_map.py \
+         mlx-models.sh mlx-env.sh; do
   cp "$ROOT/ccc_scripts/$f" "$DIST/scripts/$f"
 done
 cp "$ROOT/ccc_scripts/bin/cofiswarm-desktop-uninstall.mjs" "$DIST/cofiswarm-desktop-uninstall.mjs"

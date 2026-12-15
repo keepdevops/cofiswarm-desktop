@@ -16,4 +16,8 @@ license files in bin/lib/licenses:
 - libpq (PostgreSQL): PostgreSQL License
 - MIT Kerberos (krb5): BSD-style and other permissive licenses, under its
   BSD option where it offers a choice with the GPL
-- prometheus-cpp: MIT
+- OpenLDAP: OpenLDAP Public License
+- Cyrus SASL: BSD-style (Carnegie Mellon University)
+- prometheus-cpp: MIT (linked statically into the coordinator)
+- llama.cpp (bin/llama-server): MIT, with the patches in this project's
+  llama-patches applied

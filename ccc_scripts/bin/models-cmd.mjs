@@ -8,6 +8,7 @@ import { startRoster } from './cli-args.mjs';
 import {
   loadCatalog, mlxDirBytes, modelDir, nonEmpty, planMissing, rosterMlxDirs, rosterModels, scanGgufs,
 } from './models.mjs';
+import { fetchRosterMlx } from './models-mlx.mjs';
 
 const TAG = '[cofiswarm-desktop] models:';
 const HF_DEFAULT = 'https://huggingface.co';
@@ -140,6 +141,8 @@ export async function runModels(argv, ctx) {
   if (opts.pass.length) return canWrite() && ready() ? download(opts.pass) : 1;
 
   let catalog;
+  let rosterPath;
+  const mlx = () => fetchRosterMlx({ rosterPath, modelRoot: dir, catalogPath, pkgRoot: ctx.pkgRoot, env });
   let rows;
   let reservedBytes = 0;
   try {
@@ -148,6 +151,7 @@ export async function runModels(argv, ctx) {
       rows = null;
     } else {
       const roster = startRoster(opts, ctx.pkgRoot);
+      rosterPath = roster.path;
       rows = rosterModels(roster.path, dir);
       reservedBytes = rosterMlxDirs(roster.path, dir).reduce((n, m) => n + mlxDirBytes(m.path), 0);
       console.log(`${TAG} roster ${roster.path}`);
@@ -164,7 +168,7 @@ export async function runModels(argv, ctx) {
     }
     if (!missing.length) {
       console.log(`${TAG} all ${rows.length} roster model files present in ${dir}`);
-      return 0;
+      return mlx();
     }
     for (const m of missing.filter((x) => x.empty)) {
       const next = m.id === null ? 'replace it yourself' : 'fetching it again';
@@ -181,7 +185,8 @@ export async function runModels(argv, ctx) {
     const loaded = rows.map((r) => (hits.has(r.path) ? { ...r, path: hits.get(r.path), rel: null } : r));
     if (ctx.fit && !(await ctx.fit({ rows: loaded, catalog, opts, reservedBytes })).proceed) return 1;
     if (!canWrite() || !ready()) return 1;
-    return download(ids.flatMap((id) => ['--model', id]));
+    const code = await download(ids.flatMap((id) => ['--model', id]));
+    return code || mlx();
   }
 
   // --defaults fetches a library, not a set that runs together: no fit check.

@@ -10,6 +10,8 @@ import { parseArgs, pickRagEmbedder, printHelp, runRosterPath, startRoster } fro
 import { startupModelLine } from './models.mjs';
 import { startEmbedServer } from './embed-server.mjs';
 import { coordinatorExitAction } from './coordinator-watch.mjs';
+import { macosUpgradeNeeded } from './macos-floor.mjs';
+import { engineEnv } from './engine-env.mjs';
 
 const SUPPORTED = { darwin: ['arm64'], linux: ['arm64', 'x64'] };
 const { platform, arch } = process;
@@ -20,6 +22,9 @@ if (!SUPPORTED[platform]?.includes(arch)) {
   );
   process.exit(1);
 }
+
+const upgrade = macosUpgradeNeeded();
+if (upgrade) { console.error(upgrade); process.exit(1); }
 
 const here = dirname(fileURLToPath(import.meta.url));
 // Two shipped layouts: the dist tarball puts this file at <root>/dist/ (root is one
@@ -130,7 +135,7 @@ if (pyAvailable && ragEmbedder === 'llama') {
 }
 
 const env = {
-  ...process.env,
+  ...process.env, ...engineEnv(process.env, { binDir, venvPy, pythonDir, runDir }),
   MATRIX_PROXY_PORT: String(proxyPort),
   MATRIX_COORDINATOR_PORT: String(coordPort),
   MATRIX_ACTIVE_CONFIG: join(runDir, 'matrix-active-config.json'),

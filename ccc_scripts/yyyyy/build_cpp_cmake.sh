@@ -90,6 +90,20 @@ log "compilers: $CXX_PATH — $("$CXX_PATH" --version 2>&1 | head -1)"
 NATIVE_COORD=ON
 [ "${MATRIX_MLX_NATIVE_COORD:-1}" = "1" ] || NATIVE_COORD=OFF
 
+# macOS: build for the shipped floor, against libraries built for it.
+MACOS_ARGS=()
+if [ "$(uname -s)" = Darwin ]; then
+  # shellcheck source=macos_target.sh
+  . "$ROOT/ccc_scripts/yyyyy/macos_target.sh"
+  MACOS_DEPS="$(bash "$ROOT/ccc_scripts/yyyyy/macos_deps.sh")" || { err "macos_deps.sh failed"; exit 1; }
+  export PKG_CONFIG_LIBDIR="$MACOS_DEPS/lib/pkgconfig"
+  MACOS_ARGS=(-DCMAKE_OSX_DEPLOYMENT_TARGET="$MATRIX_MACOS_MIN"
+              -DCMAKE_PREFIX_PATH="$MACOS_DEPS"
+              -DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew
+              -DCMAKE_BUILD_RPATH="$MACOS_DEPS/lib")
+  log "macOS floor: $MATRIX_MACOS_MIN — libraries from $MACOS_DEPS"
+fi
+
 log "configuring: $BUILD_TYPE, version $MATRIX_VERSION, native MLX coord $NATIVE_COORD"
 # The ${arr[@]+"${arr[@]}"} form is required, not decorative: macOS ships bash
 # 3.2, where `set -u` treats an EMPTY array expansion as an unbound variable and
@@ -102,6 +116,7 @@ cmake -S "$CPP_TREE" -B "$BUILD_DIR" ${GEN_ARGS[@]+"${GEN_ARGS[@]}"} \
   -DMATRIX_SANITIZE_ADDRESS="$SANITIZE" \
   -DMATRIX_FETCH_PROMETHEUS="$FETCH_PROM" \
   -DMATRIX_MLX_NATIVE_COORD="$NATIVE_COORD" \
+  ${MACOS_ARGS[@]+"${MACOS_ARGS[@]}"} \
   ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} \
   || { err "cmake configure failed — see the output above for the missing dependency."; exit 1; }
 

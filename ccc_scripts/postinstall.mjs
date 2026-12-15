@@ -15,6 +15,7 @@ import { existsSync, chmodSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { macosUpgradeNeeded } from './bin/macos-floor.mjs';
 
 // The sidecar requirements resolve on Python >= 3.11 only (numpy 2.4.x;
 // aiohttp 3.14 needs 3.10). Stock macOS `python3` is the Command Line Tools
@@ -36,6 +37,13 @@ if (!SUPPORTED[platform]?.includes(arch)) {
     `[cofiswarm-desktop postinstall] Unsupported platform ${platform}-${arch}. ` +
     `The CLI will refuse to run.`
   );
+  process.exit(0);
+}
+
+// Never fail the install; the CLI refuses with the same message.
+const upgrade = macosUpgradeNeeded();
+if (upgrade) {
+  console.warn(`[cofiswarm-desktop postinstall] ${upgrade}`);
   process.exit(0);
 }
 

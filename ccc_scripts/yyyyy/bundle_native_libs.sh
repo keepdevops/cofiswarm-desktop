@@ -3,11 +3,8 @@
 #
 # Usage: bundle_native_libs.sh <bin-dir> <binary>...
 #
-# macOS: the coordinator links Homebrew dylibs (libpq → openssl, krb5;
-# prometheus-cpp) by ABSOLUTE path, e.g. /opt/homebrew/opt/libpq/lib/libpq.5.dylib
-# and /opt/homebrew/Cellar/krb5/<ver>/lib/…, plus an LC_RPATH of /opt/homebrew/lib.
-# A dist/ tarball built that way only runs on a Mac with the same Homebrew
-# layout and versions. This copies every non-system dylib (transitively) into
+# macOS: the coordinator links libpq (→ openssl, krb5, openldap) from the
+# macos_deps.sh prefix, which the target Mac does not have. This copies every non-system dylib (transitively) into
 # <bin-dir>/lib/, rewrites each reference to @rpath/<name>, gives binaries an
 # @executable_path/lib rpath and the libs an @loader_path one, and ad-hoc signs
 # the libs. The caller signs the binaries afterwards (install_name_tool
@@ -83,6 +80,7 @@ resolve() {
 copy_licenses() {
   local root pkg found="" f
   root="$(cd "$(dirname "$1")/.." && pwd -P)"
+  if [ -d "$root/conda-meta" ]; then copy_conda_licenses "$root" "$1"; return; fi
   case "$root" in
     */Cellar/*) pkg="$(basename "$(dirname "$root")")" ;;
     *) pkg="$(basename "$root")" ;;
@@ -96,6 +94,34 @@ copy_licenses() {
   done
   [ -n "$found" ] || { err "no license file for bundled $pkg under $root"; exit 1; }
 }
+
+# A conda prefix holds no per-package license files; each package's notices are
+# in its extracted cache directory, named by conda-meta.
+copy_conda_licenses() {
+  python3 -I - "$1" "$2" "$LIB_DIR/licenses" <<'PY' || { err "no license files for $2"; exit 1; }
+import glob, json, os, shutil, sys
+prefix, lib, out = sys.argv[1], os.path.realpath(sys.argv[2]), sys.argv[3]
+for meta in glob.glob(os.path.join(prefix, "conda-meta", "*.json")):
+    with open(meta) as fh:
+        pkg = json.load(fh)
+    if not any(os.path.realpath(os.path.join(prefix, f)) == lib for f in pkg["files"]):
+        continue
+    src = os.path.join(pkg["extracted_package_dir"], "info", "licenses")
+    if not os.path.isdir(src) or not os.listdir(src):
+        sys.exit(f"{pkg['name']}: nothing under {src}")
+    shutil.copytree(src, os.path.join(out, pkg["name"]), dirs_exist_ok=True)
+    sys.exit(0)
+sys.exit(f"no conda package owns {lib}")
+PY
+}
+
+# Libraries linked statically leave no dylib to follow; macos_deps.sh keeps
+# their notices beside the prefix it builds.
+# shellcheck source=macos_target.sh
+. "$(cd "$(dirname "$0")" && pwd)/macos_target.sh"
+STATIC_LICENSES="$(bash "$(dirname "$0")/macos_deps.sh")/static-licenses"
+{ mkdir -p "$LIB_DIR/licenses" && cp -R "$STATIC_LICENSES/." "$LIB_DIR/licenses/"; } \
+  || { err "cannot copy static-library licenses from $STATIC_LICENSES"; exit 1; }
 
 # Breadth-first walk. QUEUE holds files still to scan (originals for libs, so
 # @rpath refs resolve against the Homebrew tree they came from).

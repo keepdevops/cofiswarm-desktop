@@ -15,10 +15,10 @@ whole stack from it: proxy, coordinator, web UI and the Python sidecars. It cove
 
 | Need | Why | Install |
 |---|---|---|
-| Apple Silicon Mac | the shipped binaries are `darwin-arm64` | — |
+| Apple Silicon Mac, macOS 14+ | the shipped binaries are `darwin-arm64`, built for macOS 14 | — |
 | **Node.js ≥ 22.12**, npm ≥ 10 | the CLI and UI server | `brew install node` |
 | **Python ≥ 3.11** on `PATH` | orchestrate modes + RAG sidecars | `brew install python@3.12` |
-| `llama-server` (llama.cpp) | serves GGUF model agents | see [step 4](#4-models-and-llama-server) |
+| `llama-server` (llama.cpp) | serves GGUF model agents | included in the package |
 | GGUF / MLX model files | the agents | `cofiswarm-desktop models`, see [step 4](#4-models-and-llama-server) |
 | Docker (optional) | the pgvector container for RAG (step 4) | [docker.com](https://www.docker.com) |
 
@@ -26,8 +26,8 @@ Stock macOS `python3` is the Command Line Tools **3.9**, which is too old. If no
 Python ≥ 3.11 is found, the install still succeeds but the stack runs
 **C++-only**: the Python orchestrate modes and RAG are disabled.
 
-The C++ binaries bring their own Homebrew libraries (`dist/bin/lib`), so you do
-**not** need `brew install libpq prometheus-cpp` for the npm install.
+The C++ binaries bring their own libraries (`dist/bin/lib`), so you do **not**
+need `brew install libpq prometheus-cpp` for the npm install.
 
 ```bash
 node -v             # v22.12+
@@ -137,13 +137,10 @@ servers before stopping the other processes.
 
 ## 4. Models and llama-server
 
-The npm package does not include `llama-server` or any models. `cofiswarm-desktop models`
-downloads the models; `llama-server` you build or install yourself.
+The npm package includes `llama-server` (llama.cpp with Metal) but no models;
+`cofiswarm-desktop models` downloads them, both GGUF files and MLX directories.
 
-- **llama-server.** The default path is
-  `/opt/cofiswarm-desktop/llama.cpp/build/bin/llama-server`. From a checkout,
-  `bash ccc_scripts/llama.sh` builds a static Metal binary there. To use a build
-  somewhere else:
+- **llama-server.** The bundled one is used. To use your own build instead:
 
   ```bash
   export MATRIX_LLAMA_SERVER=/path/to/llama-server
@@ -220,6 +217,22 @@ downloads the models; `llama-server` you build or install yourself.
   The coordinator and the rag-ingest sidecar connect to
   `postgresql://matrix:matrix@127.0.0.1:5433/matrix_rag` by default; set `RAG_DSN`
   to use another database. Without pgvector, everything except RAG still works.
+
+### Starter setups
+
+The default roster needs about 18 GB of GPU memory, which suits a Mac with 32 GB
+or more. Two others ship with it; give the same `--profile` to both commands:
+
+| Mac memory | Setup | What runs where |
+|---|---|---|
+| 16 GB | `mac-16gb` | llama.cpp only: Coder 7B for the coding agents, Phi-4-mini for the rest |
+| 32 GB or more | (default) | llama.cpp only |
+| 32 GB or more | `mac-mlx` (optional) | the coding agents on MLX, the rest on llama.cpp; no faster than llama.cpp in our M3 Max test |
+
+```bash
+cofiswarm-desktop models --profile mac-16gb
+cofiswarm-desktop --profile mac-16gb
+```
 
 ## 5. Options
 
