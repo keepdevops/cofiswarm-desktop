@@ -9,7 +9,7 @@
     "start": "node --env-file=.env server.mjs"
   },
   "dependencies": {
-    "express": "^4.21.2",
+    "express": "^4.22.3",
     "stripe": "^17.5.0"
   }
 }
