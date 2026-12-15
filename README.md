@@ -1,7 +1,7 @@
 # Cofiswarm Desktop.
 
-[![npm version](https://img.shields.io/npm/v/@keepdevops/cofiswarm-desktop?style=flat-square&logo=npm&color=00ccff)](https://www.npmjs.com/package/@keepdevops/cofiswarm-desktop)
-[![npm downloads](https://img.shields.io/npm/dm/@keepdevops/cofiswarm-desktop?style=flat-square&color=8a8a99&label=downloads)](https://www.npmjs.com/package/@keepdevops/cofiswarm-desktop)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-00ccff?style=flat-square)](LICENSE.md)
+[![Platform: Apple Silicon and Linux](https://img.shields.io/badge/platform-Apple%20Silicon%20%7C%20Linux-8a8a99?style=flat-square)](INSTALL.md)
 [![GitHub stars](https://img.shields.io/github/stars/keepdevops/cofiswarmdev?style=flat-square&logo=github&color=00ff9d)](https://github.com/keepdevops/cofiswarmdev)
 
 A multi-agent local-LLM workbench for **one machine**: Apple Silicon macOS, or
