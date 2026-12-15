@@ -204,7 +204,8 @@ Cofiswarm supports multi-turn conversations.
 - **⟲ Prompt History** reopens an earlier session.
 - **+ New Prompt** starts a fresh session. A running prompt is stopped.
 - Sessions are identified by `session_id` and persisted in `sessions.json`.
-- The streaming route emits a `session` SSE event with `{session_id}` before the first token.
+- The streaming route emits a `session` SSE event with `{session_id, run_id}` once the run is recorded, just before `done`.
+- If you stop the first prompt of a new session, the UI does not learn that session's id (the `session` event never arrives), so your next prompt starts a new session instead of continuing it. The stopped run still appears in **Prompt History**. Stopping a later prompt does not do this: the next prompt continues the session.
 
 ---
 
