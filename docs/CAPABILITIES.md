@@ -337,6 +337,8 @@ manual launches but per-mode edits will vanish on the next UI redeploy.
 | `GET  /api/modes/<name>/agents` · `PUT /api/modes/<name>/agents` | Per-mode roster + synthesizer + max_select. |
 | `GET  /api/presets` · `PUT /api/presets/<name>` · `DELETE /api/presets/<name>` · `POST /api/presets/<name>/apply` | Preset CRUD + apply. |
 | `GET  /api/graphs` · `GET/PUT/DELETE /api/graphs/<name>` | Saved execution graphs (see "Execution graphs"). A named graph registers as its own mode. |
+| `PUT  /api/history/<run_id>/outcome {verdict: up\|down\|null, source: user\|test, note?}` | Vote on a run; `null` clears it. 400 names the field, 404 unknown run, 409 when a test verdict would replace or clear the user's. A down or cleared vote deletes the run's own lesson. See "Votes and lessons". |
+| `POST /api/lessons/<run_id>` · `GET /api/lessons?limit=&offset=` · `DELETE /api/lessons/<run_id>` | Write the lesson of an upvoted run, list lessons, delete one. See "Votes and lessons". |
 | `PUT  /api/agents/<name>/prompt {system_prompt}` | Live system-prompt edit; clears response cache; persists to active + source config. |
 | `GET  /api/health/agents` | Per-agent circuit-breaker snapshot. |
 | `GET  /api/pressure` | Per-port KV / queue pressure. |
@@ -346,6 +348,15 @@ manual launches but per-mode edits will vanish on the next UI redeploy.
 | `POST /api/clear-cache` | Clear all KV slots and reset MLX session state. |
 
 Coordinator port defaults to 8000; override with `MATRIX_COORDINATOR_PORT`.
+
+### Votes and lessons
+
+Both dispatch routes (`/api/architect`, `/api/architect/stream`) accept `use_lessons` (boolean, default false) to add matching lessons to the prompt. Not on `/api/mlx/*`. The RAG sidecar owns the store; the coordinator fronts it so the UI talks to one origin.
+
+- `POST /api/lessons/<run_id>` writes the lesson of a run the user upvoted, else 409 with the reason (not upvoted by the user, follow-up or quality pass, stopped, Save answers off, not the first run of its session, no prompt or answer, bare verdict, made before lessons existed, a lesson already being written, or the run changed meanwhile). 404 unknown run. 503 when no live agent can write it (the writer is `coordinator.lessons.agent`, else the mode's synthesizer, else the first live agent that ran).
+- `GET /api/lessons?limit=&offset=` lists lessons (limit ≥ 1, offset ≥ 0, else 400). `DELETE /api/lessons/<run_id>` returns `{deleted: bool}` and leaves the upvote.
+- 504 means the store did not answer in time and the action may still land ("the lesson may still be saved"); 502 means the store answered with a failure.
+- Votes and edits update the sidecar off the request, so a slow or down sidecar never delays the answer. On start the coordinator re-sends the votes of runs that have lessons.
 
 ---
 

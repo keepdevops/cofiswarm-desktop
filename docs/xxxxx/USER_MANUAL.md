@@ -94,6 +94,7 @@ Under the composer:
 - **Recall past answers** is off. Turn it on to add matching saved answers to the next prompt.
 - **Use lessons** is off. A lesson is a short note from a run you marked 👍. Turn it on to add matching lessons.
 - **Lessons…** lists the saved lessons.
+- **👍 / 👎** under a saved reply marks it a good or bad answer. Click the marked one again to clear it. Only a 👍 from you can become a lesson, and clearing it or editing the answer removes that lesson.
 
 ### 3.5 Clear KV cache
 
@@ -246,10 +247,10 @@ The UI has one layout and two screens. `?layout=coordinator` and `?layout=defaul
 | Title row | **Workspace Prompt →** |
 | Stack engine | `llama.cpp (llama-server)` · `vLLM` · `MLX` |
 | Budget | **⚡ Auto-tune to fit budget** · **↺ Restore defaults** |
-| Memory by model group | Memory per model server |
-| KV cache by slot | KV use per slot |
+| Memory by model group | Memory per model server (one-line summary; click to open) |
+| KV cache by slot | KV use per slot (one-line summary; click to open) |
 | Agents in Workspace | **+ Add Agent** · **✎ Edit** · **🗑** |
-| 🕸 Agent Execution Graph | Eight patterns · **🔗 Add Edge** · **+ Add Node** · **↺ Reset to Pattern** · **⤺ Restore Defaults** · **↻ Refresh Models** |
+| 🕸 Agent Execution Graph | Eight patterns · **🔗 Add Edge** · **+ Add Node** · **↺ Reset to Pattern** · **⤺ Restore Defaults** · **↻ Refresh Models** · on the Router pattern, **Run all candidates** (off: the router picks which candidates run; routing needs an acyclic graph) |
 | Saved graphs | **Load graph…** · **💾 Save…** · **Save As…** · **Delete** |
 
 ### Workspace Prompt
@@ -259,8 +260,9 @@ The UI has one layout and two screens. `?layout=coordinator` and `?layout=defaul
 | Title row | **LIVE / OFFLINE** · **← Configure Agents** |
 | Mode | Mode selector, with role pickers for Python modes |
 | Actions | **⟲ Prompt History** · **🚀 Launch Agent Swarm** · **⏹ Shutdown Agent Swarm** · **+ New Prompt** |
-| 💬 Session tab | **Prompt Session** · **Message pathways** (`−` `+` `Fit` `⟲` `⧉`) · **Coordinator Team** replies · composer with Send (➤) · **Save answers** · **Recall past answers** · **Use lessons** · **Lessons…** |
-| 📊 Live Statistics tab | Auto-tune table · **Memory by model group** · **KV cache by slot** · **Active Agents** (**💾 Save to file**, **🧹 Clear KV cache**) |
+| 💬 Session tab | **Prompt Session** · **Coordinator Team** replies · composer with Send (➤) · **Save answers** · **Recall past answers** · **Use lessons** · **Lessons…** |
+| Messages tab | **Message pathways** (`−` `+` `Fit` `⟲` `⧉`) |
+| 📊 Live Statistics tab | Auto-tune table · **Memory by model group** · **KV cache by slot** · **Active Agents** (**💾 Save to file**, **🧹 Clear KV cache**). Memory, KV and the per-engine cache lines (KV, MLX, vLLM) are closed one-line summaries until clicked. |
 
 The header has **?** for help and **☾** for the theme. Dialogs close on Escape.
 

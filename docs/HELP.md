@@ -53,17 +53,18 @@ Prompt hop: composer → `useSubmitHandlers` (`kv_pressure` = max usage, `temper
 | **Stack engine** | (Configure Agents.) `llama.cpp (llama-server)`, `vLLM` or `MLX` for the whole roster. |
 | **⚡ Auto-tune to fit budget** / **↺ Restore defaults** | (Configure Agents.) Fit the roster to this machine's memory, or undo that. |
 | **+ Add Agent** / **✎ Edit** / **🗑** | (Agents in Workspace.) Add, edit or remove an agent. Edit covers model, context, temperature, prompt and inference backend, applied at the next launch. |
-| **Agent Execution Graph** | (Configure Agents.) Pick one of eight patterns, then **🔗 Add Edge**, **+ Add Node**, **↺ Reset to Pattern**, **⤺ Restore Defaults**, **↻ Refresh Models**. |
+| **Agent Execution Graph** | (Configure Agents.) Pick one of eight patterns, then **🔗 Add Edge**, **+ Add Node**, **↺ Reset to Pattern**, **⤺ Restore Defaults**, **↻ Refresh Models**. On the Router pattern, **Run all candidates** off lets the router's classifier pick which candidates run; on runs them all. Routing needs an acyclic graph. |
 | **Load graph… / 💾 Save… / Save As… / Delete** | Save a drawn graph under a name and load it again. A saved graph appears in the mode selector. Saving a new graph stops a running prompt. |
 | **LIVE / OFFLINE** | Coordinator status on Workspace Prompt. OFFLINE means no swarm is deployed — click **🚀 Launch Agent Swarm** first. |
 | **Mode selector** | (Workspace Prompt.) flat / pipeline / cascade / router / map_reduce / speculative / critic_debate / tree_of_thought, plus saved graphs. |
 | **🚀 Launch Agent Swarm** / **⏹ Shutdown Agent Swarm** | Start or stop the swarm. Shutdown, or a launch that deploys, stops a running prompt. |
 | **+ New Prompt** | Start a new session. A running prompt is stopped. |
 | **⟲ Prompt History** | Reopen an earlier session. |
-| **💬 Session** | Tab with Message pathways, the Coordinator Team replies and the composer. |
+| **💬 Session** | Tab with the Coordinator Team replies and the composer. |
+| **Messages** | Tab with the Message pathways. The speaking agent lights while a prompt runs. |
 | **Send (➤) / Enter** | Send the prompt under the active mode. The Workspace sends temperature 0.7. |
 | **Save answers** / **Recall past answers** / **Use lessons** | Under the composer. Save is on; recall and lessons are off. **Lessons…** lists saved lessons. |
-| **📊 Live Statistics** | Tab with Memory by model group, KV cache by slot and Active Agents (**💾 Save to file**, **🧹 Clear KV cache**). |
+| **📊 Live Statistics** | Tab with Memory by model group, KV cache by slot and Active Agents (**💾 Save to file**, **🧹 Clear KV cache**). Memory, KV and the per-engine cache lines (KV, MLX, vLLM) are one-line summaries; click one to open its table and bar. The MLX CACHE card also counts the embedder's memory when no MLX agent has a reading of its own. |
 | **🧹 Clear KV cache** | Free KV slots on all servers and restart MLX servers. It does not start a new session; **+ New Prompt** does. |
 | **Code block toolbar** | Edit, copy, open or save a code block in a reply. |
 | **👍 / 👎** | Mark a saved reply as a good or bad answer. Click the marked one again to clear it. |
