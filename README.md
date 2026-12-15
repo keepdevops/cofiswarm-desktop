@@ -35,7 +35,7 @@ only (no message bus). The proxy forwards `/api/architect/stream` as it arrives.
 | Core focus | **Local coding swarm** | Role-based crews | Stateful graph workflows | Conversational multi-agent | Autonomous coding agent | Software-company sim |
 | Local-first / air-gapped | **Yes (default)** | Optional | Optional | Optional | Strong | Optional |
 | Backends | **MLX + llama.cpp + vLLM mixable per agent** | Any | LangChain ecosystem | Multiple + local | Ollama / local | Any |
-| Pre-built agents | **13 specialised + synthesis** | User-defined | Graph nodes | Dynamic | Single + tools | Fixed dev team |
+| Pre-built agents | **13 (12 specialised + synthesis)** | User-defined | Graph nodes | Dynamic | Single + tools | Fixed dev team |
 | Orchestration | **Flat · Pipeline · Cascade · Router** | Sequential / hierarchical | Graph (loops, branches) | Message-based | Tool-loop | Pipeline |
 | Multi-turn sessions | **Yes (Prompt Session)** | Yes | Yes | Yes | Yes | Limited |
 | RAG | **Yes (pgvector, per-agent targeting)** | Optional | Optional | Optional | Yes | Optional |
@@ -107,9 +107,10 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   `sessions.json`; **+ New Prompt** starts a new session.
 - **Coordinator layout (default)** — `?layout=coordinator` (also the fallback
   for `?layout=default`). **Configure Agents** draws the roster and directed
-  message pathways; **Workspace Prompt** keeps those pathways up while a
-  prompt runs. The speaking node lights, chips show the newest tokens, and
-  a finished run keeps a short first sentence on the node. The pathways
+  message pathways; **Workspace Prompt** keeps those pathways up on its
+  **Messages** tab while a prompt runs. The speaking node lights, chips show
+  the newest tokens, and a finished run keeps a short first sentence on the
+  node. The pathways
   canvas is resizable. On Workspace Prompt the LIVE/OFFLINE pill matches
   **Configure Agents** on the title row (right); Launch / Shutdown / New
   Prompt sit left under the title. On Configure Agents the stack engine
@@ -186,6 +187,18 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   `brewctl up --no-index` is a privacy control: it does not crawl the repo
   into the vector store. Indexing a directory is deliberate
   (`--index-path DIR`) and needs `RAG_ALLOW_FILE_INGEST=1`.
+- **Lessons (opt-in, off by default)** — a lesson is one short note written
+  from a run you upvoted, stored in the same pgvector database and recalled
+  into later prompts that are close to it (request field `use_lessons`).
+  Defaults: Save answers on, Recall off, Lessons off. At most 3 lessons are
+  recalled (1200 chars, cosine distance ≤ 0.25, 2 s for the whole search); a
+  lesson stops being recalled once its downs − ups ≥ 2. Only the first run
+  of a session can become a lesson, and only when you upvoted it. Test
+  verdicts, follow-ups, stopped runs and runs with Save off never do. Lessons
+  stay off by default because they did not measurably help in a local check
+  (16/20 checkable prompts off, 17/20 on, at about 2× the prompt tokens). The
+  first recall after the sidecar starts can report "Lessons are unavailable"
+  while the `mlx` embedder warms up.
 - **Owned shutdown** — `brewctl down` / Shutdown Agent Swarm only signal
   this stack's processes (owner marker + listener). A foreign llama-server
   on the same machine is left alone. vLLM stays on the kill list.
@@ -295,9 +308,10 @@ Lifecycle (`check` / `up` / `down` / `launch` / `shutdown` / `rag`) is `./ccc_sc
   right. Next row, left: Launch Agent Swarm, Shutdown Agent Swarm, New Prompt
   (and Prompt History when sessions exist). Session composer Send (empty
   prompt stays disabled).
-- **Message pathways** — directed graph of who can send to whom. While a
-  prompt streams, the speaking node lights and chips show live tokens; drag
-  (or arrow keys on the separator) to resize the canvas.
+- **Message pathways** — directed graph of who can send to whom. On
+  Workspace Prompt it lives on the **Messages** tab. While a prompt streams,
+  the speaking node lights and chips show live tokens; drag (or arrow keys
+  on the separator) to resize the canvas.
 - **Mode selector** — on Workspace Prompt: flat, pipeline, cascade, router,
   map_reduce, speculative, critic_debate, tree_of_thought, plus saved graphs.
 - **Agent Execution Graph** — on Configure Agents: eight patterns, **🔗 Add Edge**,
