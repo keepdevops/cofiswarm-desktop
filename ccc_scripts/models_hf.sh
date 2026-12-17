@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # models_hf.sh — fetch the GGUF roster into the model tree.
 #
-# Destination is MATRIX_MODEL_DIR (default /opt/cofiswarm-desktop/models), the same path
-# DATA/config/agents/*.json reference and that install-linux-tree.sh creates.
+# Destination is MATRIX_MODEL_DIR. The built-in default is
+# /opt/cofiswarm-desktop/models; the Linux installer sets this to
+# /etc/opt/llama/models and creates the tier directories there.
 # The tier subdirectories (small/medium/large/embed) are a contract with those
 # configs — see install-linux-tree.sh MODEL_TIERS.
 #
