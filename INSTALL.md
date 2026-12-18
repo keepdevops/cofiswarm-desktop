@@ -39,10 +39,10 @@ Install these first. The exact versions matter for the binaries to load.
 | **Homebrew** | — | macOS: installs the libraries below | [brew.sh](https://brew.sh) |
 | **Node.js** | ≥ 22 | CLI launcher, React UI (`package.json` `engines`) | `brew install node` / [nodejs.org](https://nodejs.org) |
 | **npm** | ≥ 10 | Package install | ships with Node |
-| **conda** (Miniforge) | — | **Path B** — the `vllm-env` env: Python 3.11, `brewctl`, sidecars, RAG | `brew install --cask miniforge` |
+| **conda** (Miniforge) | — | **Path B** — the `vllm-env` env: Python 3.11, `brewctl`, sidecars, RAG | macOS: `brew install --cask miniforge`<br>Linux: the Miniforge installer below (the Linux script does not install conda itself) |
 | **Python** | ≥ 3.10 | **Path A** — the tarball's sidecar venv | `brew install python` |
 | **Docker** | any recent | pgvector container for RAG (optional but recommended) | [docker.com](https://www.docker.com) |
-| **C++17 toolchain** | — | **Path B only** — builds `coordinator` + `proxy` | Command Line Tools (macOS) / `apt install build-essential` (Linux) |
+| **C++17 toolchain** | — | **Path B only** — builds `coordinator` + `proxy`. The build calls `c++` on `PATH` (`MATRIX_CXX` overrides it) | Command Line Tools (macOS) / `apt install build-essential` (Linux; `c++` should be g++) |
 | **CMake** | ≥ 3.20 | **Path B only** — the native build is CMake-driven | `brew install cmake` / `apt install cmake` |
 | **Ninja** | any | **Path B only**, optional — much faster builds (falls back to Make) | `brew install ninja` / `apt install ninja-build` |
 | **libpq** | — | **Path B only** — the coordinator links it (RAG retrieval) | macOS: fetched from conda-forge by the build (first run downloads; `brew install pkg-config`)<br>Linux: `apt install libpq-dev` |
@@ -152,8 +152,65 @@ bash ccc_scripts/install-macos.sh --yes          # install + build
 bash ccc_scripts/install-macos.sh --yes --models # also fetch the default GGUF models
 ```
 
-On Linux the equivalent is `bash ccc_scripts/install-linux.sh`. The manual
-steps follow.
+**Linux (x64 or arm64) — one command, after Miniforge.** The installer
+detects apt, dnf, pacman, or zypper. With `--yes` it installs the missing
+build packages and Node 22 (via nvm, because distro Node is usually too old)
+and builds the stack. Without `--yes` it only prints the commands. `--conda`
+creates the `vllm-env` env from `environment-linux.yml`, which is what
+`cofiswarm-2-launch.sh` requires. A machine with no NVIDIA GPU still gets a
+CPU `llama-server`; CUDA failures are not fatal. `--no-cuda` forces that CPU
+build even when a GPU is present.
+
+```bash
+# x86_64. On arm64 use Miniforge3-Linux-aarch64.sh
+curl -fsSL -o /tmp/Miniforge3.sh \
+  https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-x86_64.sh
+bash /tmp/Miniforge3.sh -b -p "$HOME/miniforge3"
+source "$HOME/miniforge3/etc/profile.d/conda.sh"
+
+bash ccc_scripts/install-linux.sh --check-only    # report what is missing
+bash ccc_scripts/install-linux.sh --yes --conda --models
+```
+
+`--models` fetches the catalogue's default GGUFs (several GB) into
+`/etc/opt/llama/models/{small,medium,large,embed}` and records
+`MATRIX_MODEL_DIR` in `ccc_scripts/matrix-env.local.sh`. A file that is already
+there is left alone. Omit `--models` to create the directories and download
+later.
+
+Other flags: `--no-llama` (skip llama.cpp), `--no-build` (skip npm and the C++
+build), `--no-python` (C++ only), `--venv` (a `./.venv` instead of conda).
+`MATRIX_PREFIX` defaults to `/opt/cofiswarm-desktop` (llama.cpp and vLLM, not
+the model files). `MATRIX_MODEL_DIR` defaults to `/etc/opt/llama/models`.
+
+The stock roster opens these four files:
+
+```
+/etc/opt/llama/models/small/Llama-3.2-1B-Instruct-Q4_K_M.gguf
+/etc/opt/llama/models/small/Phi-4-mini-instruct-Q4_K_M.gguf
+/etc/opt/llama/models/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf
+/etc/opt/llama/models/large/DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf
+```
+
+Then, in a shell where `conda` is on `PATH`:
+
+```bash
+conda activate vllm-env
+python ccc_scripts/build_swarm_config.py    # stock roster → swarm-config.json
+# if you did not pass --models:
+export MATRIX_MODEL_DIR=/etc/opt/llama/models
+bash ccc_scripts/models_hf.sh
+./ccc_scripts/cofiswarm-2-launch.sh         # or: ./ccc_scripts/brewctl up --no-index
+```
+
+Open <http://localhost:3000>. The UI, proxy, and sidecars start without model
+files. Launch Agent Swarm and a prompt need the GGUFs above. Until those files
+exist, configure answers that the model file is not readable and the agent
+does not respond. `cofiswarm-2-launch.sh` and `brewctl` source
+`matrix-env.local.sh`, so they see `MATRIX_MODEL_DIR` without a second export.
+
+The manual steps below are the same pieces, run one at a time. On Linux use
+`environment-linux.yml` for the conda env.
 
 ### 2. Install Node dependencies
 
@@ -235,6 +292,16 @@ Keep `--no-index`: it stops the repo being crawled into the vector store, so
 application source never reaches RAG. Index a directory only deliberately, with
 `--index-path DIR`.
 
+A fresh clone has no `swarm-config.json`. Generate it once before the first
+launch (from `vllm-env`):
+
+```bash
+python ccc_scripts/build_swarm_config.py
+```
+
+On Linux that writes the stock llama.cpp roster. `--engine llama` needs a
+roster profile, and none is shipped.
+
 | Service | Port |
 |---|---|
 | React UI | `:3000` |
@@ -263,15 +330,22 @@ The swarm dispatches to **local** inference backends — nothing runs until a mo
 and server are present. The proxy spawns `llama-server` / MLX backends lazily on
 the first request.
 
-1. **Place model files** (default location):
+1. **Place model files.** The built-in default on every OS is
+   `/opt/cofiswarm-desktop/models`. The Linux installer uses
+   `/etc/opt/llama/models` and writes `export MATRIX_MODEL_DIR` into
+   `ccc_scripts/matrix-env.local.sh`. Agent configs name
+   `${MATRIX_MODEL_DIR}/...`; that variable is what the loader expands.
 
    ```
-   /opt/cofiswarm-desktop/models/...      # every OS; override with MATRIX_MODEL_DIR
+   /opt/cofiswarm-desktop/models/...      # built-in default
+   /etc/opt/llama/models/...              # Linux install (MATRIX_MODEL_DIR)
    ```
 
    Fetch what the roster needs (upstream filenames, skipped when already present):
 
    ```bash
+   # Linux: the installer already exported this when you passed --models
+   export MATRIX_MODEL_DIR=/etc/opt/llama/models
    node ccc_scripts/bin/cofiswarm-desktop.mjs models   # the roster's missing files, after a GPU fit check
    bash ccc_scripts/models_hf.sh --list   # what the catalogue offers
    bash ccc_scripts/models_hf.sh          # the defaults (several GB)
@@ -321,7 +395,10 @@ first request loads the model, so it can take ~30s on a cold start.
 | Proxy exits *"Code Signature Invalid"* (macOS) | `codesign --force --sign - dist/bin/proxy` |
 | `/api/architect` hangs | Too many stale llama/RAG procs overloading the box — `brewctl down` then `brewctl up`; keep router `max_select` low. |
 | RAG / pgvector errors | Ensure Docker is running; `python3 ccc_scripts/brewctl rag health`. |
-| No model found | Set `MATRIX_LLAMA_SERVER` and place models under `/opt/cofiswarm-desktop/models`. |
+| No model found | Set `MATRIX_LLAMA_SERVER`. On Linux the files belong in `/etc/opt/llama/models` (`export MATRIX_MODEL_DIR=/etc/opt/llama/models`). |
+| Linux build: `'string' file not found` | `c++` on `PATH` is clang without the libstdc++ headers. Rebuild with `MATRIX_CC=gcc MATRIX_CXX=g++` (g++ comes from `build-essential`). |
+| UI: coordinator offline, or roster load failed | `python ccc_scripts/build_swarm_config.py` in `vllm-env`, then launch again. |
+| `Model file not found` / `Agent … is not responding` | The stack is up. On Linux, `export MATRIX_MODEL_DIR=/etc/opt/llama/models` and run `bash ccc_scripts/models_hf.sh` (or re-run the installer with `--models`), then launch the swarm again. |
 
 For a deeper prerequisites walkthrough and tuning guide, see
 [`docs/xxxxx/SETUP.md`](docs/xxxxx/SETUP.md).

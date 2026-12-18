@@ -20,11 +20,11 @@ dist/
 
 | Component | Needed for | Notes |
 |---|---|---|
-| **Node ≥ 18** | running `cofiswarm-desktop.mjs` + serving the UI | required |
+| **Node ≥ 22** (npm ≥ 10) | running `cofiswarm-desktop.mjs` + serving the UI | required. Distro packages are often older; Node 22 from [nodejs.org](https://nodejs.org) is the floor this tree is built for |
 | **C++ binaries** | coordinator + proxy | shipped in `dist/bin/` — macOS **14+ arm64** or Linux **x64/arm64** |
 | **`libpq`, `prometheus-cpp`** | the coordinator needs both | macOS: nothing to install, they ship with the binaries. **Linux (Debian/Ubuntu):** `sudo apt install libpq5 libprometheus-cpp-core1.0`, or the Fedora/RHEL equivalents (`libpq`, `prometheus-cpp`). These are the **runtime** libs, not the `-dev` packages. All required at coordinator **load time** even if RAG/metrics are unused — a missing one fails with *"error while loading shared libraries"* (Linux). (`proxy` links only system libs.) |
 | **`llama-server`** (llama.cpp) | LLAMA agents | macOS: included in `bin/`. Linux: build it and set `MATRIX_LLAMA_SERVER` |
-| **GGUF / MLX model files** on disk | the agents | `node cofiswarm-desktop.mjs models` fetches the roster's (see [Models](#models)); set `MATRIX_MODEL_DIR` (default `/opt/cofiswarm-desktop/models` on every OS) |
+| **GGUF / MLX model files** on disk | the agents | `node cofiswarm-desktop.mjs models` fetches the roster (see [Models](#models)). Built-in default is `/opt/cofiswarm-desktop/models`. On Linux use `/etc/opt/llama/models` (`MATRIX_MODEL_DIR`). |
 | **Python ≥ 3.10** | orchestrate modes (map_reduce/speculative/critic_debate/tree_of_thought) + RAG | optional; `mlx` requires macOS/arm64 |
 | **pgvector** (Postgres) | RAG retrieval/indexing | optional; reachable via `RAG_DSN` |
 | **Docker** | the pgvector image `install.sh` builds from `docker/pgvector/Dockerfile` | optional; `--no-docker` skips the build |
@@ -90,6 +90,33 @@ bash install.sh
 node cofiswarm-desktop.mjs
 ```
 Then open **http://localhost:3000**.
+
+On Linux the tarball does not ship `llama-server` (the macOS package does).
+Install the coordinator's runtime libraries, then point `MATRIX_LLAMA_SERVER`
+at a llama.cpp build before any llama agent can answer. Debian/Ubuntu:
+
+```bash
+sudo apt install libpq5 libprometheus-cpp-core1.0
+sudo mkdir -p /etc/opt/llama/models/{small,medium,large,embed}
+sudo chown -R "$USER" /etc/opt/llama/models
+export MATRIX_MODEL_DIR=/etc/opt/llama/models
+export MATRIX_LLAMA_SERVER=/opt/cofiswarm-desktop/llama.cpp/build/bin/llama-server
+node cofiswarm-desktop.mjs models
+```
+
+The stock roster needs `small/Llama-3.2-1B-Instruct-Q4_K_M.gguf`,
+`small/Phi-4-mini-instruct-Q4_K_M.gguf`,
+`medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf`, and
+`large/DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf` under that directory.
+`models` fetches whatever the roster is still missing.
+
+Fedora/RHEL use `libpq` and `prometheus-cpp`. These are the runtime packages,
+not the `-dev` ones. A missing library fails at coordinator load with
+`error while loading shared libraries`. Building that `llama-server` from a
+source checkout is `bash ccc_scripts/install-linux.sh --yes --no-build --no-python`
+(CPU-only when the machine has no NVIDIA GPU; `--no-cuda` forces CPU even
+when one is present). Add `--models` on that command to download the GGUFs
+into `/etc/opt/llama/models` as well.
 
 `install.sh` flags: `--no-python` (skip the venv), `--no-docker` (skip the RAG image), `--python <bin>` (pick the interpreter).
 

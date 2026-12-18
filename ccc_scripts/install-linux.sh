@@ -24,11 +24,13 @@
 #                    (for a fresh box — not needed if one is already activated)
 #   --venv           force the ./.venv path even inside an active conda env
 #   --python BIN     python interpreter to use — implies --venv (default: python3)
+#   --models         fetch the catalogue's default GGUF models into
+#                    /etc/opt/llama/models (several GB; an existing file is kept)
 #   -h, --help       this help
 #
 # Env:
-#   MATRIX_PREFIX    install tree root (default: /opt/cofiswarm-desktop, which is
-#                    already the built-in model dir — no override needed there)
+#   MATRIX_PREFIX    install tree root (default: /opt/cofiswarm-desktop)
+#   MATRIX_MODEL_DIR model files (default: /etc/opt/llama/models)
 #   MATRIX_NODE_VERSION  Node major to install via nvm (default: 22 LTS)
 #   NODE_MAJOR_MIN       lowest Node major accepted as already-good (default: 22)
 #   MATRIX_CUDA_ARCH     CMAKE_CUDA_ARCHITECTURES value (default: read from
@@ -55,7 +57,7 @@ source "$(dirname "$0")/install-linux-sysdeps.sh"
 source "$(dirname "$0")/install-linux-python.sh"
 
 ASSUME_YES=0; CHECK_ONLY=0; DO_BUILD=1; DO_PYTHON=1; USE_CONDA=0; PY=python3
-FORCE_VENV=0; DO_CUDA=1; DO_LLAMA=1
+FORCE_VENV=0; DO_CUDA=1; DO_LLAMA=1; DO_MODELS=0
 CUDA_OK=0        # 1 once nvcc + a usable host compiler are in hand
 MISSING=()
 PREFLIGHT_FAIL=0
@@ -77,10 +79,11 @@ while [ $# -gt 0 ]; do
     # An explicit interpreter is an explicit choice of environment, so it also
     # opts out of the active-conda detection below.
     --python)     shift; PY="${1:?--python needs an interpreter}"; FORCE_VENV=1 ;;
+    --models)     DO_MODELS=1 ;;
     # Keep this range pinned to the comment block above (line 2 → the last Env
-    # line, currently 38): a flag documented there and not printed here is a flag
+    # line, currently 40): a flag documented there and not printed here is a flag
     # nobody finds.
-    -h|--help)    sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)    sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) err "unknown flag: $1"; exit 2 ;;
   esac
   shift
@@ -219,10 +222,23 @@ else
   fi
 fi
 
-# ── 8/9  Python sidecar deps ─────────────────────────────────────────────────
+# ── 8/10  Python sidecar deps ────────────────────────────────────────────────
 stage_python_deps
 
-# ── 9/9  Pre-flight ──────────────────────────────────────────────────────────
+# ── 9/10  Default GGUF models ────────────────────────────────────────────────
+# The stock roster names files under ${MATRIX_MODEL_DIR}. Linux keeps those
+# files at /etc/opt/llama/models (write_env_local records the export). --models
+# fetches the catalogue defaults; an existing file is left in place.
+export MATRIX_MODEL_DIR="$LINUX_MODEL_DIR"
+if [ "$DO_MODELS" -eq 1 ] && [ "$CHECK_ONLY" -eq 0 ]; then
+  log "fetching default GGUF models into $MATRIX_MODEL_DIR …"
+  bash "$ROOT/ccc_scripts/models_hf.sh" \
+    || warn "model download failed — re-run: MATRIX_MODEL_DIR=$MATRIX_MODEL_DIR bash ccc_scripts/models_hf.sh"
+elif [ "$DO_MODELS" -eq 1 ]; then
+  log "--check-only: would fetch default GGUF models into $MATRIX_MODEL_DIR"
+fi
+
+# ── 10/10  Pre-flight ────────────────────────────────────────────────────────
 # brewctl imports orchestration.*, so it must run under the interpreter that
 # actually has the sidecar deps — not whatever python3 is on PATH.
 if [ "$PY_MODE" = conda-create ]; then
@@ -274,13 +290,14 @@ cat <<EOF
 [install-linux] done. Next steps:
 
   1. $LLAMA_NOTE
-  2. Drop GGUF models into the tier the shipped configs expect (override the
-     $MATRIX_PREFIX/models default with MATRIX_MODEL_DIR). The paths in
-     DATA/config/agents/*.json are exact — the filename has to match:
-       $MATRIX_PREFIX/models/small/    Llama-3.2-3B-Instruct-Q4_K_M.gguf   (scout)
-       $MATRIX_PREFIX/models/medium/   Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf (most agents)
-       $MATRIX_PREFIX/models/large/    Qwen2.5-14B-Instruct-...  (only if a preset uses it)
-       $MATRIX_PREFIX/models/embed/    RAG embedder (not needed for the 'hash' embedder)
+  2. GGUF models live in $MATRIX_MODEL_DIR (recorded in
+     ccc_scripts/matrix-env.local.sh). The stock roster needs these exact names:
+       $MATRIX_MODEL_DIR/small/Llama-3.2-1B-Instruct-Q4_K_M.gguf
+       $MATRIX_MODEL_DIR/small/Phi-4-mini-instruct-Q4_K_M.gguf
+       $MATRIX_MODEL_DIR/medium/qwen2.5-coder-7b-instruct-q4_k_m.gguf
+       $MATRIX_MODEL_DIR/large/DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf
+     Fetch them with:  bash ccc_scripts/install-linux.sh --yes --no-build --no-python --no-llama --models
+     or:               MATRIX_MODEL_DIR=$MATRIX_MODEL_DIR bash ccc_scripts/models_hf.sh
      vLLM, if you use it, installs into $MATRIX_PREFIX/vllm (x86_64 + NVIDIA).
   3. Launch the stack:        $LAUNCH_HINT
   4. Open:                    http://localhost:3000   → CONFIGURE → LAUNCH SWARM
