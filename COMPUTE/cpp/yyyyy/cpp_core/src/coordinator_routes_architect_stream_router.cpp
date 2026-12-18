@@ -54,7 +54,7 @@ void run_stream_router_mode(const std::vector<Agent>& agents,
         "Allowed agents: " + choices_csv + "\n\nUser request:\n" +
         prompt.text + "\n\nRespond with one line: SELECTED: <agents>.";
     std::string classifier_system =
-        "You are a routing classifier. Pick 1-" + std::to_string(max_select) +
+        "You are a routing classifier. Pick exactly " + std::to_string(max_select) +
         " agents from the allowed list. Respond with exactly one line: "
         "SELECTED: <a>, <b>. No prose.";
     std::string raw;
@@ -72,7 +72,22 @@ void run_stream_router_mode(const std::vector<Agent>& agents,
         if (!is_non_routable(kv.first)) valid_names.insert(kv.first);
     std::vector<std::string> picked = parse_router_selected_agents(
         raw, max_select, valid_names, classifier_name);
-    if (picked.empty() && !choices.empty()) picked.push_back(choices.front());
+    // max_select is how many speakers the UI is built to show. A short or
+    // unparseable classifier line used to leave a single agent, so the Session
+    // screen looked like one chat bubble. Fill the rest from the roster.
+    const int from_classifier = static_cast<int>(picked.size());
+    if (from_classifier < max_select) {
+        std::unordered_set<std::string> have(picked.begin(), picked.end());
+        for (const auto& name : choices) {
+            if (static_cast<int>(picked.size()) >= max_select) break;
+            if (have.count(name)) continue;
+            picked.push_back(name);
+            have.insert(name);
+        }
+        std::cerr << "⚠️  [router] classifier returned " << from_classifier
+                  << " of " << max_select << " agents; filled to "
+                  << picked.size() << " from the roster." << std::endl;
+    }
     write_event("selected", nlohmann::json({
         {"classifier", classifier_name}, {"agents", picked}
     }).dump());
