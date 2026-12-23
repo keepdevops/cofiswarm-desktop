@@ -22,10 +22,18 @@ function codeSegment(raw, replyEol) {
   };
 }
 
+// Where a trailing run of CR/LF starts. A scan from the end, not a /(?:\r\n?|\n)*$/
+// match, which retries from every position and is quadratic on a long run of newlines.
+function trailingEolStart(text) {
+  let end = text.length;
+  while (end > 0 && (text[end - 1] === '\n' || text[end - 1] === '\r')) end -= 1;
+  return end;
+}
+
 function noteSegment(raw, replyEol) {
   const open = /^(?:\r\n?|\n)*/.exec(raw)[0];
   const rest = raw.slice(open.length);
-  const core = rest.replace(/(?:\r\n?|\n)*$/, '');
+  const core = rest.slice(0, trailingEolStart(rest));
   return {
     kind: 'note', raw, open, core, tail: rest.slice(core.length),
     code: raw.replace(/^\n+|\n+$/g, ''),

@@ -6,8 +6,11 @@ import re
 from .base import Chunk
 from .window import chunk_window
 
+# Possessive quantifiers (Python 3.11+): the name and the header tail cannot trade
+# characters back, so a long identifier with no "{" is not re-scanned quadratically.
+# `\s*` before the tail was dropped because `[^{;]*` already matches whitespace.
 _BRACE_BLOCK = re.compile(
-    r"(?:export\s+)?(?:async\s+)?(?:function|class)\s+([A-Za-z_$][\w$]*)\s*[^{;]*\{",
+    r"(?:export\s+)?(?:async\s+)?(?:function|class)\s+([A-Za-z_$][\w$]*+)[^{;]*+\{",
 )
 
 

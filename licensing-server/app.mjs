@@ -55,7 +55,8 @@ export function createApp({ licensing, artifacts, stripe, config }) {
       event = stripe.webhooks.constructEvent(req.body, req.headers['stripe-signature'], config.webhookSecret);
     } catch (err) {
       console.error('[webhook] signature check failed:', err.message);
-      return res.status(400).send(`Webhook Error: ${err.message}`);
+      // The reason stays in the log above; the caller gets a fixed plain-text line.
+      return res.status(400).type('text/plain').send('Webhook Error: signature check failed');
     }
     try {
       const obj = event.data.object;
