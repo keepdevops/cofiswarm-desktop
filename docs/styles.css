@@ -725,47 +725,17 @@ tbody td.us {
     #0c1218;
 }
 
-label {
-  display: block;
-  margin-bottom: 0.4rem;
-  font-weight: 600;
-}
-
-.signup-row {
+.signup-action {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.7rem;
 }
 
-input[type="email"] {
-  flex: 1 1 220px;
-  min-height: 44px;
-  border-radius: 12px;
-  border: 1px solid #355064;
-  background: #090e13;
-  color: var(--text);
-  font: inherit;
-  padding: 0.65rem 0.8rem;
-}
-
-input[type="email"]:focus-visible {
-  border-color: var(--cyan);
-}
-
-#signup-note,
-#signup-status {
-  margin: 0.7rem 0 0;
+#signup-note {
+  margin: 0;
   color: var(--muted);
   font-size: 0.92rem;
-}
-
-#signup-status[data-state="blocked"],
-#signup-status[data-state="error"] {
-  color: #ffc7c7;
-}
-
-#signup-status[data-state="ok"] {
-  color: var(--green);
 }
 
 .team-actions {
@@ -931,7 +901,7 @@ input[type="email"]:focus-visible {
   }
 
   .hero-actions .btn,
-  .signup-row .btn,
+  .signup-action .btn,
   .team-actions .btn {
     width: 100%;
   }

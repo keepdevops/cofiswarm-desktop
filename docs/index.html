@@ -6,7 +6,7 @@
   <!--
     Cofiswarm Desktop landing page.
     Edit the copy in this file.
-    Edit FORM_ENDPOINT, CONTACT_EMAIL, and DEMO_URL in main.js.
+    Edit SIGNUP_FORM_URL, CONTACT_EMAIL, and DEMO_URL in main.js.
     Swap the animated graph: see the DEMO SLOT comment inside #demo.
     Canonical and social URLs point at the GitHub Pages site for this repo.
   -->
@@ -434,25 +434,13 @@
         <div class="signup">
           <div>
             <p class="kicker">Updates</p>
-            <h2 id="updates-title">Email for product news</h2>
-            <p>One field, the email address. Nothing else is collected.</p>
+            <h2 id="updates-title">Sign up for product news</h2>
+            <p>Opens our Google Form in a new tab. It asks for name, email, and address, with optional phone and comments.</p>
           </div>
-          <!--
-            TODO: the form posts only after FORM_ENDPOINT in main.js is a real https URL
-            (Formspree or Buttondown). Until then it must not claim the address was saved.
-          -->
-          <form id="signup-form" method="post" action="">
-            <label for="email">Email</label>
-            <div class="signup-row">
-              <input id="email" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-describedby="signup-note signup-status">
-              <button class="btn btn-primary" type="submit">Get updates</button>
-            </div>
-            <p id="signup-note">The mailing list is not connected yet. Submitting will not save your address.</p>
-            <p id="signup-status" role="status" aria-live="polite"></p>
-            <noscript>
-              <p>This form does not send mail without JavaScript and a configured endpoint. Use the GitHub issues link in For teams.</p>
-            </noscript>
-          </form>
+          <div class="signup-action">
+            <a id="signup-link" class="btn btn-primary" href="https://docs.google.com/forms/d/e/1FAIpQLSeQYD4pQ5NKGJ4YSS6_rQkyhDgqZ9gomlNMzt7VQaMqbTZ40Q/viewform" target="_blank" rel="noopener noreferrer">Open signup form</a>
+            <p id="signup-note">No Google account sign-in is required.</p>
+          </div>
         </div>
       </div>
     </section>
