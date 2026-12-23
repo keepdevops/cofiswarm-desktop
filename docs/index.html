@@ -1,323 +1,494 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cofiswarm | Multi-Agent Local LLM System</title>
-    <meta name="description" content="Cofiswarm - Powerful multi-agent local LLM workbench. Run specialized AI agents in parallel on your hardware.">
-    <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="cube.css">
-    <link rel="stylesheet" href="sections.css">
-    <script src="theme.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!--
+    Cofiswarm Desktop landing page.
+    Edit the copy in this file.
+    Edit FORM_ENDPOINT, CONTACT_EMAIL, and DEMO_URL in main.js.
+    Swap the animated graph: see the DEMO SLOT comment inside #demo.
+    Canonical and social URLs point at the GitHub Pages site for this repo.
+  -->
+  <title>Cofiswarm Desktop | A private AI dev team on your machine</title>
+  <meta name="description" content="Cofiswarm Desktop is an open-source, Apache 2.0 multi-agent workbench for local LLMs. Agents collaborate on one prompt on your own Apple Silicon Mac or Linux machine.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#07090c">
+  <meta name="color-scheme" content="dark">
+  <link rel="canonical" href="https://keepdevops.github.io/cofiswarm-desktop/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta property="og:site_name" content="Cofiswarm Desktop">
+  <meta property="og:title" content="Cofiswarm Desktop">
+  <meta property="og:description" content="A private AI dev team that runs on your own machine.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://keepdevops.github.io/cofiswarm-desktop/">
+  <meta property="og:image" content="https://keepdevops.github.io/cofiswarm-desktop/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Cofiswarm Desktop: a private AI dev team that runs on your own machine.">
+  <meta property="og:locale" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Cofiswarm Desktop">
+  <meta name="twitter:description" content="A private AI dev team that runs on your own machine.">
+  <meta name="twitter:image" content="https://keepdevops.github.io/cofiswarm-desktop/og.png">
+  <meta name="twitter:image:alt" content="Cofiswarm Desktop: a private AI dev team that runs on your own machine.">
+  <link rel="preload" href="fonts/inter-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Cofiswarm Desktop",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "macOS (Apple Silicon), Linux x64, Linux arm64",
+    "softwareVersion": "2.1.4",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "isAccessibleForFree": true,
+    "url": "https://keepdevops.github.io/cofiswarm-desktop/",
+    "codeRepository": "https://github.com/keepdevops/cofiswarm-desktop",
+    "description": "An open-source multi-agent workbench for local LLMs. Specialized agents collaborate on one prompt on a single Apple Silicon Mac or Linux machine.",
+    "author": {
+      "@type": "Organization",
+      "name": "Coficube LLC"
+    },
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
 </head>
-<body>
+<body id="top">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap bar">
+      <a class="brand" href="#top">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#10161c"/>
+          <path d="M8 16.2 L16 9.5 M8 16.2 L16 22.8 M16 9.5 L24 16.2 M16 22.8 L24 16.2" stroke="#00ccff" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+          <circle cx="8" cy="16.2" r="2.4" fill="#00ccff"/>
+          <circle cx="16" cy="9.5" r="2.4" fill="#00ff9d"/>
+          <circle cx="16" cy="22.8" r="2.4" fill="#00ccff"/>
+          <circle cx="24" cy="16.2" r="2.4" fill="#00ff9d"/>
+        </svg>
+        <span class="brand-text">Cofiswarm <span>Desktop</span></span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#modes">Modes</a>
+        <a href="#why">Why local</a>
+        <a href="#compare">Compare</a>
+        <a href="#uses">Uses</a>
+        <a href="#start">Start</a>
+        <a href="#teams">Teams</a>
+      </nav>
+      <a class="btn btn-small" href="https://github.com/keepdevops/cofiswarm-desktop">GitHub</a>
+    </div>
+  </header>
 
-    <button id="theme-toggle" class="theme-toggle" aria-label="Toggle theme">☾ Dark</button>
+  <main id="content">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="kicker">Open source · Apache 2.0 · v2.1.4</p>
+          <h1 id="hero-title">A private AI dev team that runs on your own machine.</h1>
+          <p class="lede">Give Cofiswarm one prompt, and specialized agents work on it together. They can run side by side, hand off in a pipeline, debate, or let a router pick the right experts. A live graph shows who is talking as tokens stream in. No cloud account, no API bill, and no code leaving your machine.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="https://github.com/keepdevops/cofiswarm-desktop">Get it on GitHub</a>
+            <a class="btn btn-ghost" id="watch-demo" href="#demo" aria-describedby="demo-note">Watch the demo</a>
+          </div>
+          <ul class="facts" aria-label="Where it runs">
+            <li>Apple Silicon macOS</li>
+            <li>Linux x64 and arm64</li>
+            <li>llama.cpp, MLX, vLLM</li>
+            <li>One machine</li>
+          </ul>
+          <p class="fine">Intel macOS is unsupported. MLX is the Apple Silicon engine.</p>
+        </div>
 
-    <section class="hero">
+        <figure class="stage" id="demo">
+          <div class="stage-top">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span class="stage-name">Message pathways</span>
+            <span class="approx">Approximate</span>
+          </div>
+          <!--
+            DEMO SLOT
+            Replace the <svg class="pathways"> below with a real recording when you have one:
+              <img src="demo.gif" alt="Coordinator Message pathways graph while agents stream tokens">
+            or
+              <video controls playsinline poster="demo-poster.jpg">
+                <source src="demo.mp4" type="video/mp4">
+                <track kind="captions" src="demo.vtt" srclang="en" label="English">
+              </video>
+            To point "Watch the demo" at a verified URL, set DEMO_URL in main.js.
+            https://www.youtube.com/@DevOpsGoalKeeper returned HTTP 404 on 2026-12-15,
+            so that channel is not linked.
+          -->
+          <svg class="pathways" viewBox="0 0 420 430" role="img" aria-labelledby="pathways-title pathways-desc">
+            <title id="pathways-title">Approximate Message pathways graph</title>
+            <desc id="pathways-desc">Seven agent nodes. A highlight moves from Foreman to Architect, Programmer, Security, Reviewer, Tester, and Synthesis, and a pulse travels along the edges.</desc>
+            <g class="edges">
+              <path class="edge" d="M 210.0 72.0 Q 142.0 94.0 72.0 80.0"/>
+              <path class="edge" d="M 210.0 72.0 Q 151.5 134.4 120.0 214.0"/>
+              <path class="edge" d="M 210.0 72.0 Q 276.9 97.9 348.0 88.0"/>
+              <path class="edge" d="M 72.0 80.0 Q 114.8 140.3 120.0 214.0"/>
+              <path class="edge" d="M 120.0 214.0 Q 211.0 227.0 300.0 204.0"/>
+              <path class="edge" d="M 120.0 214.0 Q 136.0 281.0 120.0 348.0"/>
+              <path class="edge" d="M 348.0 88.0 Q 305.5 138.4 300.0 204.0"/>
+              <path class="edge" d="M 300.0 204.0 Q 316.0 280.0 300.0 356.0"/>
+              <path class="edge" d="M 120.0 348.0 Q 209.2 370.0 300.0 356.0"/>
+              <path class="flow beat-0" d="M 210.0 72.0 Q 142.0 94.0 72.0 80.0"/>
+              <path class="flow beat-0" d="M 210.0 72.0 Q 151.5 134.4 120.0 214.0"/>
+              <path class="flow beat-0" d="M 210.0 72.0 Q 276.9 97.9 348.0 88.0"/>
+              <path class="flow beat-1" d="M 72.0 80.0 Q 114.8 140.3 120.0 214.0"/>
+              <path class="flow beat-2" d="M 120.0 214.0 Q 211.0 227.0 300.0 204.0"/>
+              <path class="flow beat-2" d="M 120.0 214.0 Q 136.0 281.0 120.0 348.0"/>
+              <path class="flow beat-3" d="M 348.0 88.0 Q 305.5 138.4 300.0 204.0"/>
+              <path class="flow beat-4" d="M 300.0 204.0 Q 316.0 280.0 300.0 356.0"/>
+              <path class="flow beat-5" d="M 120.0 348.0 Q 209.2 370.0 300.0 356.0"/>
+            </g>
+            <g class="node beat-1" id="node-architect">
+              <circle class="node-halo" cx="72" cy="80" r="26"/>
+              <circle class="node-ring" cx="72" cy="80" r="16"/>
+              <circle class="node-core" cx="72" cy="80" r="6"/>
+              <text x="72" y="114">Architect</text>
+            </g>
+            <g class="node beat-0" id="node-foreman">
+              <circle class="node-halo" cx="210" cy="72" r="26"/>
+              <circle class="node-ring" cx="210" cy="72" r="16"/>
+              <circle class="node-core" cx="210" cy="72" r="6"/>
+              <text x="210" y="106">Foreman</text>
+            </g>
+            <g class="node beat-3" id="node-security">
+              <circle class="node-halo" cx="348" cy="88" r="26"/>
+              <circle class="node-ring" cx="348" cy="88" r="16"/>
+              <circle class="node-core" cx="348" cy="88" r="6"/>
+              <text x="348" y="122">Security</text>
+            </g>
+            <g class="node beat-2" id="node-programmer">
+              <circle class="node-halo" cx="120" cy="214" r="26"/>
+              <circle class="node-ring" cx="120" cy="214" r="16"/>
+              <circle class="node-core" cx="120" cy="214" r="6"/>
+              <text x="120" y="248">Programmer</text>
+            </g>
+            <g class="node beat-4" id="node-reviewer">
+              <circle class="node-halo" cx="300" cy="204" r="26"/>
+              <circle class="node-ring" cx="300" cy="204" r="16"/>
+              <circle class="node-core" cx="300" cy="204" r="6"/>
+              <text x="300" y="238">Reviewer</text>
+            </g>
+            <g class="node beat-5" id="node-tester">
+              <circle class="node-halo" cx="120" cy="348" r="26"/>
+              <circle class="node-ring" cx="120" cy="348" r="16"/>
+              <circle class="node-core" cx="120" cy="348" r="6"/>
+              <text x="120" y="382">Tester</text>
+            </g>
+            <g class="node beat-6" id="node-synthesis">
+              <circle class="node-halo" cx="300" cy="356" r="26"/>
+              <circle class="node-ring" cx="300" cy="356" r="16"/>
+              <circle class="node-core" cx="300" cy="356" r="6"/>
+              <text x="300" y="390">Synthesis</text>
+            </g>
+          </svg>
+          <p class="who" aria-hidden="true">
+            <span class="who-label">Speaking</span>
+            <span class="beat-0">Foreman</span>
+            <span class="beat-1">Architect</span>
+            <span class="beat-2">Programmer</span>
+            <span class="beat-3">Security</span>
+            <span class="beat-4">Reviewer</span>
+            <span class="beat-5">Tester</span>
+            <span class="beat-6" data-still>Synthesis</span>
+          </p>
+          <figcaption id="demo-note">Animated stand-in for Message pathways, not a product recording. Nodes light as an agent speaks, and a pulse runs along the edges. The DevOpsGoalKeeper YouTube link could not be verified, so Watch the demo stays on this figure until a GIF, a video, or a checked URL is added.</figcaption>
+        </figure>
+      </div>
+      <div class="wrap">
+        <h2 class="roles-title" id="roles-title">Roles in the swarm</h2>
+        <ul class="roles" aria-labelledby="roles-title">
+          <li>Architect</li>
+          <li>Foreman</li>
+          <li>Programmer</li>
+          <li>Security</li>
+          <li>Database</li>
+          <li>Frontend</li>
+          <li>Reviewer</li>
+          <li>Tester</li>
+          <li>Optimizer</li>
+          <li>Debugger</li>
+          <li>Reasoner</li>
+          <li>Scout</li>
+          <li>Synthesis</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="modes" aria-labelledby="modes-title">
+      <div class="wrap">
+        <p class="kicker">How it works</p>
+        <h2 id="modes-title">Eight modes, or a graph you draw.</h2>
+        <p class="section-lead">Flat, pipeline, cascade, router, map-reduce, speculative, critic debate, and tree of thought ship with the workbench. You can also draw an execution graph and save it as a mode.</p>
+        <div class="card-grid modes">
+          <article class="card">
+            <svg class="mini" viewBox="0 0 180 72" aria-hidden="true">
+              <path d="M36 36 H72 M108 36 H144"/>
+              <circle cx="28" cy="36" r="8"/>
+              <circle cx="90" cy="36" r="8"/>
+              <circle class="hot" cx="152" cy="36" r="8"/>
+            </svg>
+            <h3>Pipeline</h3>
+            <p>A sequential chain. Each agent receives the previous agent's output. An optional synthesizer can run last and consolidate the stages.</p>
+          </article>
+          <article class="card">
+            <svg class="mini" viewBox="0 0 180 72" aria-hidden="true">
+              <path d="M36 22 L90 52 M90 22 L90 52 M144 22 L90 52"/>
+              <circle cx="36" cy="18" r="8"/>
+              <circle cx="90" cy="18" r="8"/>
+              <circle cx="144" cy="18" r="8"/>
+              <circle class="hot" cx="90" cy="56" r="8"/>
+            </svg>
+            <h3>Cascade</h3>
+            <p>Agents answer in parallel, then a synthesizer reduces those responses into one answer. Useful when you want several takes and a single result.</p>
+          </article>
+          <article class="card">
+            <svg class="mini" viewBox="0 0 180 72" aria-hidden="true">
+              <path d="M48 36 L118 16"/>
+              <path d="M48 36 L118 36"/>
+              <path class="quiet" d="M48 36 L118 56"/>
+              <polygon points="28,36 40,28 52,36 40,44"/>
+              <circle class="hot" cx="132" cy="16" r="8"/>
+              <circle class="hot" cx="132" cy="36" r="8"/>
+              <circle class="dim" cx="132" cy="56" r="8"/>
+            </svg>
+            <h3>Router</h3>
+            <p>A classifier picks a few agents from the roster, with a live hint about current load, and only those agents run.</p>
+          </article>
+          <article class="card">
+            <svg class="mini" viewBox="0 0 180 72" aria-hidden="true">
+              <path d="M28 24 H62 M62 40 H28"/>
+              <path d="M118 18 L146 34 M118 18 L146 52"/>
+              <circle cx="20" cy="28" r="7"/>
+              <circle class="hot" cx="74" cy="36" r="7"/>
+              <circle cx="110" cy="16" r="7"/>
+              <circle cx="154" cy="34" r="6"/>
+              <circle cx="154" cy="54" r="6"/>
+            </svg>
+            <h3>Debate and tree of thought</h3>
+            <p>Critic debate pairs a generator with a critic. Tree of thought branches, scores, and prunes. Both are Python orchestration modes.</p>
+          </article>
+          <article class="card">
+            <svg class="mini" viewBox="0 0 180 72" aria-hidden="true">
+              <path d="M36 22 H90 M90 22 L144 48 M36 22 L36 52 M36 52 H90"/>
+              <path class="back" d="M90 56 C 60 70, 120 70, 144 52"/>
+              <circle cx="28" cy="22" r="7"/>
+              <circle class="hot" cx="98" cy="22" r="7"/>
+              <circle cx="28" cy="52" r="7"/>
+              <polygon points="144,40 154,48 144,56 134,48"/>
+            </svg>
+            <h3>Custom graphs</h3>
+            <p>Draw the run on Configure Agents. Independent nodes run together, loops can replay, and a router node can choose its successors. Save the graph and it becomes its own mode.</p>
+          </article>
+        </div>
+        <p class="section-note">Also included: flat broadcasts the prompt to every agent in parallel, with no reducer. Map-reduce chunks the work, maps it, and synthesizes. Speculative pairs a drafter with a verifier.</p>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="why" aria-labelledby="why-title">
+      <div class="wrap">
+        <p class="kicker">Why local</p>
+        <h2 id="why-title">Your prompt stays on the machine that runs it.</h2>
+        <div class="card-grid why">
+          <article class="card">
+            <h3>Private by default</h3>
+            <p>The swarm runs on one machine, with no cloud dependency. pgvector RAG is opt-in. A launch flag can keep the repo out of that index.</p>
+          </article>
+          <article class="card">
+            <h3>No API bills</h3>
+            <p>llama.cpp, MLX, and vLLM run on hardware you control. A prompt does not turn into a hosted-model invoice.</p>
+          </article>
+          <article class="card">
+            <h3>Offline and air-gapped</h3>
+            <p>After the weights are on disk, inference does not need a cloud account. That is the setup regulated and air-gapped networks ask for.</p>
+          </article>
+          <article class="card">
+            <h3>Fits your hardware</h3>
+            <p>Auto-tune projects model weights and KV cache against this machine's memory, then proposes context and model changes so a launch stays in budget. Restore defaults undoes it.</p>
+          </article>
+        </div>
+        <p class="section-note">Built to keep going: per-agent circuit breakers, an automatic retry, and pipelines that record a failed stage and continue from the last good output. Any agent can point at its own model. On Apple Silicon you can mix llama.cpp and MLX. vLLM does not share a GPU with llama.cpp.</p>
+      </div>
+    </section>
+
+    <section class="section" id="compare" aria-labelledby="compare-title">
+      <div class="wrap">
+        <p class="kicker">Comparison</p>
+        <h2 id="compare-title">A general look at the shape of the tools.</h2>
+        <p class="section-lead">This is a plain description of product shape. It is not a scored audit, and the other tools change on their own schedule.</p>
+        <p class="scroll-hint">Swipe sideways to read every column.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="compare-title">
+          <table>
+            <caption class="sr-only">General comparison of Cofiswarm, Ollama or LM Studio, Open WebUI, and CrewAI</caption>
+            <thead>
+              <tr>
+                <th scope="col"><span class="sr-only">Topic</span></th>
+                <th scope="col" class="us">Cofiswarm</th>
+                <th scope="col">Ollama / LM Studio</th>
+                <th scope="col">Open WebUI</th>
+                <th scope="col">CrewAI</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Runs fully local</th>
+                <td class="us">Yes</td>
+                <td>Yes</td>
+                <td>Yes, with a local backend</td>
+                <td>Yes, with a local backend</td>
+              </tr>
+              <tr>
+                <th scope="row">Multiple agents working one prompt</th>
+                <td class="us">Yes, 8 modes plus custom graphs</td>
+                <td>No, one model per chat</td>
+                <td>Limited</td>
+                <td>Yes</td>
+              </tr>
+              <tr>
+                <th scope="row">Visual UI for agent teams</th>
+                <td class="us">Yes, with a live message graph</td>
+                <td>Chat UI</td>
+                <td>Chat UI</td>
+                <td>Code first</td>
+              </tr>
+              <tr>
+                <th scope="row">No code needed to set up a team</th>
+                <td class="us">Yes</td>
+                <td>Not applicable</td>
+                <td>Not applicable</td>
+                <td>No, written in Python</td>
+              </tr>
+              <tr>
+                <th scope="row">llama.cpp, MLX, and vLLM in one swarm</th>
+                <td class="us">Yes</td>
+                <td>Not applicable</td>
+                <td>Not applicable</td>
+                <td>Not applicable</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="section-note">On Cofiswarm, MLX is for Apple Silicon. vLLM does not share a GPU with llama.cpp, so the engine you launch is a stack-wide choice even though each agent can override its model.</p>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="uses" aria-labelledby="uses-title">
+      <div class="wrap">
+        <p class="kicker">Use cases</p>
+        <h2 id="uses-title">One prompt, a role for each part of the job.</h2>
+        <div class="card-grid uses">
+          <article class="card">
+            <h3>Review a change</h3>
+            <p>Get a security and code review of a change before you open a pull request.</p>
+          </article>
+          <article class="card">
+            <h3>Plan, build, check</h3>
+            <p>Have the Architect plan a feature, the Programmer build it, and the Reviewer check it, in one pipeline run.</p>
+          </article>
+          <article class="card">
+            <h3>Ask, then synthesize</h3>
+            <p>Ask several agents the same hard question and let a synthesizer combine the best answers.</p>
+          </article>
+          <article class="card">
+            <h3>Sensitive code</h3>
+            <p>Work with sensitive code in places where cloud AI is not allowed.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="start" aria-labelledby="start-title">
+      <div class="wrap start-grid">
         <div>
-            <div class="logo-container">
-                <div class="cube">
-                    <div class="cube-face front">coficube</div>
-                    <div class="cube-face back">coficube</div>
-                    <div class="cube-face right">coficube</div>
-                    <div class="cube-face left">coficube</div>
-                    <div class="cube-face top">coficube</div>
-                    <div class="cube-face bottom">coficube</div>
-                </div>
-
-                <!-- Coficube mug photo: stationary at center; cube rotates around it -->
-                <img class="mugphoto" src="coffee-cup.png" alt="coficube glass cube mug" />
-            </div>
-
-            <h1>Cofiswarm</h1>
-            <p class="tagline">
-                Run 13 AI coding agents locally — in parallel, on your hardware.
-            </p>
-            <p class="subhead">
-                Run MLX and llama.cpp <strong>simultaneously</strong> on Apple Silicon, or vLLM on Linux/CUDA — across eight orchestration modes and graphs you draw. No cloud, no API keys, no data leaves your machine.
-            </p>
-
-            <div class="npm-badge">
-                <strong>npm</strong>
-                <span>@keepdevops/cofiswarm-desktop</span>
-                <span style="color:var(--accent);">• <span class="npm-version">v2.1.4</span></span>
-            </div>
-
-            <div class="badges">
-                <a href="https://github.com/keepdevops/cofiswarmdev" target="_blank" rel="noopener">
-                    <img src="https://img.shields.io/github/stars/keepdevops/cofiswarmdev?style=for-the-badge&logo=github&color=00ff9d&labelColor=111114" alt="GitHub stars" />
-                </a>
-                <a href="https://www.npmjs.com/package/@keepdevops/cofiswarm-desktop" target="_blank" rel="noopener">
-                    <img src="https://img.shields.io/npm/v/@keepdevops/cofiswarm-desktop?style=for-the-badge&logo=npm&color=00ccff&labelColor=111114" alt="npm version" />
-                </a>
-                <a href="https://www.npmjs.com/package/@keepdevops/cofiswarm-desktop" target="_blank" rel="noopener">
-                    <img src="https://img.shields.io/npm/dm/@keepdevops/cofiswarm-desktop?style=for-the-badge&color=8a8a99&labelColor=111114&label=downloads" alt="npm downloads" />
-                </a>
-                <a href="https://github.com/keepdevops/cofiswarmdev/blob/main-1/LICENSE.md" target="_blank" rel="noopener">
-                    <img src="https://img.shields.io/github/license/keepdevops/cofiswarmdev?style=for-the-badge&color=8a8a99&labelColor=111114" alt="license" />
-                </a>
-            </div>
-
-            <div>
-                <div class="install">
-                    <span class="dollar">$</span>
-                    <code id="install-cmd">npm install -g @keepdevops/cofiswarm-desktop</code>
-                    <button id="copy-install" type="button" aria-label="Copy install command">Copy</button>
-                </div>
-            </div>
-
-            <div class="cta">
-                <a href="https://www.npmjs.com/package/@keepdevops/cofiswarm-desktop" target="_blank" class="cta-button primary">
-                    npm install -g @keepdevops/cofiswarm-desktop
-                </a>
-                <a href="https://github.com/keepdevops/cofiswarmdev" target="_blank" class="cta-button secondary">
-                    GitHub Repository →
-                </a>
-            </div>
-
-            <div class="demo">
-                <div><span class="prompt">$</span> <span class="user">cofiswarm-desktop</span></div>
-                <div><span class="muted">[cofiswarm-desktop] UI: http://localhost:3000</span></div>
-                <div><span class="muted">→ in the UI: "build a REST API for a todo app"</span></div>
-                <div><span class="agent">[architect]</span> proposing schema + endpoints…</div>
-                <div><span class="agent">[programmer]</span> generating Express + SQLite…</div>
-                <div><span class="agent">[security]</span> auditing auth &amp; input validation…</div>
-                <div><span class="agent">[reviewer]</span> checking the result against the request…</div>
-            </div>
-
-            <div class="agents">
-                <span class="chip">architect</span>
-                <span class="chip">programmer</span>
-                <span class="chip">security</span>
-                <span class="chip">reviewer</span>
-                <span class="chip">tester</span>
-                <span class="chip">optimizer</span>
-                <span class="chip">debugger</span>
-                <span class="chip">frontend</span>
-                <span class="chip">database</span>
-                <span class="chip">scout</span>
-                <span class="chip">foreman</span>
-                <span class="chip">reasoner</span>
-                <span class="chip">synthesis</span>
-            </div>
+          <p class="kicker">Quick start</p>
+          <h2 id="start-title">Install from the guide, then open the Coordinator.</h2>
+          <p class="section-lead">Most people should use Path A, the prebuilt tarball. Prerequisites, the tarball, the npm path on Apple Silicon, and the from-source path are all in the install guide.</p>
+          <p><a class="btn btn-primary" href="https://github.com/keepdevops/cofiswarm-desktop/blob/main-1/INSTALL.md">Read INSTALL.md on GitHub</a></p>
+          <p class="fine"><a href="https://github.com/keepdevops/cofiswarm-desktop/blob/main-1/docs/CAPABILITIES.md">Capabilities reference</a> for modes, streaming, and RAG controls.</p>
         </div>
-    </section>
-
-    <section class="blurb">
-        <h2>What it is</h2>
-        <p>
-            <strong>Cofiswarm</strong> is a local-first orchestration layer for open-weight LLMs. Spin up a fleet of role-specialized agents — <strong>architect, programmer, security, reviewer</strong>, and more — then broadcast one prompt to all of them, pipe it through a sequence, or let a Router model dispatch each task to the best fit.
-        </p>
-        <p>
-            Models run entirely on your hardware: <strong>MLX + llama.cpp</strong> on Apple Silicon, <strong>vLLM</strong> on Linux/CUDA. Nothing leaves the box. Built for engineers who want Cursor-class productivity without sending their codebase to the cloud.
-        </p>
-    </section>
-
-    <section id="install" class="section">
-        <h2>Quickstart — under a minute</h2>
-        <div class="steps">
-            <div class="step">
-                <div class="num">1</div>
-                <h3>Install</h3>
-                <pre>npm install -g @keepdevops/cofiswarm-desktop</pre>
-                <p>Node.js 22.12+ on macOS (Apple Silicon) or Linux x64/arm64.</p>
-            </div>
-            <div class="step">
-                <div class="num">2</div>
-                <h3>Start</h3>
-                <pre>cofiswarm-desktop</pre>
-                <p>Starts the UI, proxy and coordinator in the foreground. Ctrl-C stops them. Use <code>--ui-port</code> if port 3000 is taken.</p>
-            </div>
-            <div class="step">
-                <div class="num">3</div>
-                <h3>Launch</h3>
-                <pre>http://localhost:3000</pre>
-                <p>On <strong>Configure Agents</strong>, pick an engine and a pattern such as Sequential Pipeline or Router, then click <strong>Workspace Prompt →</strong>. Click <strong>🚀 Launch Agent Swarm</strong>, wait for LIVE, and send your prompt.</p>
-            </div>
+        <div class="card platform-card">
+          <h3>Supported platforms</h3>
+          <ul>
+            <li>macOS 14 or newer on Apple Silicon, including MLX</li>
+            <li>Linux x64 and Linux arm64</li>
+            <li>Intel macOS is unsupported</li>
+            <li>Node.js 22 or newer, npm 10 or newer, for the UI and the CLI</li>
+            <li>Model weights on disk: GGUF for llama.cpp, an MLX model directory, or vLLM weights</li>
+          </ul>
         </div>
+      </div>
     </section>
 
-    <section id="how" class="section">
-        <h2>How it works</h2>
-        <div class="arch">
-            <div class="row"><div class="node">Your Prompt</div></div>
-            <div class="arrow">↓</div>
-            <div class="row">
-                <div class="node">Coordinator</div>
+    <section class="section" id="updates" aria-labelledby="updates-title">
+      <div class="wrap">
+        <div class="signup">
+          <div>
+            <p class="kicker">Updates</p>
+            <h2 id="updates-title">Email for product news</h2>
+            <p>One field, the email address. Nothing else is collected.</p>
+          </div>
+          <!--
+            TODO: the form posts only after FORM_ENDPOINT in main.js is a real https URL
+            (Formspree or Buttondown). Until then it must not claim the address was saved.
+          -->
+          <form id="signup-form" method="post" action="">
+            <label for="email">Email</label>
+            <div class="signup-row">
+              <input id="email" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-describedby="signup-note signup-status">
+              <button class="btn btn-primary" type="submit">Get updates</button>
             </div>
-            <div class="arrow">↓ flat · pipeline · cascade · router · + 4 more modes</div>
-            <div class="row">
-                <div class="node">architect</div>
-                <div class="node">programmer</div>
-                <div class="node">security</div>
-                <div class="node">foreman</div>
-                <div class="node">reviewer</div>
-                <div class="node">+ 8 more</div>
-            </div>
-            <div class="arrow">↓</div>
-            <div class="row">
-                <div class="node">MLX</div>
-                <div class="node">llama.cpp</div>
-                <div class="node">vLLM</div>
-            </div>
-            <div class="arrow">↓</div>
-            <div class="row"><div class="node">Code · Files · Reviews</div></div>
+            <p id="signup-note">The mailing list is not connected yet. Submitting will not save your address.</p>
+            <p id="signup-status" role="status" aria-live="polite"></p>
+            <noscript>
+              <p>This form does not send mail without JavaScript and a configured endpoint. Use the GitHub issues link in For teams.</p>
+            </noscript>
+          </form>
         </div>
+      </div>
     </section>
 
-    <section id="use-cases" class="section">
-        <h2>Who it's for</h2>
-        <div class="usecases">
-            <div class="usecase">
-                <h3>Solo developers</h3>
-                <p>Cursor-class productivity without sending your codebase to a cloud LLM. Your laptop, your models, your repo.</p>
-            </div>
-            <div class="usecase">
-                <h3>ML researchers</h3>
-                <p>Mix MLX, llama.cpp, and vLLM in a single run. Compare model behavior across agents on identical prompts.</p>
-            </div>
-            <div class="usecase">
-                <h3>Regulated teams</h3>
-                <p>Financial, healthcare, defense — anywhere proprietary code can't leave the box. Air-gapped friendly.</p>
-            </div>
+    <section class="section section-alt" id="teams" aria-labelledby="teams-title">
+      <div class="wrap teams">
+        <div>
+          <p class="kicker">For teams</p>
+          <h2 id="teams-title">Regulated and air-gapped organizations</h2>
+          <p class="section-lead">Cofiswarm Desktop is the local workbench for groups that cannot send code to a cloud model. It runs on one machine, with no cloud dependency, and RAG stays off until someone opts in.</p>
+          <p>Cofiswarm Server is a separate product. This page is about the desktop workbench only.</p>
         </div>
-    </section>
-
-    <section id="features" class="section">
-        <h2>Features &amp; requirements</h2>
-        <div class="features">
-            <div class="card">
-                <h3>Key Features</h3>
-                <ul>
-                    <li>13 specialized agents (architect, programmer, security, reviewer and more)</li>
-                    <li>Run <strong>MLX + llama.cpp concurrently</strong> on Apple Silicon, or <strong>vLLM</strong> on Linux/CUDA — mix backends per agent</li>
-                    <li>Eight modes: <strong>flat</strong>, <strong>pipeline</strong>, <strong>cascade</strong>, <strong>router</strong>, <strong>map_reduce</strong>, <strong>speculative</strong>, <strong>critic_debate</strong>, <strong>tree_of_thought</strong></li>
-                    <li>Eight graph patterns to start from, including Orchestrator, Sequential Pipeline and Reflective Loop</li>
-                    <li>Real-time code extraction &amp; editing</li>
-                </ul>
-            </div>
-            <div class="card">
-                <h3>Requirements</h3>
-                <ul>
-                    <li>macOS (Apple Silicon) — MLX + llama.cpp</li>
-                    <li>Linux (NVIDIA GPU, CUDA 12+) — vLLM</li>
-                    <li>Node.js ≥ 18</li>
-                    <li>Local GGUF / MLX / HF models</li>
-                    <li>16GB+ RAM (32GB+ recommended)</li>
-                </ul>
-            </div>
+        <div class="team-actions">
+          <a class="btn btn-primary" href="https://github.com/keepdevops/cofiswarm-desktop/issues">Open a GitHub issue</a>
+          <a class="btn btn-ghost" id="contact-email" href="mailto:REPLACE_ME@example.com"><span>Email</span><span id="contact-email-label">REPLACE_ME@example.com</span></a>
+          <p class="fine">Placeholder address. Replace CONTACT_EMAIL in main.js before treating this as a real inbox.</p>
         </div>
+      </div>
     </section>
+  </main>
 
-    <section class="section">
-        <h2>How it compares</h2>
-        <table class="compare">
-            <thead>
-                <tr>
-                    <th></th>
-                    <th class="us">Cofiswarm</th>
-                    <th>Cursor</th>
-                    <th>Aider</th>
-                    <th>Cline</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr><td>Runs fully local</td><td class="us yes">Yes</td><td class="no">No</td><td>Optional</td><td>Optional</td></tr>
-                <tr><td>Multi-agent orchestration</td><td class="us yes">Yes (13)</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
-                <tr><td>Mix backends per agent</td><td class="us yes">MLX + llama.cpp + vLLM</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
-                <tr><td>Coordinator modes</td><td class="us yes">8 modes + graphs you draw</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
-                <tr><td>Open source</td><td class="us yes">Yes</td><td class="no">No</td><td>Yes</td><td>Yes</td></tr>
-            </tbody>
-        </table>
-    </section>
-
-    <section class="section">
-        <h2>30-second take — vs. other agent frameworks</h2>
-        <p class="subhead">Head-to-head against the major multi-agent frameworks. Cofiswarm's lane: local-first coding swarms with mixable backends per agent.</p>
-        <div class="table-scroll">
-        <table class="compare compare-wide">
-            <thead>
-                <tr>
-                    <th>Aspect</th>
-                    <th class="us">Cofiswarm</th>
-                    <th>CrewAI</th>
-                    <th>LangGraph</th>
-                    <th>AutoGen (MS)</th>
-                    <th>OpenDevin</th>
-                    <th>MetaGPT</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr><td>Core focus</td><td class="us">Local coding swarms</td><td>Role-based team workflows</td><td>Stateful graph workflows</td><td>Conversational multi-agent</td><td>Autonomous coding agent</td><td>Software company simulation</td></tr>
-                <tr><td>Local-first</td><td class="us yes">Yes (air-gapped)</td><td>Optional (Ollama)</td><td>Optional</td><td>Optional</td><td>Strong (sandboxed terminal)</td><td>Optional</td></tr>
-                <tr><td>Backend support</td><td class="us">MLX + llama.cpp + vLLM, mixable per agent</td><td>Any (incl. local)</td><td>LangChain ecosystem</td><td>Multiple + local</td><td>Ollama / local</td><td>Any</td></tr>
-                <tr><td># of agents</td><td class="us">13 pre-built</td><td>User-defined roles</td><td>Nodes in graph</td><td>Dynamic conversational</td><td>Single main + tools</td><td>Fixed dev team roles</td></tr>
-                <tr><td>Orchestration</td><td class="us">8 modes + graphs you draw</td><td>Sequential / hierarchical</td><td>Graph (loops, branches, state)</td><td>Message-based chats</td><td>Loop with tools</td><td>Pipeline (spec → code → test)</td></tr>
-                <tr><td>UI</td><td class="us">Real-time React UI + code editing</td><td>CLI + basic</td><td>Visualization tools</td><td>AutoGen Studio</td><td>VS Code-like interface</td><td>CLI</td></tr>
-                <tr><td>Code execution</td><td class="us">Real-time extraction &amp; editing</td><td>Via tools</td><td>Via tools</td><td>Via tools</td><td>Full terminal sandbox</td><td>Generates artifacts</td></tr>
-                <tr><td>Ease of start</td><td class="us"><code>npm i -g</code> + <code>cofiswarm-desktop</code></td><td>Python crew kickoff</td><td>Graph definition</td><td>Conversational setup</td><td>Docker + web UI</td><td>Python setup</td></tr>
-                <tr><td>Best for</td><td class="us">Solo devs, air-gapped teams, fast local coding</td><td>Content / research pipelines</td><td>Complex logic &amp; production</td><td>Research, dynamic chats</td><td>Autonomous software engineering</td><td>End-to-end code generation</td></tr>
-                <tr><td>Customization</td><td class="us">JSON config for agents/models</td><td>High (Python)</td><td>Very high</td><td>High</td><td>Moderate</td><td>Moderate</td></tr>
-                <tr><td>Hardware optimization</td><td class="us yes">Excellent (Apple Silicon presets)</td><td>Good</td><td>Neutral</td><td>Neutral</td><td>Good</td><td>Neutral</td></tr>
-            </tbody>
-        </table>
-        </div>
-    </section>
-
-    <section id="faq" class="section faq">
-        <h2>FAQ</h2>
-        <details>
-            <summary>Do I need a GPU?</summary>
-            <p>No. On Apple Silicon, MLX and llama.cpp use unified memory and the Metal GPU. On Linux, vLLM needs an NVIDIA GPU (CUDA 12+). CPU-only llama.cpp also works — just slower.</p>
-        </details>
-        <details>
-            <summary>Where do models come from?</summary>
-            <p>You bring your own GGUF (llama.cpp), MLX, or HuggingFace weights. Cofiswarm doesn't ship models. Recommended starters: Llama 3, Qwen 2.5, DeepSeek-Coder.</p>
-        </details>
-        <details>
-            <summary>What's the difference between the modes?</summary>
-            <p><strong>flat</strong> sends your prompt to all agents in parallel. <strong>pipeline</strong> chains them in a fixed sequence (e.g., architect → programmer → reviewer). <strong>cascade</strong> runs them in parallel, then a synthesizer merges the answers into one. <strong>router</strong> uses a classifier agent (foreman) to pick the best agents per request. <strong>map_reduce</strong> splits the prompt into chunks and combines the findings, <strong>speculative</strong> has a drafter and a verifier, <strong>critic_debate</strong> has a generator and a critic, and <strong>tree_of_thought</strong> branches, scores and prunes candidates.</p>
-        </details>
-        <details>
-            <summary>Is anything sent to the cloud?</summary>
-            <p>No. Inference, code extraction, and config all happen locally. There are no telemetry calls. (You can optionally point an agent at a remote OpenAI-compatible endpoint if you want — but it's off by default.)</p>
-        </details>
-        <details>
-            <summary>How do I add a custom agent?</summary>
-            <p>Add a new file under <code>DATA/config/agents/&lt;name&gt;.json</code> with a system prompt, model binding, and role, then run <code>python3 ccc_scripts/build_swarm_config.py</code> to regenerate <code>swarm-config.json</code>. See existing files in <code>DATA/config/agents/</code> for examples.</p>
-        </details>
-        <details>
-            <summary>Is there a Docker install?</summary>
-            <p>The CLI installs via npm. Docker is only needed for the pgvector database behind RAG (see <code>ccc_docker/pgvector/</code>). Model servers run as local processes; on Linux, vLLM runs from its own conda env.</p>
-        </details>
-    </section>
-
-    <footer class="site-footer">
-        <div class="links">
-            <a href="#install">Install</a>
-            <a href="#how">How it works</a>
-            <a href="#use-cases">Use cases</a>
-            <a href="#features">Features</a>
-            <a href="#faq">FAQ</a>
-            <a href="https://github.com/keepdevops/cofiswarmdev" target="_blank" rel="noopener">GitHub</a>
-            <a href="https://www.npmjs.com/package/@keepdevops/cofiswarm-desktop" target="_blank" rel="noopener">npm</a>
-        </div>
-        <div>© 2026 coficube · Cofiswarm is open source · <span class="npm-version">v2.1.4</span></div>
-    </footer>
-
-    <script>
-        fetch('https://registry.npmjs.org/@keepdevops/cofiswarm-desktop/latest')
-            .then(function (r) {
-                if (!r.ok) throw new Error('npm registry HTTP ' + r.status);
-                return r.json();
-            })
-            .then(function (data) {
-                if (!data || !data.version) throw new Error('no version field in npm response');
-                var label = 'v' + data.version;
-                document.querySelectorAll('.npm-version').forEach(function (el) { el.textContent = label; });
-            })
-            .catch(function (err) { console.error('npm version fetch failed:', err); });
-    </script>
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div>
+        <p class="brand-text">Cofiswarm <span>Desktop</span></p>
+        <p>Built by Coficube LLC</p>
+      </div>
+      <ul>
+        <li><a href="https://github.com/keepdevops/cofiswarm-desktop/blob/main-1/LICENSE.md">Apache License 2.0</a></li>
+        <li><a href="https://github.com/keepdevops/cofiswarm-desktop">GitHub</a></li>
+        <li><a href="https://github.com/keepdevops/cofiswarm-desktop/blob/main-1/INSTALL.md">INSTALL.md</a></li>
+        <li><a href="#updates">Email updates</a></li>
+      </ul>
+      <p class="fine">Version 2.1.4</p>
+    </div>
+  </footer>
+  <script src="main.js" defer></script>
 </body>
 </html>
