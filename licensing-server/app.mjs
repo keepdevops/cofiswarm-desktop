@@ -3,6 +3,7 @@
 // environment itself. server.mjs builds the real ones; tests pass fakes.
 import express from 'express';
 import { successPage } from './success_page.mjs';
+import { makeLimiter } from './rate_limit.mjs';
 
 const ACTIVATE_ERRORS = {
   invalid: [403, 'invalid license'],
@@ -16,7 +17,8 @@ const ACTIVATE_ERRORS = {
  *           artifacts: import('./artifacts.mjs').Artifacts,
  *           stripe: { checkout: { sessions: { create } }, webhooks: { constructEvent } },
  *           config: { priceDesktop?: string, priceServer?: string, webhookSecret?: string,
- *                     publicUrl: string, stripeTax?: boolean } }} deps
+ *                     publicUrl: string, stripeTax?: boolean,
+ *                     rateLimit?: { windowMs?: number, max?: number } } }} deps
  */
 export function createApp({ licensing, artifacts, stripe, config }) {
   for (const [name, dep] of Object.entries({ licensing, artifacts, stripe, config })) {
@@ -24,10 +26,13 @@ export function createApp({ licensing, artifacts, stripe, config }) {
   }
   const { publicUrl } = config;
   const app = express();
+  // Every route that looks up a licence, touches Stripe or reads a file is capped per IP.
+  // /health and /webhook are not: Stripe retries webhooks and must never get a 429.
+  const limit = makeLimiter(config.rateLimit);
   app.get('/health', (_req, res) => res.json({ ok: true }));
 
   // 1) Checkout: desktop = one-time, server = subscription.
-  app.post('/checkout', express.json(), async (req, res) => {
+  app.post('/checkout', limit, express.json(), async (req, res) => {
     const product = req.body?.product;
     const price = product === 'server' ? config.priceServer : product === 'desktop' ? config.priceDesktop : null;
     if (!price) return res.status(400).json({ error: 'product must be "desktop" or "server"' });
@@ -80,16 +85,16 @@ export function createApp({ licensing, artifacts, stripe, config }) {
   });
 
   // 3) Key retrieval (the success page polls this once the webhook has run).
-  app.get('/key', (req, res) => {
+  app.get('/key', limit, (req, res) => {
     const lic = licensing.forSession(req.query.session_id);
     if (!lic) return res.status(404).json({ error: 'not ready — webhook pending' });
     res.json({ key: lic.token, type: lic.type, download: `${publicUrl}/download?session_id=${lic.session_id}` });
   });
 
-  app.get('/success', (_req, res) => res.type('html').send(successPage));
+  app.get('/success', limit, (_req, res) => res.type('html').send(successPage));
 
   // 4) Gated download of the platform tarball.
-  app.get('/download', (req, res) => {
+  app.get('/download', limit, (req, res) => {
     const lic = licensing.downloadable({ session_id: req.query.session_id, id: req.query.id });
     if (!lic) return res.status(403).send('no valid license');
     const file = artifacts.find(req.query.platform || `${process.platform}-${process.arch}`);
@@ -98,7 +103,7 @@ export function createApp({ licensing, artifacts, stripe, config }) {
   });
 
   // 5) Desktop device binding (one device per licence).
-  app.post('/activate', express.json(), (req, res) => {
+  app.post('/activate', limit, express.json(), (req, res) => {
     const { id, fingerprint } = req.body || {};
     const r = licensing.activate(id, fingerprint);
     if (r.error) {
@@ -109,7 +114,7 @@ export function createApp({ licensing, artifacts, stripe, config }) {
   });
 
   // 6) Server-licence heartbeat.
-  app.post('/validate', express.json(), (req, res) => res.json(licensing.status(req.body?.id)));
+  app.post('/validate', limit, express.json(), (req, res) => res.json(licensing.status(req.body?.id)));
 
   return app;
 }
