@@ -19,7 +19,18 @@ export class Artifacts {
       console.error(`[artifacts] refused platform name ${JSON.stringify(platform)}`);
       return null;
     }
-    const file = path.join(this.dir, `cofiswarm-desktop-${platform}.tar.gz`);
-    return fs.existsSync(file) ? file : null;
+    // The returned path is built from the directory listing, never from the
+    // request: the listing entry is compared with the wanted name, so the caller's
+    // text cannot reach the filesystem as a path.
+    const wanted = `cofiswarm-desktop-${platform}.tar.gz`;
+    let entries;
+    try {
+      entries = fs.readdirSync(this.dir);
+    } catch (err) {
+      console.error(`[artifacts] cannot read ${this.dir}: ${err.message}`);
+      return null;
+    }
+    const hit = entries.find((name) => name === wanted);
+    return hit ? path.join(this.dir, hit) : null;
   }
 }
