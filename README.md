@@ -196,6 +196,127 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   layer runs the built coordinator against mock agents (no real models needed) and
   covers every mode, streaming, breaker, presets, retry/skip, prompt editing.
 
+## Benchmarks
+
+Same GGUFs and harness (`python3 -m bench` in `ccc_scripts/`; see
+`ccc_scripts/bench/README.md`) on two machines: Apple M3 Max with Metal, and
+Ubuntu x64 with **no GPU**. Decode on the CPU box is about 150–700× slower; a
+full coordinator mode run there hits the coordinator’s ~180 s first-token and
+~510 s wall budgets.
+
+### Apple M3 Max (Metal)
+
+Measured 26 Dec 2026 on **Apple M3 Max, 36 GB**, llama.cpp on Metal (three GPU
+groups). `python3 -m bench engine --engine llama --reps 3` then
+`python3 -m bench modes --reps 3`. Medians of 3; 0 errors. CPU pin is lifted on
+macOS, so these groups ran on GPU.
+
+### Engine — serial decode (direct llama-server)
+
+| Port | Model (Q4_K_M) | Workload | TTFT s | Total s | Tokens | Decode t/s | E2E t/s |
+|---|---|---|---:|---:|---:|---:|---:|
+| :8080 | qwen2.5-coder-7b-instruct | short | 0.02 | 1.98 | 105 | 53.06 | 52.98 |
+| :8080 | qwen2.5-coder-7b-instruct | medium | 0.02 | 4.82 | 256 | 53.10 | 53.06 |
+| :8080 | qwen2.5-coder-7b-instruct | long | 0.02 | 9.64 | 512 | 53.16 | 53.13 |
+| :8081 | Phi-4-mini-instruct | short | 0.01 | 1.63 | 128 | 78.61 | 78.51 |
+| :8081 | Phi-4-mini-instruct | medium | 0.02 | 3.26 | 256 | 78.62 | 78.51 |
+| :8081 | Phi-4-mini-instruct | long | 0.02 | 5.14 | 404 | 78.68 | 78.58 |
+| :8082 | Llama-3.2-1B-Instruct | short | 0.01 | 0.50 | 106 | 216.95 | 216.15 |
+| :8082 | Llama-3.2-1B-Instruct | medium | 0.01 | 1.18 | 256 | 216.85 | 216.40 |
+| :8082 | Llama-3.2-1B-Instruct | long | 0.01 | 2.36 | 512 | 217.57 | 216.80 |
+
+### Engine — concurrency (N=4)
+
+| Port | Model | N | Wall s | Tokens | Aggregate t/s | TTFT p50 s | TTFT max s |
+|---|---|---:|---:|---:|---:|---:|---:|
+| :8080 | qwen 7B | 4 | 7.11 | 961 | 135.23 | 0.29 | 0.29 |
+| :8081 | Phi-4-mini | 4 | 4.62 | 941 | 203.51 | 0.16 | 0.16 |
+| :8082 | Llama 1B | 4 | 4.72 | 1024 | 216.90 | 2.36 | 3.54 |
+
+### Coordinator modes — fixed 6-agent roster
+
+Same roster for every mode (`architect`, `database`, `debugger`, `frontend`,
+`optimizer`, `synthesis`). End-to-end through proxy + coordinator + engines.
+
+| Mode | Prompt | TTFB s | Total s | Tokens | tok/s | Agents | stdev s |
+|---|---|---:|---:|---:|---:|---:|---:|
+| flat | short | 0.58 | 20.34 | 1790 | 93.51 | 5 | 1.45 |
+| flat | medium | 0.69 | 18.57 | 2112 | 119.05 | 5 | 0.60 |
+| flat | long | 0.92 | 30.31 | 3307 | 107.33 | 5 | 2.68 |
+| pipeline | short | 0.14 | 50.66 | 3734 | 67.31 | 6 | 9.29 |
+| pipeline | medium | 0.19 | 43.50 | 3003 | 68.42 | 6 | 6.61 |
+| pipeline | long | 0.31 | 76.13 | 5369 | 70.53 | 6 | 8.97 |
+| cascade | short | 0.59 | 27.01 | 2585 | 95.69 | 6 | 3.26 |
+| cascade | medium | 0.80 | 30.57 | 2729 | 99.33 | 6 | 3.19 |
+| cascade | long | 0.92 | 35.13 | 3407 | 100.40 | 6 | 3.21 |
+| router | short | 0.96 | 9.64 | 973 | 96.70 | 3 | 4.19 |
+| router | medium | 1.15 | 14.47 | 1448 | 101.20 | 3 | 1.99 |
+| router | long | 1.41 | 21.38 | 1888 | 88.32 | 3 | 4.06 |
+
+Router is fastest (fewest agents). Pipeline is slowest and noisiest. Flat and
+cascade sit in the middle at about 90–120 tok/s.
+
+### Ubuntu x64, no GPU
+
+Measured 26 Dec 2026 on **Linux x64, 4 vCPU Intel Xeon, 16 GB RAM**, no NVIDIA
+device (`nvidia-smi` absent). llama.cpp still spawned Phi-4-mini and Qwen 7B
+with `--n-gpu-layers 99`; they ran on CPU. Llama 3.2 1B was `--device none`.
+Engine: `python3 -m bench engine --engine llama --include-cpu --reps 1 --concurrency 1`.
+1B used the harness CPU workloads (32 / 64 / 128 max tokens); the other two used
+the full 128 / 256 / 512 caps. 0 errors. Concurrency N=4 was not run: there is
+no GPU batching engine on this host.
+
+| Port | Model (Q4_K_M) | Workload | TTFT s | Total s | Tokens | Decode t/s | E2E t/s |
+|---|---|---|---:|---:|---:|---:|---:|
+| :8086 | qwen2.5-coder-7b-instruct | short | 6.29 | 302.93 | 81 | 0.27 | 0.27 |
+| :8086 | qwen2.5-coder-7b-instruct | medium | 10.45 | 772.27 | 256 | 0.33 | 0.33 |
+| :8086 | qwen2.5-coder-7b-instruct | long | 13.04 | 1627 | 512 | 0.32 | 0.31 |
+| :8084 | Phi-4-mini-instruct | short | 2.87 | 202.57 | 128 | 0.64 | 0.63 |
+| :8084 | Phi-4-mini-instruct | medium | 6.24 | 393.37 | 256 | 0.66 | 0.65 |
+| :8084 | Phi-4-mini-instruct | long | 12.36 | 630.02 | 371 | 0.60 | 0.59 |
+| :8085 | Llama-3.2-1B-Instruct | short | 0.72 | 34.34 | 32 | 0.92 | 0.93 |
+| :8085 | Llama-3.2-1B-Instruct | medium | 2.39 | 42.97 | 64 | 1.55 | 1.49 |
+| :8085 | Llama-3.2-1B-Instruct | long | 7.20 | 99.80 | 128 | 1.37 | 1.28 |
+
+llama-server self-reported **medium** predict: Qwen 0.37 t/s, Phi 0.51 t/s,
+1B 1.30 t/s.
+
+Decode vs the same models on M3 Max (long workload):
+
+| Model | M3 Max t/s | Ubuntu CPU t/s | M3 / CPU |
+|---|---:|---:|---:|
+| Llama-3.2-1B | 217.57 | 1.37 | ~159× |
+| Phi-4-mini | 78.68 | 0.60 | ~131× |
+| qwen2.5-coder-7b | 53.16 | 0.32 | ~166× |
+
+#### Coordinator modes on Ubuntu CPU
+
+Same 6-agent pin as M3. `--reps 1`. **flat** returned after the coordinator
+budget on every prompt (5 agents still marked done). pipeline / cascade /
+router were not finished: each prompt is another ~510 s wall and the sequential
+pipeline is longer still.
+
+| Mode | Prompt | TTFB s | Total s | Tokens | tok/s | Agents | stdev s |
+|---|---|---:|---:|---:|---:|---:|---:|
+| flat | short | 180.06 | 510.13 | — | — | 5 | — |
+| flat | medium | 180.20 | 510.21 | — | — | 5 | — |
+| flat | long | 180.15 | 510.23 | — | — | 5 | — |
+| pipeline | short | — | — | — | — | — | not run |
+| pipeline | medium | — | — | — | — | — | not run |
+| pipeline | long | — | — | — | — | — | not run |
+| cascade | short | — | — | — | — | — | not run |
+| cascade | medium | — | — | — | — | — | not run |
+| cascade | long | — | — | — | — | — | not run |
+| router | short | — | — | — | — | — | not run |
+| router | medium | — | — | — | — | — | not run |
+| router | long | — | — | — | — | — | not run |
+
+Warmup for flat was 487 s. These numbers show the CPU-only floor, not a
+topology ranking. Use the M3 table for that.
+
+These are one-machine numbers on this hardware and this roster, not a
+cross-engine bake-off.
+
 ## Installation
 
 New machine? Follow the step-by-step guide in **[INSTALL.md](INSTALL.md)** — it
@@ -533,6 +654,7 @@ Tests are local-only: they are gitignored, never committed, pushed, or shipped i
 
 ## Documentation
 
+- **[Benchmarks](#benchmarks)** — M3 Max (Metal) and Ubuntu x64 (no GPU) llama.cpp engine and coordinator-mode measurements.
 - **[INSTALL.md](INSTALL.md)** — step-by-step install for a new machine (tarball end-user + from-source dev paths).
 - **[docs/install-npm-macos.md](docs/install-npm-macos.md)** — install and run `cofiswarm-desktop` with npm on Apple Silicon macOS.
 - **[docs/xxxxx/SETUP.md](docs/xxxxx/SETUP.md)** — prerequisites, build steps, model paths, first-run walkthrough, and troubleshooting.
