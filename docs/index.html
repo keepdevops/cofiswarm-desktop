@@ -77,6 +77,7 @@
       </a>
       <nav class="nav" aria-label="Primary">
         <a href="#modes">Modes</a>
+        <a href="#bench">Benchmarks</a>
         <a href="#why">Why local</a>
         <a href="#compare">Compare</a>
         <a href="#uses">Uses</a>
@@ -295,7 +296,125 @@
       </div>
     </section>
 
-    <section class="section section-alt" id="why" aria-labelledby="why-title">
+    <section class="section section-alt" id="bench" aria-labelledby="bench-title">
+      <div class="wrap">
+        <p class="kicker">Benchmarks</p>
+        <h2 id="bench-title">M3 Max, llama.cpp on Metal.</h2>
+        <p class="section-lead">Measured 26 Dec 2026 on Apple M3 Max (36 GB). Median of 3 reps. Engine numbers hit llama-server directly. Mode numbers go through proxy, coordinator, and the same three GPU groups. CPU pin is lifted on macOS.</p>
+        <h3 class="bench-h">Coordinator modes — long prompt, wall time</h3>
+        <p class="section-note">Fixed roster of six: architect, database, debugger, frontend, optimizer, synthesis. Router picks a subset.</p>
+        <ul class="bench-bars" aria-label="Long-prompt wall time by mode">
+          <li class="bench-row">
+            <span>Router</span>
+            <span class="bench-track"><span class="bench-fill" style="width:28%"></span></span>
+            <span class="num">21.4 s</span>
+          </li>
+          <li class="bench-row">
+            <span>Flat</span>
+            <span class="bench-track"><span class="bench-fill" style="width:40%"></span></span>
+            <span class="num">30.3 s</span>
+          </li>
+          <li class="bench-row">
+            <span>Cascade</span>
+            <span class="bench-track"><span class="bench-fill" style="width:46%"></span></span>
+            <span class="num">35.1 s</span>
+          </li>
+          <li class="bench-row">
+            <span>Pipeline</span>
+            <span class="bench-track"><span class="bench-fill" style="width:100%"></span></span>
+            <span class="num">76.1 s</span>
+          </li>
+        </ul>
+        <p class="scroll-hint">Swipe sideways to read every column.</p>
+        <div class="table-scroll bench-table" tabindex="0" role="region" aria-labelledby="bench-modes-caption">
+          <table>
+            <caption id="bench-modes-caption" class="sr-only">Coordinator mode medians on Apple M3 Max</caption>
+            <thead>
+              <tr>
+                <th scope="col">Mode</th>
+                <th scope="col">Prompt</th>
+                <th scope="col" class="num">TTFB s</th>
+                <th scope="col" class="num">Total s</th>
+                <th scope="col" class="num">Tokens</th>
+                <th scope="col" class="num">tok/s</th>
+                <th scope="col" class="num">Agents</th>
+                <th scope="col" class="num">stdev s</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">flat</th><td>short</td><td class="num">0.58</td><td class="num">20.34</td><td class="num">1790</td><td class="num">93.51</td><td class="num">5</td><td class="num">1.45</td></tr>
+              <tr><th scope="row">flat</th><td>medium</td><td class="num">0.69</td><td class="num">18.57</td><td class="num">2112</td><td class="num">119.05</td><td class="num">5</td><td class="num">0.60</td></tr>
+              <tr><th scope="row">flat</th><td>long</td><td class="num">0.92</td><td class="num">30.31</td><td class="num">3307</td><td class="num">107.33</td><td class="num">5</td><td class="num">2.68</td></tr>
+              <tr><th scope="row">pipeline</th><td>short</td><td class="num">0.14</td><td class="num">50.66</td><td class="num">3734</td><td class="num">67.31</td><td class="num">6</td><td class="num">9.29</td></tr>
+              <tr><th scope="row">pipeline</th><td>medium</td><td class="num">0.19</td><td class="num">43.50</td><td class="num">3003</td><td class="num">68.42</td><td class="num">6</td><td class="num">6.61</td></tr>
+              <tr><th scope="row">pipeline</th><td>long</td><td class="num">0.31</td><td class="num">76.13</td><td class="num">5369</td><td class="num">70.53</td><td class="num">6</td><td class="num">8.97</td></tr>
+              <tr><th scope="row">cascade</th><td>short</td><td class="num">0.59</td><td class="num">27.01</td><td class="num">2585</td><td class="num">95.69</td><td class="num">6</td><td class="num">3.26</td></tr>
+              <tr><th scope="row">cascade</th><td>medium</td><td class="num">0.80</td><td class="num">30.57</td><td class="num">2729</td><td class="num">99.33</td><td class="num">6</td><td class="num">3.19</td></tr>
+              <tr><th scope="row">cascade</th><td>long</td><td class="num">0.92</td><td class="num">35.13</td><td class="num">3407</td><td class="num">100.40</td><td class="num">6</td><td class="num">3.21</td></tr>
+              <tr><th scope="row">router</th><td>short</td><td class="num">0.96</td><td class="num">9.64</td><td class="num">973</td><td class="num">96.70</td><td class="num">3</td><td class="num">4.19</td></tr>
+              <tr><th scope="row">router</th><td>medium</td><td class="num">1.15</td><td class="num">14.47</td><td class="num">1448</td><td class="num">101.20</td><td class="num">3</td><td class="num">1.99</td></tr>
+              <tr><th scope="row">router</th><td>long</td><td class="num">1.41</td><td class="num">21.38</td><td class="num">1888</td><td class="num">88.32</td><td class="num">3</td><td class="num">4.06</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 class="bench-h">Engine — serial decode</h3>
+        <p class="scroll-hint">Swipe sideways to read every column.</p>
+        <div class="table-scroll bench-table" tabindex="0" role="region" aria-labelledby="bench-engine-caption">
+          <table>
+            <caption id="bench-engine-caption" class="sr-only">Direct llama-server decode rates on Apple M3 Max</caption>
+            <thead>
+              <tr>
+                <th scope="col">Port</th>
+                <th scope="col">Model (Q4_K_M)</th>
+                <th scope="col">Workload</th>
+                <th scope="col" class="num">TTFT s</th>
+                <th scope="col" class="num">Total s</th>
+                <th scope="col" class="num">Tokens</th>
+                <th scope="col" class="num">Decode t/s</th>
+                <th scope="col" class="num">E2E t/s</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">:8080</th><td>qwen2.5-coder-7b-instruct</td><td>short</td><td class="num">0.02</td><td class="num">1.98</td><td class="num">105</td><td class="num">53.06</td><td class="num">52.98</td></tr>
+              <tr><th scope="row">:8080</th><td>qwen2.5-coder-7b-instruct</td><td>medium</td><td class="num">0.02</td><td class="num">4.82</td><td class="num">256</td><td class="num">53.10</td><td class="num">53.06</td></tr>
+              <tr><th scope="row">:8080</th><td>qwen2.5-coder-7b-instruct</td><td>long</td><td class="num">0.02</td><td class="num">9.64</td><td class="num">512</td><td class="num">53.16</td><td class="num">53.13</td></tr>
+              <tr><th scope="row">:8081</th><td>Phi-4-mini-instruct</td><td>short</td><td class="num">0.01</td><td class="num">1.63</td><td class="num">128</td><td class="num">78.61</td><td class="num">78.51</td></tr>
+              <tr><th scope="row">:8081</th><td>Phi-4-mini-instruct</td><td>medium</td><td class="num">0.02</td><td class="num">3.26</td><td class="num">256</td><td class="num">78.62</td><td class="num">78.51</td></tr>
+              <tr><th scope="row">:8081</th><td>Phi-4-mini-instruct</td><td>long</td><td class="num">0.02</td><td class="num">5.14</td><td class="num">404</td><td class="num">78.68</td><td class="num">78.58</td></tr>
+              <tr><th scope="row">:8082</th><td>Llama-3.2-1B-Instruct</td><td>short</td><td class="num">0.01</td><td class="num">0.50</td><td class="num">106</td><td class="num">216.95</td><td class="num">216.15</td></tr>
+              <tr><th scope="row">:8082</th><td>Llama-3.2-1B-Instruct</td><td>medium</td><td class="num">0.01</td><td class="num">1.18</td><td class="num">256</td><td class="num">216.85</td><td class="num">216.40</td></tr>
+              <tr><th scope="row">:8082</th><td>Llama-3.2-1B-Instruct</td><td>long</td><td class="num">0.01</td><td class="num">2.36</td><td class="num">512</td><td class="num">217.57</td><td class="num">216.80</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 class="bench-h">Engine — concurrency (N=4)</h3>
+        <div class="table-scroll bench-table" tabindex="0" role="region" aria-labelledby="bench-conc-caption">
+          <table>
+            <caption id="bench-conc-caption" class="sr-only">Four-way concurrent engine throughput on Apple M3 Max</caption>
+            <thead>
+              <tr>
+                <th scope="col">Port</th>
+                <th scope="col">Model</th>
+                <th scope="col" class="num">N</th>
+                <th scope="col" class="num">Wall s</th>
+                <th scope="col" class="num">Tokens</th>
+                <th scope="col" class="num">Aggregate t/s</th>
+                <th scope="col" class="num">TTFT p50 s</th>
+                <th scope="col" class="num">TTFT max s</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">:8080</th><td>qwen 7B</td><td class="num">4</td><td class="num">7.11</td><td class="num">961</td><td class="num">135.23</td><td class="num">0.29</td><td class="num">0.29</td></tr>
+              <tr><th scope="row">:8081</th><td>Phi-4-mini</td><td class="num">4</td><td class="num">4.62</td><td class="num">941</td><td class="num">203.51</td><td class="num">0.16</td><td class="num">0.16</td></tr>
+              <tr><th scope="row">:8082</th><td>Llama 1B</td><td class="num">4</td><td class="num">4.72</td><td class="num">1024</td><td class="num">216.90</td><td class="num">2.36</td><td class="num">3.54</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="section-note">Router is fastest because it runs fewer agents. Pipeline is slowest and noisiest. Engine decode: 1B about 217 t/s, Phi-4-mini about 79 t/s, Qwen 7B about 53 t/s. One machine, this roster, this date — not a cross-engine bake-off. Full notes: <a href="https://github.com/keepdevops/cofiswarm-desktop/blob/main-1/README.md#benchmarks-apple-m3-max">README.md</a>.</p>
+      </div>
+    </section>
+
+    <section class="section" id="why" aria-labelledby="why-title">
       <div class="wrap">
         <p class="kicker">Why local</p>
         <h2 id="why-title">Your prompt stays on the machine that runs it.</h2>
@@ -321,7 +440,7 @@
       </div>
     </section>
 
-    <section class="section" id="compare" aria-labelledby="compare-title">
+    <section class="section section-alt" id="compare" aria-labelledby="compare-title">
       <div class="wrap">
         <p class="kicker">Comparison</p>
         <h2 id="compare-title">A general look at the shape of the tools.</h2>
@@ -382,7 +501,7 @@
       </div>
     </section>
 
-    <section class="section section-alt" id="uses" aria-labelledby="uses-title">
+    <section class="section" id="uses" aria-labelledby="uses-title">
       <div class="wrap">
         <p class="kicker">Use cases</p>
         <h2 id="uses-title">One prompt, a role for each part of the job.</h2>
@@ -471,6 +590,7 @@
       <ul>
         <li><a href="https://github.com/keepdevops/cofiswarm-desktop/blob/main-1/LICENSE.md">Apache License 2.0</a></li>
         <li><a href="https://github.com/keepdevops/cofiswarm-desktop">GitHub</a></li>
+        <li><a href="#bench">Benchmarks</a></li>
         <li><a href="https://github.com/keepdevops/cofiswarm-desktop/blob/main-1/INSTALL.md">INSTALL.md</a></li>
         <li><a href="#updates">Email updates</a></li>
       </ul>

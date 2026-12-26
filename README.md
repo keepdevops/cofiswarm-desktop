@@ -196,6 +196,59 @@ orchestrate sidecar :3003        rag ingest :8001 (pgvector)
   layer runs the built coordinator against mock agents (no real models needed) and
   covers every mode, streaming, breaker, presets, retry/skip, prompt editing.
 
+## Benchmarks (Apple M3 Max)
+
+Measured 26 Dec 2026 on **Apple M3 Max, 36 GB**, llama.cpp on Metal (three GPU
+groups). Harness: `python3 -m bench engine --engine llama --reps 3` then
+`python3 -m bench modes --reps 3` from `ccc_scripts/` (`ccc_scripts/bench/README.md`).
+Medians of 3; 0 errors. CPU pin is lifted on macOS, so these groups ran on GPU.
+
+### Engine — serial decode (direct llama-server)
+
+| Port | Model (Q4_K_M) | Workload | TTFT s | Total s | Tokens | Decode t/s | E2E t/s |
+|---|---|---|---:|---:|---:|---:|---:|
+| :8080 | qwen2.5-coder-7b-instruct | short | 0.02 | 1.98 | 105 | 53.06 | 52.98 |
+| :8080 | qwen2.5-coder-7b-instruct | medium | 0.02 | 4.82 | 256 | 53.10 | 53.06 |
+| :8080 | qwen2.5-coder-7b-instruct | long | 0.02 | 9.64 | 512 | 53.16 | 53.13 |
+| :8081 | Phi-4-mini-instruct | short | 0.01 | 1.63 | 128 | 78.61 | 78.51 |
+| :8081 | Phi-4-mini-instruct | medium | 0.02 | 3.26 | 256 | 78.62 | 78.51 |
+| :8081 | Phi-4-mini-instruct | long | 0.02 | 5.14 | 404 | 78.68 | 78.58 |
+| :8082 | Llama-3.2-1B-Instruct | short | 0.01 | 0.50 | 106 | 216.95 | 216.15 |
+| :8082 | Llama-3.2-1B-Instruct | medium | 0.01 | 1.18 | 256 | 216.85 | 216.40 |
+| :8082 | Llama-3.2-1B-Instruct | long | 0.01 | 2.36 | 512 | 217.57 | 216.80 |
+
+### Engine — concurrency (N=4)
+
+| Port | Model | N | Wall s | Tokens | Aggregate t/s | TTFT p50 s | TTFT max s |
+|---|---|---:|---:|---:|---:|---:|---:|
+| :8080 | qwen 7B | 4 | 7.11 | 961 | 135.23 | 0.29 | 0.29 |
+| :8081 | Phi-4-mini | 4 | 4.62 | 941 | 203.51 | 0.16 | 0.16 |
+| :8082 | Llama 1B | 4 | 4.72 | 1024 | 216.90 | 2.36 | 3.54 |
+
+### Coordinator modes — fixed 6-agent roster
+
+Same roster for every mode (`architect`, `database`, `debugger`, `frontend`,
+`optimizer`, `synthesis`). End-to-end through proxy + coordinator + engines.
+
+| Mode | Prompt | TTFB s | Total s | Tokens | tok/s | Agents | stdev s |
+|---|---|---:|---:|---:|---:|---:|---:|
+| flat | short | 0.58 | 20.34 | 1790 | 93.51 | 5 | 1.45 |
+| flat | medium | 0.69 | 18.57 | 2112 | 119.05 | 5 | 0.60 |
+| flat | long | 0.92 | 30.31 | 3307 | 107.33 | 5 | 2.68 |
+| pipeline | short | 0.14 | 50.66 | 3734 | 67.31 | 6 | 9.29 |
+| pipeline | medium | 0.19 | 43.50 | 3003 | 68.42 | 6 | 6.61 |
+| pipeline | long | 0.31 | 76.13 | 5369 | 70.53 | 6 | 8.97 |
+| cascade | short | 0.59 | 27.01 | 2585 | 95.69 | 6 | 3.26 |
+| cascade | medium | 0.80 | 30.57 | 2729 | 99.33 | 6 | 3.19 |
+| cascade | long | 0.92 | 35.13 | 3407 | 100.40 | 6 | 3.21 |
+| router | short | 0.96 | 9.64 | 973 | 96.70 | 3 | 4.19 |
+| router | medium | 1.15 | 14.47 | 1448 | 101.20 | 3 | 1.99 |
+| router | long | 1.41 | 21.38 | 1888 | 88.32 | 3 | 4.06 |
+
+Router is fastest (fewest agents). Pipeline is slowest and noisiest. Flat and
+cascade sit in the middle at about 90–120 tok/s. These are one-machine numbers
+on this hardware and this roster, not a cross-engine bake-off.
+
 ## Installation
 
 New machine? Follow the step-by-step guide in **[INSTALL.md](INSTALL.md)** — it
@@ -533,6 +586,7 @@ Tests are local-only: they are gitignored, never committed, pushed, or shipped i
 
 ## Documentation
 
+- **[Benchmarks](#benchmarks-apple-m3-max)** — M3 Max llama.cpp engine and coordinator-mode measurements.
 - **[INSTALL.md](INSTALL.md)** — step-by-step install for a new machine (tarball end-user + from-source dev paths).
 - **[docs/install-npm-macos.md](docs/install-npm-macos.md)** — install and run `cofiswarm-desktop` with npm on Apple Silicon macOS.
 - **[docs/xxxxx/SETUP.md](docs/xxxxx/SETUP.md)** — prerequisites, build steps, model paths, first-run walkthrough, and troubleshooting.
