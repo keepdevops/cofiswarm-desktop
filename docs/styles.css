@@ -635,6 +635,10 @@ h3 {
   align-items: center;
 }
 
+.bench-row-wide {
+  grid-template-columns: 6.5rem 1fr 6.2rem;
+}
+
 .bench-track {
   display: block;
   height: 0.72rem;

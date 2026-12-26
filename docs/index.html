@@ -299,9 +299,9 @@
     <section class="section section-alt" id="bench" aria-labelledby="bench-title">
       <div class="wrap">
         <p class="kicker">Benchmarks</p>
-        <h2 id="bench-title">M3 Max, llama.cpp on Metal.</h2>
-        <p class="section-lead">Measured 26 Dec 2026 on Apple M3 Max (36 GB). Median of 3 reps. Engine numbers hit llama-server directly. Mode numbers go through proxy, coordinator, and the same three GPU groups. CPU pin is lifted on macOS.</p>
-        <h3 class="bench-h">Coordinator modes — long prompt, wall time</h3>
+        <h2 id="bench-title">M3 Max Metal, and Ubuntu with no GPU.</h2>
+        <p class="section-lead">Same GGUFs, 26 Dec 2026. Apple M3 Max (36 GB, llama.cpp on Metal, median of 3) versus Linux x64 (4 vCPU Xeon, 16 GB RAM, no NVIDIA device, 1 rep). Engine numbers hit llama-server directly. Mode numbers go through proxy and coordinator. CPU pin is lifted on macOS.</p>
+        <h3 class="bench-h">M3 Max — coordinator modes, long prompt wall time</h3>
         <p class="section-note">Fixed roster of six: architect, database, debugger, frontend, optimizer, synthesis. Router picks a subset.</p>
         <ul class="bench-bars" aria-label="Long-prompt wall time by mode">
           <li class="bench-row">
@@ -410,7 +410,97 @@
             </tbody>
           </table>
         </div>
-        <p class="section-note">Router is fastest because it runs fewer agents. Pipeline is slowest and noisiest. Engine decode: 1B about 217 t/s, Phi-4-mini about 79 t/s, Qwen 7B about 53 t/s. One machine, this roster, this date — not a cross-engine bake-off. Full notes: <a href="https://github.com/keepdevops/cofiswarm-desktop/blob/main-1/README.md#benchmarks-apple-m3-max">README.md</a>.</p>
+        <p class="section-note">On M3 Max, router is fastest because it runs fewer agents. Pipeline is slowest and noisiest. Engine decode: 1B about 217 t/s, Phi-4-mini about 79 t/s, Qwen 7B about 53 t/s.</p>
+        <h3 class="bench-h">Decode: M3 Max vs Ubuntu CPU (long)</h3>
+        <ul class="bench-bars" aria-label="Long-workload decode tokens per second">
+          <li class="bench-row bench-row-wide">
+            <span>1B M3</span>
+            <span class="bench-track"><span class="bench-fill" style="width:100%"></span></span>
+            <span class="num">217.6 t/s</span>
+          </li>
+          <li class="bench-row bench-row-wide">
+            <span>1B CPU</span>
+            <span class="bench-track"><span class="bench-fill" style="width:1%"></span></span>
+            <span class="num">1.4 t/s</span>
+          </li>
+          <li class="bench-row bench-row-wide">
+            <span>Phi M3</span>
+            <span class="bench-track"><span class="bench-fill" style="width:36%"></span></span>
+            <span class="num">78.7 t/s</span>
+          </li>
+          <li class="bench-row bench-row-wide">
+            <span>Phi CPU</span>
+            <span class="bench-track"><span class="bench-fill" style="width:1%"></span></span>
+            <span class="num">0.6 t/s</span>
+          </li>
+          <li class="bench-row bench-row-wide">
+            <span>Qwen M3</span>
+            <span class="bench-track"><span class="bench-fill" style="width:24%"></span></span>
+            <span class="num">53.2 t/s</span>
+          </li>
+          <li class="bench-row bench-row-wide">
+            <span>Qwen CPU</span>
+            <span class="bench-track"><span class="bench-fill" style="width:1%"></span></span>
+            <span class="num">0.3 t/s</span>
+          </li>
+        </ul>
+        <h3 class="bench-h">Ubuntu, no GPU — engine serial decode</h3>
+        <p class="section-note">4 vCPU, 16 GB RAM. Phi and Qwen were launched with GPU layers but ran on CPU. 1B was <code>--device none</code> and used shorter CPU workloads (32 / 64 / 128 tokens). 1 rep, concurrency 1.</p>
+        <p class="scroll-hint">Swipe sideways to read every column.</p>
+        <div class="table-scroll bench-table" tabindex="0" role="region" aria-labelledby="bench-ubuntu-engine-caption">
+          <table>
+            <caption id="bench-ubuntu-engine-caption" class="sr-only">Direct llama-server decode rates on Ubuntu x64 with no GPU</caption>
+            <thead>
+              <tr>
+                <th scope="col">Port</th>
+                <th scope="col">Model (Q4_K_M)</th>
+                <th scope="col">Workload</th>
+                <th scope="col" class="num">TTFT s</th>
+                <th scope="col" class="num">Total s</th>
+                <th scope="col" class="num">Tokens</th>
+                <th scope="col" class="num">Decode t/s</th>
+                <th scope="col" class="num">E2E t/s</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">:8086</th><td>qwen2.5-coder-7b-instruct</td><td>short</td><td class="num">6.29</td><td class="num">302.93</td><td class="num">81</td><td class="num">0.27</td><td class="num">0.27</td></tr>
+              <tr><th scope="row">:8086</th><td>qwen2.5-coder-7b-instruct</td><td>medium</td><td class="num">10.45</td><td class="num">772.27</td><td class="num">256</td><td class="num">0.33</td><td class="num">0.33</td></tr>
+              <tr><th scope="row">:8086</th><td>qwen2.5-coder-7b-instruct</td><td>long</td><td class="num">13.04</td><td class="num">1627</td><td class="num">512</td><td class="num">0.32</td><td class="num">0.31</td></tr>
+              <tr><th scope="row">:8084</th><td>Phi-4-mini-instruct</td><td>short</td><td class="num">2.87</td><td class="num">202.57</td><td class="num">128</td><td class="num">0.64</td><td class="num">0.63</td></tr>
+              <tr><th scope="row">:8084</th><td>Phi-4-mini-instruct</td><td>medium</td><td class="num">6.24</td><td class="num">393.37</td><td class="num">256</td><td class="num">0.66</td><td class="num">0.65</td></tr>
+              <tr><th scope="row">:8084</th><td>Phi-4-mini-instruct</td><td>long</td><td class="num">12.36</td><td class="num">630.02</td><td class="num">371</td><td class="num">0.60</td><td class="num">0.59</td></tr>
+              <tr><th scope="row">:8085</th><td>Llama-3.2-1B-Instruct</td><td>short</td><td class="num">0.72</td><td class="num">34.34</td><td class="num">32</td><td class="num">0.92</td><td class="num">0.93</td></tr>
+              <tr><th scope="row">:8085</th><td>Llama-3.2-1B-Instruct</td><td>medium</td><td class="num">2.39</td><td class="num">42.97</td><td class="num">64</td><td class="num">1.55</td><td class="num">1.49</td></tr>
+              <tr><th scope="row">:8085</th><td>Llama-3.2-1B-Instruct</td><td>long</td><td class="num">7.20</td><td class="num">99.80</td><td class="num">128</td><td class="num">1.37</td><td class="num">1.28</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 class="bench-h">Ubuntu, no GPU — coordinator modes</h3>
+        <p class="section-note">Same 6-agent pin. Flat hit the coordinator’s ~180 s first-token and ~510 s wall budgets. The other modes were not finished on this host.</p>
+        <div class="table-scroll bench-table" tabindex="0" role="region" aria-labelledby="bench-ubuntu-modes-caption">
+          <table>
+            <caption id="bench-ubuntu-modes-caption" class="sr-only">Coordinator mode run on Ubuntu x64 with no GPU</caption>
+            <thead>
+              <tr>
+                <th scope="col">Mode</th>
+                <th scope="col">Prompt</th>
+                <th scope="col" class="num">TTFB s</th>
+                <th scope="col" class="num">Total s</th>
+                <th scope="col" class="num">Agents</th>
+                <th scope="col">Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">flat</th><td>short</td><td class="num">180.06</td><td class="num">510.13</td><td class="num">5</td><td>budget</td></tr>
+              <tr><th scope="row">flat</th><td>medium</td><td class="num">180.20</td><td class="num">510.21</td><td class="num">5</td><td>budget</td></tr>
+              <tr><th scope="row">flat</th><td>long</td><td class="num">180.15</td><td class="num">510.23</td><td class="num">5</td><td>budget</td></tr>
+              <tr><th scope="row">pipeline</th><td>all</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td>not run</td></tr>
+              <tr><th scope="row">cascade</th><td>all</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td>not run</td></tr>
+              <tr><th scope="row">router</th><td>all</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td>not run</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="section-note">One machine per column, this roster, this date — not a cross-engine bake-off. Full notes: <a href="https://github.com/keepdevops/cofiswarm-desktop/blob/main-1/README.md#benchmarks">README.md</a>.</p>
       </div>
     </section>
 
