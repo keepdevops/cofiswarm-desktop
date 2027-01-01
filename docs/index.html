@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!--
+    Cofiswarm Desktop landing page.
+    Edit the copy in this file.
+    Edit SIGNUP_FORM_URL, CONTACT_FORM_URL, and DEMO_URL in main.js.
+    The hero demo is a recording of the workbench running locally.
+    Canonical and social URLs point at the GitHub Pages site for this repo.
+  -->
+  <title>Cofiswarm Desktop | A private AI dev team on your machine</title>
+  <meta name="description" content="Cofiswarm Desktop is an open-source, Apache 2.0 multi-agent workbench for local LLMs. Agents collaborate on one prompt on your own Apple Silicon Mac or Linux machine.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#07090c">
+  <meta name="color-scheme" content="dark">
+  <link rel="canonical" href="https://keepdevops.github.io/cofiswarm-desktop/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta property="og:site_name" content="Cofiswarm Desktop">
+  <meta property="og:title" content="Cofiswarm Desktop">
+  <meta property="og:description" content="A private AI dev team that runs on your own machine.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://keepdevops.github.io/cofiswarm-desktop/">
+  <meta property="og:image" content="https://keepdevops.github.io/cofiswarm-desktop/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Cofiswarm Desktop: a private AI dev team that runs on your own machine.">
+  <meta property="og:locale" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Cofiswarm Desktop">
+  <meta name="twitter:description" content="A private AI dev team that runs on your own machine.">
+  <meta name="twitter:image" content="https://keepdevops.github.io/cofiswarm-desktop/og.png">
+  <meta name="twitter:image:alt" content="Cofiswarm Desktop: a private AI dev team that runs on your own machine.">
+  <link rel="preload" href="fonts/inter-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Cofiswarm Desktop",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "macOS (Apple Silicon), Linux x64, Linux arm64",
+    "softwareVersion": "2.1.4",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "isAccessibleForFree": true,
+    "url": "https://keepdevops.github.io/cofiswarm-desktop/",
+    "codeRepository": "https://github.com/keepdevops/cofiswarm-desktop",
+    "description": "An open-source multi-agent workbench for local LLMs. Specialized agents collaborate on one prompt on a single Apple Silicon Mac or Linux machine.",
+    "author": {
+      "@type": "Organization",
+      "name": "Coficube LLC"
+    },
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+</head>
+<body id="top">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap bar">
+      <a class="brand" href="#top">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#10161c"/>
+          <path d="M8 16.2 L16 9.5 M8 16.2 L16 22.8 M16 9.5 L24 16.2 M16 22.8 L24 16.2" stroke="#00ccff" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+          <circle cx="8" cy="16.2" r="2.4" fill="#00ccff"/>
+          <circle cx="16" cy="9.5" r="2.4" fill="#00ff9d"/>
+          <circle cx="16" cy="22.8" r="2.4" fill="#00ccff"/>
+          <circle cx="24" cy="16.2" r="2.4" fill="#00ff9d"/>
+        </svg>
+        <span class="brand-text">Cofiswarm <span>Desktop</span></span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#modes">Modes</a>
+        <a href="#bench">Benchmarks</a>
+        <a href="#why">Why local</a>
+        <a href="#compare">Compare</a>
+        <a href="#uses">Uses</a>
+        <a href="#start">Start</a>
+        <a href="#teams">Teams</a>
+      </nav>
+      <a class="btn btn-small" href="https://github.com/keepdevops/cofiswarm-desktop">GitHub</a>
+    </div>
+  </header>
+
+  <main id="content">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="kicker">Open source · Apache 2.0 · v2.1.4</p>
+          <h1 id="hero-title">A private AI dev team that runs on your own machine.</h1>
+          <p class="lede">Give Cofiswarm one prompt, and specialized agents work on it together. They can run side by side, hand off in a pipeline, debate, or let a router pick the right experts. A live graph shows who is talking as tokens stream in. No cloud account, no API bill, and no code leaving your machine.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="https://github.com/keepdevops/cofiswarm-desktop">Get it on GitHub</a>
+            <a class="btn btn-ghost" id="watch-demo" href="#demo" aria-describedby="demo-note">Watch the demo</a>
+          </div>
+          <ul class="facts" aria-label="Where it runs">
+            <li>Apple Silicon macOS</li>
+            <li>Linux x64 and arm64</li>
+            <li>llama.cpp, MLX, vLLM</li>
+            <li>One machine</li>
+          </ul>
+          <p class="fine">Intel macOS is unsupported. MLX is the Apple Silicon engine.</p>
+        </div>
+
+        <figure class="stage" id="demo">
+          <div class="stage-top">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span class="stage-name">Workbench demo</span>
+            <span class="approx">Narrated</span>
+          </div>
+          <!--
+            DEMO SLOT: narrated product recording.
+          -->
+          <video controls playsinline preload="metadata" poster="assets/demo-poster.jpg" width="1280" height="720">
+            <source src="assets/demo.mp4" type="video/mp4">
+            Your browser does not support HTML5 video.
+          </video>
+          <figcaption id="demo-note">Two agents answer one prompt side by side in the Cofiswarm workbench.</figcaption>
+
+        </figure>
+      </div>
+      <div class="wrap">
+        <h2 class="roles-title" id="roles-title">Roles in the swarm</h2>
+        <ul class="roles" aria-labelledby="roles-title">
+          <li>Architect</li>
+          <li>Foreman</li>
+          <li>Programmer</li>
+          <li>Security</li>
+          <li>Database</li>
+          <li>Frontend</li>
+          <li>Reviewer</li>
+          <li>Tester</li>
+          <li>Optimizer</li>
+          <li>Debugger</li>
+          <li>Reasoner</li>
+          <li>Scout</li>
+          <li>Synthesis</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="modes" aria-labelledby="modes-title">
+      <div class="wrap">
+        <p class="kicker">How it works</p>
+        <h2 id="modes-title">Eight modes, or a graph you draw.</h2>
+        <p class="section-lead">Flat, pipeline, cascade, router, map-reduce, speculative, critic debate, and tree of thought ship with the workbench. You can also draw an execution graph and save it as a mode.</p>
+        <div class="card-grid modes">
+          <article class="card">
+            <svg class="mini" viewBox="0 0 180 72" aria-hidden="true">
+              <path d="M36 36 H72 M108 36 H144"/>
+              <circle cx="28" cy="36" r="8"/>
+              <circle cx="90" cy="36" r="8"/>
+              <circle class="hot" cx="152" cy="36" r="8"/>
+            </svg>
+            <h3>Pipeline</h3>
+            <p>A sequential chain. Each agent receives the previous agent's output. An optional synthesizer can run last and consolidate the stages.</p>
+          </article>
+          <article class="card">
+            <svg class="mini" viewBox="0 0 180 72" aria-hidden="true">
+              <path d="M36 22 L90 52 M90 22 L90 52 M144 22 L90 52"/>
+              <circle cx="36" cy="18" r="8"/>
+              <circle cx="90" cy="18" r="8"/>
+              <circle cx="144" cy="18" r="8"/>
+              <circle class="hot" cx="90" cy="56" r="8"/>
+            </svg>
+            <h3>Cascade</h3>
+            <p>Agents answer in parallel, then a synthesizer reduces those responses into one answer. Useful when you want several takes and a single result.</p>
+          </article>
+          <article class="card">
+            <svg class="mini" viewBox="0 0 180 72" aria-hidden="true">
+              <path d="M48 36 L118 16"/>
+              <path d="M48 36 L118 36"/>
+              <path class="quiet" d="M48 36 L118 56"/>
+              <polygon points="28,36 40,28 52,36 40,44"/>
+              <circle class="hot" cx="132" cy="16" r="8"/>
+              <circle class="hot" cx="132" cy="36" r="8"/>
+              <circle class="dim" cx="132" cy="56" r="8"/>
+            </svg>
+            <h3>Router</h3>
+            <p>A classifier picks a few agents from the roster, with a live hint about current load, and only those agents run.</p>
+          </article>
+          <article class="card">
+            <svg class="mini" viewBox="0 0 180 72" aria-hidden="true">
+              <path d="M28 24 H62 M62 40 H28"/>
+              <path d="M118 18 L146 34 M118 18 L146 52"/>
+              <circle cx="20" cy="28" r="7"/>
+              <circle class="hot" cx="74" cy="36" r="7"/>
+              <circle cx="110" cy="16" r="7"/>
+              <circle cx="154" cy="34" r="6"/>
+              <circle cx="154" cy="54" r="6"/>
+            </svg>
+            <h3>Debate and tree of thought</h3>
+            <p>Critic debate pairs a generator with a critic. Tree of thought branches, scores, and prunes. Both are Python orchestration modes.</p>
+          </article>
+          <article class="card">
+            <svg class="mini" viewBox="0 0 180 72" aria-hidden="true">
+              <path d="M36 22 H90 M90 22 L144 48 M36 22 L36 52 M36 52 H90"/>
+              <path class="back" d="M90 56 C 60 70, 120 70, 144 52"/>
+              <circle cx="28" cy="22" r="7"/>
+              <circle class="hot" cx="98" cy="22" r="7"/>
+              <circle cx="28" cy="52" r="7"/>
+              <polygon points="144,40 154,48 144,56 134,48"/>
+            </svg>
+            <h3>Custom graphs</h3>
+            <p>Draw the run on Configure Agents. Independent nodes run together, loops can replay, and a router node can choose its successors. Save the graph and it becomes its own mode.</p>
+          </article>
+        </div>
+        <p class="section-note">Also included: flat broadcasts the prompt to every agent in parallel, with no reducer. Map-reduce chunks the work, maps it, and synthesizes. Speculative pairs a drafter with a verifier.</p>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="bench" aria-labelledby="bench-title">
+      <div class="wrap">
+        <p class="kicker">Benchmarks</p>
+        <h2 id="bench-title">M3 Max Metal, and Ubuntu with no GPU.</h2>
+        <p class="section-lead">Same GGUFs, 26 Dec 2026. Apple M3 Max (36 GB, llama.cpp on Metal, median of 3) versus Linux x64 (4 vCPU Xeon, 16 GB RAM, no NVIDIA device, 1 rep). Engine numbers hit llama-server directly. Mode numbers go through proxy and coordinator. CPU pin is lifted on macOS.</p>
+        <h3 class="bench-h">M3 Max — coordinator modes, long prompt wall time</h3>
+        <p class="section-note">Fixed roster of six: architect, database, debugger, frontend, optimizer, synthesis. Router picks a subset.</p>
+        <ul class="bench-bars" aria-label="Long-prompt wall time by mode">
+          <li class="bench-row">
+            <span>Router</span>
+            <span class="bench-track"><span class="bench-fill" style="width:28%"></span></span>
+            <span class="num">21.4 s</span>
+          </li>
+          <li class="bench-row">
+            <span>Flat</span>
+            <span class="bench-track"><span class="bench-fill" style="width:40%"></span></span>
+            <span class="num">30.3 s</span>
+          </li>
+          <li class="bench-row">
+            <span>Cascade</span>
+            <span class="bench-track"><span class="bench-fill" style="width:46%"></span></span>
+            <span class="num">35.1 s</span>
+          </li>
+          <li class="bench-row">
+            <span>Pipeline</span>
+            <span class="bench-track"><span class="bench-fill" style="width:100%"></span></span>
+            <span class="num">76.1 s</span>
+          </li>
+        </ul>
+        <p class="scroll-hint">Swipe sideways to read every column.</p>
+        <div class="table-scroll bench-table" tabindex="0" role="region" aria-labelledby="bench-modes-caption">
+          <table>
+            <caption id="bench-modes-caption" class="sr-only">Coordinator mode medians on Apple M3 Max</caption>
+            <thead>
+              <tr>
+                <th scope="col">Mode</th>
+                <th scope="col">Prompt</th>
+                <th scope="col" class="num">TTFB s</th>
+                <th scope="col" class="num">Total s</th>
+                <th scope="col" class="num">Tokens</th>
+                <th scope="col" class="num">tok/s</th>
+                <th scope="col" class="num">Agents</th>
+                <th scope="col" class="num">stdev s</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">flat</th><td>short</td><td class="num">0.58</td><td class="num">20.34</td><td class="num">1790</td><td class="num">93.51</td><td class="num">5</td><td class="num">1.45</td></tr>
+              <tr><th scope="row">flat</th><td>medium</td><td class="num">0.69</td><td class="num">18.57</td><td class="num">2112</td><td class="num">119.05</td><td class="num">5</td><td class="num">0.60</td></tr>
+              <tr><th scope="row">flat</th><td>long</td><td class="num">0.92</td><td class="num">30.31</td><td class="num">3307</td><td class="num">107.33</td><td class="num">5</td><td class="num">2.68</td></tr>
+              <tr><th scope="row">pipeline</th><td>short</td><td class="num">0.14</td><td class="num">50.66</td><td class="num">3734</td><td class="num">67.31</td><td class="num">6</td><td class="num">9.29</td></tr>
+              <tr><th scope="row">pipeline</th><td>medium</td><td class="num">0.19</td><td class="num">43.50</td><td class="num">3003</td><td class="num">68.42</td><td class="num">6</td><td class="num">6.61</td></tr>
+              <tr><th scope="row">pipeline</th><td>long</td><td class="num">0.31</td><td class="num">76.13</td><td class="num">5369</td><td class="num">70.53</td><td class="num">6</td><td class="num">8.97</td></tr>
+              <tr><th scope="row">cascade</th><td>short</td><td class="num">0.59</td><td class="num">27.01</td><td class="num">2585</td><td class="num">95.69</td><td class="num">6</td><td class="num">3.26</td></tr>
+              <tr><th scope="row">cascade</th><td>medium</td><td class="num">0.80</td><td class="num">30.57</td><td class="num">2729</td><td class="num">99.33</td><td class="num">6</td><td class="num">3.19</td></tr>
+              <tr><th scope="row">cascade</th><td>long</td><td class="num">0.92</td><td class="num">35.13</td><td class="num">3407</td><td class="num">100.40</td><td class="num">6</td><td class="num">3.21</td></tr>
+              <tr><th scope="row">router</th><td>short</td><td class="num">0.96</td><td class="num">9.64</td><td class="num">973</td><td class="num">96.70</td><td class="num">3</td><td class="num">4.19</td></tr>
+              <tr><th scope="row">router</th><td>medium</td><td class="num">1.15</td><td class="num">14.47</td><td class="num">1448</td><td class="num">101.20</td><td class="num">3</td><td class="num">1.99</td></tr>
+              <tr><th scope="row">router</th><td>long</td><td class="num">1.41</td><td class="num">21.38</td><td class="num">1888</td><td class="num">88.32</td><td class="num">3</td><td class="num">4.06</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 class="bench-h">Engine — serial decode</h3>
+        <p class="scroll-hint">Swipe sideways to read every column.</p>
+        <div class="table-scroll bench-table" tabindex="0" role="region" aria-labelledby="bench-engine-caption">
+          <table>
+            <caption id="bench-engine-caption" class="sr-only">Direct llama-server decode rates on Apple M3 Max</caption>
+            <thead>
+              <tr>
+                <th scope="col">Port</th>
+                <th scope="col">Model (Q4_K_M)</th>
+                <th scope="col">Workload</th>
+                <th scope="col" class="num">TTFT s</th>
+                <th scope="col" class="num">Total s</th>
+                <th scope="col" class="num">Tokens</th>
+                <th scope="col" class="num">Decode t/s</th>
+                <th scope="col" class="num">E2E t/s</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">:8080</th><td>qwen2.5-coder-7b-instruct</td><td>short</td><td class="num">0.02</td><td class="num">1.98</td><td class="num">105</td><td class="num">53.06</td><td class="num">52.98</td></tr>
+              <tr><th scope="row">:8080</th><td>qwen2.5-coder-7b-instruct</td><td>medium</td><td class="num">0.02</td><td class="num">4.82</td><td class="num">256</td><td class="num">53.10</td><td class="num">53.06</td></tr>
+              <tr><th scope="row">:8080</th><td>qwen2.5-coder-7b-instruct</td><td>long</td><td class="num">0.02</td><td class="num">9.64</td><td class="num">512</td><td class="num">53.16</td><td class="num">53.13</td></tr>
+              <tr><th scope="row">:8081</th><td>Phi-4-mini-instruct</td><td>short</td><td class="num">0.01</td><td class="num">1.63</td><td class="num">128</td><td class="num">78.61</td><td class="num">78.51</td></tr>
+              <tr><th scope="row">:8081</th><td>Phi-4-mini-instruct</td><td>medium</td><td class="num">0.02</td><td class="num">3.26</td><td class="num">256</td><td class="num">78.62</td><td class="num">78.51</td></tr>
+              <tr><th scope="row">:8081</th><td>Phi-4-mini-instruct</td><td>long</td><td class="num">0.02</td><td class="num">5.14</td><td class="num">404</td><td class="num">78.68</td><td class="num">78.58</td></tr>
+              <tr><th scope="row">:8082</th><td>Llama-3.2-1B-Instruct</td><td>short</td><td class="num">0.01</td><td class="num">0.50</td><td class="num">106</td><td class="num">216.95</td><td class="num">216.15</td></tr>
+              <tr><th scope="row">:8082</th><td>Llama-3.2-1B-Instruct</td><td>medium</td><td class="num">0.01</td><td class="num">1.18</td><td class="num">256</td><td class="num">216.85</td><td class="num">216.40</td></tr>
+              <tr><th scope="row">:8082</th><td>Llama-3.2-1B-Instruct</td><td>long</td><td class="num">0.01</td><td class="num">2.36</td><td class="num">512</td><td class="num">217.57</td><td class="num">216.80</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 class="bench-h">Engine — concurrency (N=4)</h3>
+        <div class="table-scroll bench-table" tabindex="0" role="region" aria-labelledby="bench-conc-caption">
+          <table>
+            <caption id="bench-conc-caption" class="sr-only">Four-way concurrent engine throughput on Apple M3 Max</caption>
+            <thead>
+              <tr>
+                <th scope="col">Port</th>
+                <th scope="col">Model</th>
+                <th scope="col" class="num">N</th>
+                <th scope="col" class="num">Wall s</th>
+                <th scope="col" class="num">Tokens</th>
+                <th scope="col" class="num">Aggregate t/s</th>
+                <th scope="col" class="num">TTFT p50 s</th>
+                <th scope="col" class="num">TTFT max s</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">:8080</th><td>qwen 7B</td><td class="num">4</td><td class="num">7.11</td><td class="num">961</td><td class="num">135.23</td><td class="num">0.29</td><td class="num">0.29</td></tr>
+              <tr><th scope="row">:8081</th><td>Phi-4-mini</td><td class="num">4</td><td class="num">4.62</td><td class="num">941</td><td class="num">203.51</td><td class="num">0.16</td><td class="num">0.16</td></tr>
+              <tr><th scope="row">:8082</th><td>Llama 1B</td><td class="num">4</td><td class="num">4.72</td><td class="num">1024</td><td class="num">216.90</td><td class="num">2.36</td><td class="num">3.54</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="section-note">On M3 Max, router is fastest because it runs fewer agents. Pipeline is slowest and noisiest. Engine decode: 1B about 217 t/s, Phi-4-mini about 79 t/s, Qwen 7B about 53 t/s.</p>
+        <h3 class="bench-h">Decode: M3 Max vs Ubuntu CPU (long)</h3>
+        <ul class="bench-bars" aria-label="Long-workload decode tokens per second">
+          <li class="bench-row bench-row-wide">
+            <span>1B M3</span>
+            <span class="bench-track"><span class="bench-fill" style="width:100%"></span></span>
+            <span class="num">217.6 t/s</span>
+          </li>
+          <li class="bench-row bench-row-wide">
+            <span>1B CPU</span>
+            <span class="bench-track"><span class="bench-fill" style="width:1%"></span></span>
+            <span class="num">1.4 t/s</span>
+          </li>
+          <li class="bench-row bench-row-wide">
+            <span>Phi M3</span>
+            <span class="bench-track"><span class="bench-fill" style="width:36%"></span></span>
+            <span class="num">78.7 t/s</span>
+          </li>
+          <li class="bench-row bench-row-wide">
+            <span>Phi CPU</span>
+            <span class="bench-track"><span class="bench-fill" style="width:1%"></span></span>
+            <span class="num">0.6 t/s</span>
+          </li>
+          <li class="bench-row bench-row-wide">
+            <span>Qwen M3</span>
+            <span class="bench-track"><span class="bench-fill" style="width:24%"></span></span>
+            <span class="num">53.2 t/s</span>
+          </li>
+          <li class="bench-row bench-row-wide">
+            <span>Qwen CPU</span>
+            <span class="bench-track"><span class="bench-fill" style="width:1%"></span></span>
+            <span class="num">0.3 t/s</span>
+          </li>
+        </ul>
+        <h3 class="bench-h">Ubuntu, no GPU — engine serial decode</h3>
+        <p class="section-note">4 vCPU, 16 GB RAM. Phi and Qwen were launched with GPU layers but ran on CPU. 1B was <code>--device none</code> and used shorter CPU workloads (32 / 64 / 128 tokens). 1 rep, concurrency 1.</p>
+        <p class="scroll-hint">Swipe sideways to read every column.</p>
+        <div class="table-scroll bench-table" tabindex="0" role="region" aria-labelledby="bench-ubuntu-engine-caption">
+          <table>
+            <caption id="bench-ubuntu-engine-caption" class="sr-only">Direct llama-server decode rates on Ubuntu x64 with no GPU</caption>
+            <thead>
+              <tr>
+                <th scope="col">Port</th>
+                <th scope="col">Model (Q4_K_M)</th>
+                <th scope="col">Workload</th>
+                <th scope="col" class="num">TTFT s</th>
+                <th scope="col" class="num">Total s</th>
+                <th scope="col" class="num">Tokens</th>
+                <th scope="col" class="num">Decode t/s</th>
+                <th scope="col" class="num">E2E t/s</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">:8086</th><td>qwen2.5-coder-7b-instruct</td><td>short</td><td class="num">6.29</td><td class="num">302.93</td><td class="num">81</td><td class="num">0.27</td><td class="num">0.27</td></tr>
+              <tr><th scope="row">:8086</th><td>qwen2.5-coder-7b-instruct</td><td>medium</td><td class="num">10.45</td><td class="num">772.27</td><td class="num">256</td><td class="num">0.33</td><td class="num">0.33</td></tr>
+              <tr><th scope="row">:8086</th><td>qwen2.5-coder-7b-instruct</td><td>long</td><td class="num">13.04</td><td class="num">1627</td><td class="num">512</td><td class="num">0.32</td><td class="num">0.31</td></tr>
+              <tr><th scope="row">:8084</th><td>Phi-4-mini-instruct</td><td>short</td><td class="num">2.87</td><td class="num">202.57</td><td class="num">128</td><td class="num">0.64</td><td class="num">0.63</td></tr>
+              <tr><th scope="row">:8084</th><td>Phi-4-mini-instruct</td><td>medium</td><td class="num">6.24</td><td class="num">393.37</td><td class="num">256</td><td class="num">0.66</td><td class="num">0.65</td></tr>
+              <tr><th scope="row">:8084</th><td>Phi-4-mini-instruct</td><td>long</td><td class="num">12.36</td><td class="num">630.02</td><td class="num">371</td><td class="num">0.60</td><td class="num">0.59</td></tr>
+              <tr><th scope="row">:8085</th><td>Llama-3.2-1B-Instruct</td><td>short</td><td class="num">0.72</td><td class="num">34.34</td><td class="num">32</td><td class="num">0.92</td><td class="num">0.93</td></tr>
+              <tr><th scope="row">:8085</th><td>Llama-3.2-1B-Instruct</td><td>medium</td><td class="num">2.39</td><td class="num">42.97</td><td class="num">64</td><td class="num">1.55</td><td class="num">1.49</td></tr>
+              <tr><th scope="row">:8085</th><td>Llama-3.2-1B-Instruct</td><td>long</td><td class="num">7.20</td><td class="num">99.80</td><td class="num">128</td><td class="num">1.37</td><td class="num">1.28</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 class="bench-h">Ubuntu, no GPU — coordinator modes</h3>
+        <p class="section-note">Same 6-agent pin. Flat hit the coordinator’s ~180 s first-token and ~510 s wall budgets. The other modes were not finished on this host.</p>
+        <div class="table-scroll bench-table" tabindex="0" role="region" aria-labelledby="bench-ubuntu-modes-caption">
+          <table>
+            <caption id="bench-ubuntu-modes-caption" class="sr-only">Coordinator mode run on Ubuntu x64 with no GPU</caption>
+            <thead>
+              <tr>
+                <th scope="col">Mode</th>
+                <th scope="col">Prompt</th>
+                <th scope="col" class="num">TTFB s</th>
+                <th scope="col" class="num">Total s</th>
+                <th scope="col" class="num">Agents</th>
+                <th scope="col">Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">flat</th><td>short</td><td class="num">180.06</td><td class="num">510.13</td><td class="num">5</td><td>budget</td></tr>
+              <tr><th scope="row">flat</th><td>medium</td><td class="num">180.20</td><td class="num">510.21</td><td class="num">5</td><td>budget</td></tr>
+              <tr><th scope="row">flat</th><td>long</td><td class="num">180.15</td><td class="num">510.23</td><td class="num">5</td><td>budget</td></tr>
+              <tr><th scope="row">pipeline</th><td>all</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td>not run</td></tr>
+              <tr><th scope="row">cascade</th><td>all</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td>not run</td></tr>
+              <tr><th scope="row">router</th><td>all</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td>not run</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="section-note">One machine per column, this roster, this date — not a cross-engine bake-off. Full notes: <a href="https://github.com/keepdevops/cofiswarm-desktop/blob/main/README.md#benchmarks">README.md</a>.</p>
+      </div>
+    </section>
+
+    <section class="section" id="why" aria-labelledby="why-title">
+      <div class="wrap">
+        <p class="kicker">Why local</p>
+        <h2 id="why-title">Your prompt stays on the machine that runs it.</h2>
+        <div class="card-grid why">
+          <article class="card">
+            <h3>Private by default</h3>
+            <p>The swarm runs on one machine, with no cloud dependency. pgvector RAG is opt-in. A launch flag can keep the repo out of that index.</p>
+          </article>
+          <article class="card">
+            <h3>No API bills</h3>
+            <p>llama.cpp, MLX, and vLLM run on hardware you control. A prompt does not turn into a hosted-model invoice.</p>
+          </article>
+          <article class="card">
+            <h3>Offline and air-gapped</h3>
+            <p>After the weights are on disk, inference does not need a cloud account. That is the setup regulated and air-gapped networks ask for.</p>
+          </article>
+          <article class="card">
+            <h3>Fits your hardware</h3>
+            <p>Auto-tune projects model weights and KV cache against this machine's memory, then proposes context and model changes so a launch stays in budget. Restore defaults undoes it.</p>
+          </article>
+        </div>
+        <p class="section-note">Built to keep going: per-agent circuit breakers, an automatic retry, and pipelines that record a failed stage and continue from the last good output. Any agent can point at its own model. On Apple Silicon you can mix llama.cpp and MLX. vLLM does not share a GPU with llama.cpp.</p>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="compare" aria-labelledby="compare-title">
+      <div class="wrap">
+        <p class="kicker">Comparison</p>
+        <h2 id="compare-title">A general look at the shape of the tools.</h2>
+        <p class="section-lead">This is a plain description of product shape. It is not a scored audit, and the other tools change on their own schedule.</p>
+        <p class="scroll-hint">Swipe sideways to read every column.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="compare-title">
+          <table>
+            <caption class="sr-only">General comparison of Cofiswarm, Ollama or LM Studio, Open WebUI, and CrewAI</caption>
+            <thead>
+              <tr>
+                <th scope="col"><span class="sr-only">Topic</span></th>
+                <th scope="col" class="us">Cofiswarm</th>
+                <th scope="col">Ollama / LM Studio</th>
+                <th scope="col">Open WebUI</th>
+                <th scope="col">CrewAI</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Runs fully local</th>
+                <td class="us">Yes</td>
+                <td>Yes</td>
+                <td>Yes, with a local backend</td>
+                <td>Yes, with a local backend</td>
+              </tr>
+              <tr>
+                <th scope="row">Multiple agents working one prompt</th>
+                <td class="us">Yes, 8 modes plus custom graphs</td>
+                <td>No, one model per chat</td>
+                <td>Limited</td>
+                <td>Yes</td>
+              </tr>
+              <tr>
+                <th scope="row">Visual UI for agent teams</th>
+                <td class="us">Yes, with a live message graph</td>
+                <td>Chat UI</td>
+                <td>Chat UI</td>
+                <td>Code first</td>
+              </tr>
+              <tr>
+                <th scope="row">No code needed to set up a team</th>
+                <td class="us">Yes</td>
+                <td>Not applicable</td>
+                <td>Not applicable</td>
+                <td>No, written in Python</td>
+              </tr>
+              <tr>
+                <th scope="row">llama.cpp, MLX, and vLLM in one swarm</th>
+                <td class="us">Yes</td>
+                <td>Not applicable</td>
+                <td>Not applicable</td>
+                <td>Not applicable</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="section-note">On Cofiswarm, MLX is for Apple Silicon. vLLM does not share a GPU with llama.cpp, so the engine you launch is a stack-wide choice even though each agent can override its model.</p>
+      </div>
+    </section>
+
+    <section class="section" id="uses" aria-labelledby="uses-title">
+      <div class="wrap">
+        <p class="kicker">Use cases</p>
+        <h2 id="uses-title">One prompt, a role for each part of the job.</h2>
+        <div class="card-grid uses">
+          <article class="card">
+            <h3>Review a change</h3>
+            <p>Get a security and code review of a change before you open a pull request.</p>
+          </article>
+          <article class="card">
+            <h3>Plan, build, check</h3>
+            <p>Have the Architect plan a feature, the Programmer build it, and the Reviewer check it, in one pipeline run.</p>
+          </article>
+          <article class="card">
+            <h3>Ask, then synthesize</h3>
+            <p>Ask several agents the same hard question and let a synthesizer combine the best answers.</p>
+          </article>
+          <article class="card">
+            <h3>Sensitive code</h3>
+            <p>Work with sensitive code in places where cloud AI is not allowed.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="start" aria-labelledby="start-title">
+      <div class="wrap start-grid">
+        <div>
+          <p class="kicker">Quick start</p>
+          <h2 id="start-title">Install from the guide, then open the Coordinator.</h2>
+          <p class="section-lead">Most people should use Path A, the prebuilt tarball. Prerequisites, the tarball, the npm path on Apple Silicon, and the from-source path are all in the install guide.</p>
+          <p><a class="btn btn-primary" href="https://github.com/keepdevops/cofiswarm-desktop/blob/main/INSTALL.md">Read INSTALL.md on GitHub</a></p>
+          <p class="fine"><a href="https://github.com/keepdevops/cofiswarm-desktop/blob/main/INSTALL.md">Install guide</a> for platforms, setup, and launch steps.</p>
+        </div>
+        <div class="card platform-card">
+          <h3>Supported platforms</h3>
+          <ul>
+            <li>macOS 14 or newer on Apple Silicon, including MLX</li>
+            <li>Linux x64 and Linux arm64</li>
+            <li>Intel macOS is unsupported</li>
+            <li>Node.js 22 or newer, npm 10 or newer, for the UI and the CLI</li>
+            <li>Model weights on disk: GGUF for llama.cpp, an MLX model directory, or vLLM weights</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="updates" aria-labelledby="updates-title">
+      <div class="wrap">
+        <div class="signup">
+          <div>
+            <p class="kicker">Updates</p>
+            <h2 id="updates-title">Sign up for product news</h2>
+            <p>Opens our Google Form in a new tab. It asks for name, email, and address, with optional phone and comments.</p>
+          </div>
+          <div class="signup-action">
+            <a id="signup-link" class="btn btn-primary" href="https://docs.google.com/forms/d/e/1FAIpQLSeQYD4pQ5NKGJ4YSS6_rQkyhDgqZ9gomlNMzt7VQaMqbTZ40Q/viewform" target="_blank" rel="noopener noreferrer">Open signup form</a>
+            <p id="signup-note">No Google account sign-in is required.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="teams" aria-labelledby="teams-title">
+      <div class="wrap teams">
+        <div>
+          <p class="kicker">For teams</p>
+          <h2 id="teams-title">Regulated and air-gapped organizations</h2>
+          <p class="section-lead">Cofiswarm Desktop is the local workbench for groups that cannot send code to a cloud model. It runs on one machine, with no cloud dependency, and RAG stays off until someone opts in.</p>
+          <p>Cofiswarm Server is a separate product. This page is about the desktop workbench only.</p>
+        </div>
+        <div class="team-actions">
+          <a class="btn btn-primary" href="https://github.com/keepdevops/cofiswarm-desktop/issues">Open a GitHub issue</a>
+          <a id="contact-link" class="btn btn-ghost" href="https://docs.google.com/forms/d/e/1FAIpQLSeQYD4pQ5NKGJ4YSS6_rQkyhDgqZ9gomlNMzt7VQaMqbTZ40Q/viewform" target="_blank" rel="noopener noreferrer">Open contact form</a>
+          <p id="contact-note">No Google account sign-in is required.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div>
+        <p class="brand-text">Cofiswarm <span>Desktop</span></p>
+        <p>© 2026 Coficube (Bret Kuhne)</p>
+      </div>
+      <ul>
+        <li><a href="https://github.com/keepdevops/cofiswarm-desktop/blob/main/LICENSE.md">Apache License 2.0</a></li>
+        <li><a href="https://github.com/keepdevops/cofiswarm-desktop">GitHub</a></li>
+        <li><a href="#bench">Benchmarks</a></li>
+        <li><a href="https://github.com/keepdevops/cofiswarm-desktop/blob/main/INSTALL.md">INSTALL.md</a></li>
+        <li><a href="#updates">Email updates</a></li>
+      </ul>
+      <p class="fine">Version 2.1.4</p>
+    </div>
+  </footer>
+  <script src="main.js" defer></script>
+</body>
+</html>
