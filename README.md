@@ -15,33 +15,32 @@ Cofiswarm Desktop is a local multi-agent workbench for LLMs. Give it one prompt 
 
 ## Install
 
-Step-by-step setup for each supported platform: **[INSTALL.md](INSTALL.md)**.
-
-Quick path (downloads the latest release for your machine):
+One command:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/keepdevops/cofiswarm-desktop/main/install.sh | bash
+curl -fsSL https://keepdevops.github.io/cofiswarm-desktop/install.sh | bash
 ```
 
-Or clone this repo and run `./install.sh` yourself.
+That detects your OS/arch, installs missing prerequisites (asks once before sudo), downloads the release, a small default GGUF, and llama-server, then sets up a launcher. Details and flags: **[INSTALL.md](INSTALL.md)**.
+
+```bash
+# non-interactive
+curl -fsSL https://keepdevops.github.io/cofiswarm-desktop/install.sh | bash -s -- --yes
+
+# uninstall
+curl -fsSL https://keepdevops.github.io/cofiswarm-desktop/install.sh | bash -s -- --uninstall
+```
 
 ## System requirements
 
 | Platform | Arch | Notes |
 |---|---|---|
-| macOS 14+ | Apple Silicon (`arm64`) | Full support, including MLX |
+| macOS 14+ | Apple Silicon (`arm64`) | Full support, including MLX. Needs a darwin-arm64 release asset. |
 | Linux | `x64`, `arm64` | C++ stack + llama.cpp; MLX is Apple Silicon only |
 
 Not supported: Intel macOS, Windows, 32-bit targets.
 
-Also needed to run a release tarball:
-
-- Node.js ≥ 22 and npm ≥ 10
-- Python ≥ 3.11 for orchestrate modes and RAG (optional; C++-only works without it)
-- Docker for the optional pgvector RAG store
-- Local GGUF (and on Mac, MLX) model files, plus `llama-server` where the tarball does not ship it
-
-Details and platform-specific library notes are in [INSTALL.md](INSTALL.md).
+The installer can provision Node.js ≥ 22, optional Python ≥ 3.11 and Docker, runtime libraries on Debian/Ubuntu, and llama-server (ggml-org prebuilds on Linux, Homebrew on macOS).
 
 ## Benchmarks
 

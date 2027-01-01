@@ -319,6 +319,24 @@ h3 {
   max-width: 46rem;
 }
 
+.install-one-liner {
+  margin: 1.1rem 0 1.2rem;
+  padding: 0.95rem 1.1rem;
+  max-width: 46rem;
+  overflow-x: auto;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.12));
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--text, #e8eef5);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.install-one-liner code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre;
+}
+
 .hero-actions,
 .team-actions {
   display: flex;
