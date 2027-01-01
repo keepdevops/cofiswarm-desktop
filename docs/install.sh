@@ -6,16 +6,19 @@
 #
 # Installs Node 22+ if needed, optional Python/Docker, llama-server, one small
 # default GGUF, the latest release dist for this platform, a launcher, then a
-# health check. Idempotent. macOS arm64 needs a matching release asset.
+# health check. Idempotent. Supports darwin-arm64, linux-x64, linux-arm64.
 set -euo pipefail
 
 INSTALLER_VERSION="2.1.4"
 REPO="keepdevops/cofiswarm-desktop"
 API_BASE="https://api.github.com/repos/${REPO}"
 GGML_REPO="ggml-org/llama.cpp"
+NODE_DIST_BASE="https://nodejs.org/dist"
+NODE_DIST_VERSION="v22.24.0"
 DEFAULT_MODEL_REPO="bartowski/Llama-3.2-1B-Instruct-GGUF"
 DEFAULT_MODEL_FILE="Llama-3.2-1B-Instruct-Q4_K_M.gguf"
 DEFAULT_MODEL_SUBDIR="small"
+BREW_SKIP_NOTED=0
 
 PREFIX="${COFISWARM_HOME:-${HOME}/.local/share/cofiswarm-desktop}"
 BIN_DIR="${COFISWARM_BIN:-${HOME}/.local/bin}"
@@ -75,11 +78,16 @@ confirm_sudo() {
   local reason="$1"
   if [ "${ASSUME_YES}" -eq 1 ]; then return 0; fi
   if [ ! -t 0 ]; then
-    fail "missing prerequisites (${reason}). Re-run with --yes to allow sudo, or install them yourself."
+    warn "non-interactive and no --yes: not installing (${reason})"
+    return 1
   fi
-  printf '[cofiswarm-install] %s\nInstall with sudo now? [y/N] ' "${reason}"
+  printf '[cofiswarm-install] %s\nInstall with sudo / package manager now? [y/N] ' "${reason}"
   read -r ans
-  case "${ans}" in y|Y|yes|YES) return 0 ;; *) fail "aborted (sudo not approved)" ;; esac
+  case "${ans}" in y|Y|yes|YES) return 0 ;; *) return 1 ;; esac
+}
+
+require_sudo_ok() {
+  confirm_sudo "$1" || fail "aborted (install not approved). Re-run with --yes, or install the prerequisite yourself."
 }
 
 run_sudo() {
@@ -145,37 +153,122 @@ fi
 need_cmd curl
 need_cmd tar
 need_cmd mktemp
-need_cmd python3
 need_cmd uname
+# python3 is used by the installer itself; warn later if missing for sidecars.
+command -v python3 >/dev/null 2>&1 || warn "python3 not on PATH yet; release JSON parsing and starter config need it"
+
+note_brew_skipped() {
+  [ "${BREW_SKIP_NOTED}" -eq 1 ] && return 0
+  BREW_SKIP_NOTED=1
+  local prefix
+  prefix="$(command -v brew >/dev/null 2>&1 && brew --prefix 2>/dev/null || echo "(unknown)")"
+  log "Homebrew at ${prefix} is not writable by $(id -un). Skipping brew installs; using download fallbacks instead."
+}
+
+brew_usable() {
+  command -v brew >/dev/null 2>&1 || return 1
+  local prefix
+  prefix="$(brew --prefix 2>/dev/null)" || return 1
+  [ -n "${prefix}" ] || return 1
+  if [ -w "${prefix}" ]; then return 0; fi
+  note_brew_skipped
+  return 1
+}
+
+prepend_path() {
+  case ":${PATH}:" in
+    *":$1:"*) ;;
+    *) export PATH="$1:${PATH}" ;;
+  esac
+}
 
 node_major() {
   command -v node >/dev/null 2>&1 || { echo 0; return; }
   node -p 'parseInt(process.versions.node.split(".")[0],10)' 2>/dev/null || echo 0
 }
 
-ensure_node() {
-  local maj
-  maj="$(node_major)"
-  if [ "${maj}" -ge 22 ]; then
-    log "node $(node -v) ✓"
+node_official_arch() {
+  case "${PLAT}" in
+    darwin-arm64) echo "darwin-arm64" ;;
+    linux-x64) echo "linux-x64" ;;
+    linux-arm64) echo "linux-arm64" ;;
+    *) return 1 ;;
+  esac
+}
+
+install_node_official_tarball() {
+  local arch slug url tmp dest
+  arch="$(node_official_arch)" || fail "no official Node tarball mapping for ${PLAT}"
+  slug="node-${NODE_DIST_VERSION}-${arch}"
+  url="${NODE_DIST_BASE}/${NODE_DIST_VERSION}/${slug}.tar.gz"
+  dest="${PREFIX}/tools"
+  mkdir -p "${dest}"
+  if [ -x "${dest}/${slug}/bin/node" ]; then
+    prepend_path "${dest}/${slug}/bin"
+    log "node $(node -v) from ${dest}/${slug} ✓"
     return 0
   fi
+  log "downloading official Node ${NODE_DIST_VERSION} (${arch})…"
+  tmp="$(mktemp -d)"
+  curl -fL --retry 3 -o "${tmp}/node.tgz" "${url}"
+  tar -xzf "${tmp}/node.tgz" -C "${dest}"
+  rm -rf "${tmp}"
+  [ -x "${dest}/${slug}/bin/node" ] || fail "official Node tarball missing bin/node"
+  prepend_path "${dest}/${slug}/bin"
+  log "node $(node -v) installed under ${dest}/${slug} ✓"
+}
+
+ensure_node() {
+  local maj tools_node
+  # Prefer an already-usable Node 22+ on PATH.
+  maj="$(node_major)"
+  if [ "${maj}" -ge 22 ]; then
+    log "node $(node -v) ✓ (reusing PATH)"
+    return 0
+  fi
+  # Reuse a previous installer-managed Node tree.
+  tools_node="$(find "${PREFIX}/tools" -maxdepth 3 -type f -path '*/bin/node' 2>/dev/null | head -1 || true)"
+  if [ -n "${tools_node}" ] && [ -x "${tools_node}" ]; then
+    prepend_path "$(dirname "${tools_node}")"
+    maj="$(node_major)"
+    if [ "${maj}" -ge 22 ]; then
+      log "node $(node -v) ✓ (reusing ${PREFIX}/tools)"
+      return 0
+    fi
+  fi
+
   case "${OS}" in
     Darwin)
-      command -v brew >/dev/null 2>&1 || fail "Homebrew is required to install Node on macOS (https://brew.sh)."
-      confirm_sudo "Node.js ≥ 22 is missing (found ${maj}). Will run: brew install node@22"
-      brew install node@22
-      brew link --overwrite --force node@22 >/dev/null 2>&1 || true
+      if brew_usable; then
+        require_sudo_ok "Node.js >= 22 is missing (found ${maj}). Will run: brew install node@22"
+        brew install node@22
+        brew link --overwrite --force node@22 >/dev/null 2>&1 || true
+      else
+        install_node_official_tarball
+      fi
       ;;
     Linux)
-      confirm_sudo "Node.js ≥ 22 is missing (found ${maj}). Will install Node 22 via NodeSource."
-      need_cmd apt-get
-      curl -fsSL https://deb.nodesource.com/setup_22.x | run_sudo -E bash -
-      run_sudo apt-get install -y nodejs
+      if command -v apt-get >/dev/null 2>&1; then
+        if confirm_sudo "Node.js >= 22 is missing (found ${maj}). Will install Node 22 via NodeSource."; then
+          curl -fsSL https://deb.nodesource.com/setup_22.x | run_sudo -E bash -
+          run_sudo apt-get install -y nodejs
+        else
+          log "NodeSource install declined; trying the official Node tarball"
+          install_node_official_tarball
+        fi
+      else
+        install_node_official_tarball
+      fi
       ;;
   esac
   maj="$(node_major)"
-  [ "${maj}" -ge 22 ] || fail "Node ≥ 22 still missing after install (found $(node -v 2>/dev/null || echo none))"
+  if [ "${maj}" -lt 22 ]; then
+    # Last resort: official tarball even after a failed brew/apt path.
+    warn "Node >= 22 still missing after package install; trying the official tarball"
+    install_node_official_tarball
+    maj="$(node_major)"
+  fi
+  [ "${maj}" -ge 22 ] || fail "Node >= 22 still missing after install (found $(node -v 2>/dev/null || echo none))"
   log "node $(node -v) ✓"
 }
 
@@ -190,18 +283,26 @@ ensure_linux_runtime_libs() {
     log "linux runtime libs ✓"
     return 0
   fi
-  confirm_sudo "Missing packages: ${need[*]}"
-  run_sudo apt-get update -qq
-  run_sudo apt-get install -y "${need[@]}"
+  if ! confirm_sudo "Missing packages: ${need[*]}"; then
+    warn "runtime libs not installed; coordinator may fail to load"
+    return 0
+  fi
+  run_sudo apt-get update -qq || warn "apt-get update failed"
+  run_sudo apt-get install -y "${need[@]}" || warn "could not install ${need[*]}"
 }
 
 ensure_python_optional() {
   [ "${WITH_PYTHON}" -eq 1 ] || { log "skipping Python (--no-python)"; return 0; }
   local ver minor need_pkg=0
-  ver="$(python3 -c 'import sys; print("%d.%d"%sys.version_info[:2])' 2>/dev/null || echo 0.0)"
-  minor="${ver#*.}"
-  if ! { [ "${ver%%.*}" -gt 3 ] || { [ "${ver%%.*}" = 3 ] && [ "${minor}" -ge 11 ]; }; }; then
+  if ! command -v python3 >/dev/null 2>&1; then
+    ver="0.0"
     need_pkg=1
+  else
+    ver="$(python3 -c 'import sys; print("%d.%d"%sys.version_info[:2])' 2>/dev/null || echo 0.0)"
+    minor="${ver#*.}"
+    if ! { [ "${ver%%.*}" -gt 3 ] || { [ "${ver%%.*}" = 3 ] && [ "${minor}" -ge 11 ]; }; }; then
+      need_pkg=1
+    fi
   fi
   # Debian/Ubuntu ship a python3 without ensurepip unless python3-venv is installed.
   if [ "${OS}" = Linux ] && command -v apt-get >/dev/null 2>&1; then
@@ -210,27 +311,50 @@ ensure_python_optional() {
     fi
   fi
   if [ "${need_pkg}" -eq 0 ]; then
-    log "python ${ver} ✓"
+    log "python ${ver} ✓ (reusing PATH)"
     return 0
   fi
+
   case "${OS}" in
     Darwin)
-      command -v brew >/dev/null 2>&1 || fail "Homebrew required to install Python 3.12"
-      confirm_sudo "Python ≥ 3.11 / venv support missing (found ${ver}). Will run: brew install python@3.12"
-      brew install python@3.12
+      if brew_usable; then
+        if confirm_sudo "Python >= 3.11 missing (found ${ver}). Will run: brew install python@3.12"; then
+          if brew install python@3.12; then
+            log "python via Homebrew ✓"
+            return 0
+          fi
+          warn "brew install python@3.12 failed; continuing without Python sidecars"
+        else
+          warn "Python install declined; continuing without Python sidecars"
+        fi
+      else
+        warn "Python >= 3.11 not available and Homebrew is not writable; continuing without Python sidecars (--no-python)"
+      fi
       ;;
     Linux)
-      confirm_sudo "Python ≥ 3.11 or python3-venv missing (found ${ver}). Will install python3 and python3-venv."
-      run_sudo apt-get update -qq
-      run_sudo apt-get install -y python3 python3-venv
+      if command -v apt-get >/dev/null 2>&1; then
+        if confirm_sudo "Python >= 3.11 or python3-venv missing (found ${ver}). Will install python3 and python3-venv."; then
+          if run_sudo apt-get update -qq && run_sudo apt-get install -y python3 python3-venv; then
+            log "python via apt ✓"
+            return 0
+          fi
+          warn "apt python install failed; continuing without Python sidecars"
+        else
+          warn "Python install declined; continuing without Python sidecars"
+        fi
+      else
+        warn "Python >= 3.11 not available; continuing without Python sidecars"
+      fi
       ;;
   esac
+  WITH_PYTHON=0
+  PASS_DIST+=(--no-python)
 }
 
 ensure_docker_optional() {
   [ "${WITH_DOCKER}" -eq 1 ] || { log "skipping Docker (--no-docker)"; return 0; }
   if command -v docker >/dev/null 2>&1; then
-    log "docker $(docker --version 2>/dev/null | head -1) ✓"
+    log "docker $(docker --version 2>/dev/null | head -1) ✓ (reusing PATH)"
     return 0
   fi
   warn "Docker not found. RAG image build will be skipped until Docker is installed."
@@ -256,39 +380,35 @@ sys.exit(1)
 ' "${GGML_ASSET_SUFFIX}"
 }
 
-ensure_llama_server() {
-  mkdir -p "${PREFIX}/llama"
-  local dest="${PREFIX}/llama/llama-server"
-  if [ -x "${dest}" ]; then
-    log "llama-server already at ${dest} ✓"
-    return 0
+write_llama_wrapper() {
+  local dest="$1"
+  local real="$2"
+  local libdir="${3:-}"
+  mkdir -p "$(dirname "${dest}")"
+  if [ -n "${libdir}" ]; then
+    cat > "${dest}" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+HERE="${libdir}"
+export LD_LIBRARY_PATH="\${HERE}\${LD_LIBRARY_PATH:+:\${LD_LIBRARY_PATH}}"
+export DYLD_LIBRARY_PATH="\${HERE}\${DYLD_LIBRARY_PATH:+:\${DYLD_LIBRARY_PATH}}"
+exec "${real}" "\$@"
+EOF
+  else
+    cat > "${dest}" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+exec "${real}" "\$@"
+EOF
   fi
-  if command -v llama-server >/dev/null 2>&1; then
-    log "using llama-server from PATH: $(command -v llama-server)"
-    ln -sfn "$(command -v llama-server)" "${dest}"
-    return 0
-  fi
-  case "${OS}" in
-    Darwin)
-      if command -v brew >/dev/null 2>&1 && brew list llama.cpp >/dev/null 2>&1; then
-        ln -sfn "$(brew --prefix llama.cpp)/bin/llama-server" "${dest}" 2>/dev/null \
-          || cp "$(brew --prefix llama.cpp)/bin/llama-server" "${dest}"
-        chmod +x "${dest}"
-        log "llama-server from Homebrew ✓"
-        return 0
-      fi
-      if command -v brew >/dev/null 2>&1; then
-        confirm_sudo "llama-server missing. Will run: brew install llama.cpp"
-        brew install llama.cpp
-        ln -sfn "$(brew --prefix llama.cpp)/bin/llama-server" "${dest}" 2>/dev/null \
-          || cp "$(brew --prefix llama.cpp)/bin/llama-server" "${dest}"
-        chmod +x "${dest}"
-        log "llama-server from Homebrew ✓"
-        return 0
-      fi
-      ;;
-  esac
-  local tag asset url tmp
+  chmod +x "${dest}"
+  # Record the real binary for env.sh (wrapper stays the public entrypoint).
+  printf '%s\n' "${dest}" > "${PREFIX}/llama/LLAMA_SERVER"
+}
+
+install_llama_from_ggml() {
+  local tag asset url tmp found dest
+  dest="${PREFIX}/llama/llama-server"
   tag="$(latest_ggml_tag)" || fail "could not find a ggml-org/llama.cpp release with llama-*-bin-${GGML_ASSET_SUFFIX}.tar.gz"
   asset="llama-${tag}-bin-${GGML_ASSET_SUFFIX}.tar.gz"
   url="https://github.com/${GGML_REPO}/releases/download/${tag}/${asset}"
@@ -296,27 +416,63 @@ ensure_llama_server() {
   tmp="$(mktemp -d)"
   curl -fL --retry 3 -o "${tmp}/${asset}" "${url}"
   tar -xzf "${tmp}/${asset}" -C "${tmp}"
-  local found
   found="$(find "${tmp}" -type f -name llama-server | head -1)"
   [ -n "${found}" ] || fail "llama-server not inside ${asset}"
-  mkdir -p "${PREFIX}/llama"
-  # Keep shared libs next to the real binary. Do not symlink llama-server out of
-  # that directory: the ggml builds resolve .so files via $ORIGIN.
   rm -rf "${PREFIX}/llama/pkg"
   mkdir -p "${PREFIX}/llama/pkg"
   cp -a "$(dirname "${found}")/." "${PREFIX}/llama/pkg/"
   chmod +x "${PREFIX}/llama/pkg/llama-server"
-  cat > "${dest}" <<EOF
-#!/usr/bin/env bash
-set -euo pipefail
-HERE="${PREFIX}/llama/pkg"
-export LD_LIBRARY_PATH="\${HERE}\${LD_LIBRARY_PATH:+:\${LD_LIBRARY_PATH}}"
-export DYLD_LIBRARY_PATH="\${HERE}\${DYLD_LIBRARY_PATH:+:\${DYLD_LIBRARY_PATH}}"
-exec "\${HERE}/llama-server" "\$@"
-EOF
-  chmod +x "${dest}"
+  write_llama_wrapper "${dest}" "${PREFIX}/llama/pkg/llama-server" "${PREFIX}/llama/pkg"
   rm -rf "${tmp}"
-  log "llama-server ${tag} ✓"
+  log "llama-server ${tag} ✓ (ggml-org prebuild)"
+}
+
+ensure_llama_server() {
+  mkdir -p "${PREFIX}/llama"
+  local dest="${PREFIX}/llama/llama-server"
+  local candidate=""
+
+  if [ -x "${dest}" ]; then
+    log "llama-server already at ${dest} ✓"
+    printf '%s\n' "${dest}" > "${PREFIX}/llama/LLAMA_SERVER"
+    return 0
+  fi
+
+  # Reuse an existing binary before installing anything.
+  if command -v llama-server >/dev/null 2>&1; then
+    candidate="$(command -v llama-server)"
+  elif [ -x "${HOME}/llama.cpp/build/bin/llama-server" ]; then
+    candidate="${HOME}/llama.cpp/build/bin/llama-server"
+  fi
+  if [ -n "${candidate}" ]; then
+    log "using llama-server already present: ${candidate}"
+    write_llama_wrapper "${dest}" "${candidate}"
+    return 0
+  fi
+
+  if [ "${OS}" = Darwin ] && brew_usable; then
+    if brew list llama.cpp >/dev/null 2>&1; then
+      candidate="$(brew --prefix llama.cpp)/bin/llama-server"
+      if [ -x "${candidate}" ]; then
+        write_llama_wrapper "${dest}" "${candidate}"
+        log "llama-server from Homebrew ✓"
+        return 0
+      fi
+    fi
+    if confirm_sudo "llama-server missing. Will run: brew install llama.cpp"; then
+      if brew install llama.cpp; then
+        candidate="$(brew --prefix llama.cpp)/bin/llama-server"
+        write_llama_wrapper "${dest}" "${candidate}"
+        log "llama-server from Homebrew ✓"
+        return 0
+      fi
+      warn "brew install llama.cpp failed; falling back to ggml-org prebuild"
+    else
+      log "brew install declined; falling back to ggml-org prebuild"
+    fi
+  fi
+
+  install_llama_from_ggml
 }
 
 ensure_model() {
@@ -363,15 +519,34 @@ PY
 
 write_env_and_launcher() {
   mkdir -p "${PREFIX}" "${BIN_DIR}"
+  local llama_bin node_bin_dir
+  llama_bin="${PREFIX}/llama/llama-server"
+  if [ -f "${PREFIX}/llama/LLAMA_SERVER" ]; then
+    llama_bin="$(cat "${PREFIX}/llama/LLAMA_SERVER")"
+  fi
+  node_bin_dir=""
+  if [ -d "${PREFIX}/tools" ]; then
+    node_bin_dir="$(find "${PREFIX}/tools" -maxdepth 2 -type d -name bin 2>/dev/null | head -1 || true)"
+  fi
   cat > "${PREFIX}/env.sh" <<EOF
 # Generated by cofiswarm-desktop install.sh - do not edit by hand unless you mean to.
 export MATRIX_MODEL_DIR="${PREFIX}/models"
-export MATRIX_LLAMA_SERVER="${PREFIX}/llama/pkg/llama-server"
+export MATRIX_LLAMA_SERVER="${llama_bin}"
 export MATRIX_BIND_HOST="\${MATRIX_BIND_HOST:-127.0.0.1}"
-# ggml shared objects live beside the real llama-server binary (linker ORIGIN)
-export LD_LIBRARY_PATH="${PREFIX}/llama/pkg\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
-export DYLD_LIBRARY_PATH="${PREFIX}/llama/pkg\${DYLD_LIBRARY_PATH:+:\$DYLD_LIBRARY_PATH}"
+# ggml shared objects live beside a prebuild binary when present
+if [ -d "${PREFIX}/llama/pkg" ]; then
+  export LD_LIBRARY_PATH="${PREFIX}/llama/pkg\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
+  export DYLD_LIBRARY_PATH="${PREFIX}/llama/pkg\${DYLD_LIBRARY_PATH:+:\$DYLD_LIBRARY_PATH}"
+fi
 EOF
+  if [ -n "${node_bin_dir}" ]; then
+    cat >> "${PREFIX}/env.sh" <<EOF
+case ":\${PATH}:" in
+  *":${node_bin_dir}:"*) ;;
+  *) export PATH="${node_bin_dir}:\${PATH}" ;;
+esac
+EOF
+  fi
   cat > "${BIN_DIR}/cofiswarm-desktop" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
@@ -455,13 +630,10 @@ download_release() {
   status="$(printf '%s' "${asset_line}" | cut -f1)"
   rel_tag="$(printf '%s' "${asset_line}" | cut -f2)"
   if [ "${status}" != "OK" ]; then
-    if [ "${PLAT}" = "darwin-arm64" ]; then
-      fail "no macOS arm64 release asset yet on ${REPO}. Linux x64 is published; build/publish cofiswarm-desktop-darwin-arm64-dist-*.tar.gz on an Apple Silicon host, then re-run."
-    fi
     if [ "${PLAT}" = "linux-arm64" ]; then
-      fail "no Linux arm64 release asset on ${REPO} yet (this release may be x64-only). Assets: $(printf '%s' "${asset_line}" | cut -f3-)"
+      fail "no Linux arm64 release asset on ${REPO} yet. Publish cofiswarm-desktop-linux-arm64-dist.tar.gz, then re-run. Assets: $(printf '%s' "${asset_line}" | cut -f3-)"
     fi
-    fail "no asset matching cofiswarm-desktop-${PLAT}-dist*.tar.gz. Assets: $(printf '%s' "${asset_line}" | cut -f3-)"
+    fail "no asset matching cofiswarm-desktop-${PLAT}-dist*.tar.gz on ${REPO}. Assets: $(printf '%s' "${asset_line}" | cut -f3-)"
   fi
   name="$(printf '%s' "${asset_line}" | cut -f3)"
   asset_url="$(printf '%s' "${asset_line}" | cut -f4)"
@@ -544,7 +716,37 @@ health_check() {
   log "health check ✓ (coordinator/proxy answered)"
 }
 
+selftest_brew_fallback() {
+  # Exercise non-writable Homebrew handling without a full install.
+  log "self-test: brew fallback"
+  brew_usable && fail "self-test expected brew_usable to fail (is brew writable?)"
+  note_brew_skipped
+  mkdir -p "${PREFIX}"
+  # Official Node tarball for this platform into PREFIX/tools.
+  local saved_path="${PATH}"
+  # Hide any existing node so the tarball path is what we run.
+  export PATH="/usr/bin:/bin"
+  install_node_official_tarball
+  [ "$(node_major)" -ge 22 ] || fail "self-test: node tarball did not provide Node >= 22"
+  # Hide llama-server so ggml download runs.
+  install_llama_from_ggml
+  [ -x "${PREFIX}/llama/llama-server" ] || fail "self-test: llama-server wrapper missing"
+  "${PREFIX}/llama/llama-server" --version >/dev/null 2>&1 \
+    || "${PREFIX}/llama/llama-server" -h >/dev/null 2>&1 \
+    || fail "self-test: llama-server did not run"
+  export PATH="${saved_path}"
+  log "self-test brew fallback OK"
+  exit 0
+}
+
 # ── main ─────────────────────────────────────────────────────────────────────
+if [ "${COFISWARM_INSTALL_SELFTEST:-}" = "brew-fallback" ]; then
+  log "platform ${PLAT}"
+  log "install root ${PREFIX}"
+  mkdir -p "${PREFIX}"
+  selftest_brew_fallback
+fi
+
 log "platform ${PLAT}"
 log "install root ${PREFIX}"
 mkdir -p "${PREFIX}"
@@ -554,6 +756,8 @@ ensure_linux_runtime_libs
 ensure_python_optional
 ensure_docker_optional
 ensure_llama_server
+
+command -v python3 >/dev/null 2>&1 || fail "python3 is required to finish the install (starter config / release parsing)"
 
 REL_TAG="$(download_release)"
 log "using release ${REL_TAG}"

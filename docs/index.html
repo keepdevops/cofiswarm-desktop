@@ -548,10 +548,10 @@
         <div class="card platform-card">
           <h3>Supported platforms</h3>
           <ul>
-            <li>macOS 14 or newer on Apple Silicon, including MLX</li>
-            <li>Linux x64 and Linux arm64</li>
+            <li>macOS 14 or newer on Apple Silicon, including MLX (darwin-arm64 release)</li>
+            <li>Linux x64 (release published); Linux arm64 when that asset is published</li>
             <li>Intel macOS is unsupported</li>
-            <li>Node.js 22 or newer, npm 10 or newer, for the UI and the CLI</li>
+            <li>Node.js 22 or newer; the installer reuses PATH tools or downloads official binaries if Homebrew is not writable</li>
             <li>Model weights on disk: GGUF for llama.cpp, an MLX model directory, or vLLM weights</li>
           </ul>
         </div>

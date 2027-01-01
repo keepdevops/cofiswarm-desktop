@@ -35,12 +35,13 @@ curl -fsSL https://keepdevops.github.io/cofiswarm-desktop/install.sh | bash -s -
 
 | Platform | Arch | Notes |
 |---|---|---|
-| macOS 14+ | Apple Silicon (`arm64`) | Full support, including MLX. Needs a darwin-arm64 release asset. |
-| Linux | `x64`, `arm64` | C++ stack + llama.cpp; MLX is Apple Silicon only |
+| macOS 14+ | Apple Silicon (`arm64`) | Full support, including MLX. Release asset: `cofiswarm-desktop-darwin-arm64-dist.tar.gz`. |
+| Linux | `x64` | Release asset published. |
+| Linux | `arm64` | Supported by the installer when a matching release asset is published. |
 
 Not supported: Intel macOS, Windows, 32-bit targets.
 
-The installer can provision Node.js ≥ 22, optional Python ≥ 3.11 and Docker, runtime libraries on Debian/Ubuntu, and llama-server (ggml-org prebuilds on Linux, Homebrew on macOS).
+The installer reuses Node, Python, Docker, and `llama-server` when they are already on PATH. If Homebrew exists but is not writable, it skips brew and falls back to official Node and ggml-org llama-server downloads. Python and Docker are optional; missing ones warn and continue.
 
 ## Benchmarks
 
